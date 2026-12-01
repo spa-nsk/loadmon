@@ -16,8 +16,8 @@ import (
 	"loadmon/config"
 	"loadmon/grpcclient"
 	"loadmon/grpcserver"
-	"loadmon/itsystem"
 	"loadmon/itilliumimport"
+	"loadmon/itsystem"
 	"loadmon/rackpower"
 	_ "loadmon/routers"
 	"loadmon/scommetrics"
@@ -101,6 +101,9 @@ func main() {
 	_ = s1
 	_ = s2
 	config.DBInit()
+
+	go itilliumimport.SyncGetCU() //синхронизации с итиллиум
+
 	/*
 		if len(os.Args) > 1 {
 			if os.Args[1] == "convert" {
@@ -137,7 +140,7 @@ func main() {
 			cmdb.UpdateServerInventory()
 			cmdb.ReconcileServerSprRecordsTypeAndState()
 			log.Println("Обновление конфигураций серверов завершено")
-			itilliumimport.SyncGetCU()
+
 		}
 		cmdb.UpdateVolumeStorage() // вернул но надо проверить и дорабатывать
 	}()
@@ -230,6 +233,9 @@ func main() {
 
 	ticker10 := time.NewTicker(time.Second * time.Duration(20)) //
 
+	tickerItillium := time.NewTicker(time.Hour * time.Duration(10)) //
+	defer tickerItillium.Stop()
+
 	tickerZabbix := time.NewTicker(time.Minute * time.Duration(10))
 	defer tickerZabbix.Stop()
 
@@ -293,7 +299,8 @@ func main() {
 				os.Exit(0)
 			case <-ticker10.C:
 				vspheremetrics.SetMetric()
-
+			case <-tickerItillium.C:
+				go itilliumimport.SyncGetCU() //синхронизации с итиллиум
 			case <-ticker8.C:
 				go func() {
 					workStart := time.Now().Local()
@@ -309,8 +316,6 @@ func main() {
 					cmdb.UpdateServerInventory()
 					cmdb.ReconcileServerSprRecordsTypeAndState()
 					log.Println(workStart.Format("2006-01-02 15:04:05"), "Обновление конфигураций серверов завершено")
-					itilliumimport.SyncGetCU()
-
 					cmdb.UpdateVolumeStorage() //убираем до лучших времен. Нужно переопределить список СХД |||| вернул но надо проверить и дорабатывать
 				}()
 

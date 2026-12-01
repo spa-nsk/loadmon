@@ -97,13 +97,11 @@
     {{if .ITMode}}
     <div class="dv-right">
         <div class="dv-right-head">
-            <div class="fw-semibold small">Используемое оборудование</div>
+            <div class="fw-semibold small">Оборудование по уровням</div>
             <div class="it-legend small text-muted mt-1">
-                <span><i style="background:#38bdf8"></i>сервер / гипервизор системы</span>
-                <span><i style="background:#fb923c"></i>хост размещения ВМ</span>
-                <span><i style="background:#94a3b8"></i>хост кластера без ВМ системы</span>
-                <span><i style="background:#34d399"></i>блейд-корзина</span>
-                <span><i style="background:#a78bfa"></i>СХД</span>
+                <span><i style="background:#38bdf8"></i>1 · серверы справочника</span>
+                <span><i style="background:#fb923c"></i>2 · кластер / гипервизоры ВМ</span>
+                <span><i style="background:#a78bfa"></i>3 · СХД / RDM</span>
             </div>
         </div>
         <div id="itListBody" class="it-list-body"></div>
@@ -156,11 +154,17 @@
     .it-list-body { flex: 1 1 auto; min-height: 0; overflow: auto; }
     .it-legend span { display: inline-flex; align-items: center; gap: 0.3rem; margin-right: 0.8rem; }
     .it-legend i { display: inline-block; width: 0.7rem; height: 0.7rem; border-radius: 2px; }
-    .it-grp { padding: 0.3rem 0.75rem; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--bs-secondary-color); background: var(--bs-tertiary-bg); border-bottom: 1px solid var(--bs-border-color); position: sticky; top: 0; z-index: 1; }
+    .it-grp { padding: 0.45rem 0.75rem; font-size: 0.78rem; font-weight: 700; letter-spacing: 0.02em; color: var(--bs-body-color); background: var(--bs-tertiary-bg); border-bottom: 1px solid var(--bs-border-color); position: sticky; top: 0; z-index: 2; }
+    .it-grp.it-lv1 { border-left: 3px solid #38bdf8; }
+    .it-grp.it-lv2 { border-left: 3px solid #fb923c; top: 2.1rem; z-index: 1; }
+    .it-grp.it-lv3 { border-left: 3px solid #a78bfa; top: 2.1rem; z-index: 1; }
+    .it-grp .it-hint { display: block; font-size: 0.7rem; font-weight: 500; color: var(--bs-secondary-color); margin-top: 0.15rem; }
     .it-li { padding: 0.45rem 0.75rem; border-bottom: 1px solid var(--bs-border-color); cursor: pointer; font-size: 0.85rem; }
     .it-li:hover, .it-li.it-on { background: rgba(45, 212, 191, 0.14); }
-    .it-sub2 { padding: 0.2rem 0.75rem; font-size: 0.72rem; font-weight: 600; color: var(--bs-secondary-color); border-bottom: 1px solid var(--bs-border-color); }
+    .it-sub2 { padding: 0.25rem 0.75rem 0.25rem 1rem; font-size: 0.72rem; font-weight: 600; color: var(--bs-secondary-color); border-bottom: 1px solid var(--bs-border-color); background: rgba(0,0,0,0.03); }
+    [data-bs-theme="dark"] .it-sub2 { background: rgba(255,255,255,0.03); }
     .it-sub2.it-cl { font-weight: 500; padding-left: 1.2rem; font-style: italic; }
+    .it-badge-rdm { font-size: 0.65rem; font-weight: 700; color: #a78bfa; margin-left: 0.35rem; }
     .it-li .it-nm { font-weight: 600; }
     .it-li .it-sub { color: var(--bs-secondary-color); font-size: 0.78rem; }
     .it-li .it-det { display: none; margin-top: 0.35rem; font-size: 0.78rem; }
@@ -1612,7 +1616,7 @@
         if (!itListBody) return;
         var first = null;
         Array.prototype.forEach.call(itListBody.querySelectorAll('.it-li'), function (el) {
-            var on = !!key && el.getAttribute('data-eq') === key;
+            var on = !!key && (el.getAttribute('data-eq') === key || el.getAttribute('data-key') === key);
             el.classList.toggle('it-on', on);
             if (on && !first) first = el;
         });
@@ -1639,20 +1643,24 @@
             box.appendChild(all);
         }
     })();
-    // список справа: площадка -> тип (серверы, хосты по кластерам, СХД, ВМ); без размещения - в конце
+    // список справа по уровням: 1) серверы справочника → 2) кластеры/гипервизоры ВМ → 3) СХД/RDM
     function buildItList() {
         if (!itListBody) return;
         var eq = IT.equipment || [];
+        var blocks = IT.blocks || [];
         if (!eq.length) { itListBody.innerHTML = '<div class="p-3 text-muted small">Для ИТ-системы не найдено серверов, ВМ и СХД</div>'; return; }
-        var kinds = ['server', 'host', 'storage', 'vm'], titles = { server: 'Серверы', host: 'Хосты ESXi', storage: 'СХД', vm: 'Виртуальные машины' };
-        var html = '';
+        var byKey = {};
+        eq.forEach(function (e, i) { byKey[e.key] = e; e._i = i; });
+        var html = '', seen = {};
         function itemHtml(e) {
-            var idx = eq.indexOf(e);
-                var loc = e.rackName ? ((e.siteName ? esc(e.siteName) + ' / ' : '') + esc(e.rackName))
-                    : (e.kind === 'vm' ? (e.subtitle || 'хост не определён') : (e.kind === 'host' ? 'шкаф хоста не указан' : 'размещение не найдено'));
+            if (!e) return '';
+            seen[e.key] = true;
+            var loc = e.rackName ? ((e.siteName ? esc(e.siteName) + ' / ' : '') + esc(e.rackName))
+                : (e.kind === 'vm' ? (e.subtitle || 'хост не определён') : (e.kind === 'host' ? 'шкаф хоста не указан' : 'размещение не найдено'));
             var col = ROLE_COLOR[e.role] || KIND_COLOR[e.kind] || '#999';
-            var s = '<div class="it-li" data-i="' + idx + '" data-site="' + (e.siteId || 0) + '" data-eq="' + esc(e.eqKey || '') + '">'
-                + '<div class="it-nm"><i style="display:inline-block;width:0.6rem;height:0.6rem;border-radius:2px;margin-right:0.4rem;background:' + col + '"></i>' + esc(e.name) + '</div>'
+            var s = '<div class="it-li" data-i="' + (e._i || 0) + '" data-site="' + (e.siteId || 0) + '" data-eq="' + esc(e.eqKey || e.key || '') + '" data-key="' + esc(e.key || '') + '">'
+                + '<div class="it-nm"><i style="display:inline-block;width:0.6rem;height:0.6rem;border-radius:2px;margin-right:0.4rem;background:' + col + '"></i>'
+                + esc(e.name) + (e.rdm ? '<span class="it-badge-rdm">RDM</span>' : '') + '</div>'
                 + '<div class="it-sub">' + esc(e.subtitle || '') + '</div><div class="it-sub">' + loc + '</div>'
                 + '<div class="it-det">';
             var rows = (e.rows || []).filter(function (kv) { return kv && kv.v; });
@@ -1661,34 +1669,39 @@
             (e.links || []).forEach(function (l) { s += '<a href="' + esc(l.url) + '" target="_blank" rel="noopener">' + esc(l.title) + '</a>'; });
             return s + '</div></div></div>';
         }
-        function section(title, siteId, list) {
-            if (!list.length) return;
-            html += '<div class="it-grp" data-site="' + siteId + '">' + esc(title) + ' (' + list.length + ')</div>';
-            kinds.forEach(function (kd) {
-                var grp = list.filter(function (e) { return e.kind === kd; });
-                if (!grp.length) return;
-                html += '<div class="it-sub2">' + titles[kd] + ' - ' + grp.length + '</div>';
-                if (kd === 'host') {
-                    grp.sort(function (a, b) { return String(a.cluster || '').localeCompare(b.cluster || '') || String(a.name).localeCompare(b.name); });
-                    var cur = null;
-                    grp.forEach(function (e) {
-                        if (e.cluster !== cur) { cur = e.cluster; html += '<div class="it-sub2 it-cl">Кластер: ' + esc(cur || 'не указан') + '</div>'; }
-                        html += itemHtml(e);
-                    });
-                } else grp.forEach(function (e) { html += itemHtml(e); });
+        function renderBlock(b) {
+            if (!b) return;
+            var keys = b.keys || [], kids = b.children || [];
+            var n = keys.length;
+            kids.forEach(function (c) { n += (c.keys || []).length; });
+            if (!n && !kids.length) return;
+            html += '<div class="it-grp it-lv' + (b.level || 1) + '" data-level="' + (b.level || 1) + '">'
+                + esc(b.title || '') + (n ? ' <span class="text-muted">(' + n + ')</span>' : '')
+                + (b.hint ? '<span class="it-hint">' + esc(b.hint) + '</span>' : '')
+                + '</div>';
+            kids.forEach(function (c) {
+                var ck = c.keys || [];
+                if (!ck.length && !(c.children || []).length) return;
+                html += '<div class="it-sub2">' + esc(c.title || '') + (ck.length ? ' — ' + ck.length : '') + '</div>';
+                if (c.hint) html += '<div class="it-sub2 it-cl">' + esc(c.hint) + '</div>';
+                ck.forEach(function (k) { html += itemHtml(byKey[k]); });
+                (c.children || []).forEach(renderBlock);
             });
+            keys.forEach(function (k) { html += itemHtml(byKey[k]); });
         }
-        groups.forEach(function (g) { section('Площадка ' + g.name, g.id, eq.filter(function (e) { return e.siteId === g.id; })); });
-        var orphan = eq.filter(function (e) { return !(e.siteId > 0) || !groupById(e.siteId); });
-        var onHost = orphan.filter(function (e) { return e.kind === 'vm' && e.eqKey; });
-        var rest = orphan.filter(function (e) { return !(e.kind === 'vm' && e.eqKey); });
-        section('ВМ на хосте без шкафа', 0, onHost);
-        section('Без размещения в шкафах', 0, rest);
+        if (blocks.length) {
+            blocks.forEach(renderBlock);
+        } else {
+            // запасной плоский список, если блоки не пришли
+            eq.forEach(function (e) { html += itemHtml(e); });
+        }
+        // записи, не попавшие ни в один блок (на всякий случай)
+        var orphan = eq.filter(function (e) { return !seen[e.key]; });
+        if (orphan.length) {
+            html += '<div class="it-grp">Прочее <span class="text-muted">(' + orphan.length + ')</span></div>';
+            orphan.forEach(function (e) { html += itemHtml(e); });
+        }
         itListBody.innerHTML = html;
-        Array.prototype.forEach.call(itListBody.querySelectorAll('.it-grp'), function (el) {
-            el.style.cursor = 'pointer';
-            el.addEventListener('click', function () { var g = groupById(parseInt(el.getAttribute('data-site'), 10)); if (g) focusGroup(g); });
-        });
         Array.prototype.forEach.call(itListBody.querySelectorAll('.it-li'), function (el) {
             var key = el.getAttribute('data-eq') || '';
             el.addEventListener('mouseenter', function () { if (key) { selEq = key; render(); } });

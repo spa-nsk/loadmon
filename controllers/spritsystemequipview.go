@@ -26,6 +26,8 @@ type itSysEquipListItem struct {
 	Kind     string         `json:"kind"` // server|host|vm|storage
 	Role     string         `json:"role,omitempty"`
 	Cluster  string         `json:"cluster,omitempty"`
+	InSys    bool           `json:"inSys,omitempty"` // непосредственно в справочнике серверов ИТ-системы
+	RDM      bool           `json:"rdm,omitempty"`   // СХД/том связан с RDM-дисками ВМ
 	Id       int64          `json:"id"`
 	Name     string         `json:"name"`
 	Subtitle string         `json:"subtitle"`
@@ -35,6 +37,16 @@ type itSysEquipListItem struct {
 	RackName string         `json:"rackName"`
 	Rows     []rackViewKV   `json:"rows"`
 	Links    []rackViewLink `json:"links"`
+}
+
+// itSysListBlock - блок правого списка по уровню (1 - серверы справочника,
+// 2 - кластеры/гипервизоры ВМ, 3 - СХД и RDM). Keys ссылаются на Equipment[].Key.
+type itSysListBlock struct {
+	Level    int              `json:"level"`
+	Title    string           `json:"title"`
+	Hint     string           `json:"hint,omitempty"`
+	Keys     []string         `json:"keys,omitempty"`
+	Children []itSysListBlock `json:"children,omitempty"`
 }
 
 // itSysSiteInfo - площадка на сцене режима (все площадки показываются одновременно).
@@ -51,6 +63,7 @@ type itSysScene struct {
 	SystemName string               `json:"systemName"`
 	Sites      []itSysSiteInfo      `json:"sites"`
 	Equipment  []itSysEquipListItem `json:"equipment"`
+	Blocks     []itSysListBlock     `json:"blocks"` // правый список по уровням
 	Stats      itSysStats           `json:"stats"`
 }
 
@@ -78,6 +91,12 @@ type itHost struct {
 	inSys   bool     // сам записан в ИТ-систему
 	cluster string   // имя кластера
 	vms     []string // имена ВМ ИТ-системы, которые сейчас на этом хосте
+}
+
+// vmRef - ВМ ИТ-системы в разборе визуализации (ключ строки списка + запись справочника).
+type vmRef struct {
+	spr models.ServerSprRecords
+	key string
 }
 
 // itHostRole: "host" - на хосте ВМ ИТ-системы; "" - гипервизор самой системы; "cluster" - прочие хосты кластера.
@@ -245,10 +264,6 @@ func buildITSystemEquipView(o orm.Ormer, key, sysName string) (*itSysBuild, erro
 		addList(it)
 	}
 
-	type vmRef struct {
-		spr models.ServerSprRecords
-		key string // ключ строки списка
-	}
 	var vmRefs []vmRef
 	hosts := map[int64]*itHost{} // ServerSprRecords.Id хоста -> хост
 	for _, s := range sprs {
@@ -261,7 +276,7 @@ func buildITSystemEquipView(o orm.Ormer, key, sysName string) (*itSysBuild, erro
 			k := fmt.Sprintf("vm:%d", s.Id)
 			vmRefs = append(vmRefs, vmRef{spr: s, key: k})
 			addList(itSysEquipListItem{
-				Key: k, Kind: "vm", Id: s.Id,
+				Key: k, Kind: "vm", Id: s.Id, InSys: true,
 				Name:     firstNonEmpty(s.Name, s.NameFQDN, fmt.Sprintf("vm-%d", s.Id)),
 				Subtitle: "Виртуальная машина",
 				Rows:     itSysSprRows(s),
@@ -284,6 +299,7 @@ func buildITSystemEquipView(o orm.Ormer, key, sysName string) (*itSysBuild, erro
 				hwNames[fq] = true
 			}
 			addServerItem(s, "server", typeLabelITSys(s.Type), nil)
+			listEquip[len(listEquip)-1].InSys = true
 		}
 	}
 
@@ -546,6 +562,7 @@ func buildITSystemEquipView(o orm.Ormer, key, sysName string) (*itSysBuild, erro
 		addServerItem(h.spr, "host", sub, itHostRows(h))
 		listEquip[len(listEquip)-1].Cluster = h.cluster
 		listEquip[len(listEquip)-1].Role = itHostRole(h)
+		listEquip[len(listEquip)-1].InSys = h.inSys
 	}
 	out.scene.Stats.Clusters = len(clusterSeen)
 
@@ -561,29 +578,122 @@ func buildITSystemEquipView(o orm.Ormer, key, sysName string) (*itSysBuild, erro
 		}
 	}
 
-	// ---- СХД: LUN, использованные ВМ ИТ-системы ----
-	stVia := map[int64]string{}
+	// ---- СХД: LUN/RDM ВМ ИТ-системы и LUN аппаратных серверов ----
+	// RDM: в UI списка ВМ (vmlist.tpl) записи UsageDatastore с PercentAllocateStorage<=0
+	// показываются как «хранилище + datastore» (типичный признак RDM); >0 - обычный LUN/датастор.
+	type stLinkInfo struct {
+		via     string
+		rdm     bool
+		vmNames []string
+		vols    []string // VirtualName/UID томов
+	}
+	stInfo := map[int64]*stLinkInfo{}
+	touchSt := func(id int64, via string, rdm bool, vmName, volName string) {
+		if id <= 0 {
+			return
+		}
+		info := stInfo[id]
+		if info == nil {
+			info = &stLinkInfo{}
+			stInfo[id] = info
+		}
+		if via != "" && !strings.Contains(info.via, via) {
+			if info.via == "" {
+				info.via = via
+			} else {
+				info.via += "; " + via
+			}
+		}
+		if rdm {
+			info.rdm = true
+		}
+		if vmName != "" {
+			dup := false
+			for _, n := range info.vmNames {
+				if n == vmName {
+					dup = true
+					break
+				}
+			}
+			if !dup {
+				info.vmNames = append(info.vmNames, vmName)
+			}
+		}
+		if volName != "" {
+			dup := false
+			for _, n := range info.vols {
+				if n == volName {
+					dup = true
+					break
+				}
+			}
+			if !dup {
+				info.vols = append(info.vols, volName)
+			}
+		}
+	}
+	vmNameBySprID := map[int64]string{}
+	for _, r := range vmRefs {
+		vmNameBySprID[r.spr.VMSprId] = firstNonEmpty(r.spr.Name, r.spr.NameFQDN)
+	}
 	if len(vmSprIDs) > 0 {
 		var usages []models.VMUsageDatastore
 		if _, err := o.QueryTable(new(models.VMUsageDatastore)).Filter("VMSprId__in", vmSprIDs).Limit(-1).
-			All(&usages, "VMSprId", "UID", "StorageName", "Datastore"); err == nil {
+			All(&usages, "VMSprId", "UID", "StorageName", "Datastore", "PercentAllocateStorage", "CommittedGb"); err == nil {
 			var uids, vnames []string
 			uidSet, vnSet := map[string]bool{}, map[string]bool{}
+			type usageMark struct {
+				uid, name string
+				rdm       bool
+				vmName    string
+			}
+			var marks []usageMark
 			for _, u := range usages {
-				if uid := strings.TrimSpace(u.UID); uid != "" && !uidSet[uid] {
-					uidSet[uid] = true
-					uids = append(uids, uid)
+				rdm := u.PercentAllocateStorage <= 0 // как в vmlist.tpl
+				vmName := vmNameBySprID[u.VMSprId]
+				if uid := strings.TrimSpace(u.UID); uid != "" {
+					if !uidSet[uid] {
+						uidSet[uid] = true
+						uids = append(uids, uid)
+					}
+					marks = append(marks, usageMark{uid: uid, rdm: rdm, vmName: vmName})
 				}
 				sn := firstNonEmpty(strings.TrimSpace(u.StorageName), strings.TrimSpace(u.Datastore))
-				if sn != "" && !vnSet[sn] {
-					vnSet[sn] = true
-					vnames = append(vnames, sn)
+				if sn != "" {
+					if !vnSet[sn] {
+						vnSet[sn] = true
+						vnames = append(vnames, sn)
+					}
+					marks = append(marks, usageMark{name: sn, rdm: rdm, vmName: vmName})
 				}
 			}
-			for _, v := range loadVolumesByUIDOrVirtualName(o, uids, vnames) {
-				if v.StorageSystemsId > 0 {
-					stVia[v.StorageSystemsId] = "LUN виртуальных машин"
+			vols := loadVolumesByUIDOrVirtualName(o, uids, vnames)
+			volByUID, volByName := map[string]models.StorageVolumes{}, map[string]models.StorageVolumes{}
+			for _, v := range vols {
+				if uid := strings.ToUpper(strings.TrimSpace(v.UID)); uid != "" {
+					volByUID[uid] = v
 				}
+				if vn := strings.TrimSpace(v.VirtualName); vn != "" {
+					volByName[vn] = v
+				}
+			}
+			for _, m := range marks {
+				var v models.StorageVolumes
+				var ok bool
+				if m.uid != "" {
+					v, ok = volByUID[strings.ToUpper(m.uid)]
+				}
+				if !ok && m.name != "" {
+					v, ok = volByName[m.name]
+				}
+				if !ok || v.StorageSystemsId <= 0 {
+					continue
+				}
+				via := "LUN виртуальных машин"
+				if m.rdm {
+					via = "RDM виртуальных машин"
+				}
+				touchSt(v.StorageSystemsId, via, m.rdm, m.vmName, firstNonEmpty(v.VirtualName, v.UID, m.name))
 			}
 		}
 	}
@@ -594,26 +704,22 @@ func buildITSystemEquipView(o orm.Ormer, key, sysName string) (*itSysBuild, erro
 		}
 		var vols []models.StorageVolumes
 		if _, err := o.QueryTable(new(models.StorageVolumes)).Filter("Server__icontains", name).Limit(-1).
-			All(&vols, "Id", "StorageSystemsId", "Server"); err != nil {
+			All(&vols, "Id", "StorageSystemsId", "Server", "VirtualName", "UID"); err != nil {
 			continue
 		}
 		for _, v := range vols {
 			if v.StorageSystemsId <= 0 || !volumeMentionsServer(v.Server, hwNames) {
 				continue
 			}
-			switch cur := stVia[v.StorageSystemsId]; {
-			case cur == "":
-				stVia[v.StorageSystemsId] = "LUN сервера по имени"
-			case !strings.Contains(cur, "по имени"):
-				stVia[v.StorageSystemsId] = cur + "; LUN сервера по имени"
-			}
+			touchSt(v.StorageSystemsId, "LUN сервера по имени", false, "", firstNonEmpty(v.VirtualName, v.UID))
 		}
 	}
 
 	stByID := map[int64]models.StorageSystems{}
-	if len(stVia) > 0 {
-		ids := make([]int64, 0, len(stVia))
-		for id := range stVia {
+	stVia := map[int64]string{} // для карточек на сцене
+	if len(stInfo) > 0 {
+		ids := make([]int64, 0, len(stInfo))
+		for id := range stInfo {
 			ids = append(ids, id)
 		}
 		var sts []models.StorageSystems
@@ -622,13 +728,37 @@ func buildITSystemEquipView(o orm.Ormer, key, sysName string) (*itSysBuild, erro
 				if st.Status == 6 || models.ItiliumStatusHiddenFromPlans(st.ItiliumStatus) {
 					continue
 				}
+				info := stInfo[st.Id]
 				stByID[st.Id] = st
+				stVia[st.Id] = info.via
 				out.scene.Stats.Storages++
+				sub := "СХД"
+				if info.rdm {
+					sub = "СХД · есть RDM ВМ"
+				}
+				rows := itSysStorageRows(st, info.via)
+				if len(info.vmNames) > 0 {
+					names := append([]string(nil), info.vmNames...)
+					sort.Strings(names)
+					rows = rackViewKVAdd(rows, "ВМ ИТ-системы", strings.Join(names, ", "))
+				}
+				if len(info.vols) > 0 {
+					vols := append([]string(nil), info.vols...)
+					sort.Strings(vols)
+					if len(vols) > 8 {
+						vols = append(vols[:8], fmt.Sprintf("… (+%d)", len(info.vols)-8))
+					}
+					label := "Тома / LUN"
+					if info.rdm {
+						label = "Тома / RDM"
+					}
+					rows = rackViewKVAdd(rows, label, strings.Join(vols, ", "))
+				}
 				addList(itSysEquipListItem{
-					Key: fmt.Sprintf("storage:%d", st.Id), Kind: "storage", Id: st.Id,
+					Key: fmt.Sprintf("storage:%d", st.Id), Kind: "storage", Id: st.Id, RDM: info.rdm,
 					Name:     firstNonEmpty(st.ShortName, st.SerialNum, fmt.Sprintf("storage-%d", st.Id)),
-					Subtitle: "СХД",
-					Rows:     itSysStorageRows(st, stVia[st.Id]),
+					Subtitle: sub,
+					Rows:     rows,
 					Links:    itSysStorageLinks(st),
 				})
 			}
@@ -1080,7 +1210,193 @@ func buildITSystemEquipView(o orm.Ormer, key, sysName string) (*itSysBuild, erro
 		return naturalLess(listEquip[i].Name, listEquip[j].Name)
 	})
 	out.scene.Equipment = listEquip
+	out.scene.Blocks = buildITSystemListBlocks(listEquip, hosts, vmHost, vmRefs, vmRecByKey)
 	return out, nil
+}
+
+// buildITSystemListBlocks - правый список по уровням:
+// 1) серверы ИТ-системы из справочника; 2) кластеры и гипервизоры размещения ВМ; 3) СХД и RDM.
+func buildITSystemListBlocks(
+	list []itSysEquipListItem,
+	hosts map[int64]*itHost,
+	vmHost map[string]*itHost,
+	vmRefs []vmRef,
+	vmRec map[string]models.VMSprRecord,
+) []itSysListBlock {
+	byKey := map[string]itSysEquipListItem{}
+	for _, it := range list {
+		byKey[it.Key] = it
+	}
+	keysOf := func(pred func(itSysEquipListItem) bool) []string {
+		var keys []string
+		for _, it := range list {
+			if pred(it) {
+				keys = append(keys, it.Key)
+			}
+		}
+		return keys
+	}
+
+	// --- уровень 1: непосредственно из справочника серверов ИТ-системы ---
+	hwKeys := keysOf(func(it itSysEquipListItem) bool { return it.Kind == "server" && it.InSys })
+	hostSysKeys := keysOf(func(it itSysEquipListItem) bool { return it.Kind == "host" && it.InSys })
+	vmKeys := keysOf(func(it itSysEquipListItem) bool { return it.Kind == "vm" && it.InSys })
+	level1 := itSysListBlock{
+		Level: 1,
+		Title: "1. Серверы ИТ-системы",
+		Hint:  "Записи справочника серверов с привязкой к этой ИТ-системе",
+		Children: []itSysListBlock{
+			{Level: 1, Title: "Аппаратные серверы", Keys: hwKeys},
+			{Level: 1, Title: "Гипервизоры ИТ-системы", Keys: hostSysKeys},
+			{Level: 1, Title: "Виртуальные машины", Keys: vmKeys},
+		},
+	}
+
+	// --- уровень 2: кластеры и гипервизоры, где ВМ может находиться ---
+	type clGroup struct {
+		name    string
+		vmKeys  []string
+		vmNames []string
+		hosts   map[int64]bool
+	}
+	clOrder := []string{}
+	clByName := map[string]*clGroup{}
+	ensureCl := func(name string) *clGroup {
+		name = firstNonEmpty(name, "кластер не указан")
+		if g, ok := clByName[name]; ok {
+			return g
+		}
+		g := &clGroup{name: name, hosts: map[int64]bool{}}
+		clByName[name] = g
+		clOrder = append(clOrder, name)
+		return g
+	}
+	for _, r := range vmRefs {
+		vr := vmRec[r.key]
+		h := vmHost[r.key]
+		cname := ""
+		if h != nil {
+			cname = h.cluster
+		}
+		cname = firstNonEmpty(cname, vr.Cluster, "кластер не указан")
+		g := ensureCl(cname)
+		g.vmKeys = append(g.vmKeys, r.key)
+		g.vmNames = append(g.vmNames, firstNonEmpty(r.spr.Name, r.spr.NameFQDN))
+		if h != nil {
+			g.hosts[h.spr.Id] = true
+		}
+	}
+	for id, h := range hosts {
+		if h.cluster == "" {
+			continue
+		}
+		// в блок кластера попадают все хосты кластеров, где есть ВМ системы
+		if g, ok := clByName[h.cluster]; ok {
+			g.hosts[id] = true
+		} else if g, ok := clByName[firstNonEmpty(h.cluster, "кластер не указан")]; ok {
+			g.hosts[id] = true
+		}
+	}
+	// добрать хосты по имени кластера (в т.ч. если ключ в clByName совпал)
+	for id, h := range hosts {
+		if h.cluster == "" {
+			continue
+		}
+		if g := clByName[h.cluster]; g != nil {
+			g.hosts[id] = true
+		}
+	}
+	sort.SliceStable(clOrder, func(i, j int) bool { return naturalLess(clOrder[i], clOrder[j]) })
+	var clChildren []itSysListBlock
+	for _, cname := range clOrder {
+		g := clByName[cname]
+		if g == nil || len(g.vmKeys) == 0 {
+			continue
+		}
+		hostIDs := make([]int64, 0, len(g.hosts))
+		for id := range g.hosts {
+			hostIDs = append(hostIDs, id)
+		}
+		sort.Slice(hostIDs, func(i, j int) bool {
+			hi, hj := hosts[hostIDs[i]], hosts[hostIDs[j]]
+			// сначала хосты, на которых сейчас ВМ системы
+			ai, aj := 0, 0
+			if hi != nil && len(hi.vms) > 0 {
+				ai = 1
+			}
+			if hj != nil && len(hj.vms) > 0 {
+				aj = 1
+			}
+			if ai != aj {
+				return ai > aj
+			}
+			ni, nj := "", ""
+			if hi != nil {
+				ni = firstNonEmpty(hi.spr.Name, hi.spr.NameFQDN)
+			}
+			if hj != nil {
+				nj = firstNonEmpty(hj.spr.Name, hj.spr.NameFQDN)
+			}
+			return naturalLess(ni, nj)
+		})
+		var hostKeys []string
+		for _, id := range hostIDs {
+			k := fmt.Sprintf("server:%d", id)
+			if _, ok := byKey[k]; ok {
+				hostKeys = append(hostKeys, k)
+			}
+		}
+		hint := "ВМ: " + strings.Join(g.vmNames, ", ")
+		nowOn := []string{}
+		for _, id := range hostIDs {
+			if h := hosts[id]; h != nil && len(h.vms) > 0 {
+				nowOn = append(nowOn, firstNonEmpty(h.spr.Name, h.spr.NameFQDN))
+			}
+		}
+		if len(nowOn) > 0 {
+			hint += " · сейчас на: " + strings.Join(nowOn, ", ")
+		}
+		clChildren = append(clChildren, itSysListBlock{
+			Level: 2,
+			Title: "Кластер " + cname,
+			Hint:  hint,
+			Keys:  hostKeys, // гипервизоры, на которых ВМ может находиться; сами ВМ - в уровне 1
+		})
+	}
+	level2 := itSysListBlock{
+		Level:    2,
+		Title:    "2. Кластеры и гипервизоры размещения ВМ",
+		Hint:     "Где виртуальные машины ИТ-системы могут выполняться (все хосты кластера)",
+		Children: clChildren,
+	}
+
+	// --- уровень 3: СХД и RDM ---
+	stKeys := keysOf(func(it itSysEquipListItem) bool { return it.Kind == "storage" && !it.RDM })
+	rdmKeys := keysOf(func(it itSysEquipListItem) bool { return it.Kind == "storage" && it.RDM })
+	// СХД с RDM тоже показываем в блоке RDM; «чистые» LUN - отдельно.
+	// Если СХД помечена RDM, но также имеет обычные LUN - она только в RDM-блоке с пометкой.
+	level3 := itSysListBlock{
+		Level: 3,
+		Title: "3. СХД и RDM диски",
+		Hint:  "Хранилища, на которых размещены ВМ и их RDM",
+		Children: []itSysListBlock{
+			{Level: 3, Title: "СХД (датасторы / LUN ВМ и серверов)", Keys: stKeys},
+			{Level: 3, Title: "СХД с RDM дисками ВМ", Keys: rdmKeys},
+		},
+	}
+
+	out := []itSysListBlock{level1, level2, level3}
+	// убрать пустые дочерние блоки
+	for i := range out {
+		ch := out[i].Children[:0]
+		for _, c := range out[i].Children {
+			if len(c.Keys) > 0 || len(c.Children) > 0 {
+				ch = append(ch, c)
+			}
+		}
+		out[i].Children = ch
+	}
+	return out
 }
 
 // placeUnpositioned раскладывает оборудование без позиции (StartU=0) в свободные юниты шкафа
