@@ -99,6 +99,15 @@ type vmRef struct {
 	key string
 }
 
+// stBinding - привязка СХД к ВМ или аппаратному серверу через конкретный LUN/RDM.
+type stBinding struct {
+	Kind string  // vm | server
+	Who  string  // имя ВМ или сервера
+	LUN  string  // VirtualName / UID тома
+	RDM  bool    // RDM-диск ВМ
+	Gb   float64 // CommittedGb у ВМ или CapacityGb тома
+}
+
 // itHostRole: "host" - на хосте ВМ ИТ-системы; "" - гипервизор самой системы; "cluster" - прочие хосты кластера.
 func itHostRole(h *itHost) string {
 	switch {
@@ -581,20 +590,21 @@ func buildITSystemEquipView(o orm.Ormer, key, sysName string) (*itSysBuild, erro
 	// ---- СХД: LUN/RDM ВМ ИТ-системы и LUN аппаратных серверов ----
 	// RDM: в UI списка ВМ (vmlist.tpl) записи UsageDatastore с PercentAllocateStorage<=0
 	// показываются как «хранилище + datastore» (типичный признак RDM); >0 - обычный LUN/датастор.
+	// По каждой СХД храним детальные привязки «кто → какой LUN».
 	type stLinkInfo struct {
-		via     string
-		rdm     bool
-		vmNames []string
-		vols    []string // VirtualName/UID томов
+		via      string
+		rdm      bool
+		bindings []stBinding
+		seen     map[string]bool // Kind|Who|LUN
 	}
 	stInfo := map[int64]*stLinkInfo{}
-	touchSt := func(id int64, via string, rdm bool, vmName, volName string) {
-		if id <= 0 {
+	addBinding := func(id int64, via string, b stBinding) {
+		if id <= 0 || b.Who == "" || b.LUN == "" {
 			return
 		}
 		info := stInfo[id]
 		if info == nil {
-			info = &stLinkInfo{}
+			info = &stLinkInfo{seen: map[string]bool{}}
 			stInfo[id] = info
 		}
 		if via != "" && !strings.Contains(info.via, via) {
@@ -604,37 +614,48 @@ func buildITSystemEquipView(o orm.Ormer, key, sysName string) (*itSysBuild, erro
 				info.via += "; " + via
 			}
 		}
-		if rdm {
+		if b.RDM {
 			info.rdm = true
 		}
-		if vmName != "" {
-			dup := false
-			for _, n := range info.vmNames {
-				if n == vmName {
-					dup = true
-					break
-				}
-			}
-			if !dup {
-				info.vmNames = append(info.vmNames, vmName)
-			}
+		key := b.Kind + "|" + strings.ToLower(b.Who) + "|" + strings.ToLower(b.LUN)
+		if info.seen[key] {
+			return
 		}
-		if volName != "" {
-			dup := false
-			for _, n := range info.vols {
-				if n == volName {
-					dup = true
-					break
-				}
-			}
-			if !dup {
-				info.vols = append(info.vols, volName)
-			}
-		}
+		info.seen[key] = true
+		info.bindings = append(info.bindings, b)
 	}
 	vmNameBySprID := map[int64]string{}
 	for _, r := range vmRefs {
 		vmNameBySprID[r.spr.VMSprId] = firstNonEmpty(r.spr.Name, r.spr.NameFQDN)
+	}
+	// короткие имена аппаратных серверов ИТ-системы → отображаемое имя
+	hwDisplay := map[string]string{}
+	for _, it := range listEquip {
+		if it.Kind != "server" || !it.InSys {
+			continue
+		}
+		for _, n := range []string{it.Name} {
+			if short := strings.ToLower(itSysShortHost(n)); short != "" {
+				hwDisplay[short] = it.Name
+			}
+			if full := strings.ToLower(strings.TrimSpace(n)); full != "" {
+				hwDisplay[full] = it.Name
+			}
+		}
+	}
+	for _, s := range sprs {
+		if s.Type != 0 {
+			continue
+		}
+		disp := firstNonEmpty(s.Name, s.NameFQDN)
+		for _, n := range []string{s.Name, s.NameFQDN} {
+			if short := strings.ToLower(itSysShortHost(n)); short != "" {
+				hwDisplay[short] = disp
+			}
+			if full := strings.ToLower(strings.TrimSpace(n)); full != "" {
+				hwDisplay[full] = disp
+			}
+		}
 	}
 	if len(vmSprIDs) > 0 {
 		var usages []models.VMUsageDatastore
@@ -646,6 +667,7 @@ func buildITSystemEquipView(o orm.Ormer, key, sysName string) (*itSysBuild, erro
 				uid, name string
 				rdm       bool
 				vmName    string
+				gb        float64
 			}
 			var marks []usageMark
 			for _, u := range usages {
@@ -656,7 +678,7 @@ func buildITSystemEquipView(o orm.Ormer, key, sysName string) (*itSysBuild, erro
 						uidSet[uid] = true
 						uids = append(uids, uid)
 					}
-					marks = append(marks, usageMark{uid: uid, rdm: rdm, vmName: vmName})
+					marks = append(marks, usageMark{uid: uid, rdm: rdm, vmName: vmName, gb: u.CommittedGb})
 				}
 				sn := firstNonEmpty(strings.TrimSpace(u.StorageName), strings.TrimSpace(u.Datastore))
 				if sn != "" {
@@ -664,7 +686,7 @@ func buildITSystemEquipView(o orm.Ormer, key, sysName string) (*itSysBuild, erro
 						vnSet[sn] = true
 						vnames = append(vnames, sn)
 					}
-					marks = append(marks, usageMark{name: sn, rdm: rdm, vmName: vmName})
+					marks = append(marks, usageMark{name: sn, rdm: rdm, vmName: vmName, gb: u.CommittedGb})
 				}
 			}
 			vols := loadVolumesByUIDOrVirtualName(o, uids, vnames)
@@ -678,6 +700,9 @@ func buildITSystemEquipView(o orm.Ormer, key, sysName string) (*itSysBuild, erro
 				}
 			}
 			for _, m := range marks {
+				if m.vmName == "" {
+					continue
+				}
 				var v models.StorageVolumes
 				var ok bool
 				if m.uid != "" {
@@ -689,11 +714,12 @@ func buildITSystemEquipView(o orm.Ormer, key, sysName string) (*itSysBuild, erro
 				if !ok || v.StorageSystemsId <= 0 {
 					continue
 				}
+				lun := firstNonEmpty(v.VirtualName, v.ShortName, v.UID, m.name)
 				via := "LUN виртуальных машин"
 				if m.rdm {
 					via = "RDM виртуальных машин"
 				}
-				touchSt(v.StorageSystemsId, via, m.rdm, m.vmName, firstNonEmpty(v.VirtualName, v.UID, m.name))
+				addBinding(v.StorageSystemsId, via, stBinding{Kind: "vm", Who: m.vmName, LUN: lun, RDM: m.rdm, Gb: m.gb})
 			}
 		}
 	}
@@ -704,19 +730,34 @@ func buildITSystemEquipView(o orm.Ormer, key, sysName string) (*itSysBuild, erro
 		}
 		var vols []models.StorageVolumes
 		if _, err := o.QueryTable(new(models.StorageVolumes)).Filter("Server__icontains", name).Limit(-1).
-			All(&vols, "Id", "StorageSystemsId", "Server", "VirtualName", "UID"); err != nil {
+			All(&vols, "Id", "StorageSystemsId", "Server", "VirtualName", "UID", "ShortName", "CapacityGb"); err != nil {
 			continue
 		}
 		for _, v := range vols {
 			if v.StorageSystemsId <= 0 || !volumeMentionsServer(v.Server, hwNames) {
 				continue
 			}
-			touchSt(v.StorageSystemsId, "LUN сервера по имени", false, "", firstNonEmpty(v.VirtualName, v.UID))
+			// какие серверы ИТ-системы упомянуты в поле Server тома
+			for _, part := range strings.Split(v.Server, ";") {
+				short := strings.ToLower(itSysShortHost(part))
+				disp := hwDisplay[short]
+				if disp == "" {
+					disp = hwDisplay[strings.ToLower(strings.TrimSpace(part))]
+				}
+				if disp == "" || !hwNames[short] {
+					continue
+				}
+				lun := firstNonEmpty(v.VirtualName, v.ShortName, v.UID)
+				addBinding(v.StorageSystemsId, "LUN сервера по имени", stBinding{
+					Kind: "server", Who: disp, LUN: lun, Gb: v.CapacityGb,
+				})
+			}
 		}
 	}
 
 	stByID := map[int64]models.StorageSystems{}
-	stVia := map[int64]string{} // для карточек на сцене
+	stVia := map[int64]string{}          // для карточек на сцене
+	stBind := map[int64][]stBinding{}    // привязки ВМ/сервер→LUN по СХД
 	if len(stInfo) > 0 {
 		ids := make([]int64, 0, len(stInfo))
 		for id := range stInfo {
@@ -731,29 +772,36 @@ func buildITSystemEquipView(o orm.Ormer, key, sysName string) (*itSysBuild, erro
 				info := stInfo[st.Id]
 				stByID[st.Id] = st
 				stVia[st.Id] = info.via
+				stBind[st.Id] = info.bindings
 				out.scene.Stats.Storages++
+				nVM, nSrv, nRDM := 0, 0, 0
+				for _, b := range info.bindings {
+					switch b.Kind {
+					case "vm":
+						nVM++
+						if b.RDM {
+							nRDM++
+						}
+					case "server":
+						nSrv++
+					}
+				}
 				sub := "СХД"
-				if info.rdm {
-					sub = "СХД · есть RDM ВМ"
+				parts := []string{}
+				if nVM > 0 {
+					parts = append(parts, fmt.Sprintf("ВМ: %d", nVM))
+				}
+				if nRDM > 0 {
+					parts = append(parts, fmt.Sprintf("RDM: %d", nRDM))
+				}
+				if nSrv > 0 {
+					parts = append(parts, fmt.Sprintf("серверов: %d", nSrv))
+				}
+				if len(parts) > 0 {
+					sub += " · " + strings.Join(parts, ", ")
 				}
 				rows := itSysStorageRows(st, info.via)
-				if len(info.vmNames) > 0 {
-					names := append([]string(nil), info.vmNames...)
-					sort.Strings(names)
-					rows = rackViewKVAdd(rows, "ВМ ИТ-системы", strings.Join(names, ", "))
-				}
-				if len(info.vols) > 0 {
-					vols := append([]string(nil), info.vols...)
-					sort.Strings(vols)
-					if len(vols) > 8 {
-						vols = append(vols[:8], fmt.Sprintf("… (+%d)", len(info.vols)-8))
-					}
-					label := "Тома / LUN"
-					if info.rdm {
-						label = "Тома / RDM"
-					}
-					rows = rackViewKVAdd(rows, label, strings.Join(vols, ", "))
-				}
+				rows = append(rows, itSysStorageBindingRows(info.bindings)...)
 				addList(itSysEquipListItem{
 					Key: fmt.Sprintf("storage:%d", st.Id), Kind: "storage", Id: st.Id, RDM: info.rdm,
 					Name:     firstNonEmpty(st.ShortName, st.SerialNum, fmt.Sprintf("storage-%d", st.Id)),
@@ -1015,11 +1063,13 @@ func buildITSystemEquipView(o orm.Ormer, key, sysName string) (*itSysBuild, erro
 				if sizeU <= 0 && p.EndUnitPos >= p.StartUnitPos && p.StartUnitPos > 0 {
 					sizeU = p.EndUnitPos - p.StartUnitPos + 1
 				}
+				stRows := itSysStorageRows(st, stVia[st.Id])
+				stRows = append(stRows, itSysStorageBindingRows(stBind[st.Id])...)
 				if isOutside(agg) || p.RackCabinetId == 0 {
 					agg.shelf = append(agg.shelf, dcShelfItem{
 						Kind: "storage", Id: st.Id, Name: name,
 						Vendor: strings.TrimSpace(st.Vendor + " " + st.Model), U: sizeU, Power: power,
-						Blades: []dcShelfBlade{}, Key: key, Rows: itSysStorageRows(st, stVia[st.Id]), Links: itSysStorageLinks(st),
+						Blades: []dcShelfBlade{}, Key: key, Rows: stRows, Links: itSysStorageLinks(st),
 					})
 				} else {
 					guess := false
@@ -1029,7 +1079,7 @@ func buildITSystemEquipView(o orm.Ormer, key, sysName string) (*itSysBuild, erro
 					agg.eq = append(agg.eq, rackViewItem{
 						Key: key, Kind: "storage", Id: st.Id, Name: name, Vendor: st.Vendor, Model: st.Model,
 						StartU: p.StartUnitPos, SizeU: sizeU, Power: power,
-						Rows: itSysStorageRows(st, stVia[st.Id]), Links: itSysStorageLinks(st), SizeGuess: guess,
+						Rows: stRows, Links: itSysStorageLinks(st), SizeGuess: guess,
 						Blades: []rackViewBlade{},
 					})
 				}
@@ -1472,6 +1522,55 @@ func itSysStorageRows(st models.StorageSystems, via string) []rackViewKV {
 	rows = rackViewKVAdd(rows, "Серийный номер", st.SerialNum)
 	rows = rackViewKVAdd(rows, "IP управления", st.IpAddress)
 	rows = rackViewKVAdd(rows, "Связь с ИТ-системой", via)
+	return rows
+}
+
+// itSysStorageBindingRows - подробные строки «ВМ/сервер → LUN» для карточки СХД.
+// Сначала ВМ (RDM помечается), затем аппаратные серверы; внутри группы — по имени.
+func itSysStorageBindingRows(bindings []stBinding) []rackViewKV {
+	if len(bindings) == 0 {
+		return nil
+	}
+	vms, srvs := make([]stBinding, 0), make([]stBinding, 0)
+	for _, b := range bindings {
+		switch b.Kind {
+		case "vm":
+			vms = append(vms, b)
+		case "server":
+			srvs = append(srvs, b)
+		}
+	}
+	sort.SliceStable(vms, func(i, j int) bool {
+		if vms[i].Who != vms[j].Who {
+			return vms[i].Who < vms[j].Who
+		}
+		return vms[i].LUN < vms[j].LUN
+	})
+	sort.SliceStable(srvs, func(i, j int) bool {
+		if srvs[i].Who != srvs[j].Who {
+			return srvs[i].Who < srvs[j].Who
+		}
+		return srvs[i].LUN < srvs[j].LUN
+	})
+	var rows []rackViewKV
+	for _, b := range vms {
+		label := "ВМ → LUN"
+		if b.RDM {
+			label = "ВМ → RDM"
+		}
+		val := b.Who + " → " + b.LUN
+		if b.Gb > 0 {
+			val += fmt.Sprintf(" (%.0f ГБ)", b.Gb)
+		}
+		rows = append(rows, rackViewKV{K: label, V: val})
+	}
+	for _, b := range srvs {
+		val := b.Who + " → " + b.LUN
+		if b.Gb > 0 {
+			val += fmt.Sprintf(" (%.0f ГБ)", b.Gb)
+		}
+		rows = append(rows, rackViewKV{K: "Сервер → LUN", V: val})
+	}
 	return rows
 }
 

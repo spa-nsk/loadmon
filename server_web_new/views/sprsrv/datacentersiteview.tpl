@@ -167,6 +167,10 @@
     .it-badge-rdm { font-size: 0.65rem; font-weight: 700; color: #a78bfa; margin-left: 0.35rem; }
     .it-li .it-nm { font-weight: 600; }
     .it-li .it-sub { color: var(--bs-secondary-color); font-size: 0.78rem; }
+    .it-li .it-binds { margin-top: 0.3rem; font-size: 0.76rem; }
+    .it-li .it-binds dl { margin: 0; }
+    .it-li .it-binds dt { color: var(--bs-secondary-color); font-weight: 500; }
+    .it-li .it-binds dd { margin: 0 0 0.15rem; word-break: break-all; }
     .it-li .it-det { display: none; margin-top: 0.35rem; font-size: 0.78rem; }
     .it-li.it-open .it-det { display: block; }
     .it-li .it-det dl { margin: 0; }
@@ -1658,13 +1662,28 @@
             var loc = e.rackName ? ((e.siteName ? esc(e.siteName) + ' / ' : '') + esc(e.rackName))
                 : (e.kind === 'vm' ? (e.subtitle || 'хост не определён') : (e.kind === 'host' ? 'шкаф хоста не указан' : 'размещение не найдено'));
             var col = ROLE_COLOR[e.role] || KIND_COLOR[e.kind] || '#999';
+            var allRows = (e.rows || []).filter(function (kv) { return kv && kv.v; });
+            // для СХД привязки ВМ/сервер→LUN показываем сразу (не только после клика)
+            var bindRows = [], metaRows = [];
+            if (e.kind === 'storage') {
+                allRows.forEach(function (kv) {
+                    if (/^(ВМ →|Сервер →)/.test(kv.k || '')) bindRows.push(kv);
+                    else metaRows.push(kv);
+                });
+            } else {
+                metaRows = allRows;
+            }
             var s = '<div class="it-li" data-i="' + (e._i || 0) + '" data-site="' + (e.siteId || 0) + '" data-eq="' + esc(e.eqKey || e.key || '') + '" data-key="' + esc(e.key || '') + '">'
                 + '<div class="it-nm"><i style="display:inline-block;width:0.6rem;height:0.6rem;border-radius:2px;margin-right:0.4rem;background:' + col + '"></i>'
                 + esc(e.name) + (e.rdm ? '<span class="it-badge-rdm">RDM</span>' : '') + '</div>'
-                + '<div class="it-sub">' + esc(e.subtitle || '') + '</div><div class="it-sub">' + loc + '</div>'
-                + '<div class="it-det">';
-            var rows = (e.rows || []).filter(function (kv) { return kv && kv.v; });
-            if (rows.length) { s += '<dl>'; rows.forEach(function (kv) { s += '<dt>' + esc(kv.k) + '</dt><dd>' + esc(kv.v) + '</dd>'; }); s += '</dl>'; }
+                + '<div class="it-sub">' + esc(e.subtitle || '') + '</div><div class="it-sub">' + loc + '</div>';
+            if (bindRows.length) {
+                s += '<div class="it-binds"><dl>';
+                bindRows.forEach(function (kv) { s += '<dt>' + esc(kv.k) + '</dt><dd>' + esc(kv.v) + '</dd>'; });
+                s += '</dl></div>';
+            }
+            s += '<div class="it-det">';
+            if (metaRows.length) { s += '<dl>'; metaRows.forEach(function (kv) { s += '<dt>' + esc(kv.k) + '</dt><dd>' + esc(kv.v) + '</dd>'; }); s += '</dl>'; }
             s += '<div class="it-lk">';
             (e.links || []).forEach(function (l) { s += '<a href="' + esc(l.url) + '" target="_blank" rel="noopener">' + esc(l.title) + '</a>'; });
             return s + '</div></div></div>';
