@@ -534,44 +534,18 @@ func placementTextByCabinetId(o orm.Ormer, rackCabinetId int64) string {
 	return siteName + " / " + rc.Name
 }
 
+// correctServerSprRecord пересчитывает зависимые от ИТ-системы поля карточки
+// сервера (критичность, мониторинг, резервное копирование, ответственные,
+// тип/лицензирование/вариант решения, пользователи, аллокация).
+//
+// Сама логика перенесена в itsystem.ApplyToServerSprRecord (2026-12-03):
+// тот же набор правил применяет импорт связей серверов с ИТ системами
+// (/admin/importserversystems, пакет loadmon/serverlinks) — карточка и импорт
+// не должны расходиться. Здесь остаётся только запрос атрибутов объекта Jira
+// по коду ИТ-системы, как и было раньше.
 func correctServerSprRecord(record *models.ServerSprRecords, itsysRec *models.ItSystemRecord) {
-	switch itsysRec.LevelCriticality {
-	case "Критически важные (Vital)":
-		record.CriticalLevel = 1
-	case "Критические для бизнеса (Critical)":
-		record.CriticalLevel = 2
-	case "Важные для бизнеса (Secondary)":
-		record.CriticalLevel = 3
-	case "Поддерживающие (Non-priority)":
-		record.CriticalLevel = 4
-	}
-
-	if itsysRec.IsMonitored {
-		record.Monitoring = 1
-	} else {
-		record.Monitoring = 2
-	}
-
-	if itsysRec.IsBackuped {
-		record.Backuped = 1
-	} else {
-		record.Backuped = 2
-	}
-
 	objAttr, err := itsystem.GetITSystemObjectAttributes(itsysRec.Key)
-	if err == nil {
-		record.BusinessOwner = itsystem.GetAttributes(objAttr, "Business-owner")
-		record.ITOwner = itsystem.GetAttributes(objAttr, "IT-owner")
-		record.Owner = record.ITOwner
-		record.ProductOwner = itsystem.GetAttributes(objAttr, "Product owners")
-		record.Support = itsystem.GetAttributes(objAttr, "Support")
-		record.SupportTeam = itsystem.GetAttributes(objAttr, "Support team")
-		record.SystemType = itsystem.GetAttributes(objAttr, "System type")
-		record.LicensingType = itsystem.GetAttributes(objAttr, "Licensing type")
-		record.SolutionType = itsystem.GetAttributes(objAttr, "Solution type")
-		record.Users = itsystem.GetAttributes(objAttr, "IT-System users")
-		record.Allocation = itsystem.GetAttributes(objAttr, "Business column")
-	}
+	itsystem.ApplyToServerSprRecord(record, *itsysRec, objAttr, err)
 }
 
 // SprSrvVMPlacementTextAsync отдаёт JSON с текстом физического размещения

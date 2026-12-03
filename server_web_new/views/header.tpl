@@ -640,6 +640,10 @@
                     <a href="/admin/importlocalities"
                       class="link-body-emphasis d-inline-flex text-decoration-none rounded link-menu">Импорт справочника населённых пунктов</a>
                   </li>
+                  <li>
+                    <a href="/admin/importserversystems"
+                      class="link-body-emphasis d-inline-flex text-decoration-none rounded link-menu">Обновление связей серверов и ИТ систем</a>
+                  </li>
                 </ul>
               </div>
             </li>
