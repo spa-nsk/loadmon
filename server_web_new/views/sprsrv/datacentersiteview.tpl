@@ -861,34 +861,100 @@
         });
     }
     var siteLabelBoxes = [];
+    // Подписи площадок в режиме IT: текст укладывается В ПЛОСКОСТЬ ПОЛА перед
+    // передней кромкой плиты площадки (как надпись на полу) — по просьбе
+    // пользователя (2026-12-04). «Облачко» над площадкой больше не рисуется:
+    // выбирается ближайшая к зрителю кромка основания, берётся её направление и
+    // внешняя нормаль, и текст рисуется через ту же проекцию пола, что и сетка,
+    // поэтому он поворачивается и сжимается вместе со сценой.
     function drawSiteLabels() {
         siteLabelBoxes = [];
         if (!IT) return;
+        var fontFam = '"Segoe UI", Arial, sans-serif';
+        function measure(text, weight, sizePx) {                 // ширина в единицах сцены
+            ctx.font = weight + ' 100px ' + fontFam;
+            return ctx.measureText(text).width * sizePx / 100;
+        }
         groups.forEach(function (g) {
-            var p = P(g.ox + g.w / 2, g.oy + g.rows / 2, G.s * 1.55 * 1.3);
-            var racksN = g.racks.length, title = g.name || ('Площадка ' + g.id);
-            var sub = 'шкафов ' + racksN + ' · оборудования ' + (g.equip || 0);
-            ctx.save();
-            ctx.font = '700 13px "Segoe UI", Arial, sans-serif';
-            var tw = Math.max(ctx.measureText(title).width, 0), w = tw + 24, h = 36;
-            ctx.font = '500 10.5px "Segoe UI", Arial, sans-serif';
-            w = Math.max(w, ctx.measureText(sub).width + 24);
-            var x = p[0] - w / 2, y = p[1] - h;
+            var title = g.name || ('Площадка ' + g.id);
+            var sub = 'шкафов ' + g.racks.length + ' · оборудования ' + (g.equip || 0);
+            var a0 = g.ox - FLOOR_M, a1 = g.ox + g.w + FLOOR_M;
+            var b0 = g.oy - FLOOR_M, b1 = g.oy + g.rows + FLOOR_M;
+
+            // Кромка плиты «слева»: находим ближайший к зрителю угол основания
+            // (самый нижний на экране) и берём из двух его кромок ту, что уходит
+            // влево по экрану (2026-12-04, по уточнению пользователя).
+            var corners = [[a0, b0], [a1, b0], [a1, b1], [a0, b1]];
+            var scrC = corners.map(function (c) { return P(c[0], c[1], 0); });
+            var kNear = 0;
+            for (var ci = 1; ci < 4; ci++) if (scrC[ci][1] > scrC[kNear][1]) kNear = ci;
+            var iL = (kNear + 3) % 4, iR = (kNear + 1) % 4;
+            var kLeft = scrC[iL][0] < scrC[iR][0] ? iL : iR;
+            var p = corners[kNear], q = corners[kLeft];
+
+            // внешняя нормаль к кромке (в координатах пола) - подпись ПЕРЕД основанием
+            var cA = g.ox + g.w / 2, cB = g.oy + g.rows / 2;
+            var midA0 = (p[0] + q[0]) / 2, midB0 = (p[1] + q[1]) / 2;
+            var nx = 0, ny = 0;
+            if (Math.abs(midA0 - cA) >= Math.abs(midB0 - cB)) nx = midA0 > cA ? 1 : -1;
+            else ny = midB0 > cB ? 1 : -1;
+            var midA = (p[0] + q[0]) / 2, midB = (p[1] + q[1]) / 2;
+            var dxf = q[0] - p[0], dyf = q[1] - p[1], lenf = Math.sqrt(dxf * dxf + dyf * dyf) || 1;
+            var ux = dxf / lenf, uy = dyf / lenf;
+            if (P(q[0], q[1], 0)[0] < P(p[0], p[1], 0)[0]) { ux = -ux; uy = -uy; }   // читаем слева направо
+
+            var margin = 0.30;                                   // отступ от кромки, в единицах сцены
+            var oa = midA + nx * margin, ob = midB + ny * margin;
+            var p0 = P(oa, ob, 0);
+            var pu = P(oa + ux, ob + uy, 0);
+            var pv = P(oa + nx, ob + ny, 0);
+            var uxS = pu[0] - p0[0], uyS = pu[1] - p0[1];        // экранный вектор вдоль кромки (1 единица)
+            var vxS = pv[0] - p0[0], vyS = pv[1] - p0[1];        // экранный вектор наружу (1 единица)
+            var unitPx = Math.sqrt(uxS * uxS + uyS * uyS) || 1;  // сколько пикселей в единице сцены
+
+            var fT = 15 / unitPx, fS = 12 / unitPx;              // ~15px и ~12px на экране (в плоскости пола текст сжимается)
+            var wTitle = measure(title, '700', fT), wSub = measure(sub, '500', fS);
+            var w = Math.max(wTitle, wSub), maxW = lenf + 0.7;   // кромка + небольшой запас
+            if (w > maxW) {
+                var k = maxW / w;
+                fT *= k; fS *= k;
+                wTitle = measure(title, '700', fT); wSub = measure(sub, '500', fS);
+                w = Math.max(wTitle, wSub);
+            }
+            var h = (fT + fS) * 1.45;
+
             var hot = focusedGroup === g;
-            ctx.fillStyle = hot ? PAL.cornerBgHot : PAL.cornerBg; ctx.strokeStyle = hot ? PAL.sel : PAL.cornerEdge; ctx.lineWidth = hot ? 2 : 1.3;
-            ctx.beginPath();
-            if (ctx.roundRect) ctx.roundRect(x, y, w, h, 9); else ctx.rect(x, y, w, h);
-            ctx.fill(); ctx.stroke();
-            ctx.beginPath(); ctx.moveTo(p[0] - 5, y + h); ctx.lineTo(p[0] + 5, y + h); ctx.lineTo(p[0], y + h + 7); ctx.closePath(); ctx.fillStyle = ctx.strokeStyle; ctx.fill();
+            ctx.save();
+            ctx.transform(uxS, uyS, vxS, vyS, p0[0], p0[1]);     // система координат пола у этой кромки
             ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-            ctx.font = '700 13px "Segoe UI", Arial, sans-serif'; ctx.fillStyle = PAL.labelText; ctx.fillText(title, p[0], y + 12);
-            ctx.font = '500 10.5px "Segoe UI", Arial, sans-serif'; ctx.fillStyle = PAL.cornerGlyph; ctx.fillText(sub, p[0], y + 26);
+            var shx = 1.1 / unitPx, shy = 1.1 / unitPx;          // тень - смещением, без shadowBlur
+            ctx.font = '700 ' + fT + 'px ' + fontFam;
+            ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.fillText(title, shx, -fS * 0.55 + shy);
+            ctx.fillStyle = hot ? PAL.selTxt : PAL.labelText; ctx.fillText(title, 0, -fS * 0.55);
+            ctx.font = '500 ' + fS + 'px ' + fontFam;
+            ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.fillText(sub, shx, fT * 0.75 + shy);
+            ctx.fillStyle = PAL.cornerGlyph; ctx.fillText(sub, 0, fT * 0.75);
             ctx.restore();
-            siteLabelBoxes.push({ g: g, x: x, y: y, w: w, h: h + 7 });
+
+            // четырёхугольник надписи для попадания курсора
+            var hw = w / 2 + 0.06, hh = h / 2;
+            var corners = [[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]].map(function (c) {
+                return [p0[0] + uxS * c[0] + vxS * c[1], p0[1] + uyS * c[0] + vyS * c[1]];
+            });
+            siteLabelBoxes.push({ g: g, pts: corners });
         });
     }
+    // попадание точки в четырёхугольник подписи (ray casting)
+    function pointInQuad(px, py, q) {
+        var inside = false;
+        for (var i = 0, j = q.length - 1; i < q.length; j = i++) {
+            var xi = q[i][0], yi = q[i][1], xj = q[j][0], yj = q[j][1];
+            if (((yi > py) !== (yj > py)) && (px < (xj - xi) * (py - yi) / (yj - yi) + xi)) inside = !inside;
+        }
+        return inside;
+    }
     function siteLabelAt(x, y) {
-        for (var i = siteLabelBoxes.length - 1; i >= 0; i--) { var b = siteLabelBoxes[i]; if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) return b.g; }
+        for (var i = siteLabelBoxes.length - 1; i >= 0; i--) { if (pointInQuad(x, y, siteLabelBoxes[i].pts)) return siteLabelBoxes[i].g; }
         return null;
     }
     var focusedGroup = null;
