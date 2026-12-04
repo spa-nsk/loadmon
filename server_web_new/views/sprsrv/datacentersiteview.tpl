@@ -33,9 +33,15 @@
                 placeholder="Поиск по справочнику: код, название, статус..." autocomplete="off">
             <div id="ITSystemSearchResults" class="list-group position-absolute w-100 d-none it-system-dropdown"></div>
         </div>
-        <div class="col-md-3 d-flex gap-2">
+        <div class="col-md-3 d-flex gap-2 flex-wrap">
             <button type="submit" class="btn btn-primary rounded-pill px-3">Показать</button>
             <a href="/sprsrv/itsystemequipview" class="btn btn-outline-secondary rounded-pill px-3">Сброс</a>
+            {{if .HasSystem}}
+            <a href="/sprsrv/itsystemequipview/export?ITSystemKey={{.ITSystemKey}}"
+               class="btn btn-outline-primary rounded-pill px-3" title="Структурированная выгрузка по уровням в XLSX">
+                Выгрузить в XLSX
+            </a>
+            {{end}}
         </div>
     </div>
     <div id="ITSystemDataList" class="d-none">
