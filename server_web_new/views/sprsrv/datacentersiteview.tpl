@@ -99,9 +99,10 @@
         <div class="dv-right-head">
             <div class="fw-semibold small">Оборудование по уровням</div>
             <div class="it-legend small text-muted mt-1">
-                <span><i style="background:#38bdf8"></i>1 · серверы справочника</span>
-                <span><i style="background:#fb923c"></i>2 · кластер / гипервизоры ВМ</span>
-                <span><i style="background:#a78bfa"></i>3 · СХД / RDM</span>
+                <span><i style="background:#38bdf8"></i>1 · ВМ ИТ-системы</span>
+                <span><i style="background:#fb923c"></i>2 · кластеры с ВМ</span>
+                <span><i style="background:#a78bfa"></i>3 · кластеры с гипервизорами и LUN</span>
+                <span><i style="background:#34d399"></i>4 · оборудование и СХД</span>
             </div>
         </div>
         <div id="itListBody" class="it-list-body"></div>
@@ -158,6 +159,7 @@
     .it-grp.it-lv1 { border-left: 3px solid #38bdf8; }
     .it-grp.it-lv2 { border-left: 3px solid #fb923c; top: 2.1rem; z-index: 1; }
     .it-grp.it-lv3 { border-left: 3px solid #a78bfa; top: 2.1rem; z-index: 1; }
+.it-grp.it-lv4 { border-left: 3px solid #34d399; top: 2.1rem; z-index: 1; }
     .it-grp .it-hint { display: block; font-size: 0.7rem; font-weight: 500; color: var(--bs-secondary-color); margin-top: 0.15rem; }
     .it-li { padding: 0.45rem 0.75rem; border-bottom: 1px solid var(--bs-border-color); cursor: pointer; font-size: 0.85rem; }
     .it-li:hover, .it-li.it-on { background: rgba(45, 212, 191, 0.14); }
@@ -1713,7 +1715,9 @@
             box.appendChild(all);
         }
     })();
-    // список справа по уровням: 1) серверы справочника → 2) кластеры/гипервизоры ВМ → 3) СХД/RDM
+    // список справа по уровням: 1) ВМ ИТ-системы → 2) кластеры с её ВМ →
+    // 3) кластеры с её гипервизорами и LUN → 4) оборудование (гипервизоры,
+    // аппаратные серверы, СХД)
     function buildItList() {
         if (!itListBody) return;
         var eq = IT.equipment || [];
@@ -1733,7 +1737,7 @@
             var bindRows = [], metaRows = [];
             if (e.kind === 'storage') {
                 allRows.forEach(function (kv) {
-                    if (/^(ВМ →|Кластер →|Сервер →)/.test(kv.k || '')) bindRows.push(kv);
+                    if (/^(ВМ →|Кластер →|Сервер →|Итого на СХД)/.test(kv.k || '')) bindRows.push(kv);
                     else metaRows.push(kv);
                 });
             } else {
@@ -1766,9 +1770,13 @@
                 + '</div>';
             kids.forEach(function (c) {
                 var ck = c.keys || [];
-                if (!ck.length && !(c.children || []).length) return;
+                var cr = c.rows || [];
+                if (!ck.length && !cr.length && !(c.children || []).length) return;
                 html += '<div class="it-sub2">' + esc(c.title || '') + (ck.length ? ' — ' + ck.length : '') + '</div>';
                 if (c.hint) html += '<div class="it-sub2 it-cl">' + esc(c.hint) + '</div>';
+                cr.forEach(function (kv) {
+                    html += '<div class="it-sub2 it-cl">' + (kv.k ? esc(kv.k) + ': ' : '') + esc(kv.v) + '</div>';
+                });
                 ck.forEach(function (k) { html += itemHtml(byKey[k]); });
                 (c.children || []).forEach(renderBlock);
             });
