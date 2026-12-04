@@ -46,6 +46,8 @@ type RowResult struct {
 type Progress struct {
 	mu sync.Mutex
 
+	jobID string // идентификатор задания (имя загруженного файла) - для выгрузки отчёта
+
 	fileRows  int // всего строк файла, дошедших до обработки (знаменатель процента)
 	processed int // сколько строк уже обработано (после addRow == сумма всех счётчиков)
 
@@ -124,7 +126,7 @@ var (
 
 // newJob регистрирует новое задание импорта под ключом jobId.
 func newJob(jobId string, apply bool) *Progress {
-	p := &Progress{apply: apply}
+	p := &Progress{apply: apply, jobID: jobId}
 	jobsMu.Lock()
 	jobs[jobId] = p
 	jobsMu.Unlock()
