@@ -537,12 +537,16 @@
             var fsz = 34, nm = r.name;
             ctx.font = '800 ' + fsz + 'px ' + FONT;
             var tw = ctx.measureText(nm).width;
-            if (tw > 92) { fsz = Math.max(12, Math.floor(fsz * 92 / tw)); ctx.font = '800 ' + fsz + 'px ' + FONT; }
-            while (nm.length > 2 && ctx.measureText(nm).width > 92) nm = nm.slice(0, -2) + '…';
-            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-            ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillText(nm, 51.5, 66.5);
+            if (tw > 88) { fsz = Math.max(12, Math.floor(fsz * 88 / tw)); ctx.font = '800 ' + fsz + 'px ' + FONT; }
+            while (nm.length > 2 && ctx.measureText(nm).width > 88) nm = nm.slice(0, -2) + '…';
+            // Подпись шкафа прижата к краю передней двери (локальный v=130):
+            // по центру крышки номер терялся, а у края читается как табличка
+            // на двери и не перекрывается световым столбом мощности.
+            var tx = 5, ty = 130 - Math.max(12, fsz * 0.72);
+            ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+            ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillText(nm, tx + 1.5, ty + 1.5);
             ctx.fillStyle = '#d9dcea';
-            ctx.fillText(nm, 50, 65);
+            ctx.fillText(nm, tx, ty);
             ctx.restore();
         }
         var edge = isSel ? PAL.sel : (isHov ? PAL.hov : 'rgba(255,255,255,0.16)');
