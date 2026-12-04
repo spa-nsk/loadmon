@@ -37,6 +37,9 @@ type itSysEquipListItem struct {
 	RackName string         `json:"rackName"`
 	Rows     []rackViewKV   `json:"rows"`
 	Links    []rackViewLink `json:"links"`
+	// Bindings - структурированные привязки LUN (только у СХД): используются
+	// выгрузкой в XLSX (лист «СХД и LUN»), в интерфейсе - через Rows.
+	Bindings []stBinding `json:"bindings,omitempty"`
 }
 
 // itSysListBlock - блок правого списка по уровню (1 - ВМ ИТ-системы,
@@ -115,11 +118,11 @@ type vmRef struct {
 // stBinding - привязка СХД к ВМ, кластеру гипервизоров или аппаратному серверу
 // через конкретный LUN/RDM.
 type stBinding struct {
-	Kind string  // vm | cluster | server
-	Who  string  // имя ВМ, кластера или сервера
-	LUN  string  // VirtualName / UID тома
-	RDM  bool    // RDM-диск ВМ
-	Gb   float64 // размер LUN (CapacityGb из StorageVolumes)
+	Kind string  `json:"kind"` // vm | cluster | server
+	Who  string  `json:"who"`  // имя ВМ, кластера или сервера
+	LUN  string  `json:"lun"`  // VirtualName / UID тома
+	RDM  bool    `json:"rdm,omitempty"`
+	Gb   float64 `json:"gb"` // размер LUN (CapacityGb из StorageVolumes)
 }
 
 // itSysFormatGb - объём LUN/СХД для интерфейса: до 1024 ГБ - в ГБ, иначе в ТБ.
@@ -972,6 +975,7 @@ func buildITSystemEquipView(o orm.Ormer, key, sysName string) (*itSysBuild, erro
 					Subtitle: sub,
 					Rows:     rows,
 					Links:    itSysStorageLinks(st),
+					Bindings: info.bindings,
 				})
 			}
 		}

@@ -113,6 +113,7 @@ func init() {
 	beego.Router("/sprsrv/equipmentvisual", &controllers.MainController{}, "get:SprEquipmentVisual") // поиск → 3D-вид конкретного устройства (корзина / rack / blade)
 	beego.Router("/sprsrv/equipmentvisual/go/:kind/:id([0-9]+)", &controllers.MainController{}, "get:SprEquipmentVisualGo")
 	beego.Router("/sprsrv/itsystemequipview", &controllers.MainController{}, "get:SprITSystemEquipView") // визуализация оборудования ИТ-системы (площадки/шкафы + СХД по LUN), см. controllers/spritsystemequipview.go
+	beego.Router("/sprsrv/itsystemequipview/export", &controllers.MainController{}, "get:SprITSystemEquipViewExport") // структурированная выгрузка оборудования ИТ-системы в XLSX: листы «По уровням» (цветные блоки), «СХД и LUN» (размеры и итоги), «Сводка» - controllers/itsystemequipxlsx.go
 
 	// Справочник сетей (models.NetworkSprRecords) для серверов и других компонент инфраструктуры.
 	beego.Router("/sprsrv/networklist/:id([0-9]+)", &controllers.MainController{}, "get,post:SprNetwork")
