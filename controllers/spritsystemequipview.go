@@ -99,13 +99,67 @@ type vmRef struct {
 	key string
 }
 
-// stBinding - привязка СХД к ВМ или аппаратному серверу через конкретный LUN/RDM.
+// stBinding - привязка СХД к ВМ, кластеру гипервизоров или аппаратному серверу
+// через конкретный LUN/RDM.
 type stBinding struct {
-	Kind string  // vm | server
-	Who  string  // имя ВМ или сервера
+	Kind string  // vm | cluster | server
+	Who  string  // имя ВМ, кластера или сервера
 	LUN  string  // VirtualName / UID тома
 	RDM  bool    // RDM-диск ВМ
 	Gb   float64 // CommittedGb у ВМ или CapacityGb тома
+}
+
+// hypClusterKey - кластер гипервизоров ИТ-системы для сопоставления с томами
+// СХД: vCenter + имя кластера берутся из models.StorageVolumes (Vcenter/Cluster).
+type hypClusterKey struct{ vc, cl string }
+
+// hypClusterLUN - найденный LUN кластера гипервизоров и его СХД.
+type hypClusterLUN struct {
+	StorageID int64
+	Binding   stBinding
+}
+
+// itSysHypClusterLUNs выбирает из томов СХД те, что подключены к кластерам
+// гипервизоров ИТ-системы (ключ vCenter+кластер, регистр не важен), и не
+// дублирует LUN, уже показанные по ВМ/аппаратным серверам (skipLUN по СХД).
+// Один и тот же LUN, подключённый к разным кластерам, выводится по каждому.
+func itSysHypClusterLUNs(vols []models.StorageVolumes, clusters map[hypClusterKey]string, skipLUN map[int64]map[string]bool) []hypClusterLUN {
+	if len(clusters) == 0 {
+		return nil
+	}
+	seen := map[int64]map[string]bool{}
+	var out []hypClusterLUN
+	for _, v := range vols {
+		if v.StorageSystemsId <= 0 {
+			continue
+		}
+		key := hypClusterKey{strings.ToLower(strings.TrimSpace(v.Vcenter)), strings.ToLower(strings.TrimSpace(v.Cluster))}
+		clName, ok := clusters[key]
+		if !ok {
+			continue
+		}
+		lun := firstNonEmpty(v.VirtualName, v.ShortName, v.UID)
+		if lun == "" {
+			continue
+		}
+		lowLUN := strings.ToLower(lun)
+		if skipLUN[v.StorageSystemsId] != nil && skipLUN[v.StorageSystemsId][lowLUN] {
+			continue // этот LUN уже показан как ВМ/сервер → LUN
+		}
+		if seen[v.StorageSystemsId] == nil {
+			seen[v.StorageSystemsId] = map[string]bool{}
+		}
+		seenKey := strings.ToLower(clName) + "|" + lowLUN
+		if seen[v.StorageSystemsId][seenKey] {
+			continue
+		}
+		seen[v.StorageSystemsId][seenKey] = true
+		out = append(out, hypClusterLUN{
+			StorageID: v.StorageSystemsId,
+			Binding:   stBinding{Kind: "cluster", Who: clName, LUN: lun, Gb: v.CapacityGb},
+		})
+	}
+	return out
 }
 
 // itHostRole: "host" - на хосте ВМ ИТ-системы; "" - гипервизор самой системы; "cluster" - прочие хосты кластера.
@@ -587,6 +641,34 @@ func buildITSystemEquipView(o orm.Ormer, key, sysName string) (*itSysBuild, erro
 		}
 	}
 
+	// ---- кластеры гипервизоров ИТ-системы ----
+	// ИТ-система может состоять ТОЛЬКО из гипервизоров (Type=2): ВМ тогда нет,
+	// привязок «ВМ → LUN» не будет, но LUN/RDM кластеров, в которые входят эти
+	// гипервизоры, к системе относятся. Ключ - vCenter + имя кластера (в
+	// models.StorageVolumes они хранятся как Vcenter/Cluster, см.
+	// cmdb/savestorage.go:ImportStorageCL) (2026-12-04).
+	hypClusters := map[hypClusterKey]string{} // ключ -> имя кластера для отображения
+	hypVCSet := map[string]bool{}
+	var hypVCs []string
+	for _, h := range hosts {
+		if h.spr.Type != 2 || !h.inSys {
+			continue
+		}
+		vc := strings.TrimSpace(h.spr.Vcenter)
+		cl := strings.TrimSpace(firstNonEmpty(h.spr.Cluster, h.cluster))
+		if vc == "" || cl == "" {
+			continue
+		}
+		k := hypClusterKey{strings.ToLower(vc), strings.ToLower(cl)}
+		if _, ok := hypClusters[k]; !ok {
+			hypClusters[k] = cl
+		}
+		if !hypVCSet[vc] {
+			hypVCSet[vc] = true
+			hypVCs = append(hypVCs, vc)
+		}
+	}
+
 	// ---- СХД: LUN/RDM ВМ ИТ-системы и LUN аппаратных серверов ----
 	// RDM: в UI списка ВМ (vmlist.tpl) записи UsageDatastore с PercentAllocateStorage<=0
 	// показываются как «хранилище + datastore» (типичный признак RDM); >0 - обычный LUN/датастор.
@@ -755,6 +837,32 @@ func buildITSystemEquipView(o orm.Ormer, key, sysName string) (*itSysBuild, erro
 		}
 	}
 
+	// ---- СХД: LUN кластеров, в которые входят гипервизоры ИТ-системы ----
+	// Нужно для систем из одних гипервизоров (и для кластеров, где у системы
+	// нет ВМ): ВМ-привязок там нет, а датасторы кластера к системе относятся.
+	if len(hypClusters) > 0 {
+		skipLUN := map[int64]map[string]bool{}
+		for id, info := range stInfo {
+			set := map[string]bool{}
+			for _, b := range info.bindings {
+				if b.Kind == "vm" || b.Kind == "server" {
+					set[strings.ToLower(b.LUN)] = true
+				}
+			}
+			skipLUN[id] = set
+		}
+		var vols []models.StorageVolumes
+		if _, err := o.QueryTable(new(models.StorageVolumes)).
+			Filter("Vcenter__in", hypVCs).
+			Exclude("Status", 0).
+			Limit(-1).
+			All(&vols, "Id", "StorageSystemsId", "Vcenter", "Cluster", "VirtualName", "ShortName", "UID", "CapacityGb"); err == nil {
+			for _, x := range itSysHypClusterLUNs(vols, hypClusters, skipLUN) {
+				addBinding(x.StorageID, "LUN кластера гипервизоров", x.Binding)
+			}
+		}
+	}
+
 	stByID := map[int64]models.StorageSystems{}
 	stVia := map[int64]string{}          // для карточек на сцене
 	stBind := map[int64][]stBinding{}    // привязки ВМ/сервер→LUN по СХД
@@ -774,7 +882,7 @@ func buildITSystemEquipView(o orm.Ormer, key, sysName string) (*itSysBuild, erro
 				stVia[st.Id] = info.via
 				stBind[st.Id] = info.bindings
 				out.scene.Stats.Storages++
-				nVM, nSrv, nRDM := 0, 0, 0
+				nVM, nSrv, nRDM, nCl := 0, 0, 0, 0
 				for _, b := range info.bindings {
 					switch b.Kind {
 					case "vm":
@@ -782,6 +890,8 @@ func buildITSystemEquipView(o orm.Ormer, key, sysName string) (*itSysBuild, erro
 						if b.RDM {
 							nRDM++
 						}
+					case "cluster":
+						nCl++
 					case "server":
 						nSrv++
 					}
@@ -793,6 +903,9 @@ func buildITSystemEquipView(o orm.Ormer, key, sysName string) (*itSysBuild, erro
 				}
 				if nRDM > 0 {
 					parts = append(parts, fmt.Sprintf("RDM: %d", nRDM))
+				}
+				if nCl > 0 {
+					parts = append(parts, fmt.Sprintf("кластеров: %d", nCl))
 				}
 				if nSrv > 0 {
 					parts = append(parts, fmt.Sprintf("серверов: %d", nSrv))
@@ -1525,17 +1638,22 @@ func itSysStorageRows(st models.StorageSystems, via string) []rackViewKV {
 	return rows
 }
 
-// itSysStorageBindingRows - подробные строки «ВМ/сервер → LUN» для карточки СХД.
-// Сначала ВМ (RDM помечается), затем аппаратные серверы; внутри группы — по имени.
+// itSysStorageBindingRows - подробные строки «ВМ/кластер/сервер → LUN» для
+// карточки СХД. Сначала ВМ (RDM помечается), затем кластеры гипервизоров и
+// аппаратные серверы; внутри группы — по имени.
 func itSysStorageBindingRows(bindings []stBinding) []rackViewKV {
 	if len(bindings) == 0 {
 		return nil
 	}
-	vms, srvs := make([]stBinding, 0), make([]stBinding, 0)
+	vms := make([]stBinding, 0)
+	cls := make([]stBinding, 0)
+	srvs := make([]stBinding, 0)
 	for _, b := range bindings {
 		switch b.Kind {
 		case "vm":
 			vms = append(vms, b)
+		case "cluster":
+			cls = append(cls, b)
 		case "server":
 			srvs = append(srvs, b)
 		}
@@ -1545,6 +1663,12 @@ func itSysStorageBindingRows(bindings []stBinding) []rackViewKV {
 			return vms[i].Who < vms[j].Who
 		}
 		return vms[i].LUN < vms[j].LUN
+	})
+	sort.SliceStable(cls, func(i, j int) bool {
+		if cls[i].Who != cls[j].Who {
+			return cls[i].Who < cls[j].Who
+		}
+		return cls[i].LUN < cls[j].LUN
 	})
 	sort.SliceStable(srvs, func(i, j int) bool {
 		if srvs[i].Who != srvs[j].Who {
@@ -1563,6 +1687,13 @@ func itSysStorageBindingRows(bindings []stBinding) []rackViewKV {
 			val += fmt.Sprintf(" (%.0f ГБ)", b.Gb)
 		}
 		rows = append(rows, rackViewKV{K: label, V: val})
+	}
+	for _, b := range cls {
+		val := b.Who + " → " + b.LUN
+		if b.Gb > 0 {
+			val += fmt.Sprintf(" (%.0f ГБ)", b.Gb)
+		}
+		rows = append(rows, rackViewKV{K: "Кластер → LUN", V: val})
 	}
 	for _, b := range srvs {
 		val := b.Who + " → " + b.LUN

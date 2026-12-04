@@ -1733,7 +1733,7 @@
             var bindRows = [], metaRows = [];
             if (e.kind === 'storage') {
                 allRows.forEach(function (kv) {
-                    if (/^(ВМ →|Сервер →)/.test(kv.k || '')) bindRows.push(kv);
+                    if (/^(ВМ →|Кластер →|Сервер →)/.test(kv.k || '')) bindRows.push(kv);
                     else metaRows.push(kv);
                 });
             } else {
