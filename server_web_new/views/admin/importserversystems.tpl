@@ -71,6 +71,29 @@
         справочника и повторите импорт.
     </div>
     <div id="importReport" class="mt-3 d-none">
+        <div class="row g-2 align-items-end mb-2" id="importReportFilters">
+            <div class="col-auto">
+                <label class="form-label small mb-1" for="reportStatus">Результат</label>
+                <select id="reportStatus" class="form-select form-select-sm">
+                    <option value="all">все</option>
+                    <option value="updated">обновлено</option>
+                    <option value="preview">будет обновлено</option>
+                    <option value="unchanged">без изменений</option>
+                    <option value="skipped">пропущено</option>
+                </select>
+            </div>
+            <div class="col-12 col-md-4">
+                <label class="form-label small mb-1" for="reportQuery">Поиск по отчёту</label>
+                <input type="text" id="reportQuery" class="form-control form-control-sm"
+                       placeholder="Label, сервер, CMDB ID, причина">
+            </div>
+            <div class="col-auto">
+                <a id="reportExport" class="btn btn-sm btn-outline-primary rounded-pill px-3" href="#" role="button">
+                    Выгрузить в XLSX
+                </a>
+            </div>
+            <div class="col-auto small text-muted" id="reportFilterInfo"></div>
+        </div>
         <div class="table-responsive" style="max-height: 60vh;">
             <table class="table table-sm align-middle small mb-0">
                 <thead>
@@ -102,7 +125,17 @@
         var report = document.getElementById('importReport');
         var tbody = document.getElementById('importReportBody');
         var note = document.getElementById('importReportNote');
+        var statusSelect = document.getElementById('reportStatus');
+        var queryInput = document.getElementById('reportQuery');
+        var exportLink = document.getElementById('reportExport');
+        var filterInfo = document.getElementById('reportFilterInfo');
         var timer = null;
+
+        // Все загруженные строки отчёта (страница получает до 1000: сначала
+        // пропущенные). Фильтр ниже работает по ним на клиенте, а выгрузка в
+        // XLSX запрашивает у сервера ВСЕ строки задания с теми же фильтрами.
+        var allRows = [];
+        var reportTruncated = false;
 
         var STATUS_LABELS = {
             updated: 'обновлено',
@@ -130,7 +163,7 @@
             return td;
         }
 
-        function renderRows(rows, truncated) {
+        function renderRows(rows) {
             tbody.innerHTML = '';
             (rows || []).forEach(function (r) {
                 var tr = document.createElement('tr');
@@ -158,14 +191,43 @@
                 tr.appendChild(statusTd);
                 tbody.appendChild(tr);
             });
+        }
 
-            report.classList.remove('d-none');
-            if (truncated) {
-                note.textContent = 'Показаны все пропущенные строки и часть успешных: в таблицу выведено ' +
-                    (rows || []).length + ' из большего числа обработанных.';
-            } else {
-                note.textContent = '';
-            }
+        // matchesFilterRow повторяет серверный serverlinks.ReportFilter.Match:
+        // статус + подстрока без учёта регистра по Label/серверу/CMDB ID/
+        // изменённым полям/причине.
+        function matchesFilterRow(r) {
+            var st = statusSelect.value;
+            if (st && st !== 'all' && r.status !== st) return false;
+            var q = queryInput.value.trim().toLowerCase();
+            if (!q) return true;
+            var hay = [r.label, r.server_name, r.cmdb_id, r.match_field,
+                (r.changed || []).join(', '), r.message]
+                .filter(Boolean).join(' ').toLowerCase();
+            return hay.indexOf(q) !== -1;
+        }
+
+        // exportURL собирает ссылку на выгрузку с текущими фильтрами.
+        function exportURL() {
+            return '/admin/importserversystems/export?job=' + encodeURIComponent(jobId) +
+                '&status=' + encodeURIComponent(statusSelect.value || 'all') +
+                '&q=' + encodeURIComponent(queryInput.value.trim());
+        }
+
+        // applyFilter перерисовывает таблицу по фильтрам и обновляет ссылку
+        // выгрузки. Выгрузка на сервере идёт по ВСЕМ строкам задания, поэтому
+        // в неё попадают и те, что не поместились в снимок страницы.
+        function applyFilter() {
+            var rows = allRows.filter(matchesFilterRow);
+            renderRows(rows);
+            exportLink.href = exportURL();
+            exportLink.title = 'Выгрузить в XLSX: ' + rows.length + ' стр. (все строки отчёта, а не только на экране)';
+            var info = 'на экране ' + rows.length + ' из ' + allRows.length + ' загруженных';
+            if (reportTruncated) info += '; выгрузка содержит все подходящие строки отчёта';
+            filterInfo.textContent = info;
+            note.textContent = reportTruncated
+                ? 'На странице показаны не все строки (сначала пропущенные), выгрузка в XLSX содержит все строки, подходящие под фильтр.'
+                : '';
         }
 
         function renderSummary(data) {
@@ -210,7 +272,10 @@
             stats.innerHTML = renderSummary(data) +
                 (data.apply ? '. Изменения сохранены в БД.' : '. Режим проверки: в БД ничего не записано.') +
                 ' <a href="/admin/serverspreventlog">История изменений карточек</a>';
-            renderRows(data.rows, data.truncated);
+            allRows = data.rows || [];
+            reportTruncated = !!data.truncated;
+            report.classList.remove('d-none');
+            applyFilter();
         }
 
         function renderRunning(data) {
@@ -260,6 +325,10 @@
                     // Сеть/сервер временно недоступны - следующий тик попробует снова.
                 });
         }
+
+        // Фильтры отчёта: перерисовка таблицы и обновление ссылки выгрузки.
+        statusSelect.addEventListener('change', applyFilter);
+        queryInput.addEventListener('input', applyFilter);
 
         poll();
         timer = setInterval(poll, 1000);

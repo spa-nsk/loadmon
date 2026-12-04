@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"loadmon/models"
 	"loadmon/serverlinks"
+	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -130,4 +131,88 @@ func (this *MainController) AdminImportServerSystemsStatus() {
 	this.Ctx.Output.Header("Pragma", "no-cache")
 	this.Data["json"] = job.Snapshot()
 	this.ServeJSON()
+}
+
+// AdminImportServerSystemsExport выгружает построчный отчёт импорта связей
+// серверов с ИТ системами в XLSX с учётом фильтров страницы.
+//
+// В отличие от страницы (где показывается до 1000 строк, сначала пропущенные),
+// выгрузка содержит ВСЕ строки задания, подходящие под фильтр.
+// Параметры: job - имя задания; status - updated|preview|unchanged|skipped|all;
+// q - подстрока поиска по Label/серверу/CMDB ID/изменённым полям/причине.
+// Второй лист «Сводка» - параметры задания, фильтры и счётчики по статусам.
+//
+// Доступ только Priv==3.
+//
+// Маршрут: /admin/importserversystems/export
+func (this *MainController) AdminImportServerSystemsExport() {
+	sess := this.GetSession("loadmon")
+	m := sess.(models.LoadFilter).Map
+	priv, _ := m["privilage"].(int)
+	if priv != 3 {
+		this.Redirect("/sprsrv/view2/all/0", 302)
+		return
+	}
+
+	jobId := this.GetString("job")
+	job, ok := serverlinks.GetJob(jobId)
+	if !ok {
+		flash := beego.NewFlash()
+		flash.Error("Задание импорта %q не найдено (возможно, сервер перезапускался) - отчёт недоступен.", jobId)
+		flash.Store(&this.Controller)
+		this.Redirect("/admin/importserversystems", 302)
+		return
+	}
+
+	filter := serverlinks.ReportFilter{
+		Status: strings.TrimSpace(this.GetString("status")),
+		Query:  strings.TrimSpace(this.GetString("q")),
+	}
+	all := job.AllRows()
+	rows := serverlinks.FilterRows(all, filter)
+	snap := job.Snapshot()
+
+	meta := serverlinks.ReportMeta{
+		JobID:     jobId,
+		Done:      snap.Done,
+		Apply:     job.Apply(),
+		Err:       snap.Err,
+		TotalRows: len(all),
+		Filter:    filter,
+	}
+	buf, err := serverlinks.BuildReportXLSX(rows, meta)
+	if err != nil {
+		this.abortExport("Ошибка формирования XLSX: %v", err)
+		return
+	}
+
+	shortName := fmt.Sprintf("import_links_%s.xlsx", time.Now().Local().Format("20060102_150405"))
+	if err := os.MkdirAll("./reports", 0755); err != nil {
+		this.abortExport("Не удалось создать каталог ./reports: %v", err)
+		return
+	}
+	destination := filepath.Join("./reports", shortName)
+	if err := os.WriteFile(destination, buf, 0644); err != nil {
+		this.abortExport("Ошибка сохранения XLSX: %v", err)
+		return
+	}
+
+	RegisterRequest(this, LogTypeAdminAction)
+
+	this.Ctx.Output.Header("Content-Description", "File Transfer")
+	this.Ctx.Output.Header("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+	this.Ctx.Output.Header("Content-Disposition", "attachment; filename=\""+shortName+"\"")
+	this.Ctx.Output.Header("Expires", "0")
+	this.Ctx.Output.Header("Cache-Control", "must-revalidate")
+	this.Ctx.Output.Header("Pragma", "public")
+	http.ServeFile(this.Ctx.Output.Context.ResponseWriter, this.Ctx.Output.Context.Request, destination)
+}
+
+// abortExport отдаёт пользователю flash-ошибку и возвращает на страницу
+// импорта - используется выгрузкой отчёта при ошибках построения XLSX.
+func (this *MainController) abortExport(format string, args ...interface{}) {
+	flash := beego.NewFlash()
+	flash.Error(format, args...)
+	flash.Store(&this.Controller)
+	this.Redirect("/admin/importserversystems", 302)
 }
