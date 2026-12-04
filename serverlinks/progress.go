@@ -21,16 +21,17 @@ const (
 // RowResult - итог обработки одной строки листа "1 + 1" для страницы импорта
 // (таблица результата) и для отладки по логам.
 type RowResult struct {
-	Row        int      `json:"row"`                   // номер строки в Excel
-	Label      string   `json:"label"`                 // значение колонки "Label"
-	ITSystemID string   `json:"cmdb_id"`               // значение колонки "CMDB ID"
-	ServerName string   `json:"server_name,omitempty"` // имя найденной карточки
-	ServerId   int64    `json:"server_id,omitempty"`
-	MatchField string   `json:"match_field,omitempty"` // по какому полю нашли: Name / NameFQDN
-	ITSystemOK bool     `json:"itsystem_ok"`           // код найден в справочнике ИТ-систем (Jira)
-	Status     string   `json:"status"`
-	Changed    []string `json:"changed,omitempty"` // человекочитаемые названия изменённых полей
-	Message    string   `json:"message,omitempty"`
+	Row         int      `json:"row"`                    // номер строки в Excel
+	Label       string   `json:"label"`                  // значение колонки "Label"
+	ITSystemID  string   `json:"cmdb_id"`                // значение колонки "CMDB ID"
+	ServerName  string   `json:"server_name,omitempty"`  // имя найденной карточки (нескольких - через "; ")
+	ServerId    int64    `json:"server_id,omitempty"`    // Id, если карточка одна
+	ServerCount int      `json:"server_count,omitempty"` // сколько карточек обновлено (ВМ с одинаковым именем в разных кластерах)
+	MatchField  string   `json:"match_field,omitempty"`  // по какому полю нашли: Name / NameFQDN
+	ITSystemOK  bool     `json:"itsystem_ok"`            // код найден в справочнике ИТ-систем (Jira)
+	Status      string   `json:"status"`
+	Changed     []string `json:"changed,omitempty"` // человекочитаемые названия изменённых полей
+	Message     string   `json:"message,omitempty"`
 
 	// dbErr - не сериализуется: сигнал вызывающему коду, что строку не
 	// удалось записать в БД (нужен, чтобы откатить пачку и повторить её в

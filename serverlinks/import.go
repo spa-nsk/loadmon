@@ -74,12 +74,19 @@ var updateFields = func() []string {
 // строится один раз на запуск, поэтому 6475 строк файла не дают 6475 запросов
 // к БД (раньше было два запроса на строку - см. 2026-12-03).
 var indexFields = func() []string {
-	fields := []string{"Id", "Name", "NameFQDN", "Stat", "TimeActiveMonitoring"}
+	fields := []string{"Id", "Name", "NameFQDN", "Stat", "Active", "Type", "Vcenter", "Datacenter", "Cluster", "TimeActiveMonitoring"}
 	for _, f := range serverLinkFields {
 		fields = append(fields, f.name)
 	}
 	return fields
 }()
+
+// serverSprActiveDeactivated - значение models.ServerSprRecords.Active
+// "выведен из эксплуатации". Импорт связей такие карточки НЕ трогает: они
+// остаются в справочнике для истории, но привязывать к ним ИТ-систему нельзя
+// (2026-12-04, по требованию пользователя: "бери в работу только те, где
+// Active отличен от 2").
+const serverSprActiveDeactivated = 2
 
 // indexPageSize - размер страницы при построении индекса серверов.
 const indexPageSize = 2000
@@ -94,11 +101,18 @@ type attrResult struct {
 
 // serverIndex - снимок справочника серверов для быстрого сопоставления по
 // имени: byName/byFQDN - карты имя в нижнем регистре → карточки. Записи
-// Stat=666 в индекс не попадают (models.ServerSprQS).
+// Stat=666 в индекс не попадают (models.ServerSprQS), записи Active=2
+// (выведены из эксплуатации) тоже не попадают - они только считаются в
+// inactiveByName/inactiveByFQDN, чтобы отчёт мог объяснить, почему строка
+// пропущена, а не писать «сервер не найден».
 type serverIndex struct {
 	byName map[string][]models.ServerSprRecords
 	byFQDN map[string][]models.ServerSprRecords
-	total  int
+
+	inactiveByName map[string]int
+	inactiveByFQDN map[string]int
+
+	total int
 }
 
 // loadServerIndex читает серверы страницами (по indexPageSize) и строит
@@ -106,8 +120,10 @@ type serverIndex struct {
 // достаточно и для сопоставления, и для сравнения "до/после" перед записью.
 func loadServerIndex(o orm.Ormer) (*serverIndex, error) {
 	idx := &serverIndex{
-		byName: make(map[string][]models.ServerSprRecords),
-		byFQDN: make(map[string][]models.ServerSprRecords),
+		byName:         make(map[string][]models.ServerSprRecords),
+		byFQDN:         make(map[string][]models.ServerSprRecords),
+		inactiveByName: make(map[string]int),
+		inactiveByFQDN: make(map[string]int),
 	}
 	offset := 0
 	for {
@@ -118,10 +134,21 @@ func loadServerIndex(o orm.Ormer) (*serverIndex, error) {
 		}
 		for i := range recs {
 			rec := recs[i]
-			if name := strings.ToLower(strings.TrimSpace(rec.Name)); name != "" {
+			name := strings.ToLower(strings.TrimSpace(rec.Name))
+			fqdn := strings.ToLower(strings.TrimSpace(rec.NameFQDN))
+			if rec.Active == serverSprActiveDeactivated {
+				if name != "" {
+					idx.inactiveByName[name]++
+				}
+				if fqdn != "" {
+					idx.inactiveByFQDN[fqdn]++
+				}
+				continue
+			}
+			if name != "" {
 				idx.byName[name] = append(idx.byName[name], rec)
 			}
-			if fqdn := strings.ToLower(strings.TrimSpace(rec.NameFQDN)); fqdn != "" {
+			if fqdn != "" {
 				idx.byFQDN[fqdn] = append(idx.byFQDN[fqdn], rec)
 			}
 		}
@@ -131,17 +158,49 @@ func loadServerIndex(o orm.Ormer) (*serverIndex, error) {
 		}
 		offset += indexPageSize
 	}
-	log.Printf("serverlinks: индекс серверов построен: %d записей", idx.total)
+	log.Printf("serverlinks: индекс серверов построен: %d записей (Active=2 пропущены: по Name %d, по NameFQDN %d)",
+		idx.total, len(idx.inactiveByName), len(idx.inactiveByFQDN))
 	return idx, nil
 }
 
-// match ищет карточку по имени: сначала по Name, затем по NameFQDN (как и
-// раньше - приоритет Name). Возвращает подпись поля, по которому нашли, и
-// список кандидатов, если сопоставление неоднозначно.
-func (idx *serverIndex) match(label string) (rec models.ServerSprRecords, matchField string, ambiguous []models.ServerSprRecords) {
+// identityKey - идентичность карточки при сопоставлении по имени.
+//
+// Для ВМ (Type=1) имя в справочнике НЕ уникально: одна и та же ВМ может
+// существовать в разных vCenter/Datacenter/Cluster. Поэтому уникальность для
+// Type=1 определяется дополнением имени размещением
+// (Vcenter + Datacenter + Cluster) - по правилу пользователя (2026-12-04):
+// «для всех уникальных имён считай условие правильным и обновляй ITSystemKey».
+// Для остальных типов (аппаратный сервер/гипервизор) идентичность - само имя.
+func identityKey(rec models.ServerSprRecords, matchField string) string {
+	name := rec.Name
+	if matchField == "NameFQDN" {
+		name = rec.NameFQDN
+	}
+	key := strings.ToLower(strings.TrimSpace(name))
+	if rec.Type == 1 {
+		key += "|" + strings.ToLower(strings.TrimSpace(rec.Vcenter)) +
+			"|" + strings.ToLower(strings.TrimSpace(rec.Datacenter)) +
+			"|" + strings.ToLower(strings.TrimSpace(rec.Cluster))
+	}
+	return key
+}
+
+// match ищет карточки по имени: сначала по Name, затем по NameFQDN (как и
+// раньше - приоритет Name).
+//
+// Возвращает:
+//   - targets - карточки, которые нужно обновить: если у всех найденных
+//     карточек идентичность разная (см. identityKey), все они считаются
+//     «уникальными по имени+размещению» и обновляются (для ВМ это позволяет
+//     привязать ИТ-систему к одной и той же ВМ в разных кластерах);
+//   - matchField - по какому полю нашли (Name/NameFQDN);
+//   - ambiguous - карточки с совпадающей идентичностью (настоящие дубли):
+//     их больше одной, какая из них имелась в виду - неизвестно, строка
+//     пропускается с перечнем Id.
+func (idx *serverIndex) match(label string) (targets []models.ServerSprRecords, matchField string, ambiguous []models.ServerSprRecords) {
 	key := strings.ToLower(strings.TrimSpace(label))
 	if key == "" {
-		return rec, "", nil
+		return nil, "", nil
 	}
 
 	cands := idx.byName[key]
@@ -151,23 +210,47 @@ func (idx *serverIndex) match(label string) (rec models.ServerSprRecords, matchF
 		matchField = "NameFQDN"
 	}
 	if len(cands) == 0 {
-		return rec, "", nil
+		return nil, "", nil
 	}
-	if len(cands) > 1 {
+
+	// Если есть настоящие дубли (одинаковая идентичность), сначала пробуем
+	// оставить только актуальные записи Stat=1: историческая запись рядом с
+	// актуальной - обычная ситуация, дублем в описанном смысле она не является.
+	if dups := duplicateByIdentity(cands, matchField); len(dups) > 0 {
 		used := make([]models.ServerSprRecords, 0, len(cands))
 		for i := range cands {
 			if cands[i].Stat == models.ServerSprStatUsed {
 				used = append(used, cands[i])
 			}
 		}
-		if len(used) == 1 {
+		if len(used) > 0 {
 			cands = used
 		}
+		if dups = duplicateByIdentity(cands, matchField); len(dups) > 0 {
+			return nil, matchField, dups
+		}
 	}
-	if len(cands) > 1 {
-		return rec, matchField, cands
+	return cands, matchField, nil
+}
+
+// duplicateByIdentity возвращает карточки, у которых идентичность (identityKey)
+// совпадает с другой карточкой набора, то есть настоящие дубли.
+func duplicateByIdentity(recs []models.ServerSprRecords, matchField string) []models.ServerSprRecords {
+	if len(recs) < 2 {
+		return nil
 	}
-	return cands[0], matchField, nil
+	groups := make(map[string][]models.ServerSprRecords, len(recs))
+	for i := range recs {
+		k := identityKey(recs[i], matchField)
+		groups[k] = append(groups[k], recs[i])
+	}
+	var dups []models.ServerSprRecords
+	for _, g := range groups {
+		if len(g) > 1 {
+			dups = append(dups, g...)
+		}
+	}
+	return dups
 }
 
 // batchSize - сколько строк пишется в БД одной транзакцией. Автокоммит на
@@ -194,6 +277,18 @@ const (
 	// пропустить недоступную ИТ-систему, чем задерживать весь файл.
 	attrTimeout = 5 * time.Second
 )
+
+// hasInactive сообщает, что по этому имени в справочнике есть карточки,
+// выведенные из эксплуатации (Active=2). Они не участвуют в сопоставлении, но
+// причина пропуска в отчёте должна быть точной: «выведена из эксплуатации», а
+// не «сервер не найден».
+func (idx *serverIndex) hasInactive(label string) bool {
+	key := strings.ToLower(strings.TrimSpace(label))
+	if key == "" {
+		return false
+	}
+	return idx.inactiveByName[key] > 0 || idx.inactiveByFQDN[key] > 0
+}
 
 // runState - изменяемое состояние одного запуска импорта: кэш атрибутов Jira
 // и признак, что Jira недоступна (после первой сетевой ошибки атрибуты больше
@@ -346,8 +441,8 @@ func collectAttrKeys(rows []Row, idx *serverIndex) []string {
 		if row.Label == "" || row.ITSystemKey == "" {
 			continue
 		}
-		rec, _, ambiguous := idx.match(row.Label)
-		if len(ambiguous) > 0 || rec.Id == 0 {
+		targets, _, ambiguous := idx.match(row.Label)
+		if len(ambiguous) > 0 || len(targets) == 0 {
 			continue
 		}
 		itsysRec, ok := itsystem.GetITSystemRec(row.ITSystemKey)
@@ -519,25 +614,37 @@ func importRow(o orm.QueryExecutor, row Row, apply bool, userId int64, idx *serv
 		return res
 	}
 
-	rec, matchField, ambiguous := idx.match(row.Label)
+	targets, matchField, ambiguous := idx.match(row.Label)
 	if len(ambiguous) > 0 {
 		res.Status = StatusSkipped
-		res.Message = fmt.Sprintf("найдено несколько карточек (%d) - неоднозначное сопоставление: %s",
+		res.Message = fmt.Sprintf("найдено несколько карточек с одинаковым именем и размещением (%d) - неоднозначное сопоставление: %s",
 			len(ambiguous), joinServerIds(ambiguous))
 		return res
 	}
-	if rec.Id == 0 {
+	if len(targets) == 0 {
 		res.Status = StatusSkipped
-		res.Message = "сервер не найден по Name/NameFQDN"
+		if idx.hasInactive(row.Label) {
+			res.Message = "карточка выведена из эксплуатации (Active=2) - импорт такие записи не обновляет"
+		} else {
+			res.Message = "сервер не найден по Name/NameFQDN"
+		}
 		return res
 	}
 
-	res.ServerName = rec.Name
-	res.ServerId = rec.Id
+	names := make([]string, 0, len(targets))
+	for i := range targets {
+		names = append(names, targets[i].Name)
+	}
+	res.ServerName = strings.Join(names, "; ")
+	res.ServerCount = len(targets)
 	res.MatchField = matchField
+	if len(targets) == 1 {
+		res.ServerId = targets[0].Id
+	}
 
-	before := rec
-	rec.ITSystemKey = row.ITSystemKey
+	// Общая для строки часть: код ИТ-системы и её атрибуты вычисляются один
+	// раз, затем применяются к каждой найденной карточке (для ВМ Type=1 их
+	// может быть несколько - см. identityKey/match).
 
 	// зависимые поля - ровно тем же кодом, что и карточка сервера при выборе
 	// ИТ-системы; атрибуты Jira запрашиваются один раз на ИТ-систему и
@@ -564,7 +671,6 @@ func importRow(o orm.QueryExecutor, row Row, apply bool, userId int64, idx *serv
 			}
 			run.attrs[itsysRec.Key] = ar
 		}
-		itsystem.ApplyToServerSprRecord(&rec, itsysRec, ar.attr, ar.err)
 		if ar.err != nil {
 			if run.jiraOff {
 				res.Message = "атрибуты ИТ-системы не получены (Jira недоступна) - обновлены критичность/мониторинг/резервное копирование"
@@ -580,46 +686,76 @@ func importRow(o orm.QueryExecutor, row Row, apply bool, userId int64, idx *serv
 		}
 	}
 
-	now := time.Now().Local()
-	// как в карточке: постановка на мониторинг фиксирует дату, если она ещё
-	// не заполнена (иначе карточка покажет "включён" без даты постановки).
-	if rec.Monitoring == 1 && rec.TimeActiveMonitoring.IsZero() {
-		rec.TimeActiveMonitoring = now
+	var attr []itsystem.ObjAttr
+	var attrErr error
+	if itsysOK {
+		if ar, cached := run.attrs[itsysRec.Key]; cached {
+			attr, attrErr = ar.attr, ar.err
+		}
 	}
 
-	changed := changedFields(&before, &rec)
-	if len(changed) == 0 {
+	now := time.Now().Local()
+	changedSet := make(map[string]bool, len(serverLinkFields))
+	changedOrder := make([]string, 0, len(serverLinkFields))
+	beforeRecs := make([]models.ServerSprRecords, 0, len(targets))
+	afterRecs := make([]models.ServerSprRecords, 0, len(targets))
+	for i := range targets {
+		before := targets[i]
+		after := before
+		after.ITSystemKey = row.ITSystemKey
+		if itsysOK {
+			itsystem.ApplyToServerSprRecord(&after, itsysRec, attr, attrErr)
+		}
+		// как в карточке: постановка на мониторинг фиксирует дату, если она
+		// ещё не заполнена (иначе карточка покажет "включён" без даты).
+		if after.Monitoring == 1 && after.TimeActiveMonitoring.IsZero() {
+			after.TimeActiveMonitoring = now
+		}
+		for _, label := range changedFields(&before, &after) {
+			if !changedSet[label] {
+				changedSet[label] = true
+				changedOrder = append(changedOrder, label)
+			}
+		}
+		beforeRecs = append(beforeRecs, before)
+		afterRecs = append(afterRecs, after)
+	}
+
+	if len(changedOrder) == 0 {
 		res.Status = StatusUnchanged
 		if res.Message == "" {
 			res.Message = "карточка уже содержит эти значения"
 		}
 		return res
 	}
-	res.Changed = changed
+	res.Changed = changedOrder
 
 	if !apply {
 		res.Status = StatusPreview
 		return res
 	}
 
-	rec.Time_Mfy = now
 	fields := updateFields
 	if userId > 0 {
-		rec.Id_User = userId
 		fields = append(append([]string{}, updateFields...), "Id_User")
 	}
-	if _, err := o.Update(&rec, fields...); err != nil {
-		res.Status = StatusSkipped
-		res.Changed = nil
-		res.Message = fmt.Sprintf("ошибка сохранения: %v", err)
-		res.dbErr = err
-		return res
+	for i := range afterRecs {
+		afterRecs[i].Time_Mfy = now
+		if userId > 0 {
+			afterRecs[i].Id_User = userId
+		}
+		if _, err := o.Update(&afterRecs[i], fields...); err != nil {
+			res.Status = StatusSkipped
+			res.Changed = nil
+			res.Message = fmt.Sprintf("ошибка сохранения: %v", err)
+			res.dbErr = err
+			return res
+		}
+		// Журнал изменений карточки сервера (server_spr_event_log) - чтобы
+		// правки, сделанные импортом, были видны в истории карточки так же,
+		// как правки через форму /sprsrv/updatebase.
+		auditlog.LogServerSprRecordChange(o, &beforeRecs[i], &afterRecs[i])
 	}
-
-	// Журнал изменений карточки сервера (server_spr_event_log) - чтобы
-	// правки, сделанные импортом, были видны в истории карточки так же, как
-	// правки через форму /sprsrv/updatebase.
-	auditlog.LogServerSprRecordChange(o, &before, &rec)
 
 	res.Status = StatusUpdated
 	return res
@@ -637,11 +773,25 @@ func changedFields(before, after *models.ServerSprRecords) []string {
 	return out
 }
 
-// joinServerIds - "Id=1 (имя), Id=2 (имя)" для сообщения о неоднозначности.
+// joinServerIds - "Id=1 (имя), Id=2 (имя)" для сообщения о неоднозначности;
+// для ВМ (Type=1) дополнительно показывается размещение, иначе одинаковые имена
+// из разных кластеров в сообщении не различить.
 func joinServerIds(recs []models.ServerSprRecords) string {
 	parts := make([]string, 0, len(recs))
 	for i := range recs {
-		parts = append(parts, fmt.Sprintf("Id=%d (%s)", recs[i].Id, recs[i].Name))
+		label := fmt.Sprintf("Id=%d (%s)", recs[i].Id, recs[i].Name)
+		if recs[i].Type == 1 {
+			place := make([]string, 0, 3)
+			for _, p := range []string{recs[i].Vcenter, recs[i].Datacenter, recs[i].Cluster} {
+				if p = strings.TrimSpace(p); p != "" {
+					place = append(place, p)
+				}
+			}
+			if len(place) > 0 {
+				label += " [" + strings.Join(place, "/") + "]"
+			}
+		}
+		parts = append(parts, label)
 	}
 	return strings.Join(parts, ", ")
 }

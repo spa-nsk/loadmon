@@ -21,9 +21,13 @@ type ReportMeta struct {
 
 // reportXLSXHeader - заголовок листа «Отчёт».
 var reportXLSXHeader = []interface{}{
-	"Строка", "Label", "CMDB ID", "Сервер", "Id сервера", "Сопоставлено по",
+	"Строка", "Label", "CMDB ID", "Сервер", "Карточек", "Id сервера", "Сопоставлено по",
 	"Код ИТ-системы найден", "Результат", "Изменённые поля", "Причина / сообщение",
 }
+
+// reportXLSXLastColumn - последняя колонка листа «Отчёт» (для автофильтра,
+// жирной шапки и ширин). Менять вместе с reportXLSXHeader.
+const reportXLSXLastColumn = "K"
 
 // BuildReportXLSX собирает xlsx-файл отчёта импорта связей серверов с ИТ
 // системами: лист «Отчёт» (все переданные строки + автофильтр и закреплённая
@@ -49,23 +53,29 @@ func BuildReportXLSX(rows []RowResult, meta ReportMeta) ([]byte, error) {
 		return nil, fmt.Errorf("заголовок отчёта: %w", err)
 	}
 	if bold, e := file.NewStyle(&excelize.Style{Font: &excelize.Font{Bold: true}}); e == nil {
-		_ = file.SetCellStyle(sheet, "A1", "J1", bold)
+		_ = file.SetCellStyle(sheet, "A1", reportXLSXLastColumn+"1", bold)
 	}
 	// Закрепляем шапку и включаем автофильтр Excel по всем колонкам - отчёт
 	// выгружается с фильтрами страницы, но дальше в Excel его удобно дофильтровать.
 	_ = file.SetPanes(sheet, &excelize.Panes{Freeze: true, YSplit: 1, TopLeftCell: "A2", ActivePane: "bottomLeft"})
-	_ = file.AutoFilter(sheet, fmt.Sprintf("A1:J%d", len(rows)+1), nil)
+	_ = file.AutoFilter(sheet, fmt.Sprintf("A1:%s%d", reportXLSXLastColumn, len(rows)+1), nil)
 
 	for i, r := range rows {
 		itsysFound := "нет"
 		if r.ITSystemOK {
 			itsysFound = "да"
 		}
+		// Для старых заданий (до появления ServerCount) считаем одну карточку.
+		cards := r.ServerCount
+		if cards == 0 && r.ServerName != "" {
+			cards = 1
+		}
 		row := []interface{}{
 			r.Row,
 			r.Label,
 			r.ITSystemID,
 			r.ServerName,
+			cards,
 			r.ServerId,
 			r.MatchField,
 			itsysFound,
@@ -139,7 +149,7 @@ func BuildReportXLSX(rows []RowResult, meta ReportMeta) ([]byte, error) {
 	}
 	_ = file.SetColWidth(sheet, "A", "C", 12)
 	_ = file.SetColWidth(sheet, "D", "G", 22)
-	_ = file.SetColWidth(sheet, "H", "J", 45)
+	_ = file.SetColWidth(sheet, "H", reportXLSXLastColumn, 40)
 
 	buf, err := file.WriteToBuffer()
 	if err != nil {

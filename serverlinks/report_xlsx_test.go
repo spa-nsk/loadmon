@@ -57,17 +57,17 @@ func TestBuildReportXLSX(t *testing.T) {
 	if len(header) != len(rows)+1 {
 		t.Fatalf("строк в листе %d, ожидалось %d", len(header), len(rows)+1)
 	}
-	if header[0][0] != "Строка" || header[0][1] != "Label" || header[0][7] != "Результат" {
+	if header[0][0] != "Строка" || header[0][1] != "Label" || header[0][4] != "Карточек" || header[0][8] != "Результат" {
 		t.Fatalf("заголовок: %v", header[0])
 	}
 	// первая строка данных
 	if header[1][1] != "proxy-01" || header[1][2] != "CMDB-2281933" ||
-		header[1][6] != "да" || header[1][7] != "обновлено" ||
-		header[1][8] != "ИТ система, Критичность" {
+		header[1][4] != "1" || header[1][7] != "да" || header[1][8] != "обновлено" ||
+		header[1][9] != "ИТ система, Критичность" {
 		t.Fatalf("строка данных: %v", header[1])
 	}
 	// вторая (пропущенная) - статус и причина
-	if header[2][7] != "пропущено" || header[2][9] != "сервер не найден по Name/NameFQDN" {
+	if header[2][8] != "пропущено" || header[2][10] != "сервер не найден по Name/NameFQDN" {
 		t.Fatalf("строка пропуска: %v", header[2])
 	}
 
