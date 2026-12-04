@@ -272,6 +272,7 @@ func (this *MainController) SprITSystemEquipView() {
 	this.Data["ITSystemKey"] = key
 	this.Data["ITSystemSpr"] = itsystem.ImportITSystemSpr()
 	this.Data["HasSystem"] = key != ""
+	this.Data["NoEquipment"] = false
 	this.Data["SystemName"] = ""
 	this.Data["Id"] = "0"
 	this.Data["SiteName"] = ""
@@ -301,7 +302,13 @@ func (this *MainController) SprITSystemEquipView() {
 		return
 	}
 	if len(b.scene.Equipment) == 0 {
-		flash.Notice("Для ИТ-системы %s не найдено серверов/СХД в CMDB", key)
+		// Оборудования у ИТ-системы нет вовсе (ни серверов, ни гипервизоров,
+		// ни ВМ, ни СХД с привязками) - сцену и правый список не строим, а
+		// показываем сообщение вместо пустой визуализации (2026-12-04).
+		this.Data["NoEquipment"] = true
+		this.Data["DCJSON"] = template.JS("null")
+		flash.Notice("Для ИТ-системы %s не найдено оборудования: нет серверов, гипервизоров, ВМ и СХД, привязанных к системе", key)
+		return
 	}
 
 	scene := b.scene
