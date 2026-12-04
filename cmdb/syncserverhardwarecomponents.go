@@ -123,7 +123,7 @@ func SyncServerHardwareComponents(o orm.QueryExecutor, hw *models.ServerHardware
 		raid = append(raid, models.ServerHardwareComponents{
 			Type:       ServerHWComponentRAID,
 			Vendor:     "HPE",
-			Model:      strings.TrimSpace(fmt.Sprintf("%s %s FW:%s Mode:%s", storage.Model, storage.AdapterType, storage.FirmwareVersion, storage.CurrentOperatingMode)),
+			Model:      hwComponentModelWithFW(fmt.Sprintf("%s %s", storage.Model, storage.AdapterType), storage.FirmwareVersion, "Mode: "+storage.CurrentOperatingMode),
 			CapacityGb: float64(storage.CacheMemorySizeMiB) / 1024.0,
 			SerialNum:  strings.TrimSpace(storage.SerialNumber),
 			Slot:       storage.Location, // формат строки расположения "ControllerPort:Box:Bay"
@@ -133,7 +133,7 @@ func SyncServerHardwareComponents(o orm.QueryExecutor, hw *models.ServerHardware
 			dsk := models.ServerHardwareComponents{
 				Type:       ServerHWComponentDisk,
 				Vendor:     "HPE",
-				Model:      fmt.Sprintf("%.0fGb %s %s (%s) FW:%s", float64(disk.CapacityMiB)/1024.0, disk.MediaType, strings.TrimSpace(disk.Model), strings.TrimSpace(disk.SerialNumber), disk.FirmwareVersion),
+				Model:      hwComponentModelWithFW(fmt.Sprintf("%.0fGb %s %s (%s)", float64(disk.CapacityMiB)/1024.0, disk.MediaType, strings.TrimSpace(disk.Model), strings.TrimSpace(disk.SerialNumber)), disk.FirmwareVersion, ""),
 				CapacityGb: float64(disk.CapacityMiB) / 1000.0,
 				SerialNum:  strings.TrimSpace(disk.SerialNumber),
 				Slot:       disk.Location,
@@ -194,7 +194,7 @@ func SyncServerHardwareComponents(o orm.QueryExecutor, hw *models.ServerHardware
 		pci = append(pci, models.ServerHardwareComponents{
 			Type:      ServerHWComponentPCIDevice,
 			Vendor:    dev.Manufacturer,
-			Model:     fmt.Sprintf("%s (%s) FW:%s", dev.Name, dev.DeviceType, dev.FirmwareVersion),
+			Model:     hwComponentModelWithFW(fmt.Sprintf("%s (%s)", dev.Name, dev.DeviceType), dev.FirmwareVersion, ""),
 			SerialNum: firstNonEmpty(strings.TrimSpace(dev.SerialNumber), hw.SerialNum+"-pci-"+strconv.Itoa(idx)),
 			Slot:      dev.Location,
 			Status:    healthStatus(dev.Health, dev.State),
@@ -223,20 +223,59 @@ func SyncServerHardwareComponents(o orm.QueryExecutor, hw *models.ServerHardware
 	// серверов данные по остальным сокетам терялись полностью.
 	var cpus []models.ServerHardwareComponents
 	for _, p := range srv.Processors {
+		// GPU-акселераторы в подресурсе processors (пустой Socket, 0 ядер) —
+		// не процессоры: их место в PCI (Type=9), куда они уже пишутся из
+		// srv.Devices. Иначе 2-сокетный DL380 Gen11 + 6 NVIDIA L4 даёт
+		// 8 «процессоров» и CPUCount=8 (2026-12-04).
+		if strings.TrimSpace(p.Socket) == "" && p.TotalCores <= 0 && p.TotalThreads <= 0 {
+			continue
+		}
 		speed := p.OperatingSpeedMHz
 		if speed == 0 {
 			speed = p.MaxSpeedMHz
+		}
+		slot := "Сокет"
+		if s := strings.TrimSpace(p.Socket); s != "" {
+			slot += " " + s
 		}
 		cpus = append(cpus, models.ServerHardwareComponents{
 			Type:      ServerHWComponentProcessor,
 			Vendor:    p.Manufacturer,
 			Model:     fmt.Sprintf("%s (%d ядер/%d потоков, %d МГц)", p.Model, p.TotalCores, p.TotalThreads, speed),
 			SerialNum: firstNonEmpty(strings.TrimSpace(p.ID), hw.SerialNum+"-cpu-"+p.Socket),
-			Slot:      fmt.Sprintf("Сокет %s", p.Socket),
+			Slot:      slot,
 			Status:    healthStatus(p.Health, p.State),
 		})
 	}
 	syncType(ServerHWComponentProcessor, cpus)
+}
+
+// hwCleanFirmware убирает артефакты вида "{object Object}"/"[object Object]":
+// OneView/iLO для части устройств отдают firmwareVersion не строкой, и в
+// тексте модели остаётся JS-представление объекта (2026-12-04, DL380 Gen11:
+// "NVIDIA L4 (GPU) FW:{object Object}").
+func hwCleanFirmware(s string) string {
+	v := strings.TrimSpace(s)
+	if v == "" || strings.Contains(strings.ToLower(v), "object object") {
+		return ""
+	}
+	return v
+}
+
+// hwComponentModelWithFW собирает «база [FW:<прошивка>] [хвост]» без пустых
+// и мусорных частей (см. hwCleanFirmware).
+func hwComponentModelWithFW(base, fw, tail string) string {
+	parts := make([]string, 0, 3)
+	if v := strings.TrimSpace(base); v != "" {
+		parts = append(parts, v)
+	}
+	if v := hwCleanFirmware(fw); v != "" {
+		parts = append(parts, "FW:"+v)
+	}
+	if v := strings.TrimSpace(tail); v != "" {
+		parts = append(parts, v)
+	}
+	return strings.Join(parts, " ")
 }
 
 func firstNonEmpty(vals ...string) string {

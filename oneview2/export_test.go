@@ -188,6 +188,55 @@ func TestDecodeSubDataDataWrapperNotSwallowed(t *testing.T) {
 	}
 }
 
+// TestProcessorListSkipsAccelerators: в подресурсе processors серверов с GPU
+// (DL380 Gen11 + NVIDIA L4) приходят и сами ускорители — пустой Socket,
+// нулевые ядра/потоки и модель-партномер (900-2G193-0000-000). Они не должны
+// попадать в CPU-список, иначе 2-сокетный сервер выглядит 8-процессорным
+// (2026-12-04).
+func TestProcessorListSkipsAccelerators(t *testing.T) {
+	hw := &ServerHardware{
+		ProcessorType:      "INTEL(R) XEON(R) GOLD 6548N",
+		ProcessorCount:     FlexInt(2),
+		ProcessorCoreCount: FlexInt(32),
+	}
+	socks := []rawProcessor{
+		{ID: "1", Socket: "Proc 1", Model: "INTEL(R) XEON(R) GOLD 6548N", TotalCores: 32, TotalThreads: 64},
+		{ID: "3", Socket: "", Model: "900-2G193-0000-000", TotalCores: 0, TotalThreads: 0},
+		{ID: "2", Socket: "Proc 2", Model: "INTEL(R) XEON(R) GOLD 6548N", TotalCores: 32, TotalThreads: 64},
+		{ID: "4", Socket: "", Model: "900-2G193-0000-000", TotalCores: 0, TotalThreads: 0},
+	}
+	inv := processorsFrom(hw, socks)
+	if len(inv.Sockets) != 2 {
+		t.Fatalf("сокетов: %d, ожидалось 2 (GPU-записи должны отбрасываться)", len(inv.Sockets))
+	}
+	if inv.Count != 2 {
+		t.Errorf("Count: %d, ожидалось 2", inv.Count)
+	}
+	for _, s := range inv.Sockets {
+		if !strings.HasPrefix(s.Model, "INTEL") {
+			t.Errorf("в сокеты попала GPU-запись: %+v", s)
+		}
+	}
+
+	// Если базовый ресурс врёт и отдаёт processorCount=8, дозаполнение не должно
+	// рисовать шесть несуществующих сокетов.
+	hwBad := &ServerHardware{ProcessorType: "INTEL(R) XEON(R) GOLD 6548N", ProcessorCount: FlexInt(8), ProcessorCoreCount: FlexInt(32)}
+	if inv := processorsFrom(hwBad, socks); len(inv.Sockets) != 2 || inv.Count != 2 {
+		t.Errorf("при processorCount=8: сокетов %d, Count %d, ожидалось 2/2", len(inv.Sockets), inv.Count)
+	}
+
+	// Только акселераторы и никаких данных о CPU — пустой список.
+	if got := processorList(nil, []rawProcessor{{ID: "3", Model: "900-2G193-0000-000"}}); len(got) != 0 {
+		t.Errorf("ожидался пустой список, получено %d", len(got))
+	}
+
+	// Штатная подстраховка не сломана: 1 сокет в данных + processorCount=2.
+	hwOne := &ServerHardware{ProcessorType: "Intel Xeon", ProcessorCount: FlexInt(2), ProcessorCoreCount: FlexInt(8)}
+	if inv := processorsFrom(hwOne, socks[:1]); len(inv.Sockets) != 2 {
+		t.Errorf("backfill: сокетов %d, ожидалось 2", len(inv.Sockets))
+	}
+}
+
 // TestProcessorListSpeedFallback7400: на appliance API 7400 подресурс processors
 // часто отдаёт модель/ядра, но OperatingSpeedMHz и MaxSpeedMHz = 0.
 //
