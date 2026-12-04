@@ -39,14 +39,27 @@ type itSysEquipListItem struct {
 	Links    []rackViewLink `json:"links"`
 }
 
-// itSysListBlock - блок правого списка по уровню (1 - серверы справочника,
-// 2 - кластеры/гипервизоры ВМ, 3 - СХД и RDM). Keys ссылаются на Equipment[].Key.
+// itSysListBlock - блок правого списка по уровню (1 - ВМ ИТ-системы,
+// 2 - кластеры с ВМ, 3 - кластеры с гипервизорами и LUN, 4 - оборудование).
+// Keys ссылаются на Equipment[].Key; Rows - произвольные строки под заголовком
+// (например, LUN кластера с размерами).
 type itSysListBlock struct {
 	Level    int              `json:"level"`
 	Title    string           `json:"title"`
 	Hint     string           `json:"hint,omitempty"`
 	Keys     []string         `json:"keys,omitempty"`
+	Rows     []rackViewKV     `json:"rows,omitempty"`
 	Children []itSysListBlock `json:"children,omitempty"`
+}
+
+// sortedHostIDs - ID хостов по возрастанию (детерминированный обход карты).
+func sortedHostIDs(hosts map[int64]*itHost) []int64 {
+	ids := make([]int64, 0, len(hosts))
+	for id := range hosts {
+		ids = append(ids, id)
+	}
+	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
+	return ids
 }
 
 // itSysSiteInfo - площадка на сцене режима (все площадки показываются одновременно).
@@ -106,7 +119,38 @@ type stBinding struct {
 	Who  string  // имя ВМ, кластера или сервера
 	LUN  string  // VirtualName / UID тома
 	RDM  bool    // RDM-диск ВМ
-	Gb   float64 // CommittedGb у ВМ или CapacityGb тома
+	Gb   float64 // размер LUN (CapacityGb из StorageVolumes)
+}
+
+// itSysFormatGb - объём LUN/СХД для интерфейса: до 1024 ГБ - в ГБ, иначе в ТБ.
+func itSysFormatGb(gb float64) string {
+	if gb <= 0 {
+		return "—"
+	}
+	if gb >= 1024 {
+		return fmt.Sprintf("%.1f ТБ", gb/1024)
+	}
+	return fmt.Sprintf("%.0f ГБ", gb)
+}
+
+// itSysStorageTotals - число уникальных LUN и их суммарный размер на СХД
+// (один LUN может встречаться в нескольких привязках: ВМ, кластер, сервер).
+func itSysStorageTotals(bindings []stBinding) (int, float64) {
+	seen := map[string]float64{}
+	for _, b := range bindings {
+		lun := strings.ToLower(strings.TrimSpace(b.LUN))
+		if lun == "" {
+			continue
+		}
+		if b.Gb > seen[lun] {
+			seen[lun] = b.Gb
+		}
+	}
+	total := 0.0
+	for _, gb := range seen {
+		total += gb
+	}
+	return len(seen), total
 }
 
 // hypClusterKey - кластер гипервизоров ИТ-системы для сопоставления с томами
@@ -801,7 +845,7 @@ func buildITSystemEquipView(o orm.Ormer, key, sysName string) (*itSysBuild, erro
 				if m.rdm {
 					via = "RDM виртуальных машин"
 				}
-				addBinding(v.StorageSystemsId, via, stBinding{Kind: "vm", Who: m.vmName, LUN: lun, RDM: m.rdm, Gb: m.gb})
+				addBinding(v.StorageSystemsId, via, stBinding{Kind: "vm", Who: m.vmName, LUN: lun, RDM: m.rdm, Gb: v.CapacityGb})
 			}
 		}
 	}
@@ -864,8 +908,8 @@ func buildITSystemEquipView(o orm.Ormer, key, sysName string) (*itSysBuild, erro
 	}
 
 	stByID := map[int64]models.StorageSystems{}
-	stVia := map[int64]string{}          // для карточек на сцене
-	stBind := map[int64][]stBinding{}    // привязки ВМ/сервер→LUN по СХД
+	stVia := map[int64]string{}       // для карточек на сцене
+	stBind := map[int64][]stBinding{} // привязки ВМ/сервер→LUN по СХД
 	if len(stInfo) > 0 {
 		ids := make([]int64, 0, len(stInfo))
 		for id := range stInfo {
@@ -913,8 +957,15 @@ func buildITSystemEquipView(o orm.Ormer, key, sysName string) (*itSysBuild, erro
 				if len(parts) > 0 {
 					sub += " · " + strings.Join(parts, ", ")
 				}
+				nLun, totGb := itSysStorageTotals(info.bindings)
+				if nLun > 0 {
+					sub += fmt.Sprintf(" · LUN: %d, %s", nLun, itSysFormatGb(totGb))
+				}
 				rows := itSysStorageRows(st, info.via)
 				rows = append(rows, itSysStorageBindingRows(info.bindings)...)
+				if nLun > 0 {
+					rows = append(rows, rackViewKV{K: "Итого на СХД", V: fmt.Sprintf("%d LUN · %s", nLun, itSysFormatGb(totGb))})
+				}
 				addList(itSysEquipListItem{
 					Key: fmt.Sprintf("storage:%d", st.Id), Kind: "storage", Id: st.Id, RDM: info.rdm,
 					Name:     firstNonEmpty(st.ShortName, st.SerialNum, fmt.Sprintf("storage-%d", st.Id)),
@@ -923,6 +974,40 @@ func buildITSystemEquipView(o orm.Ormer, key, sysName string) (*itSysBuild, erro
 					Links:    itSysStorageLinks(st),
 				})
 			}
+		}
+	}
+
+	// ---- LUN по кластерам гипервизоров: для уровня 3 правого списка ----
+	// cluster -> строки «LUN — СХД (размер)» и суммарный размер этого кластера.
+	clLunRows := map[string][]rackViewKV{}
+	clLunTotal := map[string]float64{}
+	{
+		seen := map[string]map[string]float64{}
+		for id, binds := range stBind {
+			st := stByID[id]
+			stName := firstNonEmpty(st.ShortName, st.SerialNum, fmt.Sprintf("storage-%d", id))
+			for _, b := range binds {
+				if b.Kind != "cluster" || b.Who == "" || b.LUN == "" {
+					continue
+				}
+				if seen[b.Who] == nil {
+					seen[b.Who] = map[string]float64{}
+				}
+				low := strings.ToLower(b.LUN)
+				if _, dup := seen[b.Who][low]; dup {
+					continue
+				}
+				seen[b.Who][low] = b.Gb
+				clLunTotal[b.Who] += b.Gb
+				clLunRows[b.Who] = append(clLunRows[b.Who], rackViewKV{
+					K: "LUN",
+					V: fmt.Sprintf("%s — %s (%s)", b.LUN, stName, itSysFormatGb(b.Gb)),
+				})
+			}
+		}
+		for name := range clLunRows {
+			rows := clLunRows[name]
+			sort.SliceStable(rows, func(i, j int) bool { return rows[i].V < rows[j].V })
 		}
 	}
 
@@ -1178,6 +1263,9 @@ func buildITSystemEquipView(o orm.Ormer, key, sysName string) (*itSysBuild, erro
 				}
 				stRows := itSysStorageRows(st, stVia[st.Id])
 				stRows = append(stRows, itSysStorageBindingRows(stBind[st.Id])...)
+				if nLun, totGb := itSysStorageTotals(stBind[st.Id]); nLun > 0 {
+					stRows = append(stRows, rackViewKV{K: "Итого на СХД", V: fmt.Sprintf("%d LUN · %s", nLun, itSysFormatGb(totGb))})
+				}
 				if isOutside(agg) || p.RackCabinetId == 0 {
 					agg.shelf = append(agg.shelf, dcShelfItem{
 						Kind: "storage", Id: st.Id, Name: name,
@@ -1373,18 +1461,22 @@ func buildITSystemEquipView(o orm.Ormer, key, sysName string) (*itSysBuild, erro
 		return naturalLess(listEquip[i].Name, listEquip[j].Name)
 	})
 	out.scene.Equipment = listEquip
-	out.scene.Blocks = buildITSystemListBlocks(listEquip, hosts, vmHost, vmRefs, vmRecByKey)
+	out.scene.Blocks = buildITSystemListBlocks(listEquip, hosts, vmHost, vmRefs, vmRecByKey, clLunRows, clLunTotal)
 	return out, nil
 }
 
-// buildITSystemListBlocks - правый список по уровням:
-// 1) серверы ИТ-системы из справочника; 2) кластеры и гипервизоры размещения ВМ; 3) СХД и RDM.
+// buildITSystemListBlocks - правый список по уровням (2026-12-04):
+// 1) виртуальные серверы ИТ-системы; 2) кластеры, где работают её ВМ;
+// 3) кластеры с её гипервизорами и LUN, привязанными к кластерам;
+// 4) оборудование: гипервизоры, аппаратные серверы и СХД с LUN системы.
 func buildITSystemListBlocks(
 	list []itSysEquipListItem,
 	hosts map[int64]*itHost,
 	vmHost map[string]*itHost,
 	vmRefs []vmRef,
 	vmRec map[string]models.VMSprRecord,
+	clLunRows map[string][]rackViewKV,
+	clLunTotal map[string]float64,
 ) []itSysListBlock {
 	byKey := map[string]itSysEquipListItem{}
 	for _, it := range list {
@@ -1400,19 +1492,13 @@ func buildITSystemListBlocks(
 		return keys
 	}
 
-	// --- уровень 1: непосредственно из справочника серверов ИТ-системы ---
-	hwKeys := keysOf(func(it itSysEquipListItem) bool { return it.Kind == "server" && it.InSys })
-	hostSysKeys := keysOf(func(it itSysEquipListItem) bool { return it.Kind == "host" && it.InSys })
+	// --- уровень 1: виртуальные серверы ИТ-системы ---
 	vmKeys := keysOf(func(it itSysEquipListItem) bool { return it.Kind == "vm" && it.InSys })
 	level1 := itSysListBlock{
 		Level: 1,
-		Title: "1. Серверы ИТ-системы",
-		Hint:  "Записи справочника серверов с привязкой к этой ИТ-системе",
-		Children: []itSysListBlock{
-			{Level: 1, Title: "Аппаратные серверы", Keys: hwKeys},
-			{Level: 1, Title: "Гипервизоры ИТ-системы", Keys: hostSysKeys},
-			{Level: 1, Title: "Виртуальные машины", Keys: vmKeys},
-		},
+		Title: "1. Виртуальные серверы ИТ-системы",
+		Hint:  "Виртуальные машины из справочника серверов ИТ-системы",
+		Keys:  vmKeys,
 	}
 
 	// --- уровень 2: кластеры и гипервизоры, где ВМ может находиться ---
@@ -1528,27 +1614,75 @@ func buildITSystemListBlocks(
 	}
 	level2 := itSysListBlock{
 		Level:    2,
-		Title:    "2. Кластеры и гипервизоры размещения ВМ",
-		Hint:     "Где виртуальные машины ИТ-системы могут выполняться (все хосты кластера)",
+		Title:    "2. Кластеры с виртуальными машинами ИТ-системы",
+		Hint:     "Где ВМ ИТ-системы могут выполняться (все хосты кластера)",
 		Children: clChildren,
 	}
 
-	// --- уровень 3: СХД и RDM ---
-	stKeys := keysOf(func(it itSysEquipListItem) bool { return it.Kind == "storage" && !it.RDM })
-	rdmKeys := keysOf(func(it itSysEquipListItem) bool { return it.Kind == "storage" && it.RDM })
-	// СХД с RDM тоже показываем в блоке RDM; «чистые» LUN - отдельно.
-	// Если СХД помечена RDM, но также имеет обычные LUN - она только в RDM-блоке с пометкой.
+	// --- уровень 3: кластеры с гипервизорами ИТ-системы и LUN этих кластеров ---
+	type hypGroup struct {
+		name  string
+		keys  []string
+		clKey string
+	}
+	hypOrder := []string{}
+	hypByName := map[string]*hypGroup{}
+	for _, id := range sortedHostIDs(hosts) {
+		h := hosts[id]
+		if h == nil || h.spr.Type != 2 || !h.inSys {
+			continue
+		}
+		name := firstNonEmpty(h.spr.Cluster, h.cluster, "кластер не указан")
+		g := hypByName[name]
+		if g == nil {
+			g = &hypGroup{name: name}
+			hypByName[name] = g
+			hypOrder = append(hypOrder, name)
+		}
+		if key := fmt.Sprintf("server:%d", id); byKey[key].Key != "" {
+			g.keys = append(g.keys, key)
+		}
+	}
+	sort.SliceStable(hypOrder, func(i, j int) bool { return naturalLess(hypOrder[i], hypOrder[j]) })
+	var hypChildren []itSysListBlock
+	for _, name := range hypOrder {
+		g := hypByName[name]
+		rows := clLunRows[name]
+		hint := ""
+		if len(rows) > 0 {
+			hint = fmt.Sprintf("LUN: %d · %s", len(rows), itSysFormatGb(clLunTotal[name]))
+		}
+		hypChildren = append(hypChildren, itSysListBlock{
+			Level: 3,
+			Title: "Кластер " + name,
+			Hint:  hint,
+			Keys:  g.keys,
+			Rows:  rows,
+		})
+	}
 	level3 := itSysListBlock{
-		Level: 3,
-		Title: "3. СХД и RDM диски",
-		Hint:  "Хранилища, на которых размещены ВМ и их RDM",
+		Level:    3,
+		Title:    "3. Кластеры с гипервизорами ИТ-системы",
+		Hint:     "Гипервизоры ИТ-системы и LUN, привязанные к их кластерам",
+		Children: hypChildren,
+	}
+
+	// --- уровень 4: оборудование ИТ-системы ---
+	hypKeys := keysOf(func(it itSysEquipListItem) bool { return it.Kind == "host" && it.InSys })
+	hwKeys := keysOf(func(it itSysEquipListItem) bool { return it.Kind == "server" && it.InSys })
+	stKeys := keysOf(func(it itSysEquipListItem) bool { return it.Kind == "storage" })
+	level4 := itSysListBlock{
+		Level: 4,
+		Title: "4. Оборудование ИТ-системы",
+		Hint:  "Гипервизоры, аппаратные серверы и СХД с LUN для кластеров, ВМ, RDM и серверов",
 		Children: []itSysListBlock{
-			{Level: 3, Title: "СХД (датасторы / LUN ВМ и серверов)", Keys: stKeys},
-			{Level: 3, Title: "СХД с RDM дисками ВМ", Keys: rdmKeys},
+			{Level: 4, Title: "Гипервизоры ИТ-системы", Keys: hypKeys},
+			{Level: 4, Title: "Аппаратные серверы", Keys: hwKeys},
+			{Level: 4, Title: "СХД (LUN кластеров, ВМ, RDM и серверов)", Keys: stKeys},
 		},
 	}
 
-	out := []itSysListBlock{level1, level2, level3}
+	out := []itSysListBlock{level1, level2, level3, level4}
 	// убрать пустые дочерние блоки
 	for i := range out {
 		ch := out[i].Children[:0]
@@ -1684,21 +1818,21 @@ func itSysStorageBindingRows(bindings []stBinding) []rackViewKV {
 		}
 		val := b.Who + " → " + b.LUN
 		if b.Gb > 0 {
-			val += fmt.Sprintf(" (%.0f ГБ)", b.Gb)
+			val += " (" + itSysFormatGb(b.Gb) + ")"
 		}
 		rows = append(rows, rackViewKV{K: label, V: val})
 	}
 	for _, b := range cls {
 		val := b.Who + " → " + b.LUN
 		if b.Gb > 0 {
-			val += fmt.Sprintf(" (%.0f ГБ)", b.Gb)
+			val += " (" + itSysFormatGb(b.Gb) + ")"
 		}
 		rows = append(rows, rackViewKV{K: "Кластер → LUN", V: val})
 	}
 	for _, b := range srvs {
 		val := b.Who + " → " + b.LUN
 		if b.Gb > 0 {
-			val += fmt.Sprintf(" (%.0f ГБ)", b.Gb)
+			val += " (" + itSysFormatGb(b.Gb) + ")"
 		}
 		rows = append(rows, rackViewKV{K: "Сервер → LUN", V: val})
 	}
