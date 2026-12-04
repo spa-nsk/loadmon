@@ -34,6 +34,35 @@ import (
 // cmdb.StorageEventLogRetention (3 суток).
 const ServerSprEventLogRetention = time.Hour * 24 * 180
 
+// Ограничения длины строковых колонок models.ServerSprEventLog (orm:"size(N)").
+// PostgreSQL (рабочая БД проекта) для varchar(N) возвращает ошибку
+// "value too long for type character varying(N)", а не обрезает значение -
+// из-за этого история изменений карточки не писалась для полей с длинными
+// списками (например, Support со всеми ответственными, 2026-12-04), а внутри
+// транзакции такая ошибка ещё и обрывала всю пачку импорта. Значения
+// обрезаются в Go ДО вставки - по рунам (PostgreSQL считает длину в символах).
+const (
+	serverSprEventLogValueMax   = 512  // OldValue/NewValue
+	serverSprEventLogMessageMax = 1024 // Message
+	serverSprEventLogKeyMax     = 255  // Key/UserName - размер по умолчанию у beego
+)
+
+// clipRunes обрезает строку до n символов (рун), не ломая UTF-8, и добавляет
+// многоточие, если что-то было отрезано. Гарантирует длину не больше n.
+func clipRunes(s string, n int) string {
+	if n <= 0 {
+		return ""
+	}
+	r := []rune(s)
+	if len(r) <= n {
+		return s
+	}
+	if n == 1 {
+		return "…"
+	}
+	return string(r[:n-1]) + "…"
+}
+
 // ResolveUserDisplayName возвращает читаемое имя пользователя
 // (models.AuthUser: "Фамилия Имя", с запасными вариантами Email/Id) по его
 // Id - используется и для записи "снимка" имени автора в
@@ -42,7 +71,7 @@ const ServerSprEventLogRetention = time.Hour * 24 * 180
 // (controllers/sprsrvupdatebase.go) для отображения "Автор последних
 // изменений". Id=0 (системное/неавторизованное изменение) - возвращает
 // пустую строку.
-func ResolveUserDisplayName(o orm.Ormer, userId int64) string {
+func ResolveUserDisplayName(o orm.QueryExecutor, userId int64) string {
 	if userId <= 0 {
 		return ""
 	}
@@ -102,8 +131,14 @@ var serverSprFieldsToTrack = []struct {
 // отслеживаемое поле (см. serverSprFieldsToTrack). Вызывается из
 // controllers/sprsrvupdatebase.go непосредственно перед o.Update(&record) -
 // after.Id_User на этот момент уже содержит Id редактировавшего
-// пользователя (см. вызов в контроллере).
-func LogServerSprRecordChange(o orm.Ormer, before, after *models.ServerSprRecords) {
+// пользователя (см. вызов в контроллере), а также из импорта связей
+// серверов и ИТ систем (serverlinks).
+//
+// Параметр — orm.QueryExecutor, а не orm.Ormer: функция не открывает и не
+// коммитит транзакцию, поэтому её можно вызывать и с обычным orm.NewOrm(), и
+// внутри уже открытой транзакции (orm.TxOrmer) — импорт пишет пачками строк
+// в одной транзакции (см. kontext/05-conventions-and-gotchas.md).
+func LogServerSprRecordChange(o orm.QueryExecutor, before, after *models.ServerSprRecords) {
 	if before == nil || after == nil || after.Id <= 0 {
 		return
 	}
@@ -116,10 +151,12 @@ func LogServerSprRecordChange(o orm.Ormer, before, after *models.ServerSprRecord
 		}
 		entry := &models.ServerSprEventLog{
 			Time: now, EventType: models.ServerSprEventFieldChanged,
-			ServerId: after.Id, Key: after.Name,
-			FieldName: f.name, OldValue: oldVal, NewValue: newVal,
-			UserId: after.Id_User, UserName: userName,
-			Message: fmt.Sprintf("%s: поле %s изменилось с %q на %q", after.Name, f.name, oldVal, newVal),
+			ServerId: after.Id, Key: clipRunes(after.Name, serverSprEventLogKeyMax),
+			FieldName: f.name,
+			OldValue:  clipRunes(oldVal, serverSprEventLogValueMax),
+			NewValue:  clipRunes(newVal, serverSprEventLogValueMax),
+			UserId:    after.Id_User, UserName: clipRunes(userName, serverSprEventLogKeyMax),
+			Message: clipRunes(fmt.Sprintf("%s: поле %s изменилось с %q на %q", after.Name, f.name, oldVal, newVal), serverSprEventLogMessageMax),
 		}
 		if _, err := o.Insert(entry); err != nil {
 			fmt.Println("Ошибка записи журнала изменений карточки сервера:", entry.Message, err)
@@ -137,9 +174,9 @@ func LogServerSprRecordCreated(o orm.Ormer, rec *models.ServerSprRecords) {
 	userName := ResolveUserDisplayName(o, rec.CreatorUser)
 	entry := &models.ServerSprEventLog{
 		Time: time.Now().Local(), EventType: models.ServerSprEventCreated,
-		ServerId: rec.Id, Key: rec.Name,
-		UserId: rec.CreatorUser, UserName: userName,
-		Message: fmt.Sprintf("Карточка сервера \"%s\" создана вручную", rec.Name),
+		ServerId: rec.Id, Key: clipRunes(rec.Name, serverSprEventLogKeyMax),
+		UserId: rec.CreatorUser, UserName: clipRunes(userName, serverSprEventLogKeyMax),
+		Message: clipRunes(fmt.Sprintf("Карточка сервера \"%s\" создана вручную", rec.Name), serverSprEventLogMessageMax),
 	}
 	if _, err := o.Insert(entry); err != nil {
 		fmt.Println("Ошибка записи журнала создания карточки сервера:", entry.Message, err)

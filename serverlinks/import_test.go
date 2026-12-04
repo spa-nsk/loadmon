@@ -1,13 +1,19 @@
 package serverlinks
 
 import (
+	"context"
+	"errors"
+	"fmt"
+	"net"
 	"os"
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
+	"loadmon/itsystem"
 	"loadmon/models"
 
 	"github.com/beego/beego/v2/client/orm"
@@ -26,6 +32,8 @@ var (
 // очищаются.
 func setupDB(t *testing.T) orm.Ormer {
 	t.Helper()
+	// В тестах справочник ИТ-систем пуст - не ждём его загрузки 10 секунд.
+	catalogWaitTimeout = 0
 	dbOnce.Do(func() {
 		orm.RegisterModel(new(models.ServerSprRecords), new(models.ServerSprEventLog), new(models.AuthUser))
 		if err := orm.RegisterDataBase("default", "sqlite3", "file:serverlinkstest?mode=memory&cache=shared"); err != nil {
@@ -106,6 +114,16 @@ func TestImportFileApply(t *testing.T) {
 	}
 	if snap.Updated != 2 || snap.Skipped != 1 || snap.Unchanged != 0 {
 		t.Fatalf("неожиданная статистика: %+v", snap)
+	}
+	// «обработано» должно в точности равняться сумме счётчиков по статусам
+	if sum := snap.Updated + snap.Preview + snap.Unchanged + snap.Skipped; sum != snap.Processed {
+		t.Fatalf("processed=%d не равен сумме статусов %d: %+v", snap.Processed, sum, snap)
+	}
+	if snap.Processed != 3 {
+		t.Fatalf("processed = %d, ожидалось 3", snap.Processed)
+	}
+	if snap.Percent != 100 {
+		t.Fatalf("percent = %v, ожидалось 100", snap.Percent)
 	}
 
 	rec := getServer(t, o, idName)
@@ -275,4 +293,187 @@ func TestStartImport(t *testing.T) {
 		time.Sleep(10 * time.Millisecond)
 	}
 	t.Fatalf("задание не завершилось: %+v", job.Snapshot())
+}
+
+// TestImportNameBeatsFQDN: если подпись совпадает с Name одной карточки и с
+// NameFQDN другой, приоритет у Name (как было до перехода на индекс).
+func TestImportNameBeatsFQDN(t *testing.T) {
+	o := setupDB(t)
+	idByName := seedServer(t, o, "srv-prec", "by-name.local")
+	idByFQDN := seedServer(t, o, "other-name", "srv-prec")
+
+	path := makeWorkbook(t, "1+1", [][]interface{}{
+		{"Label", "CMDB ID"},
+		{"srv-prec", "CMDB-500"},
+	})
+
+	p := &Progress{apply: true}
+	if err := ImportFile(path, true, 1, p); err != nil {
+		t.Fatalf("ImportFile: %v", err)
+	}
+	if p.Snapshot().Updated != 1 {
+		t.Fatalf("ожидалось 1 обновление: %+v", p.Snapshot())
+	}
+	if rec := getServer(t, o, idByName); rec.ITSystemKey != "CMDB-500" {
+		t.Errorf("карточка, найденная по Name, не обновлена: %q", rec.ITSystemKey)
+	}
+	if rec := getServer(t, o, idByFQDN); rec.ITSystemKey != "" {
+		t.Errorf("карточка, найденная по NameFQDN, не должна была обновиться: %q", rec.ITSystemKey)
+	}
+}
+
+// TestImportSkipsDestroyed: записи с Stat=666 не сопоставляются и не меняются.
+func TestImportSkipsDestroyed(t *testing.T) {
+	o := setupDB(t)
+	rec := &models.ServerSprRecords{
+		Name:     "srv-destroyed",
+		Stat:     models.ServerSprStatDestroy,
+		Time_Mfy: time.Now().Local(),
+	}
+	if _, err := o.Insert(rec); err != nil {
+		t.Fatalf("Insert: %v", err)
+	}
+
+	path := makeWorkbook(t, "1+1", [][]interface{}{
+		{"Label", "CMDB ID"},
+		{"srv-destroyed", "CMDB-666"},
+	})
+
+	p := &Progress{apply: true}
+	if err := ImportFile(path, true, 1, p); err != nil {
+		t.Fatalf("ImportFile: %v", err)
+	}
+	snap := p.Snapshot()
+	if snap.Skipped != 1 || snap.Updated != 0 {
+		t.Fatalf("запись с Stat=666 должна пропускаться: %+v", snap)
+	}
+	if got := getServer(t, o, rec.Id); got.ITSystemKey != "" {
+		t.Fatalf("ITSystemKey у Stat=666 изменён: %q", got.ITSystemKey)
+	}
+}
+
+// TestIsNetworkError: сетевая ошибка Jira (таймаут/отказ соединения/DNS)
+// отличается от обычной ошибки, чтобы отключать запросы атрибутов только в
+// первом случае.
+func TestIsNetworkError(t *testing.T) {
+	cases := []struct {
+		name string
+		err  error
+		want bool
+	}{
+		{"nil", nil, false},
+		{"обычная ошибка", errors.New("HTTP 404"), false},
+		{"таймаут", &net.DNSError{IsTimeout: true, Err: "timeout"}, true},
+		{"отказ соединения", &net.OpError{Op: "dial", Err: errors.New("connection refused")}, true},
+	}
+	for _, c := range cases {
+		if got := isNetworkError(c.err); got != c.want {
+			t.Errorf("%s: isNetworkError = %v, ожидалось %v", c.name, got, c.want)
+		}
+	}
+}
+
+// stubAttrs подменяет fetchAttrs на время теста.
+func stubAttrs(t *testing.T, fn func(ctx context.Context, key string) ([]itsystem.ObjAttr, error)) {
+	t.Helper()
+	old := fetchAttrs
+	fetchAttrs = fn
+	t.Cleanup(func() { fetchAttrs = old })
+}
+
+// TestSnapshotSkipsFirst: в отчёте при превышении лимита в первую очередь
+// показываются проблемные строки (чтобы разбирать пропуски на больших файлах).
+func TestSnapshotSkipsFirst(t *testing.T) {
+	p := &Progress{apply: true}
+	for i := 0; i < SnapshotRowLimit+5; i++ {
+		status := StatusUpdated
+		if i%300 == 0 {
+			status = StatusSkipped
+		}
+		p.addRow(RowResult{Row: i + 2, Status: status, Label: fmt.Sprintf("srv-%d", i)})
+	}
+	p.finish("")
+	snap := p.Snapshot()
+	if !snap.Truncated {
+		t.Fatal("ожидался признак обрезки отчёта")
+	}
+	if len(snap.Rows) != SnapshotRowLimit {
+		t.Fatalf("строк в отчёте %d, ожидалось %d", len(snap.Rows), SnapshotRowLimit)
+	}
+	for i, r := range snap.Rows {
+		if i < 4 && r.Status != StatusSkipped {
+			t.Fatalf("строка %d отчёта не пропуск: %+v", i, r)
+		}
+		if i >= 4 && r.Status == StatusSkipped {
+			t.Fatalf("пропуск оказался после успешных строк: %+v", r)
+		}
+	}
+}
+
+// TestPrefetchAttributes: атрибуты грузятся параллельно, кэш заполняется,
+// фаза предзагрузки попадает в прогресс.
+func TestPrefetchAttributes(t *testing.T) {
+	var calls int32
+	stubAttrs(t, func(ctx context.Context, key string) ([]itsystem.ObjAttr, error) {
+		atomic.AddInt32(&calls, 1)
+		return []itsystem.ObjAttr{{}}, nil
+	})
+
+	p := &Progress{}
+	run := &runState{attrs: map[string]attrResult{}}
+	keys := []string{"k1", "k2", "k3", "k4", "k5"}
+	prefetchAttributes(p, run, keys)
+
+	if got := atomic.LoadInt32(&calls); got != int32(len(keys)) {
+		t.Fatalf("запросов к Jira: %d, ожидалось %d", got, len(keys))
+	}
+	if len(run.attrs) != len(keys) {
+		t.Fatalf("в кэше %d записей, ожидалось %d", len(run.attrs), len(keys))
+	}
+	snap := p.Snapshot()
+	if snap.AttrsDone != len(keys) || snap.AttrsTotal != len(keys) {
+		t.Fatalf("прогресс фазы атрибутов: %+v", snap)
+	}
+	if snap.Percent != 100 {
+		t.Fatalf("percent = %v, ожидалось 100 (обработаны только атрибуты)", snap.Percent)
+	}
+}
+
+// TestPrefetchAttributesJiraDown: при сетевой ошибке предзагрузка
+// останавливается, ставится флаг jira_off, и функция не зависает.
+func TestPrefetchAttributesJiraDown(t *testing.T) {
+	var calls int32
+	stubAttrs(t, func(ctx context.Context, key string) ([]itsystem.ObjAttr, error) {
+		atomic.AddInt32(&calls, 1)
+		return nil, &net.OpError{Op: "dial", Err: errors.New("connection refused")}
+	})
+
+	keys := make([]string, 50)
+	for i := range keys {
+		keys[i] = fmt.Sprintf("k%d", i)
+	}
+
+	p := &Progress{}
+	run := &runState{attrs: map[string]attrResult{}}
+
+	done := make(chan struct{})
+	go func() {
+		prefetchAttributes(p, run, keys)
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(10 * time.Second):
+		t.Fatal("prefetchAttributes не завершился (зависание)")
+	}
+
+	if !run.jiraOff {
+		t.Fatal("jiraOff не выставлен при сетевой ошибке")
+	}
+	if got := atomic.LoadInt32(&calls); got >= int32(len(keys)) {
+		t.Fatalf("предохранитель не сработал: запросов %d из %d", got, len(keys))
+	}
+	if !p.Snapshot().JiraOff {
+		t.Fatal("в прогрессе нет флага JiraOff")
+	}
 }

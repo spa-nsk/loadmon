@@ -4,6 +4,7 @@
 package itsystem
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -440,33 +441,52 @@ func LoadITSystemObjectAttributes(objectfile string) ([]ObjAttr, error) {
 	return sys, nil
 }
 
-// GetITSystemObjectAttributes запрашивает в Jira Assets список атрибутов объекта
-// по его ключу objectKey.
-func GetITSystemObjectAttributes(objectKey string) ([]ObjAttr, error) {
-	var sys []ObjAttr
-	var errExit error
+// jiraAttributesTimeout - таймаут HTTP-запроса атрибутов объекта Jira.
+// Обязателен: при недоступной Jira (закрытый контур/сеть) клиент без таймаута
+// подвешивает вызывающий код на системном таймауте TCP - карточка сервера и
+// импорт связей серверов с ИТ системами «замирали» на каждой новой
+// ИТ-системе (2026-12-03).
+const jiraAttributesTimeout = 15 * time.Second
 
-	errExit = nil
+// GetITSystemObjectAttributes запрашивает в Jira Assets список атрибутов объекта
+// по его ключу objectKey (таймаут - jiraAttributesTimeout).
+//
+// Возвращает ошибку как есть (без обёртки), чтобы вызывающий код мог
+// отличить сетевую недоступность Jira (net.Error) от HTTP-ошибки по
+// конкретному объекту - см. serverlinks.isNetworkError.
+func GetITSystemObjectAttributes(objectKey string) ([]ObjAttr, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), jiraAttributesTimeout)
+	defer cancel()
+	return GetITSystemObjectAttributesCtx(ctx, objectKey)
+}
+
+// GetITSystemObjectAttributesCtx - вариант GetITSystemObjectAttributes с
+// внешним контекстом: импорт связей серверов с ИТ системами грузит атрибуты
+// пачкой параллельно и задаёт короткий таймаут на каждый запрос
+// (атрибуты - необязательное обогащение: лучше пропустить, чем ждать).
+func GetITSystemObjectAttributesCtx(ctx context.Context, objectKey string) ([]ObjAttr, error) {
+	var sys []ObjAttr
 
 	endPoint := "https://jira.bcs.ru/rest/assets/latest/object/%s/attributes"
 	token := utilities.GetKeyData("jira")
 
 	urlJira := fmt.Sprintf(endPoint, objectKey)
-	req, err := http.NewRequest("GET", urlJira, nil)
+	req, err := http.NewRequestWithContext(ctx, "GET", urlJira, nil)
+	if err != nil {
+		return sys, err
+	}
 
 	req.Header.Add("Accept", "application/json")
 	req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", token))
 	client := &http.Client{}
 	res, err := client.Do(req)
 	if err != nil {
-		errExit = err
-	}
-
-	defer res.Body.Close()
-
-	if err != nil {
+		// ВНИМАНИЕ: res здесь nil - обращаться к res.Body нельзя (раньше
+		// defer res.Body.Close() стоял до этой проверки и ронял процесс
+		// паникой при недоступной Jira).
 		return sys, err
 	}
+	defer res.Body.Close()
 
 	if err = CheckResponse(res); err != nil {
 		return sys, err
@@ -481,7 +501,7 @@ func GetITSystemObjectAttributes(objectKey string) ([]ObjAttr, error) {
 	if err != nil {
 		return sys, err
 	}
-	return sys, errExit
+	return sys, nil
 }
 
 func setFiledObjectAttrib(rec *models.ItSystemRecord, obj *ObjectEntries, attr map[int]*ObjectTypeAttributes) {
