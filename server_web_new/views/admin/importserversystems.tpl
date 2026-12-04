@@ -64,6 +64,12 @@
              role="progressbar" style="width: 0%;" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100">0%</div>
     </div>
     <div id="importProgressStats" class="mt-3 small text-muted">Опрос статуса...</div>
+    <div id="importJiraWarning" class="alert alert-warning small mt-3 d-none"></div>
+    <div id="importCatalogWarning" class="alert alert-warning small mt-3 d-none">
+        Справочник ИТ-систем ещё не загружен (Jira): переносятся только коды
+        ИТ-систем, зависимые поля карточек не обновляются. Дождитесь загрузки
+        справочника и повторите импорт.
+    </div>
     <div id="importReport" class="mt-3 d-none">
         <div class="table-responsive" style="max-height: 60vh;">
             <table class="table table-sm align-middle small mb-0">
@@ -91,6 +97,8 @@
 
         var bar = document.getElementById('importProgressBar');
         var stats = document.getElementById('importProgressStats');
+        var jiraWarning = document.getElementById('importJiraWarning');
+        var catalogWarning = document.getElementById('importCatalogWarning');
         var report = document.getElementById('importReport');
         var tbody = document.getElementById('importReportBody');
         var note = document.getElementById('importReportNote');
@@ -108,6 +116,13 @@
             unchanged: 'text-bg-secondary',
             skipped: 'text-bg-warning'
         };
+
+        function escapeHtml(s) {
+            return String(s == null ? '' : s)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;');
+        }
 
         function cellText(tr, value) {
             var td = document.createElement('td');
@@ -146,7 +161,8 @@
 
             report.classList.remove('d-none');
             if (truncated) {
-                note.textContent = 'Показаны не все строки: в таблицу выведено ' + (rows || []).length + ' из большего числа обработанных.';
+                note.textContent = 'Показаны все пропущенные строки и часть успешных: в таблицу выведено ' +
+                    (rows || []).length + ' из большего числа обработанных.';
             } else {
                 note.textContent = '';
             }
@@ -165,13 +181,28 @@
             return parts.join(', ');
         }
 
+        function renderJiraWarning(data) {
+            if (data.catalog_empty) {
+                catalogWarning.classList.remove('d-none');
+            } else {
+                catalogWarning.classList.add('d-none');
+            }
+            if (data.jira_off) {
+                jiraWarning.classList.remove('d-none');
+                jiraWarning.textContent = 'Jira недоступна (' + (data.jira_off_text || 'нет ответа') +
+                    '): атрибуты ИТ-систем больше не запрашиваются. Переносятся код ИТ-системы, ' +
+                    'критичность, мониторинг и резервное копирование; владельцы/тип/лицензирование не обновляются.';
+            } else {
+                jiraWarning.classList.add('d-none');
+            }
+        }
+
         function renderDone(data) {
             bar.classList.remove('progress-bar-animated');
             if (data.err) {
                 bar.classList.remove('bg-primary');
                 bar.classList.add('bg-danger');
-                stats.innerHTML = '<span class="text-danger">Импорт завершился с ошибкой: ' +
-                    String(data.err).replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</span>';
+                stats.innerHTML = '<span class="text-danger">Импорт завершился с ошибкой: ' + escapeHtml(data.err) + '</span>';
                 return;
             }
             bar.classList.remove('bg-primary');
@@ -183,21 +214,40 @@
         }
 
         function renderRunning(data) {
-            stats.innerHTML = renderSummary(data);
+            var line;
+            if (data.attrs_total > 0 && data.processed === 0) {
+                // фаза предзагрузки атрибутов ИТ-систем из Jira
+                line = 'Загрузка атрибутов ИТ-систем (Jira): <b>' + data.attrs_done +
+                    '</b> из <b>' + data.attrs_total + '</b>';
+            } else {
+                line = renderSummary(data);
+                if (data.current_label) {
+                    line += '. Сейчас: стр. ' + data.current_row + ' — ' + escapeHtml(data.current_label);
+                }
+            }
+            stats.innerHTML = line;
         }
 
         function poll() {
-            fetch('/admin/importserversystems/status?job=' + encodeURIComponent(jobId), { credentials: 'same-origin' })
+            // cache: 'no-store' + метка времени: прогресс не должен отдаваться
+            // из кэша браузера (иначе страница «замирает» на одном снимке).
+            fetch('/admin/importserversystems/status?job=' + encodeURIComponent(jobId) + '&t=' + Date.now(),
+                { credentials: 'same-origin', cache: 'no-store' })
                 .then(function (r) { return r.json(); })
                 .then(function (data) {
                     if (data.error) {
                         stats.textContent = data.error;
                         return;
                     }
-                    var pct = data.percent || 0;
-                    bar.style.width = pct + '%';
-                    bar.setAttribute('aria-valuenow', pct);
-                    bar.textContent = pct + '%';
+                    // percent приходит с дробной частью: 45 из 6475 - это 0.7%,
+                    // при целом проценте полоса всё время показывала "0%" и
+                    // выглядела замершей.
+                    var pct = Number(data.percent || 0);
+                    var pctText = (pct > 0 && pct < 1) ? '<1%' : pct.toFixed(pct >= 10 ? 0 : 1) + '%';
+                    bar.style.width = (pct > 0 ? Math.max(pct, 0.5) : 0) + '%';
+                    bar.setAttribute('aria-valuenow', pct.toFixed(1));
+                    bar.textContent = pctText;
+                    renderJiraWarning(data);
 
                     if (data.done) {
                         renderDone(data);

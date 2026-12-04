@@ -124,6 +124,10 @@ func (this *MainController) AdminImportServerSystemsStatus() {
 		return
 	}
 
+	// Прогресс обязан быть свежим на каждом опросе: без этого браузер может
+	// отдать закэшированный JSON и страница выглядит «замершей» (2026-12-03).
+	this.Ctx.Output.Header("Cache-Control", "no-store, no-cache, must-revalidate")
+	this.Ctx.Output.Header("Pragma", "no-cache")
 	this.Data["json"] = job.Snapshot()
 	this.ServeJSON()
 }
