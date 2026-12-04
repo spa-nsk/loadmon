@@ -66,16 +66,50 @@ func setupDB(t *testing.T) orm.Ormer {
 // seedServer вставляет карточку сервера с именем/NameFQDN и Stat=1.
 func seedServer(t *testing.T, o orm.Ormer, name, nameFQDN string) int64 {
 	t.Helper()
+	return seedServerActive(t, o, name, nameFQDN, 1)
+}
+
+// seedServerActive - то же, но с явным ServerSprRecords.Active (1 - активен,
+// 2 - выведен из эксплуатации).
+func seedServerActive(t *testing.T, o orm.Ormer, name, nameFQDN string, active int) int64 {
+	t.Helper()
 	rec := &models.ServerSprRecords{
 		Name:     name,
 		NameFQDN: nameFQDN,
 		Stat:     models.ServerSprStatUsed,
-		Active:   1,
+		Active:   active,
 		Time_Mfy: time.Now().Local(),
 	}
 	id, err := o.Insert(rec)
 	if err != nil {
 		t.Fatalf("Insert ServerSprRecords: %v", err)
+	}
+	return id
+}
+
+// seedVM вставляет карточку виртуальной машины (Type=1) с размещением
+// (Vcenter/Datacenter/Cluster) и заданным статусом Stat.
+func seedVM(t *testing.T, o orm.Ormer, name, vcenter, datacenter, cluster string, active int) int64 {
+	t.Helper()
+	return seedVMStat(t, o, name, vcenter, datacenter, cluster, active, models.ServerSprStatUsed)
+}
+
+// seedVMStat - то же, но с явным Stat (1 - актуальная, 0 - историческая).
+func seedVMStat(t *testing.T, o orm.Ormer, name, vcenter, datacenter, cluster string, active, stat int) int64 {
+	t.Helper()
+	rec := &models.ServerSprRecords{
+		Name:       name,
+		Type:       1,
+		Vcenter:    vcenter,
+		Datacenter: datacenter,
+		Cluster:    cluster,
+		Stat:       stat,
+		Active:     active,
+		Time_Mfy:   time.Now().Local(),
+	}
+	id, err := o.Insert(rec)
+	if err != nil {
+		t.Fatalf("Insert ServerSprRecords (VM): %v", err)
 	}
 	return id
 }
@@ -222,6 +256,83 @@ func TestImportFileDryRun(t *testing.T) {
 	}
 }
 
+// TestImportSkipsDeactivated: карточки с Active=2 (выведены из эксплуатации)
+// импорт не трогает и объясняет причину пропуска.
+func TestImportSkipsDeactivated(t *testing.T) {
+	o := setupDB(t)
+	id := seedServerActive(t, o, "srv-off", "srv-off.corp.local", 2)
+
+	path := makeWorkbook(t, "1+1", [][]interface{}{
+		{"Label", "CMDB ID"},
+		{"srv-off", "CMDB-700"},
+	})
+
+	p := &Progress{apply: true}
+	if err := ImportFile(path, true, 1, p); err != nil {
+		t.Fatalf("ImportFile: %v", err)
+	}
+	snap := p.Snapshot()
+	if snap.Skipped != 1 || snap.Updated != 0 {
+		t.Fatalf("Active=2 должна пропускаться: %+v", snap)
+	}
+	if len(snap.Rows) != 1 || !strings.Contains(snap.Rows[0].Message, "Active=2") {
+		t.Fatalf("в отчёте нет пояснения про Active=2: %+v", snap.Rows)
+	}
+	if rec := getServer(t, o, id); rec.ITSystemKey != "" {
+		t.Fatalf("ITSystemKey у Active=2 изменён: %q", rec.ITSystemKey)
+	}
+}
+
+// TestImportTakesActiveNotDeactivated: если по имени есть и активная, и
+// выведенная из эксплуатации карточка, обновляется только активная.
+func TestImportTakesActiveNotDeactivated(t *testing.T) {
+	o := setupDB(t)
+	idActive := seedServerActive(t, o, "srv-both", "", 1)
+	idOff := seedServerActive(t, o, "srv-both", "", 2)
+
+	path := makeWorkbook(t, "1+1", [][]interface{}{
+		{"Label", "CMDB ID"},
+		{"srv-both", "CMDB-701"},
+	})
+
+	p := &Progress{apply: true}
+	if err := ImportFile(path, true, 1, p); err != nil {
+		t.Fatalf("ImportFile: %v", err)
+	}
+	if got := p.Snapshot(); got.Updated != 1 || got.Skipped != 0 {
+		t.Fatalf("ожидалось обновление одной карточки: %+v", got)
+	}
+	if rec := getServer(t, o, idActive); rec.ITSystemKey != "CMDB-701" {
+		t.Errorf("активная карточка не обновлена: %q", rec.ITSystemKey)
+	}
+	if rec := getServer(t, o, idOff); rec.ITSystemKey != "" {
+		t.Errorf("выведенная из эксплуатации карточка обновлена: %q", rec.ITSystemKey)
+	}
+}
+
+// TestImportTakesActiveZero: Active=0 ("не указано") не равен 2 - карточка
+// участвует в импорте.
+func TestImportTakesActiveZero(t *testing.T) {
+	o := setupDB(t)
+	id := seedServerActive(t, o, "srv-unknown-active", "", 0)
+
+	path := makeWorkbook(t, "1+1", [][]interface{}{
+		{"Label", "CMDB ID"},
+		{"srv-unknown-active", "CMDB-702"},
+	})
+
+	p := &Progress{apply: true}
+	if err := ImportFile(path, true, 1, p); err != nil {
+		t.Fatalf("ImportFile: %v", err)
+	}
+	if got := p.Snapshot(); got.Updated != 1 {
+		t.Fatalf("Active=0 должна обрабатываться: %+v", got)
+	}
+	if rec := getServer(t, o, id); rec.ITSystemKey != "CMDB-702" {
+		t.Fatalf("ITSystemKey = %q", rec.ITSystemKey)
+	}
+}
+
 // TestImportFileAmbiguous: две карточки с одинаковым именем - строка
 // пропускается как неоднозначная, данные не меняются.
 func TestImportFileAmbiguous(t *testing.T) {
@@ -244,6 +355,125 @@ func TestImportFileAmbiguous(t *testing.T) {
 	}
 	if len(snap.Rows) != 1 || snap.Rows[0].Message == "" {
 		t.Fatalf("нет пояснения причины пропуска: %+v", snap.Rows)
+	}
+}
+
+// TestImportVMSameNameDifferentPlacement: для ВМ (Type=1) одинаковое имя в
+// разных vCenter/Datacenter/Cluster - это РАЗНЫЕ карточки (уникальность по
+// имени+размещению), обе обновляются одной строкой файла.
+func TestImportVMSameNameDifferentPlacement(t *testing.T) {
+	o := setupDB(t)
+	id1 := seedVM(t, o, "vm-app01", "vc1", "dc1", "cl1", 1)
+	id2 := seedVM(t, o, "vm-app01", "vc2", "dc2", "cl2", 1)
+
+	path := makeWorkbook(t, "1+1", [][]interface{}{
+		{"Label", "CMDB ID"},
+		{"vm-app01", "CMDB-900"},
+	})
+
+	p := &Progress{apply: true}
+	if err := ImportFile(path, true, 1, p); err != nil {
+		t.Fatalf("ImportFile: %v", err)
+	}
+	snap := p.Snapshot()
+	if snap.Updated != 1 || snap.Skipped != 0 {
+		t.Fatalf("ожидалось обновление строки: %+v", snap)
+	}
+	if len(snap.Rows) != 1 || snap.Rows[0].ServerCount != 2 {
+		t.Fatalf("в отчёте должно быть 2 карточки: %+v", snap.Rows)
+	}
+	for _, id := range []int64{id1, id2} {
+		if rec := getServer(t, o, id); rec.ITSystemKey != "CMDB-900" {
+			t.Errorf("карточка Id=%d не обновлена: %q", id, rec.ITSystemKey)
+		}
+	}
+
+	var logs int64
+	if err := o.Raw("SELECT COUNT(*) FROM server_spr_event_log WHERE field_name = 'ITSystemKey'").QueryRow(&logs); err != nil {
+		t.Fatalf("чтение журнала: %v", err)
+	}
+	if logs != 2 {
+		t.Fatalf("записей журнала %d, ожидалось 2", logs)
+	}
+}
+
+// TestImportVMSameNameSamePlacement: одинаковое имя И одинаковое размещение -
+// настоящий дубль, строка пропускается как неоднозначная.
+func TestImportVMSameNameSamePlacement(t *testing.T) {
+	o := setupDB(t)
+	id1 := seedVM(t, o, "vm-dup", "vc1", "dc1", "cl1", 1)
+	id2 := seedVM(t, o, "vm-dup", "vc1", "dc1", "cl1", 1)
+
+	path := makeWorkbook(t, "1+1", [][]interface{}{
+		{"Label", "CMDB ID"},
+		{"vm-dup", "CMDB-901"},
+	})
+
+	p := &Progress{apply: true}
+	if err := ImportFile(path, true, 1, p); err != nil {
+		t.Fatalf("ImportFile: %v", err)
+	}
+	snap := p.Snapshot()
+	if snap.Skipped != 1 || snap.Updated != 0 {
+		t.Fatalf("дубль должен пропускаться: %+v", snap)
+	}
+	if len(snap.Rows) != 1 || !strings.Contains(snap.Rows[0].Message, "одинаковым именем и размещением") {
+		t.Fatalf("нет пояснения про дубль: %+v", snap.Rows)
+	}
+	for _, id := range []int64{id1, id2} {
+		if rec := getServer(t, o, id); rec.ITSystemKey != "" {
+			t.Errorf("карточка Id=%d изменена: %q", id, rec.ITSystemKey)
+		}
+	}
+}
+
+// TestImportVMStatPreference: при одинаковой идентичности предпочитается
+// актуальная запись Stat=1, историческая Stat=0 остаётся нетронутой.
+func TestImportVMStatPreference(t *testing.T) {
+	o := setupDB(t)
+	idHist := seedVMStat(t, o, "vm-hist", "vc1", "dc1", "cl1", 1, models.ServerSprStatHistory)
+	idUsed := seedVMStat(t, o, "vm-hist", "vc1", "dc1", "cl1", 1, models.ServerSprStatUsed)
+
+	path := makeWorkbook(t, "1+1", [][]interface{}{
+		{"Label", "CMDB ID"},
+		{"vm-hist", "CMDB-902"},
+	})
+
+	p := &Progress{apply: true}
+	if err := ImportFile(path, true, 1, p); err != nil {
+		t.Fatalf("ImportFile: %v", err)
+	}
+	if got := p.Snapshot(); got.Updated != 1 || got.Skipped != 0 {
+		t.Fatalf("ожидалось обновление актуальной записи: %+v", got)
+	}
+	if rec := getServer(t, o, idUsed); rec.ITSystemKey != "CMDB-902" {
+		t.Errorf("актуальная запись не обновлена: %q", rec.ITSystemKey)
+	}
+	if rec := getServer(t, o, idHist); rec.ITSystemKey != "" {
+		t.Errorf("историческая запись обновлена: %q", rec.ITSystemKey)
+	}
+}
+
+// TestIdentityKey: для Type=1 идентичность включает размещение, для остальных
+// типов - только имя (в нижнем регистре).
+func TestIdentityKey(t *testing.T) {
+	vm1 := models.ServerSprRecords{Name: "App01", Type: 1, Vcenter: "vc1", Datacenter: "DC1", Cluster: "cl1"}
+	vm2 := models.ServerSprRecords{Name: "app01", Type: 1, Vcenter: "VC1", Datacenter: "dc1", Cluster: "CL1"}
+	vm3 := models.ServerSprRecords{Name: "app01", Type: 1, Vcenter: "vc2", Datacenter: "dc1", Cluster: "cl1"}
+	phys1 := models.ServerSprRecords{Name: "App01", Type: 0}
+	phys2 := models.ServerSprRecords{Name: "app01", Type: 0, Vcenter: "vc1"}
+
+	if identityKey(vm1, "Name") != identityKey(vm2, "Name") {
+		t.Fatalf("регистр размещения не должен влиять: %q != %q", identityKey(vm1, "Name"), identityKey(vm2, "Name"))
+	}
+	if identityKey(vm1, "Name") == identityKey(vm3, "Name") {
+		t.Fatalf("разные кластеры должны давать разную идентичность")
+	}
+	if identityKey(phys1, "Name") != "app01" {
+		t.Fatalf("для не-ВМ идентичность - только имя: %q", identityKey(phys1, "Name"))
+	}
+	if identityKey(phys1, "Name") != identityKey(phys2, "Name") {
+		t.Fatalf("размещение не должно влиять на не-ВМ")
 	}
 }
 

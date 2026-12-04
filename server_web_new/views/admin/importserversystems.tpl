@@ -171,7 +171,15 @@
                 tr.appendChild(cellText(tr, r.label));
                 tr.appendChild(cellText(tr, r.cmdb_id));
 
-                var serverTd = cellText(tr, r.server_name ? (r.server_name + (r.server_id ? ' (Id=' + r.server_id + ')' : '')) : '—');
+                var serverText = '—';
+                if (r.server_name) {
+                    if (r.server_count > 1) {
+                        serverText = r.server_count + ' карт.: ' + r.server_name;
+                    } else {
+                        serverText = r.server_name + (r.server_id ? ' (Id=' + r.server_id + ')' : '');
+                    }
+                }
+                var serverTd = cellText(tr, serverText);
                 if (r.match_field) serverTd.title = 'сопоставлено по ' + r.match_field;
                 tr.appendChild(serverTd);
 
