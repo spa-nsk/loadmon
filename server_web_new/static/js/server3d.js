@@ -792,6 +792,16 @@
         txt(x, 'CPU ' + n, w / 2, h * 0.5, Math.max(9, h * 0.13), '#e9edf1', 'center', '700');
         return c;
     }
+    // texDimmModule - верхняя кромка установленного модуля памяти: зелёный
+    // текстолит, чипы вдоль планки и светлый контактный край.
+    function texDimmModule(w, h) {
+        var c = mk(w, h), x = c.getContext('2d');
+        fillRR(x, 0, 0, w, h, 1, '#1b7148');
+        x.fillStyle = '#0b0d10';
+        for (var i = 0; i < 6; i++) x.fillRect(w * 0.16, h * (0.08 + i * 0.14), Math.max(1, w * 0.68), Math.max(1, h * 0.085));
+        fillRR(x, 0, 0, w, Math.max(1, h * 0.035), 0, '#cfd6df');
+        return c;
+    }
     function texDimm(populated, w, h, wide) {
         var c = mk(w, h), x = c.getContext('2d');
         if (!populated) {
@@ -976,6 +986,39 @@
         return m;
     }
     function sz(r, side) { return { w: (r.u1 - r.u0) * faceW(side), h: (side === 'top' ? (r.v1 - r.v0) * BD : (r.v1 - r.v0) * BH) }; }
+
+    // addDimmModule - установленный модуль памяти как объёмная планка: стоит
+    // вертикально в слоте, короче слота по глубине, зелёный текстолит с чипами.
+    // Раньше DIMM рисовался плоской полосой на всю длину банка и читался как
+    // подсвеченный слот, а не как установленный модуль (2026-12-04).
+    function addDimmModule(r, inf) {
+        var s = sz(r, 'top');
+        var w = Math.max(1.4, s.w * 0.62);
+        var len = s.h > 40 ? s.h * 0.5 : Math.max(6, s.h * 0.85);
+        var hgt = Math.max(7, Math.min(14, len * 0.12));
+        var uc = (r.u0 + r.u1) / 2, vc = (r.v0 + r.v1) / 2;
+        var px = -BW / 2 + uc * BW;
+        var py = BH / 2 + hgt / 2 - 0.2;
+        var pz = -BD / 2 + vc * BD;
+        var geo = new THREE.BoxGeometry(w, hgt, len);
+        var cv = texDimmModule(Math.max(8, w * S3), Math.max(8, len * S3));
+        var t = tex(cv, 'dimm-mod-' + Math.round(w) + 'x' + Math.round(len));
+        var pcb = std({ color: 0x186b43, roughness: 0.55, metalness: 0.18 });
+        var faceMat = std({ map: t, roughness: 0.5, metalness: 0.2, emissive: new THREE.Color(0xffffff), emissiveMap: t, emissiveIntensity: 0 });
+        var dark = std({ color: 0x0f1318, roughness: 0.7, metalness: 0.25 });
+        var mats = [pcb, pcb, faceMat, dark, pcb, pcb];
+        var m = new THREE.Mesh(geo, mats);
+        m.position.set(px, py, pz);
+        var bb = geo.parameters;
+        var hull = new THREE.Mesh(new THREE.BoxGeometry(bb.width + 0.7, bb.height + 0.7, bb.depth + 0.7),
+            new THREE.MeshBasicMaterial({ color: 0x4dabf7, side: THREE.FrontSide, transparent: true, opacity: 0.9, depthWrite: false }));
+        hull.visible = false; m.add(hull);
+        inf.side = 'top';
+        m.userData = { info: inf, faceMat: faceMat, hull: hull, hullSmall: true, flashUntil: 0 };
+        m.visible = false; // показывается при снятом кожухе (setLid)
+        rig.add(m); pickables.push(m); modules.push(m);
+        return m;
+    }
     function info(kind, title, sub, power, rows, links) {
         return { kind: kind, title: title, sub: sub || '', power: power || 0, rows: rows || [], links: links || [] };
     }
@@ -1106,7 +1149,15 @@
                 0, emptyRows);
             inf.absent = !!(RAMS_INSTALLED.length || compRaw);
         }
-        addModule('top', r, 6, texDimm(!!comp, Math.max(8, s.w * S3), Math.max(8, s.h * S3), !!r.wide), inf, 'dimm-' + (comp ? 1 : 0) + (r.wide ? 'w' : 'v') + '-' + Math.round(s.w) + 'x' + Math.round(s.h));
+        // Установленный DIMM у rack-сервера рисуем объёмной планкой; у блейда
+        // слоты горизонтальные (wide) - там оставляем плоскую плитку, иначе
+        // планка перекрывает соседние мезонины.
+        if (comp && !r.wide) {
+            addDimmModule(r, inf);
+        } else {
+            addModule('top', r, comp ? 6 : 2, texDimm(!!comp, Math.max(8, s.w * S3), Math.max(8, s.h * S3), !!r.wide), inf,
+                'dimm-' + (comp ? 1 : 0) + (r.wide ? 'w' : 'v') + '-' + Math.round(s.w) + 'x' + Math.round(s.h));
+        }
     });
     LT.cards.forEach(function (r, i) {
         // Блейд: все мезонины сверху. Rack: сверху — адаптеры, не влезшие сзади (часто PCI Type=9).
@@ -1189,9 +1240,14 @@
     }
     function sideLabel(s) {
         if (!s) return 'Сбоку (компоненты не видны)';
-        if (s === 'front') return 'Спереди (диски, панель управления)';
-        if (s === 'rear') return BLADE ? 'Сзади (разъём корзины)' : 'Сзади (БП, адаптеры, порты управления)';
-        return lidOn ? 'Сверху (кожух установлен — снимите кожух)' : 'Сверху (вентиляторы, CPU, память)';
+        var t;
+        if (s === 'front') t = 'Спереди (диски, панель управления)';
+        else if (s === 'rear') t = BLADE ? 'Сзади (разъём корзины)' : 'Сзади (БП, адаптеры, порты управления)';
+        else t = lidOn ? 'Сверху (кожух установлен — снимите кожух)' : 'Сверху (вентиляторы, CPU, память)';
+        // Кожух снят: с наклонного ракурса видны и внутренности сверху, поэтому
+        // список ниже показывает их вместе с компонентами текущей стороны.
+        if (!lidOn && s !== 'top') t += ' · кожух снят: доступны вентиляторы, CPU и память сверху';
+        return t;
     }
     function viewChanged() {
         var s = currentSide();
@@ -1210,16 +1266,26 @@
         var s = curSide;
         if (!s) { listEl.innerHTML = '<div class="hcv-empty-hint">Сервер повёрнут боком — доступных компонентов нет. Выберите «Спереди», «Сзади» или «Сверху».</div>'; return; }
         if (s === 'top' && lidOn) { listEl.innerHTML = '<div class="hcv-empty-hint">Кожух установлен. Нажмите «Снять кожух», чтобы увидеть и выбрать вентиляторы, процессоры и память.</div>'; return; }
+        // При снятом кожухе внутренности видны и с наклонного ракурса, поэтому
+        // показываем верхние компоненты вместе с компонентами текущей стороны:
+        // иначе в списке нет вентиляторов, CPU и модулей памяти, хотя они видны
+        // и выбираются в 3D (2026-12-04).
+        var sides = [s];
+        if (!lidOn && s !== 'top') sides.push('top');
         var html = '';
-        SIDE_KINDS[s].forEach(function (kind) {
-            var items = modules.filter(function (m) { var i = m.userData.info; return m.visible && i.side === s && i.kind === kind && !i.absent; });
-            if (!items.length) return;
-            html += '<div class="hcv-grp"><div class="hcv-grp-title">' + esc(GROUP_TITLE[kind]) + ' <span class="text-muted">(' + items.length + ')</span></div>';
-            items.forEach(function (m) {
-                var i = m.userData.info;
-                html += '<button type="button" class="hcv-li" data-mi="' + modules.indexOf(m) + '"><span class="hcv-dot ' + dotClass(i.power) + '"></span>' + esc(i.title) + '</button>';
+        sides.forEach(function (sd) {
+            (SIDE_KINDS[sd] || []).forEach(function (kind) {
+                var items = modules.filter(function (m) { var i = m.userData.info; return m.visible && i.side === sd && i.kind === kind && !i.absent; });
+                if (!items.length) return;
+                var title = GROUP_TITLE[kind] || kind;
+                if (sides.length > 1) title += ' <span class="text-muted">· ' + SIDE_NAME[sd] + '</span>';
+                html += '<div class="hcv-grp"><div class="hcv-grp-title">' + title + ' <span class="text-muted">(' + items.length + ')</span></div>';
+                items.forEach(function (m) {
+                    var i = m.userData.info;
+                    html += '<button type="button" class="hcv-li" data-mi="' + modules.indexOf(m) + '"><span class="hcv-dot ' + dotClass(i.power) + '"></span>' + esc(i.title) + '</button>';
+                });
+                html += '</div>';
             });
-            html += '</div>';
         });
         listEl.innerHTML = html || '<div class="hcv-empty-hint">Нет компонентов.</div>';
     }
