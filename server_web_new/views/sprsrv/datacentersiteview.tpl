@@ -36,7 +36,7 @@
         <div class="col-md-3 d-flex gap-2 flex-wrap">
             <button type="submit" class="btn btn-primary rounded-pill px-3">Показать</button>
             <a href="/sprsrv/itsystemequipview" class="btn btn-outline-secondary rounded-pill px-3">Сброс</a>
-            {{if .HasSystem}}
+            {{if and .HasSystem (not .NoEquipment)}}
             <a href="/sprsrv/itsystemequipview/export?ITSystemKey={{.ITSystemKey}}"
                class="btn btn-outline-primary rounded-pill px-3" title="Структурированная выгрузка по уровням в XLSX">
                 Выгрузить в XLSX
@@ -85,6 +85,17 @@
 </div>
 {{end}}
 
+{{if .NoEquipment}}
+<div class="hw-card">
+    <h6>Оборудование не найдено</h6>
+    <p class="mb-0 text-muted">
+        Для ИТ-системы {{if .SystemName}}«{{.SystemName}}»{{end}}{{if .ITSystemKey}} ({{.ITSystemKey}}){{end}}
+        нет оборудования: в справочнике серверов не найдено ни серверов, ни гипервизоров, ни виртуальных машин,
+        привязанных к этой ИТ-системе, и нет СХД с LUN, привязанными к её кластерам, ВМ или серверам.
+        Отображать нечего — сцена и список по уровням не строятся.
+    </p>
+</div>
+{{else}}
 <div id="dvEquipRoot">
 <div class="dv-layout{{if or .ShowEquipFilters .ITMode}} dv-layout-filters{{end}}{{if .ITMode}} dv-layout-it{{end}}" id="dvLayout">
     <div class="dv-left">
@@ -125,6 +136,7 @@
 <div id="dvEmpty" class="dv-empty d-none">Выберите населённый пункт и площадку/ЦОД, затем нажмите «Показать»</div>
 {{end}}
 </div>
+{{end}}
 
 <style>
     .dv-layout { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 0.75rem; height: calc(100vh - 170px); min-height: 520px; }
