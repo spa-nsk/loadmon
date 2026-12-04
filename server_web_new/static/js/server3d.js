@@ -271,8 +271,15 @@
             return /\(ethernet\)|\(storagecontroller\)|\(fibrechannel\)|\(fiberchannel\)|\(network\)/i.test(model || '')
                 || /smart\s*array/i.test(model || '');
         }
+        // Пустой слот и служебные платы (backplane/midplane/UMB) — не PCIe-адаптеры:
+        // в 3D-списке и на сцене им делать нечего (2026-12-04).
+        function isServiceCard(c) {
+            var s = ((c && c.name || '') + ' ' + (c && c.model || '')).toLowerCase();
+            return /empty\s*slot/.test(s) || /backplane|midplane|\bumb\b/.test(s);
+        }
         ['raid', 'fc', 'nic', 'pci'].forEach(function (kind) {
             compsOf(kind).forEach(function (c, i) {
+                if (isServiceCard(c)) return;
                 var base = slotBase(c.slot) || ('—' + kind + i);
                 if (kind === 'pci') {
                     if (slotTaken[base]) return;
@@ -362,7 +369,41 @@
         });
         return { items: items, sorted: sorted, mapped: mapped, byKey: byKey, maxSock: maxSock, maxDn: maxDn };
     })();
-    var CPUN = Math.max(1, Math.min(4, Math.max(SRV.cpuCount || compsOf('cpu').length || 1, RAM_PLAN.mapped ? RAM_PLAN.maxSock : 1)));
+    // Сокет процессора из данных: HPE/OneView — «Сокет Proc 1»/«Proc 1»/«Socket 1»,
+    // Dell — «CPU1»/«Processor 1». Записи без номера сокета (GPU/акселераторы,
+    // попадавшие в подресурс processors) сокетами не считаются (2026-12-04).
+    function cpuSocketNo(c) {
+        var s = String(c && c.slot || ''), m;
+        m = s.match(/(?:proc|socket|cpu)[\s._-]*(\d+)/i);
+        if (m) return parseInt(m[1], 10);
+        m = s.match(/(\d+)\s*$/);
+        return m ? parseInt(m[1], 10) : 0;
+    }
+    var CPU_BY_SOCK = {}, CPU_SOCKS = 0;
+    var cpuCompsAll = compsOf('cpu');
+    cpuCompsAll.forEach(function (c) {
+        var n = cpuSocketNo(c);
+        if (n > 0) {
+            if (!CPU_BY_SOCK[n]) CPU_BY_SOCK[n] = c;
+            if (n > CPU_SOCKS) CPU_SOCKS = n;
+        }
+    });
+    if (!CPU_SOCKS && cpuCompsAll.length) {
+        // Локаторы сокетов не разобрались (старые/ручные данные) — как раньше,
+        // раскладываем по порядку, но не больше 4 сокетов.
+        cpuCompsAll.forEach(function (c, i) {
+            if (i < 4 && !CPU_BY_SOCK[i + 1]) CPU_BY_SOCK[i + 1] = c;
+        });
+        CPU_SOCKS = Math.min(4, cpuCompsAll.length);
+    }
+    // Число сокетов: приоритет — номера сокетов из карточки (они конкретны),
+    // иначе CPUCount из ServerHardware, иначе — «не больше двух» без локаторов.
+    // Раньше в расчёт шло число CPU-компонентов, и 6 GPU-записей в processors
+    // раздували 2-сокетный DL380 Gen11 до 4 сокетов в 3D. Если сервер ещё не
+    // пересинхронизирован после фильтрации GPU (CPUCount=8, а реальных сокетов
+    // два), номера сокетов из отфильтрованных записей важнее сводного поля.
+    var cpuCountHint = CPU_SOCKS || (SRV.cpuCount || 0) || Math.min(2, cpuCompsAll.length) || 1;
+    var CPUN = Math.max(1, Math.min(4, Math.max(cpuCountHint, RAM_PLAN.mapped ? RAM_PLAN.maxSock : 1)));
     var RAM_DDR5 = RAMS.some(function (c) { return /ddr5/i.test((c.model || '') + ' ' + (c.name || '')); });
     // Слотов на один процессор (stride) задаёт layoutTop; размещаем по (сокет, слот).
     function placeRam(nSlots, stride) {
@@ -425,7 +466,7 @@
             var nCpu = Math.max(1, Math.min(2, CPUN));
             var cpuH = Math.min(0.11, (0.72 - v - 0.02) / Math.max(1, nCpu + 0.5));
             for (i = 0; i < nCpu; i++) {
-                L.cpus.push({ n: i + 1, u0: 0.18, u1: 0.82, v0: v + i * (cpuH + 0.015), v1: v + i * (cpuH + 0.015) + cpuH });
+                L.cpus.push({ n: i + 1, sock: i + 1, u0: 0.18, u1: 0.82, v0: v + i * (cpuH + 0.015), v1: v + i * (cpuH + 0.015) + cpuH });
             }
             v += nCpu * (cpuH + 0.015) + 0.02;
             // Мезонины: по одному слоту на каждую карту (NIC/FC/RAID/PCI); минимум 2 пустых.
@@ -467,7 +508,7 @@
         var sw = step * 0.875, n = 0;
         L.ramStride = perBank * 2;
         centers.forEach(function (cu, k) {
-            L.cpus.push({ n: k + 1, u0: cu - 0.045, u1: cu + 0.045, v0: 0.38, v1: 0.52 });
+            L.cpus.push({ n: k + 1, sock: k + 1, u0: cu - 0.045, u1: cu + 0.045, v0: 0.38, v1: 0.52 });
             [-1, 1].forEach(function (side) {
                 for (var j = 0; j < perBank; j++) {
                     var off = 0.055 + j * step;
@@ -1119,13 +1160,15 @@
                 [K('Позиция', String(i + 1)), K('Данные вентиляторов', 'OneView не отдаёт состав вентиляторов серверов в стойке (нужен опрос iLO / Redfish)')]);
         addModule('top', r, 22, texFan(s.w * S3, s.h * S3, comp, i + 1), inf);
     });
-    var cpuComps = compsOf('cpu');
     LT.cpus.forEach(function (r, i) {
-        var comp = cpuComps[i] || null, s = sz(r, 'top');
-        var rows = comp ? comp.rows.slice() : [K('Сокет', String(i + 1))];
+        var sockNo = r.sock || (i + 1);
+        // Процессор берём по номеру сокета из карточки, а не по порядку массива:
+        // иначе GPU-записи/пустые слоты «съедали» сокет реального CPU.
+        var comp = CPU_BY_SOCK[sockNo] || null, s = sz(r, 'top');
+        var rows = comp ? comp.rows.slice() : [K('Сокет', String(sockNo))];
         if (!comp && SRV.cpuCount > 0) rows.push(K('Всего процессоров', String(SRV.cpuCount)));
-        addModule('top', r, 14, texCpu(s.w * S3, s.h * S3, comp, i + 1),
-            info('cpu', comp ? comp.name : 'Процессор ' + (i + 1), 'Сокет ' + (i + 1), 0, rows));
+        addModule('top', r, 14, texCpu(s.w * S3, s.h * S3, comp, sockNo),
+            info('cpu', comp ? comp.name : 'Процессор ' + sockNo, 'Сокет ' + sockNo, 0, rows));
     });
     var RAMS_INSTALLED = RAMS.filter(isPopulatedStorage);
     LT.dimms.forEach(function (r, i) {

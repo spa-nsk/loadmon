@@ -76,6 +76,17 @@ var hwConfVisualKinds = []struct {
 	{13, "fan", "Вентилятор"},
 }
 
+// hwIsAcceleratorCPU - запись подресурса processors, которая на самом деле
+// GPU/акселератор: пустой сокет и нулевые ядра (NVIDIA L4 и т.п.). Такие
+// строки попадали в Type=11 до исправления синхронизации (2026-12-04) — в
+// 3D-виде их не рисуем, пока сервер не пересинхронизирован.
+func hwIsAcceleratorCPU(c models.ServerHardwareComponents) bool {
+	if strings.TrimSpace(c.Slot) != "Сокет" {
+		return false
+	}
+	return strings.Contains(c.Model, "0 ядер/0 потоков")
+}
+
 func hwDiskSubTypeName(sub int) string {
 	switch sub {
 	case 1:
@@ -238,6 +249,12 @@ func (this *MainController) SprHwConfVisual() {
 			Filter("ServerId", hw.Id).Filter("Type", kd.Type).
 			OrderBy("Slot", "Id").All(&list)
 		for i, c := range list {
+			// GPU/акселераторы, попавшие в Type=11 до исправления синхронизации
+			// (2026-12-04): в 3D это не процессоры. Пока сервер не
+			// пересинхронизирован, просто не рисуем их сокетами.
+			if kd.Kind == "cpu" && hwIsAcceleratorCPU(c) {
+				continue
+			}
 			cname := firstNonEmpty(c.Model, c.SerialNum, fmt.Sprintf("%s %d", kd.Title, i+1))
 			var crow []rackViewKV
 			crow = rackViewKVAdd(crow, "Слот / расположение", c.Slot)
@@ -297,7 +314,7 @@ func (this *MainController) SprHwConfVisual() {
 			}
 			comps = append(comps, hwConfVisualComp{
 				Kind: "cpu", Index: i, Slot: fmt.Sprintf("Сокет %d", i+1),
-				Name: firstNonEmpty(strings.TrimSpace(hw.CPUModel), fmt.Sprintf("Процессор %d", i+1)),
+				Name:  firstNonEmpty(strings.TrimSpace(hw.CPUModel), fmt.Sprintf("Процессор %d", i+1)),
 				Model: strings.TrimSpace(hw.CPUModel), Rows: crow,
 			})
 			countByKind["cpu"]++
@@ -317,9 +334,9 @@ func (this *MainController) SprHwConfVisual() {
 			crow = rackViewKVAdd(crow, "Сервер", firstNonEmpty(hw.Model, hw.ShortModel))
 			comps = append(comps, hwConfVisualComp{
 				Kind: "fan", Index: i, Slot: fmt.Sprintf("Fan %d", i+1),
-				Name: fmt.Sprintf("Вентилятор %d (оценка)", i+1),
+				Name:  fmt.Sprintf("Вентилятор %d (оценка)", i+1),
 				Model: fmt.Sprintf("типовая конфигурация %dU", sizeU),
-				Rows: crow,
+				Rows:  crow,
 			})
 			countByKind["fan"]++
 		}

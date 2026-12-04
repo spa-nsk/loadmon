@@ -452,9 +452,26 @@ func processorsFrom(hw *ServerHardware, socks []rawProcessor) ProcessorInventory
 	return inv
 }
 
+// isCPUSocket отличает настоящий процессор от записи-акселератора в подресурсе
+// processors. HPE OneView/iLO для серверов с GPU (DL380 Gen11 + NVIDIA L4)
+// отдают в processors и сами ускорители: у них пустой Socket, нулевые
+// ядра/потоки, а модель — партномер карты (900-2G193-0000-000). Такие записи
+// не должны попадать в ServerHardware.CPUCount (иначе 2-сокетный сервер
+// выглядит 8-процессорным), в ServerSprRecords.CPUCount и в компоненты
+// Type=11 — их место в PCI (srv.Devices), где они уже есть (2026-12-04).
+func isCPUSocket(s rawProcessor) bool {
+	if strings.TrimSpace(s.Socket) != "" {
+		return true
+	}
+	return s.TotalCores > 0 || s.TotalThreads > 0
+}
+
 func processorList(hw *ServerHardware, socks []rawProcessor) []ProcessorInfo {
 	out := make([]ProcessorInfo, 0, len(socks))
 	for _, s := range socks {
+		if !isCPUSocket(s) {
+			continue
+		}
 		p := ProcessorInfo{
 			ID:                s.ID,
 			Socket:            s.Socket,
@@ -518,8 +535,13 @@ func processorList(hw *ServerHardware, socks []rawProcessor) []ProcessorInfo {
 		// подстраховку и на будущее) - дозаполняем недостающие сокеты по
 		// данным базового ресурса, чтобы количество процессоров не
 		// занижалось.
+		//
+		// Но не больше 4 сокетов: если базовый ресурс врёт (например, считает
+		// GPU-акселераторы процессорами и отдаёт processorCount=8), дозаполнение
+		// нарисовало бы несуществующие CPU. 4 — практический максимум сокетов
+		// в парке и предел 3D-раскладки (2026-12-04).
 		if hw != nil {
-			if want := hw.ProcessorCount.Int(); want > len(out) {
+			if want := hw.ProcessorCount.Int(); want > len(out) && want <= 4 {
 				mhz := speedFromModelString(hw.ProcessorType)
 				for i := len(out); i < want; i++ {
 					out = append(out, ProcessorInfo{
@@ -540,6 +562,12 @@ func processorList(hw *ServerHardware, socks []rawProcessor) []ProcessorInfo {
 	n := hw.ProcessorCount.Int()
 	if n <= 0 {
 		return []ProcessorInfo{}
+	}
+	// Та же страховка, что и в дозаполнении выше: processorCount базового
+	// ресурса иногда учитывает GPU-акселераторы. Больше 4 сокетов не рисуем
+	// (2026-12-04).
+	if n > 4 {
+		n = 4
 	}
 	mhz := speedFromModelString(hw.ProcessorType)
 	for i := 0; i < n; i++ {
