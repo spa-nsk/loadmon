@@ -133,7 +133,12 @@ func CollectStorageMetrics() {
 		log.Printf("cmdb.CollectStorageMetrics: из %d СХД (Power=1) не собрано ни одной строки метрик - storage_metric не пополнится в этом цикле", len(systems))
 		return
 	}
-	if err := models.ReplaceStorageMetrics(context.Background(), rows); err != nil {
+	// Ограниченный по времени контекст записи (2026-12-06, п.4.1): без
+	// statement_timeout на стороне PG и без дедлайна в Go зависшая запись
+	// держала соединение и блокировала следующий цикл.
+	writeCtx, cancelWrite := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancelWrite()
+	if err := models.ReplaceStorageMetrics(writeCtx, rows); err != nil {
 		log.Println("cmdb.CollectStorageMetrics: ошибка записи storage_metric:", err)
 		return
 	}
@@ -386,10 +391,10 @@ func collectHuaweiUsedPercent(shd *models.StorageSystems) (float64, error) {
 // использовавшийся общий индикатор 370 (Avg. I/O Response Time) - см. историю
 // ниже у collectHuaweiKpi.
 const (
-	huaweiPerfIndicatorReadMBps      = "23"  // Read Bandwidth (MB/s)
-	huaweiPerfIndicatorReadIOPS      = "25"  // Read IOPS
-	huaweiPerfIndicatorWriteMBps     = "26"  // Write Bandwidth (MB/s)
-	huaweiPerfIndicatorWriteIOPS     = "28"  // Write IOPS
+	huaweiPerfIndicatorReadMBps       = "23"  // Read Bandwidth (MB/s)
+	huaweiPerfIndicatorReadIOPS       = "25"  // Read IOPS
+	huaweiPerfIndicatorWriteMBps      = "26"  // Write Bandwidth (MB/s)
+	huaweiPerfIndicatorWriteIOPS      = "28"  // Write IOPS
 	huaweiPerfIndicatorReadLatencyUs  = "384" // Avg. Read I/O Response Time (us)
 	huaweiPerfIndicatorWriteLatencyUs = "385" // Avg. Write I/O Response Time (us)
 )

@@ -89,7 +89,9 @@ func Collect(ctx context.Context) error {
 		log.Printf("zabbixmetrics: no values in the last %s", HistoryWindow)
 		return nil
 	}
-	if err := models.ReplaceMetrics(ctx, rows); err != nil {
+	writeCtx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+	defer cancel()
+	if err := models.ReplaceMetrics(writeCtx, rows); err != nil {
 		return fmt.Errorf("zabbixmetrics: store metrics: %w", err)
 	}
 	log.Printf("zabbixmetrics: stored %d host snapshots at %s", len(rows), now.Format(time.RFC3339))

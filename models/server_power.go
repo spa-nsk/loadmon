@@ -55,17 +55,19 @@ func ReplaceServerPower(ctx context.Context, rows []*ServerPowerMetric) error {
 	if len(rows) == 0 {
 		return nil
 	}
-	return orm.NewOrm().DoTxWithCtx(ctx, func(ctx context.Context, tx orm.TxOrmer) error {
-		qs := tx.QueryTable(new(ServerPowerMetric))
-		for _, r := range rows {
-			if r.ServerId <= 0 {
-				return fmt.Errorf("models: ServerPowerMetric.ServerId is required")
+	return RetryDB(4, func() error {
+		return orm.NewOrm().DoTxWithCtx(ctx, func(ctx context.Context, tx orm.TxOrmer) error {
+			qs := tx.QueryTable(new(ServerPowerMetric))
+			for _, r := range rows {
+				if r.ServerId <= 0 {
+					return fmt.Errorf("models: ServerPowerMetric.ServerId is required")
+				}
+				if _, err := qs.Filter("ServerId", r.ServerId).Filter("CollectedAt", r.CollectedAt).Delete(); err != nil {
+					return err
+				}
 			}
-			if _, err := qs.Filter("ServerId", r.ServerId).Filter("CollectedAt", r.CollectedAt).Delete(); err != nil {
-				return err
-			}
-		}
-		_, err := tx.InsertMultiWithCtx(ctx, 50, rows)
-		return err
+			_, err := tx.InsertMultiWithCtx(ctx, 50, rows)
+			return err
+		})
 	})
 }

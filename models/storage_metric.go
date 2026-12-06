@@ -63,25 +63,29 @@ func ReplaceStorageMetrics(ctx context.Context, rows []*StorageMetric) error {
 		return nil
 	}
 	o := orm.NewOrm()
-	return o.DoTxWithCtx(ctx, func(ctx context.Context, tx orm.TxOrmer) error {
-		qs := tx.QueryTable(new(StorageMetric))
-		for _, row := range rows {
-			if row.StorageSystemsId <= 0 {
-				return fmt.Errorf("models: StorageMetric.StorageSystemsId is required")
+	// Повтор при временных ошибках PostgreSQL (deadlock/serialization):
+	// пакетная запись поминутных снимков всех СХД, см. models/dberrors.go.
+	return RetryDB(4, func() error {
+		return o.DoTxWithCtx(ctx, func(ctx context.Context, tx orm.TxOrmer) error {
+			qs := tx.QueryTable(new(StorageMetric))
+			for _, row := range rows {
+				if row.StorageSystemsId <= 0 {
+					return fmt.Errorf("models: StorageMetric.StorageSystemsId is required")
+				}
+				// PollError - varchar(512): длинный текст ошибки (например,
+				// перечень всех неудавшихся пачек real-time запросов Unity)
+				// ронял вставку ВСЕЙ пачки строк за минуту ("pq: value too long
+				// for type character varying(512)", 2026-10-02) - обрезаем.
+				row.PollError = TruncateRunes(row.PollError, StoragePollErrorMaxLen)
+				if _, err := qs.Filter("StorageSystemsId", row.StorageSystemsId).
+					Filter("CollectedAt", row.CollectedAt).
+					Delete(); err != nil {
+					return err
+				}
 			}
-			// PollError - varchar(512): длинный текст ошибки (например,
-			// перечень всех неудавшихся пачек real-time запросов Unity)
-			// ронял вставку ВСЕЙ пачки строк за минуту ("pq: value too long
-			// for type character varying(512)", 2026-10-02) - обрезаем.
-			row.PollError = TruncateRunes(row.PollError, StoragePollErrorMaxLen)
-			if _, err := qs.Filter("StorageSystemsId", row.StorageSystemsId).
-				Filter("CollectedAt", row.CollectedAt).
-				Delete(); err != nil {
-				return err
-			}
-		}
-		_, err := tx.InsertMultiWithCtx(ctx, 50, rows)
-		return err
+			_, err := tx.InsertMultiWithCtx(ctx, 50, rows)
+			return err
+		})
 	})
 }
 

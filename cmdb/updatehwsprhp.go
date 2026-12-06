@@ -18,40 +18,26 @@ func ExtractServerNameILO(ilo string) {
 
 }
 
-// isDatabaseLockedErr определяет, является ли ошибка временной блокировкой
-// sqlite (SQLITE_BUSY, драйвер mattn/go-sqlite3 возвращает текст "database
-// is locked") - в отличие от прочих ошибок ORM, такую операцию имеет смысл
-// повторить через небольшую паузу, а не сразу считать сбоем записи.
+// isDatabaseLockedErr определяет временную ошибку БД, которую имеет смысл
+// повторить: для PostgreSQL - deadlock/serialization/lock_not_available
+// (40001/40P01/55P03), для sqlite (тесты/локальная разработка) -
+// "database is locked"/"database is busy".
+//
+// 2026-12-06 (п.4.1): раньше проверялся только текст sqlite, поэтому на
+// PostgreSQL ретраи фактически не работали. Реализация вынесена в
+// models.IsTransientDBError, чтобы её использовали и пакетные записи метрик.
 func isDatabaseLockedErr(err error) bool {
-	if err == nil {
-		return false
-	}
-	msg := strings.ToLower(err.Error())
-	return strings.Contains(msg, "database is locked") || strings.Contains(msg, "database is busy")
+	return models.IsTransientDBError(err)
 }
 
-// retryOnDatabaseLocked повторяет fn до maxAttempts раз с небольшой паузой
-// между попытками, если очередная ошибка - "database is locked" (sqlite
-// SQLITE_BUSY). Заведено по жалобе на массовые "Ошибка обновления записи в
-// ServerHardware ... database is locked" при синхронизации с HP OneView -
-// несколько независимых горутин в metrics_grpc/metrics_grpc.go пишут в один
-// sqlite-файл одновременно (см. config/dbinit.go - там же добавлен
-// _busy_timeout и ограничение пула соединений до 1, это первый уровень
-// защиты; retryOnDatabaseLocked - второй, на случай, если пауза
-// busy_timeout всё равно будет исчерпана под нагрузкой). Возвращает
-// последнюю полученную ошибку, если все попытки исчерпаны.
+// retryOnDatabaseLocked повторяет fn до maxAttempts раз с растущей паузой,
+// если очередная ошибка временная (см. isDatabaseLockedErr). Заведено по
+// жалобе на массовые "Ошибка обновления записи в ServerHardware ... database
+// is locked" при синхронизации с HP OneView; с переходом на PostgreSQL
+// актуально для deadlock/serialization. Возвращает последнюю ошибку, если все
+// попытки исчерпаны.
 func retryOnDatabaseLocked(maxAttempts int, fn func() error) error {
-	var err error
-	for attempt := 1; attempt <= maxAttempts; attempt++ {
-		err = fn()
-		if err == nil || !isDatabaseLockedErr(err) {
-			return err
-		}
-		if attempt < maxAttempts {
-			time.Sleep(time.Duration(attempt) * 100 * time.Millisecond)
-		}
-	}
-	return err
+	return models.RetryDB(maxAttempts, fn)
 }
 
 func insertNewSprRecord(srv *oneview.Server) (int64, error) {

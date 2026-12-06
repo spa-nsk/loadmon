@@ -21,7 +21,7 @@ const (
 // (Zabbix - поминутно, SCOM - с периодом опроса, по умолчанию 5 минут).
 type ServerMetric struct {
 	Id                 int64     `form:"Id" orm:"auto;pk;column(id)"`
-	Source             int       `form:"Source" orm:"column(source);default(0)"`                                         // источник: MetricSourceZabbix/MetricSourceSCOM - определяет, на какой справочник ссылается HostId
+	Source             int       `form:"Source" orm:"column(source);default(0)"`                                        // источник: MetricSourceZabbix/MetricSourceSCOM - определяет, на какой справочник ссылается HostId
 	HostId             int64     `form:"HostId" orm:"column(host_id);index"`                                            // ссылка на ZabbixHost.Id (Source=0) или ScomHost.Id (Source=1)
 	CollectedAt        time.Time `form:"CollectedAt" orm:"column(collected_at);type(datetime);index"`                   // CollectedAt — время сбора метрики (начало минуты).
 	ServerName         string    `form:"ServerName" orm:"column(server_name);size(255);index"`                          // ServerName — имя сервера (видимое имя хоста в Zabbix).
@@ -70,21 +70,25 @@ func ReplaceMetrics(ctx context.Context, rows []*ServerMetric) error {
 		return nil
 	}
 	o := orm.NewOrm()
-	return o.DoTxWithCtx(ctx, func(ctx context.Context, tx orm.TxOrmer) error {
-		qs := tx.QueryTable(new(ServerMetric))
-		for _, row := range rows {
-			if row.HostId <= 0 {
-				return fmt.Errorf("models: ServerMetric.HostId is required")
+	// Повтор при временных ошибках PostgreSQL (deadlock/serialization) -
+	// пакетная запись минутных снимков, см. models/dberrors.go.
+	return RetryDB(4, func() error {
+		return o.DoTxWithCtx(ctx, func(ctx context.Context, tx orm.TxOrmer) error {
+			qs := tx.QueryTable(new(ServerMetric))
+			for _, row := range rows {
+				if row.HostId <= 0 {
+					return fmt.Errorf("models: ServerMetric.HostId is required")
+				}
+				if _, err := qs.Filter("Source", row.Source).
+					Filter("HostId", row.HostId).
+					Filter("CollectedAt", row.CollectedAt).
+					Delete(); err != nil {
+					return err
+				}
 			}
-			if _, err := qs.Filter("Source", row.Source).
-				Filter("HostId", row.HostId).
-				Filter("CollectedAt", row.CollectedAt).
-				Delete(); err != nil {
-				return err
-			}
-		}
-		_, err := tx.InsertMultiWithCtx(ctx, 50, rows)
-		return err
+			_, err := tx.InsertMultiWithCtx(ctx, 50, rows)
+			return err
+		})
 	})
 }
 
