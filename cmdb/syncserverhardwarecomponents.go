@@ -25,18 +25,18 @@ import (
 // oneview2.Server читались (или не читались вовсе), но НИКУДА не
 // сохранялись, то есть эти данные были доступны в API и просто терялись.
 const (
-	ServerHWComponentRAM         = 1  // модуль оперативной памяти
-	ServerHWComponentDisk        = 2  // физический диск
-	ServerHWComponentNetwork     = 3  // сетевой порт/контроллер (Ethernet)
-	ServerHWComponentFC          = 4  // порт/контроллер Fibre Channel
-	ServerHWComponentRAID        = 5  // RAID/storage-контроллер
-	ServerHWComponentInterconnect = 6 // interconnect-модуль блейд-корзины
-	ServerHWComponentManagement  = 7  // management/OA-модуль блейд-корзины
-	ServerHWComponentPCIDevice   = 9  // прочее PCI-устройство (не диск/сеть/RAID)
-	ServerHWComponentFirmware    = 10 // компонент прошивки (BIOS/iLO/адаптер/...)
-	ServerHWComponentProcessor   = 11 // процессор (сокет)
-	ServerHWComponentPowerSupply = 12 // блок питания блейд-корзины
-	ServerHWComponentFan         = 13 // вентиляторный модуль блейд-корзины
+	ServerHWComponentRAM          = 1  // модуль оперативной памяти
+	ServerHWComponentDisk         = 2  // физический диск
+	ServerHWComponentNetwork      = 3  // сетевой порт/контроллер (Ethernet)
+	ServerHWComponentFC           = 4  // порт/контроллер Fibre Channel
+	ServerHWComponentRAID         = 5  // RAID/storage-контроллер
+	ServerHWComponentInterconnect = 6  // interconnect-модуль блейд-корзины
+	ServerHWComponentManagement   = 7  // management/OA-модуль блейд-корзины
+	ServerHWComponentPCIDevice    = 9  // прочее PCI-устройство (не диск/сеть/RAID)
+	ServerHWComponentFirmware     = 10 // компонент прошивки (BIOS/iLO/адаптер/...)
+	ServerHWComponentProcessor    = 11 // процессор (сокет)
+	ServerHWComponentPowerSupply  = 12 // блок питания блейд-корзины
+	ServerHWComponentFan          = 13 // вентиляторный модуль блейд-корзины
 )
 
 // SyncServerHardwareComponents полностью пересобирает записи
@@ -88,16 +88,53 @@ func SyncServerHardwareComponents(o orm.QueryExecutor, hw *models.ServerHardware
 		if _, err := o.QueryTable("server_hardware_components").Filter("ServerId", hw.Id).Filter("Type", t).All(&old); err != nil {
 			fmt.Println("SyncServerHardwareComponents: ошибка чтения предыдущих записей типа", t, "сервер", hw.SerialNum, err)
 		}
-		diffAndLogComponents(o, "Server", hw.Id, 0, hw.SerialNum, t, old, rows)
+		changed := diffAndLogComponents(o, "Server", hw.Id, 0, hw.SerialNum, t, old, rows)
+
+		// 2026-12-06 (4.3): если состав/характеристики не изменились, не
+		// перезаписываем тип «удалить всё + вставить заново» - diff уже
+		// построен выше. Но если в карточке сервера изменились реквизиты
+		// договора/инвентаря (они копируются в строки компонентов), строки
+		// всё же пересобираем, чтобы не показывать устаревшие значения.
+		if !changed {
+			metaSame := len(old) == 0 && len(rows) == 0
+			if len(old) > 0 && len(rows) > 0 {
+				o0 := old[0]
+				metaSame = o0.ContractDoc == hw.ContractDoc &&
+					o0.DateContractDoc.Equal(hw.DateContractDoc) &&
+					o0.Invoice == hw.Invoice &&
+					o0.DateInvoice.Equal(hw.DateInvoice) &&
+					o0.ServiceContract == hw.ServiceContract &&
+					o0.DateService.Equal(hw.DateService) &&
+					o0.Time_Mfy.Equal(hw.Time_Mfy) &&
+					o0.Id_User == hw.Id_User
+			}
+			if metaSame {
+				return
+			}
+		}
 
 		m := models.ServerHardwareComponents{ServerId: hw.Id, Type: t}
 		if _, err := o.Delete(&m, "ServerId", "Type"); err != nil {
 			fmt.Println("SyncServerHardwareComponents: ошибка удаления старых записей типа", t, "сервер", hw.SerialNum, err)
 		}
-		for _, c := range rows {
-			c = fill(c)
-			if _, err := o.Insert(&c); err != nil {
-				fmt.Println("SyncServerHardwareComponents: ошибка записи компонента типа", c.Type, "сервер", hw.SerialNum, err)
+		if len(rows) == 0 {
+			return
+		}
+		// Пакетная вставка чанками по 500 вместо одиночных Insert на каждый
+		// компонент (4.3): меньше round-trip'ов к БД.
+		batch := make([]*models.ServerHardwareComponents, 0, len(rows))
+		for i := range rows {
+			c := fill(rows[i])
+			batch = append(batch, &c)
+		}
+		const chunk = 500
+		for start := 0; start < len(batch); start += chunk {
+			end := start + chunk
+			if end > len(batch) {
+				end = len(batch)
+			}
+			if _, err := o.InsertMulti(len(batch[start:end]), batch[start:end]); err != nil {
+				fmt.Println("SyncServerHardwareComponents: ошибка пакетной записи компонентов типа", t, "сервер", hw.SerialNum, err)
 			}
 		}
 	}

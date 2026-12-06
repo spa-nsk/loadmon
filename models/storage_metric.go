@@ -58,35 +58,50 @@ func (m *StorageMetric) TableUnique() [][]string {
 // при первом запуске синхронизации новой (default-add) базы. См. CHANGELOG.
 
 // ReplaceStorageMetrics записывает снимки за минуту, заменяя существующие.
+//
+// 2026-12-06 (4.3): UPSERT (INSERT ... ON CONFLICT DO UPDATE) чанками вместо
+// DELETE по каждой строке + InsertMulti - меньше запросов и нет окна
+// «удалили, но не вставили».
 func ReplaceStorageMetrics(ctx context.Context, rows []*StorageMetric) error {
 	if len(rows) == 0 {
 		return nil
 	}
-	o := orm.NewOrm()
-	// Повтор при временных ошибках PostgreSQL (deadlock/serialization):
-	// пакетная запись поминутных снимков всех СХД, см. models/dberrors.go.
-	return RetryDB(4, func() error {
-		return o.DoTxWithCtx(ctx, func(ctx context.Context, tx orm.TxOrmer) error {
-			qs := tx.QueryTable(new(StorageMetric))
-			for _, row := range rows {
-				if row.StorageSystemsId <= 0 {
-					return fmt.Errorf("models: StorageMetric.StorageSystemsId is required")
-				}
-				// PollError - varchar(512): длинный текст ошибки (например,
-				// перечень всех неудавшихся пачек real-time запросов Unity)
-				// ронял вставку ВСЕЙ пачки строк за минуту ("pq: value too long
-				// for type character varying(512)", 2026-10-02) - обрезаем.
-				row.PollError = TruncateRunes(row.PollError, StoragePollErrorMaxLen)
-				if _, err := qs.Filter("StorageSystemsId", row.StorageSystemsId).
-					Filter("CollectedAt", row.CollectedAt).
-					Delete(); err != nil {
-					return err
-				}
-			}
-			_, err := tx.InsertMultiWithCtx(ctx, 50, rows)
-			return err
+	columns := []string{
+		"storage_systems_id", "collected_at", "short_name",
+		"c_p_u_util_percent", "used_percent",
+		"read_i_o_p_s", "write_i_o_p_s", "total_i_o_p_s",
+		"read_m_bps", "write_m_bps",
+		"read_latency_ms", "write_latency_ms",
+		"poll_o_k", "poll_error",
+	}
+	conflict := []string{"storage_systems_id", "collected_at"}
+	update := []string{
+		"short_name", "c_p_u_util_percent", "used_percent",
+		"read_i_o_p_s", "write_i_o_p_s", "total_i_o_p_s",
+		"read_m_bps", "write_m_bps",
+		"read_latency_ms", "write_latency_ms",
+		"poll_o_k", "poll_error",
+	}
+	values := make([][]any, 0, len(rows))
+	for _, row := range rows {
+		if row.StorageSystemsId <= 0 {
+			return fmt.Errorf("models: StorageMetric.StorageSystemsId is required")
+		}
+		// PollError - varchar(512): длинный текст ошибки (например,
+		// перечень всех неудавшихся пачек real-time запросов Unity)
+		// ронял вставку ВСЕЙ пачки строк за минуту ("pq: value too long
+		// for type character varying(512)", 2026-10-02) - обрезаем.
+		row.PollError = TruncateRunes(row.PollError, StoragePollErrorMaxLen)
+		values = append(values, []any{
+			row.StorageSystemsId, row.CollectedAt, row.ShortName,
+			row.CPUUtilPercent, row.UsedPercent,
+			row.ReadIOPS, row.WriteIOPS, row.TotalIOPS,
+			row.ReadMBps, row.WriteMBps,
+			row.ReadLatencyMs, row.WriteLatencyMs,
+			row.PollOK, row.PollError,
 		})
-	})
+	}
+	return UpsertRows(ctx, orm.NewOrm(), "storage_metric", columns, conflict, update, values)
 }
 
 // StoragePollErrorMaxLen - размер колонки storage_metric.poll_error (size(512)).

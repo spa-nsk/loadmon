@@ -682,7 +682,7 @@ func SaveVMCMDBData(cl *vsphere.Cluster, clusterId int64, currentTime time.Time,
 			//вставить запись данных записей хранилища  (дополнение к записям кластеров)
 			for _, st := range vm.UsageDatastore {
 				//                              ds, ok := Infra.DS_maplist.Get(st.Datastore) // ищем хранилище в карте хранилищ
-				ds, ok := grpcclient.GetDSData(st.Datastore)
+				ds, ok := infraDatastoreByKey(st.Datastore)
 				//datastoreId := int64(0) // инициализируем ссылку на datastore
 				if ds != nil && ok {
 					usd := models.VMUsageDatastore{VMSprId: VMSprId, UID: st.UID}

@@ -52,15 +52,13 @@ func CheckEnclosureSprRecord(host *vsphere.HostInfo) (int64, error) {
 func SaveHostRecord(cl *vsphere.Cluster, clusterId int64, currentTime time.Time) {
 	o := orm.NewOrm()
 
-	hsKeys := grpcclient.LoadHostListKey(cl.Vcenter, cl.Datacenter, cl.Name, "all")
-	for _, key := range hsKeys {
-		//получить аппаратную конфигурацию хоста и серийный номер корзины, при наличие
-		//log.Println("запись метрик хоста: ", cl.Name, host.Name)
-		host := grpcclient.GetHostByKey(key)
-		if host == nil {
-			fmt.Println("Хост ", key, " не найден")
-			return
-		}
+	hosts, err := infraHostsByCluster(cl.Vcenter, cl.Datacenter, cl.Name)
+	if err != nil {
+		fmt.Println("Ошибка получения списка хостов кластера: ", cl.Name, err)
+		return
+	}
+	for i := range hosts {
+		host := &hosts[i]
 		if host.SerialNumber == "" {
 			//если нет серийного номера то выключен или в странном состоянии ))) пропускаем
 			continue

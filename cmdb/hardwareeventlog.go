@@ -81,9 +81,15 @@ func componentSummary(c models.ServerHardwareComponents) string {
 // изменения. entityKind - "Server" или "BladeSystem" (для отображения в
 // журнале), serverId/bladeSystemId - один из них >0, другой 0.
 // entitySerial - серийный номер родителя (для читаемого Message).
-func diffAndLogComponents(o orm.QueryExecutor, entityKind string, serverId, bladeSystemId int64, entitySerial string, t int, oldRows, newRows []models.ServerHardwareComponents) {
+//
+// Возвращает true, если набор компонентов реально изменился (добавление,
+// удаление или изменение характеристик). 2026-12-06 (4.3): вызывающая
+// сторона при false не перезаписывает тип «удалить всё + вставить заново» -
+// лишний diff не означает, что строки нужно удалять/вставлять (сравнение
+// и так уже построено здесь).
+func diffAndLogComponents(o orm.QueryExecutor, entityKind string, serverId, bladeSystemId int64, entitySerial string, t int, oldRows, newRows []models.ServerHardwareComponents) bool {
 	if len(oldRows) == 0 && len(newRows) == 0 {
-		return
+		return false
 	}
 	oldByKey := make(map[string]models.ServerHardwareComponents, len(oldRows))
 	for _, r := range oldRows {
@@ -97,10 +103,12 @@ func diffAndLogComponents(o orm.QueryExecutor, entityKind string, serverId, blad
 	typeName := componentTypeName(t)
 	kind := entityKind + "/" + typeName
 	now := time.Now().Local()
+	changed := false
 
 	for key, nr := range newByKey {
 		or, existed := oldByKey[key]
 		if !existed {
+			changed = true
 			logHardwareEvent(o, &models.HardwareEventLog{
 				Time: now, EventType: models.HardwareEventComponentAdded,
 				EntityKind: kind, ServerId: serverId, BladeSystemId: bladeSystemId, Key: key,
@@ -109,6 +117,7 @@ func diffAndLogComponents(o orm.QueryExecutor, entityKind string, serverId, blad
 			continue
 		}
 		if componentSummary(or) != componentSummary(nr) {
+			changed = true
 			logHardwareEvent(o, &models.HardwareEventLog{
 				Time: now, EventType: models.HardwareEventComponentChanged,
 				EntityKind: kind, ServerId: serverId, BladeSystemId: bladeSystemId, Key: key,
@@ -119,6 +128,7 @@ func diffAndLogComponents(o orm.QueryExecutor, entityKind string, serverId, blad
 	}
 	for key, or := range oldByKey {
 		if _, stillThere := newByKey[key]; !stillThere {
+			changed = true
 			logHardwareEvent(o, &models.HardwareEventLog{
 				Time: now, EventType: models.HardwareEventComponentRemoved,
 				EntityKind: kind, ServerId: serverId, BladeSystemId: bladeSystemId, Key: key,
@@ -127,6 +137,7 @@ func diffAndLogComponents(o orm.QueryExecutor, entityKind string, serverId, blad
 			})
 		}
 	}
+	return changed
 }
 
 // logHardwareFieldChange пишет в журнал единичное изменение скалярного

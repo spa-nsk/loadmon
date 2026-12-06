@@ -175,6 +175,9 @@ func DBInit() {
 	alias, driver, dataSource := buildDataSource(ConfigData.DriverName, ConfigData.UserName, ConfigData.Password,
 		ConfigData.DBName, ConfigData.DBFile, ConfigData.HostName, ConfigData.Port, ConfigData.SSLmode)
 	dbInitStep("подключение к БД "+alias, func() { orm.RegisterDataBase(alias, driver, dataSource) })
+	// Драйвер нужен models.UpsertRows для выбора размера чанка (у sqlite
+	// ограничение на число параметров в запросе), 2026-12-06 (4.3).
+	models.SetDBDriverName(driver)
 
 	// Вторая база "default-add" существовала для разовой конвертации данных
 	// (cmdb.ConvertDatabase("default","default-add")). В обычном запуске она

@@ -2,7 +2,6 @@ package cmdb
 
 import (
 	"fmt"
-	"loadmon/grpcclient"
 	models "loadmon/models"
 	_ "loadmon/routers"
 	"loadmon/storages"
@@ -73,8 +72,8 @@ type storageAPIWriteMode int
 
 const (
 	storageAPIWriteFull       storageAPIWriteMode = iota // пишем полностью (новая запись либо запись самой СХД)
-	storageAPIWriteSupplement                             // запись принадлежит vSphere - только дополняем
-	storageAPIWriteSkip                                   // запись заведена вручную - не трогаем
+	storageAPIWriteSupplement                            // запись принадлежит vSphere - только дополняем
+	storageAPIWriteSkip                                  // запись заведена вручную - не трогаем
 )
 
 // storageAPIWriteModeFor вычисляет режим записи для найденной (или не
@@ -574,30 +573,32 @@ func UpdateVirtualStorage() {
 	//    return
 	//}
 
-	clusterSpr, err := grpcclient.LoadClusterSpr("all", "all", "all")
+	clusterSpr, err := loadClusterSprDirect()
 	if err != nil || clusterSpr == nil {
 		return
 	}
 
-	clList := grpcclient.LoadClusterList("all", "all")
+	clList := infraClusters()
 	//count := len(clList)
 
 	o := orm.NewOrm()
 	//o.Using("default")
 
-	for _, clShort := range clList {
-		cl := grpcclient.GetClusterMedium(clShort.Vcenter, clShort.Datacenter, clShort.Name)
+	for _, cl := range clList {
+		if cl == nil {
+			continue
+		}
 
-		vml, err := grpcclient.GetVMListKey(cl.Vcenter, cl.Datacenter, cl.Name, "all")
-		if err != nil {
-			fmt.Println("Ошибка получения ключей виртуальных машин кластера: ", cl.Name, err)
+		vml, vmErr := infraVMListByCluster(cl.Vcenter, cl.Datacenter, cl.Name)
+		if vmErr != nil {
+			fmt.Println("Ошибка получения ключей виртуальных машин кластера: ", cl.Name, vmErr)
 			return
 		}
 
-		for _, vmk := range vml.KeyRecs {
-			vm, err := grpcclient.GetVM(vmk.Key)
+		for _, vmk := range vml {
+			vm, err := infraVMByKey(vmk.KeyName)
 			if err != nil {
-				fmt.Println("Ошибка получения данных виртуальной машины ", vmk.Key, err)
+				fmt.Println("Ошибка получения данных виртуальной машины ", vmk.KeyName, err)
 				continue
 			}
 
@@ -605,7 +606,7 @@ func UpdateVirtualStorage() {
 				//вставить запись данных записей хранилища (дополнение к записям кластеров)
 				for _, st := range vm.UsageDatastore {
 					var err error
-					ds, ok := grpcclient.GetDSData(st.Datastore)
+					ds, ok := infraDatastoreByKey(st.Datastore)
 					//
 					//					ds, ok := Infra.DatastoreMapList.Get(st.Datastore) // ищем хранилище в карте хранилищ
 					if ds != nil && ok {

@@ -65,31 +65,45 @@ func (m *ServerMetric) TableUnique() [][]string {
 // ReplaceMetrics записывает снимки, заменяя уже существующие строки с той
 // же тройкой (Source, HostId, CollectedAt) - Source берётся из каждой строки,
 // поэтому снимки Zabbix и SCOM с совпадающими HostId друг друга не затирают.
+//
+// 2026-12-06 (4.3): вместо DELETE по каждой строке + InsertMulti - UPSERT
+// (INSERT ... ON CONFLICT DO UPDATE) чанками: меньше запросов, нет окна
+// «удалили, но не вставили», нет раздувания таблицы.
 func ReplaceMetrics(ctx context.Context, rows []*ServerMetric) error {
 	if len(rows) == 0 {
 		return nil
 	}
-	o := orm.NewOrm()
-	// Повтор при временных ошибках PostgreSQL (deadlock/serialization) -
-	// пакетная запись минутных снимков, см. models/dberrors.go.
-	return RetryDB(4, func() error {
-		return o.DoTxWithCtx(ctx, func(ctx context.Context, tx orm.TxOrmer) error {
-			qs := tx.QueryTable(new(ServerMetric))
-			for _, row := range rows {
-				if row.HostId <= 0 {
-					return fmt.Errorf("models: ServerMetric.HostId is required")
-				}
-				if _, err := qs.Filter("Source", row.Source).
-					Filter("HostId", row.HostId).
-					Filter("CollectedAt", row.CollectedAt).
-					Delete(); err != nil {
-					return err
-				}
-			}
-			_, err := tx.InsertMultiWithCtx(ctx, 50, rows)
-			return err
+	columns := []string{
+		"source", "host_id", "collected_at", "server_name",
+		"cpu_util_percent", "ram_util_percent",
+		"disk_read_mbps", "disk_write_mbps",
+		"disk_read_latency_ms", "disk_write_latency_ms",
+		"disk_read_queue", "disk_write_queue",
+		"net_recv_mbps", "net_sent_mbps",
+	}
+	conflict := []string{"source", "host_id", "collected_at"}
+	update := []string{
+		"server_name", "cpu_util_percent", "ram_util_percent",
+		"disk_read_mbps", "disk_write_mbps",
+		"disk_read_latency_ms", "disk_write_latency_ms",
+		"disk_read_queue", "disk_write_queue",
+		"net_recv_mbps", "net_sent_mbps",
+	}
+	values := make([][]any, 0, len(rows))
+	for _, row := range rows {
+		if row.HostId <= 0 {
+			return fmt.Errorf("models: ServerMetric.HostId is required")
+		}
+		values = append(values, []any{
+			row.Source, row.HostId, row.CollectedAt, row.ServerName,
+			row.CPUUtilPercent, row.RAMUtilPercent,
+			row.DiskReadMBps, row.DiskWriteMBps,
+			row.DiskReadLatencyMs, row.DiskWriteLatencyMs,
+			row.DiskReadQueue, row.DiskWriteQueue,
+			row.NetRecvMBps, row.NetSentMBps,
 		})
-	})
+	}
+	return UpsertRows(ctx, orm.NewOrm(), "server_metric", columns, conflict, update, values)
 }
 
 // ServerMetricHostFor возвращает, из какого источника брать метрики

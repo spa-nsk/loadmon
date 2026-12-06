@@ -395,6 +395,13 @@ func UpdateHwSprHPBladeSystem(ov *oneview.Infrastructure) {
 // из HP OneView.
 func UpdateHwSprHPServers(ov *oneview.Infrastructure) {
 	o := orm.NewOrm()
+	// 2026-12-06 (4.3): коммит батчами по OneViewCommitBatch серверов через
+	// SAVEPOINT на каждый сервер - меньше коммитов, но ошибка одного сервера
+	// откатывает только его.
+	var trn orm.TxOrmer
+	pending := 0
+	srvIndex := 0
+	batchSize := oneViewBatchSize()
 	for _, srv := range ov.Servers { //проходим по списку всех серверов
 
 		hw := models.ServerHardware{SerialNum: srv.Identity.SerialNumber}
@@ -404,12 +411,23 @@ func UpdateHwSprHPServers(ov *oneview.Infrastructure) {
 		hwId := int64(0)     //создание переменных
 		serverId := int64(0) //
 
-		trn, err := o.Begin()
-		if err != nil {
-			fmt.Println("Ошибка начала транзакции ", err)
-			return
+		srvIndex++
+		if trn == nil {
+			var err error
+			trn, err = o.Begin()
+			if err != nil {
+				fmt.Println("Ошибка начала транзакции ", err)
+				return
+			}
 		}
-		err = trn.Read(&hw, "SerialNum")
+		sp := oneViewSavepointName(srvIndex)
+		if !savepointBegin(trn, sp) {
+			_ = trn.Rollback()
+			trn = nil
+			pending = 0
+			continue
+		}
+		err := trn.Read(&hw, "SerialNum")
 		if err == nil {
 			foundHwBySN = true
 		}
@@ -528,7 +546,11 @@ func UpdateHwSprHPServers(ov *oneview.Infrastructure) {
 		err = trn.Read(&hw, "Id")
 		if err != nil {
 			fmt.Println("Ошибка чтения ServerHardware по id ", hw.Id, err)
-			trn.Rollback()
+			if !savepointRollback(trn, sp) {
+				_ = trn.Rollback()
+				trn = nil
+				pending = 0
+			}
 			continue
 		}
 
@@ -539,7 +561,11 @@ func UpdateHwSprHPServers(ov *oneview.Infrastructure) {
 		})
 		if err != nil {
 			fmt.Println("Ошибка обновления записи в ServerHardware", serverName, err)
-			trn.Rollback()
+			if !savepointRollback(trn, sp) {
+				_ = trn.Rollback()
+				trn = nil
+				pending = 0
+			}
 			continue
 		}
 
@@ -547,7 +573,25 @@ func UpdateHwSprHPServers(ov *oneview.Infrastructure) {
 		// cmdb/syncserverhardwarecomponents.go (2026-09-04), см. комментарий
 		// там.
 		SyncServerHardwareComponents(trn, &hw, srv)
-		trn.Commit()
+		if !savepointRelease(trn, sp) {
+			_ = trn.Rollback()
+			trn = nil
+			pending = 0
+			continue
+		}
+		pending++
+		if pending >= batchSize {
+			if err := trn.Commit(); err != nil {
+				fmt.Println("cmdb.UpdateHwSprHPServers: ошибка commit батча:", err)
+			}
+			trn = nil
+			pending = 0
+		}
+	}
+	if trn != nil {
+		if err := trn.Commit(); err != nil {
+			fmt.Println("cmdb.UpdateHwSprHPServers: ошибка commit последнего батча:", err)
+		}
 	}
 }
 
@@ -575,6 +619,11 @@ func UpdateHwSprHPServers(ov *oneview.Infrastructure) {
 // остался абсолютно нетронутым.
 func UpdateHwSprHPServersInfra(ov *oneview.Infrastructure, infra *vsphere.VMInfrastructure) {
 	o := orm.NewOrm()
+	// 2026-12-06 (4.3): батч-коммит по OneViewCommitBatch с savepoint на сервер.
+	var trn orm.TxOrmer
+	pending := 0
+	srvIndex := 0
+	batchSize := oneViewBatchSize()
 	for _, srv := range ov.Servers { //проходим по списку всех серверов
 
 		hw := models.ServerHardware{SerialNum: srv.Identity.SerialNumber}
@@ -584,12 +633,23 @@ func UpdateHwSprHPServersInfra(ov *oneview.Infrastructure, infra *vsphere.VMInfr
 		hwId := int64(0)     //создание переменных
 		serverId := int64(0) //
 
-		trn, err := o.Begin()
-		if err != nil {
-			fmt.Println("Ошибка начала транзакции ", err)
-			return
+		srvIndex++
+		if trn == nil {
+			var err error
+			trn, err = o.Begin()
+			if err != nil {
+				fmt.Println("Ошибка начала транзакции ", err)
+				return
+			}
 		}
-		err = trn.Read(&hw, "SerialNum")
+		sp := oneViewSavepointName(srvIndex)
+		if !savepointBegin(trn, sp) {
+			_ = trn.Rollback()
+			trn = nil
+			pending = 0
+			continue
+		}
+		err := trn.Read(&hw, "SerialNum")
 		if err == nil {
 			foundHwBySN = true
 		}
@@ -700,7 +760,11 @@ func UpdateHwSprHPServersInfra(ov *oneview.Infrastructure, infra *vsphere.VMInfr
 		err = trn.Read(&hw, "Id")
 		if err != nil {
 			fmt.Println("Ошибка чтения ServerHardware по id ", hw.Id, err)
-			trn.Rollback()
+			if !savepointRollback(trn, sp) {
+				_ = trn.Rollback()
+				trn = nil
+				pending = 0
+			}
 			continue
 		}
 
@@ -711,7 +775,11 @@ func UpdateHwSprHPServersInfra(ov *oneview.Infrastructure, infra *vsphere.VMInfr
 		})
 		if err != nil {
 			fmt.Println("Ошибка обновления записи в ServerHardware", serverName, err)
-			trn.Rollback()
+			if !savepointRollback(trn, sp) {
+				_ = trn.Rollback()
+				trn = nil
+				pending = 0
+			}
 			continue
 		}
 
@@ -719,7 +787,25 @@ func UpdateHwSprHPServersInfra(ov *oneview.Infrastructure, infra *vsphere.VMInfr
 		// cmdb/syncserverhardwarecomponents.go (2026-09-04), см. комментарий
 		// там.
 		SyncServerHardwareComponents(trn, &hw, srv)
-		trn.Commit()
+		if !savepointRelease(trn, sp) {
+			_ = trn.Rollback()
+			trn = nil
+			pending = 0
+			continue
+		}
+		pending++
+		if pending >= batchSize {
+			if err := trn.Commit(); err != nil {
+				fmt.Println("cmdb.UpdateHwSprHPServersInfra: ошибка commit батча:", err)
+			}
+			trn = nil
+			pending = 0
+		}
+	}
+	if trn != nil {
+		if err := trn.Commit(); err != nil {
+			fmt.Println("cmdb.UpdateHwSprHPServersInfra: ошибка commit последнего батча:", err)
+		}
 	}
 }
 

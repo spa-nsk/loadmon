@@ -3,7 +3,6 @@ package cmdb
 import (
 	"context"
 	"fmt"
-	"loadmon/grpcclient"
 	vsphere "loadmon/vspheremetrics"
 	"strings"
 
@@ -20,8 +19,8 @@ func SaveVMRecord(cl *vsphere.Cluster, clusterId int64, currentTime time.Time) {
 	if cl == nil {
 		return
 	}
-	vml, err := grpcclient.GetVMListKey(cl.Vcenter, cl.Datacenter, cl.Name, "all")
-	if err != nil || vml == nil {
+	vml, err := infraVMListByCluster(cl.Vcenter, cl.Datacenter, cl.Name)
+	if err != nil || len(vml) == 0 {
 		fmt.Println("Ошибка получения ключей виртуальных машин кластера: ", cl.Name, err)
 		return
 	}
@@ -47,14 +46,14 @@ func SaveVMRecord(cl *vsphere.Cluster, clusterId int64, currentTime time.Time) {
 	}
 
 	// записываем данные по виртуальным машинам кластера
-	for _, vmk := range vml.KeyRecs {
-		if vmk == nil {
+	for _, vmk := range vml {
+		if vmk.KeyName == "" {
 			fmt.Println("Ошибка получения данных виртуальной машины vmk == nil")
 			continue
 		}
-		vm, err := grpcclient.GetVM(vmk.Key)
+		vm, err := infraVMByKey(vmk.KeyName)
 		if err != nil {
-			fmt.Println("Ошибка получения данных виртуальной машины ", vmk.Key, err)
+			fmt.Println("Ошибка получения данных виртуальной машины ", vmk.KeyName, err)
 			continue
 		}
 		if vm.Cluster == "не в кластере" && vm.Datacenter == "нет данных" { //пропускаем vm без заполненных данных (возникает при длительной потере связи с vcenter)
@@ -98,6 +97,7 @@ func SaveVMRecord(cl *vsphere.Cluster, clusterId int64, currentTime time.Time) {
 			}
 		}
 
+		insightPerfRows := make([]*models.InsightVmPerf, 0, len(vm.Perf))
 		for _, perf := range vm.Perf {
 			if perf == nil {
 				log.Println("Ошибка в метриках perf == nil")
@@ -114,13 +114,14 @@ func SaveVMRecord(cl *vsphere.Cluster, clusterId int64, currentTime time.Time) {
 				PercentUsed:     PercentUsed}
 
 			importInsightVMPerf(perf, &insightPerf)
-
-			num, err := o.Insert(&insightPerf)
-			if err != nil {
-				log.Println("Ошибка вставки записи в таблицу insight_vm_perf", err, num)
-			}
+			insightPerfRows = append(insightPerfRows, &insightPerf)
 		}
-		//конец блока записи для Игоря Титова
+		// 2026-12-06 (4.3): пакетная вставка insight_vm_perf чанками вместо
+		// одиночного Insert на каждый снимок метрик.
+		if err := insertChunks(o, insightPerfRows, 500); err != nil {
+			log.Println("Ошибка пакетной вставки записей в таблицу insight_vm_perf", err)
+		}
+		// конец блока записи для Игоря Титова
 		/*
 			if vm.WorkStation { //Запись данных по рабочим станциям только для Титова Игоря
 				continue
@@ -259,7 +260,7 @@ func SaveVMRecord(cl *vsphere.Cluster, clusterId int64, currentTime time.Time) {
 			srvSpr.VMSprId = VMSprId
 			srvSpr.Time_Mfy = time.Now().Local() // время модификации
 			srvSpr.SourceUpdateType = models.SourceUpdateVMware
-			_, err = trn.Update(&srvSpr)         //обновление справочника серверов
+			_, err = trn.Update(&srvSpr) //обновление справочника серверов
 
 			if err != nil {
 				fmt.Println("Ошибка вставки в справочник серверов: ", err)
@@ -378,14 +379,21 @@ func SaveVMRecord(cl *vsphere.Cluster, clusterId int64, currentTime time.Time) {
 		// Хранение ограничено 3 сутками - см. ClearOldMetric
 		// (cmdb/savemetric_orchestration.go).
 		if !vm.WorkStation {
+			// 2026-12-06 (4.3): пакетная вставка vm_perf чанками по 500
+			// вместо одиночного Insert на каждый снимок (у ВМ за сутки их
+			// могут быть тысячи).
+			vmPerfRows := make([]*models.VMPerfRecord, 0, len(vm.Perf))
 			for _, perf := range vm.Perf {
+				if perf == nil {
+					continue
+				}
 				vmperf := models.VMPerfRecord{}
 				ImportVMPerf(&vmperf, perf)
 				vmperf.VMId = vmRecordId
-				if _, err := o.Insert(&vmperf); err != nil {
-					fmt.Println("Ошибка записи детальных метрик по виртуальной машине: ", vm.Name, err)
-					continue
-				}
+				vmPerfRows = append(vmPerfRows, &vmperf)
+			}
+			if err := insertChunks(o, vmPerfRows, 500); err != nil {
+				fmt.Println("Ошибка пакетной записи детальных метрик по виртуальной машине: ", vm.Name, err)
 			}
 		}
 		if len(vm.UsageDatastore) > 0 { // проверяем есть ли данные по использованию хранилищ виртуальной машиной
@@ -393,7 +401,7 @@ func SaveVMRecord(cl *vsphere.Cluster, clusterId int64, currentTime time.Time) {
 			for _, st := range vm.UsageDatastore {
 
 				//                                         ds, ok := Infra.DS_maplist.Get(st.Datastore) // ищем хранилище в карте хранилищ
-				ds, ok := grpcclient.GetDSData(st.Datastore)
+				ds, ok := infraDatastoreByKey(st.Datastore)
 				datastoreId := int64(0) // инициализируем ссылку на datastore
 				if ds != nil && ok {
 					usd := models.VMUsageDatastore{VMSprId: VMSprId, UID: strings.ToUpper(st.UID)}

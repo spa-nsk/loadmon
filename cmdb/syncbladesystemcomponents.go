@@ -277,17 +277,35 @@ func syncBladeSystemComponents(o orm.QueryExecutor, bladeSystemId int64, enc *on
 		if _, err := o.QueryTable("server_hardware_components").Filter("BladeSystemId", bladeSystemId).Filter("Type", t).All(&old); err != nil {
 			fmt.Println("syncBladeSystemComponents: ошибка чтения предыдущих записей типа", t, "корзина Id=", bladeSystemId, err)
 		}
-		diffAndLogComponents(o, "BladeSystem", 0, bladeSystemId, enc.SerialNumber, t, old, rows)
+		changed := diffAndLogComponents(o, "BladeSystem", 0, bladeSystemId, enc.SerialNumber, t, old, rows)
+		// 2026-12-06 (4.3): пустой diff - не перезаписываем тип целиком.
+		if !changed {
+			return
+		}
 
 		m := models.ServerHardwareComponents{BladeSystemId: bladeSystemId, Type: t}
 		if _, err := o.Delete(&m, "BladeSystemId", "Type"); err != nil {
 			fmt.Println("syncBladeSystemComponents: ошибка удаления старых записей типа", t, "корзина Id=", bladeSystemId, err)
 		}
-		for _, c := range rows {
+		if len(rows) == 0 {
+			return
+		}
+		now := time.Now().Local()
+		batch := make([]*models.ServerHardwareComponents, 0, len(rows))
+		for i := range rows {
+			c := rows[i]
 			c.BladeSystemId = bladeSystemId
-			c.Time_Mfy = time.Now().Local()
-			if _, err := o.Insert(&c); err != nil {
-				fmt.Println("syncBladeSystemComponents: ошибка записи компонента типа", c.Type, "корзина Id=", bladeSystemId, err)
+			c.Time_Mfy = now
+			batch = append(batch, &c)
+		}
+		const chunk = 500
+		for start := 0; start < len(batch); start += chunk {
+			end := start + chunk
+			if end > len(batch) {
+				end = len(batch)
+			}
+			if _, err := o.InsertMulti(len(batch[start:end]), batch[start:end]); err != nil {
+				fmt.Println("syncBladeSystemComponents: ошибка пакетной записи компонентов типа", t, "корзина Id=", bladeSystemId, err)
 			}
 		}
 	}

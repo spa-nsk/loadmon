@@ -181,6 +181,8 @@ type JsonConfig struct {
 	StorageMetricIntervalSec    int // период лёгкого опроса СХД, с; 0 -> 60
 	StorageMetricKpiIntervalSec int // период тяжёлых KPI СХД, с; 0 -> 300
 	StorageMetricWorkers        int // параллельных СХД в цикле; 0 -> 2
+	NightlySaveWorkers          int // воркеры ночного сохранения кластеров; 0 -> 4 (2-8)
+	OneViewCommitBatch          int // серверов OneView на один commit; 0 -> 20 (1-100)
 	WorkMode                    string
 	AuthMode                    string // режим авторизации пользователей веб-интерфейса: "domain" - Kerberos/SPNEGO (Active Directory), "local" - логин/пароль по локальной таблице models.AuthUser. Пусто или неизвестное значение трактуется как "domain" (поведение по умолчанию, сохраняет совместимость)
 	// PowerLight - вариант световых столбов мощности над шкафами на
@@ -692,6 +694,33 @@ func (s *JsonConfig) EffectiveStorageMetricWorkers() int {
 		return 8
 	}
 	return s.StorageMetricWorkers
+}
+
+// EffectiveNightlySaveWorkers - число воркеров ночного сохранения
+// кластеров/хостов/ВМ (0/не задано -> 4, 2-8).
+func (s *JsonConfig) EffectiveNightlySaveWorkers() int {
+	if s == nil || s.NightlySaveWorkers <= 0 {
+		return 4
+	}
+	if s.NightlySaveWorkers < 2 {
+		return 2
+	}
+	if s.NightlySaveWorkers > 8 {
+		return 8
+	}
+	return s.NightlySaveWorkers
+}
+
+// EffectiveOneViewCommitBatch - через сколько серверов OneView коммитить
+// транзакцию (0/не задано -> 20, 1-100).
+func (s *JsonConfig) EffectiveOneViewCommitBatch() int {
+	if s == nil || s.OneViewCommitBatch <= 0 {
+		return 20
+	}
+	if s.OneViewCommitBatch > 100 {
+		return 100
+	}
+	return s.OneViewCommitBatch
 }
 
 func (s *JsonConfig) PowerLightMode() string {

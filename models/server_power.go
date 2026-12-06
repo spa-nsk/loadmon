@@ -50,24 +50,20 @@ func (m *ServerPowerRecord) TableUnique() [][]string {
 }
 
 // ReplaceServerPower записывает минутные замеры, заменяя строки с той же
-// парой (ServerId, CollectedAt).
+// парой (ServerId, CollectedAt). 2026-12-06 (4.3): UPSERT чанками вместо
+// DELETE+InsertMulti.
 func ReplaceServerPower(ctx context.Context, rows []*ServerPowerMetric) error {
 	if len(rows) == 0 {
 		return nil
 	}
-	return RetryDB(4, func() error {
-		return orm.NewOrm().DoTxWithCtx(ctx, func(ctx context.Context, tx orm.TxOrmer) error {
-			qs := tx.QueryTable(new(ServerPowerMetric))
-			for _, r := range rows {
-				if r.ServerId <= 0 {
-					return fmt.Errorf("models: ServerPowerMetric.ServerId is required")
-				}
-				if _, err := qs.Filter("ServerId", r.ServerId).Filter("CollectedAt", r.CollectedAt).Delete(); err != nil {
-					return err
-				}
-			}
-			_, err := tx.InsertMultiWithCtx(ctx, 50, rows)
-			return err
-		})
-	})
+	values := make([][]any, 0, len(rows))
+	for _, r := range rows {
+		if r.ServerId <= 0 {
+			return fmt.Errorf("models: ServerPowerMetric.ServerId is required")
+		}
+		values = append(values, []any{r.ServerId, r.CollectedAt, r.HostName, r.Watts})
+	}
+	columns := []string{"server_id", "collected_at", "host_name", "watts"}
+	return UpsertRows(ctx, orm.NewOrm(), "server_power_metric",
+		columns, []string{"server_id", "collected_at"}, []string{"host_name", "watts"}, values)
 }
