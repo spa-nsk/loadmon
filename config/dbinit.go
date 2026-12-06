@@ -7,7 +7,6 @@ import (
 	"log"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"time"
 
@@ -17,55 +16,22 @@ import (
 	_ "github.com/mattn/go-sqlite3"
 )
 
-// pgEnvInt читает целочисленную настройку PostgreSQL из окружения.
-// Пустое/невалидное значение или отрицательное число - берётся def.
-func pgEnvInt(name string, def int) int {
-	v := strings.TrimSpace(os.Getenv(name))
-	if v == "" {
-		return def
-	}
-	n, err := strconv.Atoi(v)
-	if err != nil || n < 0 {
-		log.Printf("config: переменная %s=%q не является неотрицательным целым - используется %d", name, v, def)
-		return def
-	}
-	return n
-}
-
-// pgApplicationName - application_name соединения (видно в pg_stat_activity):
-// по умолчанию loadmon-<WorkMode> (loadmon-api / loadmon-web), переопределяется
-// LOADMON_PG_APP_NAME (2026-12-06, п.4.1: без него в pg_stat_activity все
-// сессии выглядят безымянными и не понять, чей запрос тормозит).
-func pgApplicationName() string {
-	if v := strings.TrimSpace(os.Getenv("LOADMON_PG_APP_NAME")); v != "" {
-		return v
-	}
-	mode := strings.TrimSpace(ConfigData.WorkMode)
-	if mode == "" {
-		mode = "unknown"
-	}
-	return "loadmon-" + mode
-}
-
-// pgDataSource собирает DSN PostgreSQL с таймаутами и application_name.
+// pgDataSource собирает DSN PostgreSQL с таймаутами и application_name из
+// app2.json (правило проекта: параметры приложения — только в app2.json, без
+// переменных окружения; 2026-12-06, п.4.1).
 //
-// 2026-12-06 (п.4.1 анализа параллельного импорта): раньше DSN состоял только
-// из user/password/dbname/host/port/sslmode - без connect_timeout зависшее
-// соединение ждалось бесконечно, без statement_timeout один тяжёлый запрос
-// держал сессию (и снапшот/блокировки) сколько угодно, а без
-// application_name нельзя было отличить сессии metrics_grpc от web.
+// Раньше DSN состоял только из user/password/dbname/host/port/sslmode: без
+// connect_timeout зависшее соединение ждалось бесконечно, без
+// statement_timeout один тяжёлый запрос держал сессию (и снапшот/блокировки)
+// сколько угодно, а без application_name нельзя было отличить сессии
+// metrics_grpc от web в pg_stat_activity.
 //
-// Значения по умолчанию:
-//   - connect_timeout=10 c (не блокировать старт бесконечно);
-//   - statement_timeout=900000 мс (15 мин) - с запасом больше любой штатной
-//     пакетной операции, но зависший запрос будет прерван;
-//   - lock_timeout не задаётся (0 = ждать блокировку бесконечно): DDL в
-//     RunSyncdb не должен падать из-за чужой транзакции на старте; при
-//     необходимости включается LOADMON_PG_LOCK_TIMEOUT_MS.
-//
-// Переопределение: LOADMON_PG_CONNECT_TIMEOUT_SEC,
-// LOADMON_PG_STATEMENT_TIMEOUT_MS (0 - выключить),
-// LOADMON_PG_LOCK_TIMEOUT_MS (0 - не задавать).
+// Значения по умолчанию (если поля в app2.json не заданы):
+//   - connect_timeout=10 c;
+//   - statement_timeout=900000 мс (15 мин), 0 в конфиге — выключить;
+//   - lock_timeout не задаётся (0): DDL в RunSyncdb не должен падать из-за
+//     чужой транзакции на старте; при необходимости задаётся
+//     PGLockTimeoutMs в app2.json.
 func pgDataSource(userName, password, dbName, hostName string, port int, sslMode string) string {
 	parts := []string{
 		fmt.Sprintf("user=%s", userName),
@@ -74,15 +40,15 @@ func pgDataSource(userName, password, dbName, hostName string, port int, sslMode
 		fmt.Sprintf("host=%s", hostName),
 		fmt.Sprintf("port=%d", port),
 		fmt.Sprintf("sslmode=%s", sslMode),
-		"application_name=" + pgApplicationName(),
-		fmt.Sprintf("connect_timeout=%d", pgEnvInt("LOADMON_PG_CONNECT_TIMEOUT_SEC", 10)),
+		"application_name=" + ConfigData.EffectivePGAppName(),
+		fmt.Sprintf("connect_timeout=%d", ConfigData.EffectivePGConnectTimeoutSec()),
 	}
 	// statement_timeout/lock_timeout - параметры сервера PostgreSQL (lib/pq
 	// передаёт их в startup-пакете); sqlite-ветка их не использует.
-	if ms := pgEnvInt("LOADMON_PG_STATEMENT_TIMEOUT_MS", 900000); ms > 0 {
+	if ms, ok := ConfigData.EffectivePGStatementTimeoutMs(); ok && ms > 0 {
 		parts = append(parts, fmt.Sprintf("statement_timeout=%d", ms))
 	}
-	if ms := pgEnvInt("LOADMON_PG_LOCK_TIMEOUT_MS", 0); ms > 0 {
+	if ms, ok := ConfigData.EffectivePGLockTimeoutMs(); ok && ms > 0 {
 		parts = append(parts, fmt.Sprintf("lock_timeout=%d", ms))
 	}
 	return strings.Join(parts, " ")
@@ -215,10 +181,11 @@ func DBInit() {
 	// не нужна: это лишний пул соединений, лишний RunSyncdb/DDL на старте и
 	// (для postgres) жёстко зашитый устаревший DSN loadmonv3@172.18.112.125,
 	// из-за которого старт мог зависнуть на недоступной базе.
-	// 2026-12-06 (п.4.1): подключаем default-add ТОЛЬКО в режиме конвертации
-	// LOADMON_DB_CONVERT=1, при этом режим предполагает разовый запуск, а не
-	// постоянную эксплуатацию.
-	convertMode := os.Getenv("LOADMON_DB_CONVERT") == "1"
+	// 2026-12-06 (п.4.1): подключаем default-add ТОЛЬКО при
+	// DBConvertMode=true в app2.json (режим разовой конвертации, а не
+	// постоянной эксплуатации). Параметры второй базы — в секции DBConvert
+	// того же app2.json; переменные окружения для этого не используются.
+	convertMode := ConfigData.DBConvertMode
 	addAliasRegistered := false
 	if convertMode {
 		if ConfigData.DriverName == "sqlite3" {
@@ -235,15 +202,29 @@ func DBInit() {
 			orm.SetMaxOpenConns("default-add", 1)
 			orm.SetMaxIdleConns("default-add", 1)
 			addAliasRegistered = true
-		} else {
-			dataSourceAdd := pgDataSource("work", utilities.GetKeyData("work"), "loadmonv3", "172.18.112.125", 5432, "disable")
+		} else if cfg := ConfigData.DBConvert; cfg.DBName != "" && cfg.HostName != "" {
+			port := cfg.Port
+			if port <= 0 {
+				port = 5432
+			}
+			sslMode := strings.TrimSpace(cfg.SSLmode)
+			if sslMode == "" {
+				sslMode = "disable"
+			}
+			password := cfg.Password
+			if password == "password" {
+				password = utilities.GetKeyData("work")
+			}
+			dataSourceAdd := pgDataSource(cfg.UserName, password, cfg.DBName, cfg.HostName, port, sslMode)
 			dbInitStep("подключение к БД default-add (postgres, режим конвертации)", func() { orm.RegisterDataBase("default-add", "postgres", dataSourceAdd) })
-			orm.SetMaxOpenConns("default-add", pgEnvInt("LOADMON_PG_MAX_OPEN", 16))
-			orm.SetMaxIdleConns("default-add", pgEnvInt("LOADMON_PG_MAX_IDLE", 8))
+			orm.SetMaxOpenConns("default-add", ConfigData.EffectivePGMaxOpenConns())
+			orm.SetMaxIdleConns("default-add", ConfigData.EffectivePGMaxIdleConns())
 			addAliasRegistered = true
+		} else {
+			log.Printf("DBInit: DBConvertMode=true, но секция DBConvert в app2.json не заполнена (нужны DBName и HostName) - база default-add не подключена")
 		}
 	} else {
-		log.Printf("DBInit: LOADMON_DB_CONVERT!=1 - база default-add (конвертация) не подключается")
+		log.Printf("DBInit: DBConvertMode=false - база default-add (конвертация) не подключается")
 	}
 
 	if ConfigData.DriverName == "sqlite3" {
@@ -264,13 +245,10 @@ func DBInit() {
 		// всего 2 idle, поэтому десятки горутин metrics_grpc (ночное
 		// сохранение, OneView, Zabbix, power-циклы) давали всплески соединений
 		// и churn, вплоть до "too many connections" при двух процессах на одной
-		// базе. 2026-12-06 (п.4.1): ограничиваем пул и время жизни соединений;
-		// значения переопределяются LOADMON_PG_MAX_OPEN / LOADMON_PG_MAX_IDLE.
-		maxOpen := pgEnvInt("LOADMON_PG_MAX_OPEN", 16)
-		maxIdle := pgEnvInt("LOADMON_PG_MAX_IDLE", 8)
-		if maxIdle > maxOpen && maxOpen > 0 {
-			maxIdle = maxOpen
-		}
+		// база. 2026-12-06 (п.4.1): ограничиваем пул и время жизни соединений;
+		// значения задаются в app2.json (PGMaxOpenConns/PGMaxIdleConns).
+		maxOpen := ConfigData.EffectivePGMaxOpenConns()
+		maxIdle := ConfigData.EffectivePGMaxIdleConns()
 		orm.SetMaxOpenConns(alias, maxOpen)
 		orm.SetMaxIdleConns(alias, maxIdle)
 		if db, err := orm.GetDB(alias); err == nil {
@@ -279,7 +257,7 @@ func DBInit() {
 		} else {
 			log.Printf("DBInit: orm.GetDB(%s): %v", alias, err)
 		}
-		log.Printf("DBInit: postgres pool: MaxOpenConns=%d MaxIdleConns=%d ConnMaxLifetime=30m ConnMaxIdleTime=5m, %s", maxOpen, maxIdle, pgApplicationName())
+		log.Printf("DBInit: postgres pool: MaxOpenConns=%d MaxIdleConns=%d ConnMaxLifetime=30m ConnMaxIdleTime=5m, %s", maxOpen, maxIdle, ConfigData.EffectivePGAppName())
 	}
 
 	orm.Debug = ConfigData.ORMdebug
@@ -405,9 +383,9 @@ func DBInit() {
 	// лишь регистрируют модели и работают с уже подготовленной базой, не
 	// задерживая старт на DDL-операциях (2026-10-12, по жалобе "web
 	// долго стартует, делая непонятно что"). Принудительный запуск из
-	// любого режима - переменная окружения LOADMON_DB_MIGRATE=1 (например,
-	// для tools/seeddata на пустой базе).
-	if ConfigData.WorkMode != "api" && os.Getenv("LOADMON_DB_MIGRATE") != "1" {
+	// любого режима - DBMigrate=true в app2.json (например, для
+	// tools/seeddata на пустой базе).
+	if ConfigData.WorkMode != "api" && !ConfigData.DBMigrate {
 		log.Printf("DBInit: WorkMode=%q - синхронизация схемы и миграции БД выполняет metrics_grpc (WorkMode=api), здесь пропущены", ConfigData.WorkMode)
 		return
 	}

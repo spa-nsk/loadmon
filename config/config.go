@@ -131,6 +131,18 @@ type AuthenticationGroup struct {
 	ObjectSID  string // ObjectSID группы в MS Active Directory - именно по этому полю происходит сверка с группами пользователя из Kerberos-билета
 }
 
+// DBConvertConfig — параметры второй базы (default-add) для разовой
+// конвертации (DBConvertMode=true). Хранится в app2.json вместе с остальными
+// параметрами; переменные окружения не используются (2026-12-06).
+type DBConvertConfig struct {
+	UserName string
+	Password string
+	DBName   string
+	HostName string
+	Port     int
+	SSLmode  string
+}
+
 // JsonConfig — структура конфигурации приложения, загружаемая из файла app2.json:
 // параметры подключения к БД, режимы работы, адреса gRPC-серверов и клиентов,
 // список опрашиваемых vCenter и OneView.
@@ -146,8 +158,24 @@ type JsonConfig struct {
 	Port       int
 	SSLmode    string
 	ORMdebug   bool
-	WorkMode   string
-	AuthMode   string // режим авторизации пользователей веб-интерфейса: "domain" - Kerberos/SPNEGO (Active Directory), "local" - логин/пароль по локальной таблице models.AuthUser. Пусто или неизвестное значение трактуется как "domain" (поведение по умолчанию, сохраняет совместимость)
+	// --- PostgreSQL: пул соединений и таймауты сервера (2026-12-06, п.4.1).
+	// Правило проекта: ВСЕ параметры хранятся в app2.json, переменные
+	// окружения для настроек приложения не используются. Поля ниже —
+	// единственный способ их задать; если поле не указано/0, применяется
+	// значение по умолчанию (см. Effective* ниже и kontext/18).
+	PGAppName            string // application_name в pg_stat_activity; пусто -> loadmon-<WorkMode>
+	PGMaxOpenConns       int    // 0 -> 16
+	PGMaxIdleConns       int    // 0 -> 8
+	PGConnectTimeoutSec  int    // 0 -> 10
+	PGStatementTimeoutMs *int   // не задано -> 900000; 0 -> не задавать (выключить statement_timeout)
+	PGLockTimeoutMs      *int   // не задано/0 -> не задавать
+	DBConvertMode        bool   // подключать default-add для разовой конвертации баз
+	DBMigrate            bool   // выполнять RunSyncdb/миграции в не-api процессе (web/утилиты)
+	// DBConvert - параметры второй базы для разовой конвертации
+	// (DBConvertMode=true). В обычном запуске не используются.
+	DBConvert DBConvertConfig
+	WorkMode  string
+	AuthMode  string // режим авторизации пользователей веб-интерфейса: "domain" - Kerberos/SPNEGO (Active Directory), "local" - логин/пароль по локальной таблице models.AuthUser. Пусто или неизвестное значение трактуется как "domain" (поведение по умолчанию, сохраняет совместимость)
 	// PowerLight - вариант световых столбов мощности над шкафами на
 	// /sprsrv/datacentersiteview и /sprsrv/datacentersitemap:
 	//   "AnimatedFire"  - анимированное пламя (поведение по умолчанию);
@@ -554,6 +582,80 @@ const (
 
 // PowerLightMode возвращает нормализованный режим световых столбов мощности.
 // Пустое или неизвестное значение → AnimatedFire (текущее поведение по умолчанию).
+// EffectivePGAppName - application_name соединения PostgreSQL: значение из
+// app2.json, иначе loadmon-<WorkMode> (2026-12-06, п.4.1).
+func (s *JsonConfig) EffectivePGAppName() string {
+	if s == nil {
+		return "loadmon-unknown"
+	}
+	if v := strings.TrimSpace(s.PGAppName); v != "" {
+		return v
+	}
+	mode := strings.TrimSpace(s.WorkMode)
+	if mode == "" {
+		mode = "unknown"
+	}
+	return "loadmon-" + mode
+}
+
+// EffectivePGMaxOpenConns - размер пула PostgreSQL (0/не задано -> 16).
+func (s *JsonConfig) EffectivePGMaxOpenConns() int {
+	if s == nil || s.PGMaxOpenConns <= 0 {
+		return 16
+	}
+	return s.PGMaxOpenConns
+}
+
+// EffectivePGMaxIdleConns - число idle-соединений PostgreSQL (0/не задано ->
+// 8, но не больше размера пула).
+func (s *JsonConfig) EffectivePGMaxIdleConns() int {
+	maxOpen := s.EffectivePGMaxOpenConns()
+	if s == nil || s.PGMaxIdleConns <= 0 {
+		if 8 > maxOpen {
+			return maxOpen
+		}
+		return 8
+	}
+	if s.PGMaxIdleConns > maxOpen {
+		return maxOpen
+	}
+	return s.PGMaxIdleConns
+}
+
+// EffectivePGConnectTimeoutSec - connect_timeout (0/не задано -> 10 c).
+func (s *JsonConfig) EffectivePGConnectTimeoutSec() int {
+	if s == nil || s.PGConnectTimeoutSec <= 0 {
+		return 10
+	}
+	return s.PGConnectTimeoutSec
+}
+
+// EffectivePGStatementTimeoutMs - statement_timeout в миллисекундах и признак
+// «задавать параметр». nil -> 900000/true; 0 -> выключить (false);
+// отрицательное значение трактуется как 0 (выключить).
+func (s *JsonConfig) EffectivePGStatementTimeoutMs() (int, bool) {
+	if s == nil || s.PGStatementTimeoutMs == nil {
+		return 900000, true
+	}
+	v := *s.PGStatementTimeoutMs
+	if v <= 0 {
+		return 0, false
+	}
+	return v, true
+}
+
+// EffectivePGLockTimeoutMs - lock_timeout в миллисекундах и признак
+// «задавать параметр». nil/0 -> не задавать.
+func (s *JsonConfig) EffectivePGLockTimeoutMs() (int, bool) {
+	if s == nil || s.PGLockTimeoutMs == nil {
+		return 0, false
+	}
+	if v := *s.PGLockTimeoutMs; v > 0 {
+		return v, true
+	}
+	return 0, false
+}
+
 func (s *JsonConfig) PowerLightMode() string {
 	switch strings.ToLower(strings.TrimSpace(s.PowerLight)) {
 	case "animatedlight":
