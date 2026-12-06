@@ -8,6 +8,7 @@ import (
 	//"loadmon/itsystem"
 	models "loadmon/models"
 	"log"
+	"sync"
 	"time"
 
 	"github.com/beego/beego/v2/client/orm"
@@ -17,6 +18,50 @@ var (
 	//nilPointerError string = "Ожидался указатель на переменную, отличный от nil"
 	timeOutError string = "Превышено время ожидания"
 )
+
+// NightlySaveWorkers - число воркеров ночного сохранения кластеров/хостов/ВМ.
+// Задаётся из app2.json (Storage/NightlySettings) в metrics_grpc; по
+// умолчанию 4 (2026-12-06, 4.3): раньше на каждый кластер безусловно
+// запускались две горутины, что давало неограниченный параллелизм.
+var NightlySaveWorkers = 4
+
+var (
+	nightlyPoolOnce sync.Once
+	nightlyPool     chan func()
+	nightlyPoolWG   sync.WaitGroup
+)
+
+// nightlySubmit ставит задачу в пул ночного сохранения (2-4 воркера).
+func nightlySubmit(f func()) {
+	nightlyPoolOnce.Do(func() {
+		n := NightlySaveWorkers
+		if n <= 0 {
+			n = 2
+		}
+		if n > 8 {
+			n = 8
+		}
+		nightlyPool = make(chan func(), 256)
+		for i := 0; i < n; i++ {
+			go func() {
+				for task := range nightlyPool {
+					task()
+				}
+			}()
+		}
+	})
+	nightlyPoolWG.Add(1)
+	nightlyPool <- func() {
+		defer nightlyPoolWG.Done()
+		f()
+	}
+}
+
+// WaitNightlyTasks ждёт завершения всех задач пула (перед концом ночного
+// сохранения, чтобы агрегаты не считались по недописанным данным).
+func WaitNightlyTasks() {
+	nightlyPoolWG.Wait()
+}
 
 // vmPerfRetention - срок хранения детальных ("сырых") метрик загрузки ВМ
 // (таблица vm_perf, models.VMPerfRecord) - по требованию 3 суток; за более
@@ -174,20 +219,17 @@ func saveVMwareMetricData(currentTime time.Time) {
 		}
 	}()
 
-	clusterSpr, err := grpcclient.LoadClusterSpr("all", "all", "all")
+	clusterSpr, err := loadClusterSprDirect()
 	if err != nil || clusterSpr == nil {
-		log.Println("cmdb.SaveMetricData: grpcclient.LoadClusterSpr вернул ошибку - сохранение кластеров/хостов/ВМ пропущено в этом цикле (суточная агрегация СХД/Zabbix ниже по коду НЕ пострадает):", err)
+		log.Println("cmdb.SaveMetricData: не удалось прочитать cluster_spr_records - сохранение кластеров/хостов/ВМ пропущено в этом цикле (суточная агрегация СХД/Zabbix ниже по коду НЕ пострадает):", err)
 		return
 	}
 
-	clList := grpcclient.LoadClusterList("all", "all")
+	clList := infraClusters()
 	count := len(clList)
 
-	for i, clShort := range clList {
-		//cl := grpcclient.GetClusterMedium(clShort.Vcenter, clShort.Datacenter, clShort.Name)
-		cl := grpcclient.GetClusterMedium(clShort.Vcenter, clShort.Datacenter, clShort.Name)
+	for i, cl := range clList {
 		if cl == nil {
-			fmt.Println("Ошибка получения данных кластера", clShort.Vcenter, clShort.Datacenter, clShort.Name)
 			continue
 		}
 		notData := "нет данных"
@@ -201,6 +243,9 @@ func saveVMwareMetricData(currentTime time.Time) {
 		log.Println("запись кластера: ", i+1, "/", count, cl.Name)
 		SaveClusterData(cl, clusterSpr, currentTime)
 	}
+	// Дожидаемся задач пула (UpdateVMDatacenterNames/UpdateClusterDatacenterNames),
+	// иначе ночная агрегация может стартовать по недописанным данным.
+	WaitNightlyTasks()
 
 	// Ночная CheckServerSprRecordsExistence удалена 2026-10-02: статусы
 	// справочника серверов приводит в порядок единое правило
@@ -338,20 +383,26 @@ func SaveClusterData(cl *vsphere.Cluster, clusterSpr map[string]*models.ClusterS
 		cls.TypeWork = cl.TypeWork
 		cls.Time_Mfy = currentTime
 		cls.Stat = 1
-		_, status := grpcclient.UpdateClusterSprRecord(cls)
-		if status != 1 { //ошибка вставки записи кластера в справочник
+		// 2026-12-06 (4.3): раньше это был self-gRPC
+		// (grpcclient.UpdateClusterSprRecord) - лишний сетевой вызов к
+		// собственному gRPC-серверу; данные уже в этом процессе, пишем
+		// напрямую в БД.
+		if _, err := orm.NewOrm().Update(cls); err != nil {
+			log.Println("cmdb.SaveClusterData: ошибка обновления cluster_spr_records:", err)
 			return //пропускаем этот кластер
 		}
 
 	} else {
 		//rec := models.ClusterSprRecords{Vcenter: cl.Vcenter, Datacenter: cl.Datacenter, Name: cl.Name, Time_Mfy: time.Now().Local()}
 		rec := models.ClusterSprRecords{Vcenter: cl.Vcenter, Datacenter: cl.Datacenter, Name: cl.Name, TypeWork: cl.TypeWork, Time_Mfy: currentTime, ClusterId: cl.ClusterID}
-		status := 0
 		rec.Stat = 1
-		clId, status = grpcclient.AddClusterSprRecord(&rec)
-		if status != 1 { //ошибка вставки записи кластера в справочник
+		// 2026-12-06 (4.3): вместо self-gRPC AddClusterSprRecord - прямая
+		// вставка (Id записи нужен для дальнейших связей).
+		if _, err := orm.NewOrm().Insert(&rec); err != nil {
+			log.Println("cmdb.SaveClusterData: ошибка вставки cluster_spr_records:", err)
 			return //пропускаем этот кластер
 		}
+		clId = rec.Id
 	}
 	clusterId, err := SaveClusterRecord(cl, clId, currentTime)
 	if err != nil {
@@ -368,7 +419,9 @@ func SaveClusterData(cl *vsphere.Cluster, clusterSpr map[string]*models.ClusterS
 	// собственное соединение через grpcclient/orm, поэтому безопасна для
 	// параллельного вызова.
 	// ПЕРЕИМЕНОВАНО (2026-09-30) из UpdateVMDatastoreNames - опечатка.
-	go UpdateVMDatacenterNames(cl)
+	// 2026-12-06 (4.3): не безлимитные горутины на каждый кластер, а пул
+	// NightlySaveWorkers (2-4).
+	nightlySubmit(func() { UpdateVMDatacenterNames(cl) })
 
 	// UpdateClusterDatacenterNames (ClusterSprRecords.DatacenterName -
 	// объединённый список кодов ЦОД всех ESXi гипервизоров кластера) - по
@@ -376,7 +429,7 @@ func SaveClusterData(cl *vsphere.Cluster, clusterSpr map[string]*models.ClusterS
 	// сохранение метрик (см. cmdb/clusterdatacentername.go). clId - Id
 	// записи в cluster_spr_records, уже известный на этот момент выше.
 	// ПЕРЕИМЕНОВАНО (2026-09-30) из UpdateClusterDatastoreNames - опечатка.
-	go UpdateClusterDatacenterNames(cl, clId)
+	nightlySubmit(func() { UpdateClusterDatacenterNames(cl, clId) })
 }
 
 // возврат mapStorSys, mapStorSysWWN

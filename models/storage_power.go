@@ -101,24 +101,20 @@ func (m *SitePowerRecord) TableUnique() [][]string {
 }
 
 // ReplaceStoragePower записывает минутные замеры СХД, заменяя строки с той же
-// парой (StorageSystemsId, CollectedAt).
+// парой (StorageSystemsId, CollectedAt). 2026-12-06 (4.3): UPSERT чанками
+// вместо DELETE+InsertMulti.
 func ReplaceStoragePower(ctx context.Context, rows []*StoragePowerMetric) error {
 	if len(rows) == 0 {
 		return nil
 	}
-	return RetryDB(4, func() error {
-		return orm.NewOrm().DoTxWithCtx(ctx, func(ctx context.Context, tx orm.TxOrmer) error {
-			qs := tx.QueryTable(new(StoragePowerMetric))
-			for _, r := range rows {
-				if r.StorageSystemsId <= 0 {
-					return fmt.Errorf("models: StoragePowerMetric.StorageSystemsId is required")
-				}
-				if _, err := qs.Filter("StorageSystemsId", r.StorageSystemsId).Filter("CollectedAt", r.CollectedAt).Delete(); err != nil {
-					return err
-				}
-			}
-			_, err := tx.InsertMultiWithCtx(ctx, 50, rows)
-			return err
-		})
-	})
+	values := make([][]any, 0, len(rows))
+	for _, r := range rows {
+		if r.StorageSystemsId <= 0 {
+			return fmt.Errorf("models: StoragePowerMetric.StorageSystemsId is required")
+		}
+		values = append(values, []any{r.StorageSystemsId, r.CollectedAt, r.Watts})
+	}
+	columns := []string{"storage_systems_id", "collected_at", "watts"}
+	return UpsertRows(ctx, orm.NewOrm(), "storage_power_metric",
+		columns, []string{"storage_systems_id", "collected_at"}, []string{"watts"}, values)
 }

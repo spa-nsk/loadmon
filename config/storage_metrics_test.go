@@ -41,3 +41,32 @@ func TestEffectiveStorageMetricSettings(t *testing.T) {
 		t.Errorf("StorageMetricWorkers должен ограничиваться 8: %d", got)
 	}
 }
+
+// TestEffectiveNightlyAndBatch: воркеры ночного сохранения и размер
+// батча OneView (4.3, 2026-12-06; партиционирование откатано).
+func TestEffectiveNightlyAndBatch(t *testing.T) {
+	cfg := &JsonConfig{}
+	if got := cfg.EffectiveNightlySaveWorkers(); got != 4 {
+		t.Errorf("NightlySaveWorkers по умолчанию: %d, ожидалось 4", got)
+	}
+
+	cfg = &JsonConfig{NightlySaveWorkers: 1}
+	if got := cfg.EffectiveNightlySaveWorkers(); got != 2 {
+		t.Errorf("NightlySaveWorkers минимум 2: %d", got)
+	}
+
+	cfg = &JsonConfig{NightlySaveWorkers: 6}
+	if got := cfg.EffectiveNightlySaveWorkers(); got != 6 {
+		t.Errorf("NightlySaveWorkers: %d, ожидалось 6", got)
+	}
+
+	if got := (&JsonConfig{}).EffectiveOneViewCommitBatch(); got != 20 {
+		t.Errorf("OneViewCommitBatch по умолчанию: %d, ожидалось 20", got)
+	}
+	if got := (&JsonConfig{OneViewCommitBatch: 500}).EffectiveOneViewCommitBatch(); got != 100 {
+		t.Errorf("OneViewCommitBatch максимум 100: %d", got)
+	}
+	if got := (&JsonConfig{OneViewCommitBatch: 5}).EffectiveOneViewCommitBatch(); got != 5 {
+		t.Errorf("OneViewCommitBatch: %d, ожидалось 5", got)
+	}
+}

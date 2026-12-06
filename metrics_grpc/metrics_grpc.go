@@ -103,6 +103,9 @@ func main() {
 	_ = s1
 	_ = s2
 	config.DBInit()
+	// 2026-12-06 (4.3): autovacuum на «горячих» таблицах метрик.
+	// Партиционирование откатано (2026-12-06, по запросу пользователя).
+	cmdb.TuneHotTables()
 
 	go itilliumimport.SyncGetCU() //синхронизации с итиллиум
 
@@ -313,10 +316,14 @@ func main() {
 func applyStorageMetricSettings() {
 	cmdb.CollectStorageMetricsWorkers = config.ConfigData.EffectiveStorageMetricWorkers()
 	cmdb.CollectStorageMetricsKpiInterval = config.ConfigData.EffectiveStorageKpiInterval()
-	log.Printf("метрики СХД: период=%s, тяжёлые KPI=%s, воркеров=%d",
+	cmdb.NightlySaveWorkers = config.ConfigData.EffectiveNightlySaveWorkers()
+	cmdb.OneViewCommitBatch = config.ConfigData.EffectiveOneViewCommitBatch()
+	log.Printf("метрики СХД: период=%s, тяжёлые KPI=%s, воркеров=%d; ночное сохранение: воркеров=%d; OneView commit батч=%d",
 		config.ConfigData.EffectiveStorageMetricInterval(),
 		config.ConfigData.EffectiveStorageKpiInterval(),
-		config.ConfigData.EffectiveStorageMetricWorkers())
+		config.ConfigData.EffectiveStorageMetricWorkers(),
+		config.ConfigData.EffectiveNightlySaveWorkers(),
+		config.ConfigData.EffectiveOneViewCommitBatch())
 }
 
 // runOneViewInventory - полный цикл инвентаризации HPE OneView: (опционально)
@@ -353,7 +360,11 @@ func runOneViewInventory(_ context.Context, reloadConfig bool) {
 		cmdb.ReconcileServerSprRecordsTypeAndState()
 		log.Println("Обновление конфигураций серверов завершено")
 	}
-	cmdb.UpdateVolumeStorage()
+	// 2026-12-06 (4.3): UpdateVolumeStorage вынесен из транзакционной серии
+	// инвентаризации OneView в отдельную задачу - он не должен удлинять
+	// цикл инвентаризации и блокировать следующий опрос; запускается после
+	// неё, но самостоятельно.
+	go cmdb.UpdateVolumeStorage()
 }
 
 /*
