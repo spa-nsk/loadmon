@@ -84,6 +84,7 @@ func main() {
 	if err := config.ConfigData.InitParams(); err != nil {
 		log.Printf("InitParams: %v", err)
 	}
+	applyStorageMetricSettings()
 
 	httpKey := config.ConfigData.HttpKey
 	httpsKey := config.ConfigData.HttpsKey
@@ -226,7 +227,7 @@ func main() {
 		}),
 		// Поминутные метрики СХД; recover() - чтобы паника в опросе одной СХД
 		// не убивала весь процесс.
-		newPeriodicJob("storage-metrics", time.Minute, 10*time.Second, false, func(context.Context) {
+		newPeriodicJob("storage-metrics", config.ConfigData.EffectiveStorageMetricInterval(), 10*time.Second, false, func(context.Context) {
 			defer func() {
 				if r := recover(); r != nil {
 					log.Println("metrics_grpc: ПАНИКА в cmdb.CollectStorageMetrics:", r)
@@ -304,6 +305,20 @@ func main() {
 	}
 }
 
+// applyStorageMetricSettings передаёт настройки опроса СХД из app2.json
+// (StorageMetricIntervalSec / StorageMetricKpiIntervalSec /
+// StorageMetricWorkers) в пакет cmdb. Переменных окружения нет — правило
+// проекта. 2026-12-06: тяжёлые live-KPI (Unity real-time пачками по ~11 с)
+// выполняются реже лёгкого опроса, чтобы не нагружать процесс.
+func applyStorageMetricSettings() {
+	cmdb.CollectStorageMetricsWorkers = config.ConfigData.EffectiveStorageMetricWorkers()
+	cmdb.CollectStorageMetricsKpiInterval = config.ConfigData.EffectiveStorageKpiInterval()
+	log.Printf("метрики СХД: период=%s, тяжёлые KPI=%s, воркеров=%d",
+		config.ConfigData.EffectiveStorageMetricInterval(),
+		config.ConfigData.EffectiveStorageKpiInterval(),
+		config.ConfigData.EffectiveStorageMetricWorkers())
+}
+
 // runOneViewInventory - полный цикл инвентаризации HPE OneView: (опционально)
 // перечитывание конфигурации, сбор конфигураций, запись справочников и
 // обновление томов СХД. Вынесено из старой ветки ticker8/стартовой горутины,
@@ -318,6 +333,7 @@ func runOneViewInventory(_ context.Context, reloadConfig bool) {
 		log.Println(workStart.Format("2006-01-02 15:04:05"), "Обновление данных конфигурации")
 		config.ConfigData.LoadConfigData()
 		config.ConfigData.InitParams()
+		applyStorageMetricSettings()
 		log.Println(workStart.Format("2006-01-02 15:04:05"), "Обновление данных конфигурации завершено")
 	}
 	ov := oneview.GetGlobalOVInfrastructure()
