@@ -34,6 +34,7 @@ import (
 	"net/http"
 	"runtime"
 	"sync"
+	"sync/atomic"
 	"syscall"
 
 	"time"
@@ -123,28 +124,11 @@ func main() {
 		go grpcserver.StartDBServerAddr(config.ConfigData.GRPCSrvDBAddr, config.ConfigData.GRPCSrvDBPort) //grpc db
 	}
 
-	go func() {
-		ov := oneview.GetGlobalOVInfrastructure()
-		log.Println("Загрузка данных по конфигурациям серверов")
-		srv, err := ov.LoadServerHardwareList()
-		if err != nil {
-			// 2026-10-05: при частичной ошибке сбора (C) серверы всё равно
-			// есть - инвентаризацию выполняем, если что-то загружено;
-			// деактивацию "не найден" защищает LastError источника OneView
-			// (cmdb/serverstate_sources.go: ovCertain).
-			log.Println("Ошибка загрузки данных по конфигурациям серверов: ", err)
-		}
-		if len(srv) > 0 {
-			log.Println("Загрузка данных по конфигурациям серверов завершена. Всего серверов: ", len(srv))
-			log.Println("Обновление конфигураций серверов")
-			cmdb.UpdateServerInventory()
-			cmdb.ReconcileServerSprRecordsTypeAndState()
-			log.Println("Обновление конфигураций серверов завершено")
+	// Инвентаризация OneView выполняется задачей oneview-inventory (см. ниже,
+	// immediate=true): раньше это была отдельная стартовая горутина плюс ветка
+	// ticker8, и при длинной инвентаризации два цикла могли наложиться.
+	// 2026-12-06, п.4.2.
 
-		}
-		cmdb.UpdateVolumeStorage() // вернул но надо проверить и дорабатывать
-	}()
-	//	runtime.GOMAXPROCS(runtime.NumCPU())
 	go func() {
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer stop()
@@ -199,213 +183,101 @@ func main() {
 
 	os.Setenv("GOMEMLIMIT", "6000000000")
 
-	now := time.Now().Local()
-	FirstTime := time.Date(now.Year(), now.Month(), now.Day(), 23, 59, 59, 0, time.Local) //!!!!!!!!!!!!!!!!!! исправить на 23
-	//FirstTime := time.Date(now.Year(), now.Month(), now.Day(), 13, 00, 0, 0, time.Local) //!!!!!!!!!! отладка
-
-	//  FirstTime := time.Date(now.Year(), now.Month(), now.Day(), now.Hour(), 55, 00, 0, time.Local) //!!!!!!!!!!!!!!!!! исправить на 23
-
-	timewait := FirstTime.Sub(now)
-	cleartime := timewait + time.Hour*3
-	log.Println("Запуск сохранения кластеров через: ", timewait.String())
-	timer := time.NewTimer(timewait)
-
-	log.Println("Запуск очистки метрик через: ", cleartime.String())
-	timer2 := time.NewTimer(cleartime)
-
-	sigs := make(chan os.Signal, 1)
-	signal.Notify(sigs, syscall.SIGINT, syscall.SIGTERM)
-
-	ticker := time.NewTicker(time.Minute * time.Duration(60))
-	defer ticker.Stop()
-
-	//ticker2 := time.NewTicker(time.Minute * time.Duration(30))
-	//defer ticker2.Stop()
-
-	ticker4 := &time.Ticker{}
-	defer ticker4.Stop() // сделано специально несмотря на недопустимое значение в текущий момент
-
-	ticker9 := &time.Ticker{}
-	defer ticker9.Stop() // сделано специально несмотря на недопустимое значение в текущий момент
-
-	ticker8 := time.NewTicker(time.Hour * time.Duration(6)) //
-	defer ticker8.Stop()
-
-	ticker10 := time.NewTicker(time.Second * time.Duration(20)) //
-
-	tickerItillium := time.NewTicker(time.Hour * time.Duration(10)) //
-	defer tickerItillium.Stop()
-
-	tickerZabbix := time.NewTicker(time.Minute * time.Duration(10))
-	defer tickerZabbix.Stop()
-
-	// tickerNetworkIP - ежедневное автообновление справочников сетей/IP-адресов
-	// (cmdb.SyncNetworkAndIPDirectories, см. её комментарий) из полей
-	// ServerSprRecords.Network/IPAddress/MacAddress (2026-09-16, по запросу
-	// пользователя "делай автообновление 1 раз в сутки после сохранения
-	// метрик"). Сделан ОТДЕЛЬНЫМ независимым суточным тикером (а не хвостом
-	// конкретного case ниже, например ticker4/timer.C, который относится
-	// только к сохранению метрик vSphere) - ServerSprRecords пополняется
-	// несколькими независимыми источниками с разными таймерами (VMware -
-	// ticker4/timer, HPE OneView - ticker8, Zabbix - tickerZabbix), поэтому
-	// привязка к любому ОДНОМУ из них не гарантировала бы отражения данных
-	// от остальных. Первый запуск - сразу при старте приложения (см. вызов
-	// cmdb.SyncNetworkAndIPDirectories() ниже, рядом с cmdb.ClearOldMetric()
-	// и остальной стартовой инициализацией), далее - раз в 24 часа по тикеру.
-	tickerNetworkIP := time.NewTicker(time.Hour * time.Duration(24))
-	defer tickerNetworkIP.Stop()
-
-	tickerStorageMetrics := time.NewTicker(time.Minute)
-	defer tickerStorageMetrics.Stop()
-	// (2026-09-04) Сбор поминутных метрик производительности СХД был
-	// отключён здесь (tickerStorageMetrics.Stop() сразу после создания) -
-	// оставался только сбор конфигурации СХД (ticker8, не трогается этой
-	// правкой). 2026-09-22, по запросу пользователя "вернёмся к обработке
-	// метрик из СХД" - сбор включён обратно (Stop() ниже убран). К этому
-	// моменту в cmdb/collectstoragemetrics.go добавлены живые KPI и для
-	// Lenovo (через новые методы SDK lenovostorage.GetAnalysedVolumeStatistics/
-	// GetAnalysedControllerStatistics - см. их комментарии), не только для
-	// Unity, как раньше. Для Huawei Dorado/OceanStor живых KPI (IOPS/
-	// throughput/latency) по-прежнему НЕТ - используемый SDK
-	// (github.com/lovi-cloud/go-dorado-sdk) не содержит performance-
-	// эндпоинтов, а официальную схему REST performance_statistic
-	// (двухшаговый subscribe/query, зависящий от версии прошивки) не
-	// удалось достоверно подтвердить из документации Huawei, доступной в
-	// этой среде - см. kontext/11-storage-metrics.md. Для Huawei
-	// собирается только % использования пулов (как и раньше).
+	// Периодические задачи запускаются ниже (metrics_grpc/jobs.go): каждая в
+	// своей горутине, с single-flight, джиттером и логом длительности.
+	// 2026-12-06, п.4.2: раньше все периоды жили в одном select-цикле, и
+	// синхронные zabbix.Get10MinutesHistory/vspheremetrics.SetMetric
+	// задерживали остальные тикеры.
 
 	cmdb.ClearOldMetric()
 	cmdb.ClearOldStorageMetric()
 	cmdb.ClearOldStorageEventLog()       // журнал событий СХД - ретеншен 3 суток, см. cmdb/storageeventlog.go
 	cmdb.ClearOldHardwareEventLog()      // журнал изменений конфигурации серверов/корзин - ретеншен 30 суток, см. cmdb/hardwareeventlog.go
 	auditlog.ClearOldServerSprEventLog() // журнал ручных изменений карточек серверов - ретеншен 180 суток, см. cmdb/serversprchangelog.go
-	zabbix.Get10MinutesHistory()
-	go cmdb.SyncNetworkAndIPDirectories() // первый запуск - сразу при старте, далее - по tickerNetworkIP раз в 24ч (см. ниже)
 
-	go func() {
-		for {
-			select {
-			case <-sigs:
-				//              ticker2.Stop()
-				ticker4.Stop()
-				ticker8.Stop()
-				ticker9.Stop()
-				ticker10.Stop()
-				tickerNetworkIP.Stop()
-				tickerStorageMetrics.Stop()
-				vspheremetrics.GetGlobalVMInfrastructure().SetDoneVcenter()
-				//c <- "exit" // завершить обработчик сохранения кластеров
-				log.Println("Получен сигнал на завершение loadmon")
-				os.Exit(0)
-			case <-ticker10.C:
-				vspheremetrics.SetMetric()
-			case <-tickerItillium.C:
-				go itilliumimport.SyncGetCU() //синхронизации с итиллиум
-			case <-ticker8.C:
-				go func() {
-					workStart := time.Now().Local()
-					log.Println(workStart.Format("2006-01-02 15:04:05"), "Обновление данных конфигурации")
-					config.ConfigData.LoadConfigData()
-					config.ConfigData.InitParams()
-					log.Println(workStart.Format("2006-01-02 15:04:05"), "Обновление данных конфигурации завершено")
-					ov := oneview.GetGlobalOVInfrastructure()
-					log.Println("Загрузка данных по конфигурациям серверов")
-					ov.LoadServerHardwareList()
-					log.Println(workStart.Format("2006-01-02 15:04:05"), "Обновление конфигураций серверов")
-					//cmdb.UpdateHwSprHP()
-					cmdb.UpdateServerInventory()
-					cmdb.ReconcileServerSprRecordsTypeAndState()
-					log.Println(workStart.Format("2006-01-02 15:04:05"), "Обновление конфигураций серверов завершено")
-					cmdb.UpdateVolumeStorage() //убираем до лучших времен. Нужно переопределить список СХД |||| вернул но надо проверить и дорабатывать
-				}()
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
 
-			case <-ticker4.C:
-				//c <- "start" // запустить сохранение кластеров
-				// cmdb.ClearStatusVolumeStorage() убрана (бланкетно сбрасывала
-				// Status=0 у ВСЕХ StorageVolumes, включая тома, привязанные к
-				// СХД-API, а не только к vSphere-датасторам этого цикла - см.
-				// kontext/05-conventions-and-gotchas.md, раздел про СХД).
-				// Сброс/пересбор статуса vSphere-датасторов теперь выполняет
-				// сам cmdb.SaveStorageVolumes (через cmdb.SaveMetricData),
-				// локально по каждому успешно пересканированному кластеру -
-				// см. cmdb/savestorage.go:resetClusterStorageVolumesStatus.
-				go func() {
-					cmdb.SaveMetricData()
-				}()
+	// OneView-инвентаризация при первом запуске не перечитывает конфигурацию:
+	// main уже сделал LoadConfigData/InitParams выше, повторный InitParams зря
+	// перезапустил бы опрос vCenter.
+	oneviewFirstRun := atomic.Bool{}
+	oneviewFirstRun.Store(true)
 
-			case <-timer.C:
-				//c <- "start"                             // запустить сохранение кластеров
-				ticker4 = time.NewTicker(time.Hour * time.Duration(24)) //инициировать запуск каждые 24 часа
-				go func() {
-					cmdb.SaveMetricData()
-				}()
+	periodicJobs := []*periodicJob{
+		// Публикация метрик vSphere в Prometheus (ранее - синхронно в select).
+		newPeriodicJob("vsphere-prometheus", 20*time.Second, 2*time.Second, false, func(context.Context) {
+			vspheremetrics.SetMetric()
+		}),
+		// Часовое обновление справочников (ранее ticker 1h).
+		newPeriodicJob("hourly-refresh", time.Hour, 2*time.Minute, false, func(context.Context) {
+			log.Println("START")
+			log.Println("itsystem.LoadITSystemSpr() start")
+			itsystem.LoadITSystemSpr()
+			log.Println("cmdb.UpdateClusterSprRecords()")
+			cmdb.UpdateClusterSprRecordsV2()
+			cmdb.UpdatePowerStateForServers()
+			log.Println("END")
+		}),
+		// Инвентаризация OneView: старт + каждые 6 часов (ранее отдельная
+		// стартовая горутина и ticker8, без защиты от наложения).
+		newPeriodicJob("oneview-inventory", 6*time.Hour, 10*time.Minute, true, func(ctx context.Context) {
+			runOneViewInventory(ctx, !oneviewFirstRun.Swap(false))
+		}),
+		// Поминутные метрики СХД; recover() - чтобы паника в опросе одной СХД
+		// не убивала весь процесс.
+		newPeriodicJob("storage-metrics", time.Minute, 10*time.Second, false, func(context.Context) {
+			defer func() {
+				if r := recover(); r != nil {
+					log.Println("metrics_grpc: ПАНИКА в cmdb.CollectStorageMetrics:", r)
+				}
+			}()
+			cmdb.CollectStorageMetrics()
+		}),
+		// История Zabbix: раньше выполнялась СИНХРОННО в select (и ещё раз
+		// синхронно на старте), блокируя остальные задачи на всё время обхода
+		// хостов. Теперь - отдельная single-flight задача, первый прогон сразу.
+		newPeriodicJob("zabbix-history", 10*time.Minute, 45*time.Second, true, func(context.Context) {
+			zabbix.Get10MinutesHistory()
+		}),
+		// Синхронизация с Итилиум (ранее ticker 10h + отдельный старт).
+		newPeriodicJob("itillium-sync", 10*time.Hour, 5*time.Minute, true, func(context.Context) {
+			itilliumimport.SyncGetCU()
+		}),
+		// Ежедневное обновление справочников сетей/IP (ранее ticker 24h +
+		// отдельный старт).
+		newPeriodicJob("network-ip-sync", 24*time.Hour, 10*time.Minute, true, func(context.Context) {
+			cmdb.SyncNetworkAndIPDirectories()
+		}),
+	}
+	for _, j := range periodicJobs {
+		j.start(ctx)
+	}
 
-			case <-ticker9.C:
-				go func() {
-					cmdb.ClearMetricData() // запустить очистку метрик
-					// cmdb.ClearOldMetric() сама вызывает cmdb.ClearOldStorageMetric()
-					// (см. cmdb/savemetric_orchestration.go) - раньше он ещё раз
-					// вызывался и тут, т.е. дважды подряд на каждый цикл (не баг,
-					// вторая итерация ничего не находит, но лишняя работа/шум в логе)
-					cmdb.ClearOldMetric()                // и из базы (включая storage_metric)
-					cmdb.ClearOldStorageEventLog()       // и журнала событий СХД (ретеншен 3 суток)
-					cmdb.ClearOldHardwareEventLog()      // и журнала изменений конфигурации (ретеншен 30 суток)
-					auditlog.ClearOldServerSprEventLog() // и журнала изменений карточек серверов (ретеншен 180 суток)
-				}()
+	dailyJobs := []*dailyJob{
+		// Ночное сохранение метрик кластеров/хостов/ВМ (было 23:59:59 и далее
+		// каждые 24 часа через timer/ticker4).
+		newDailyJob("save-metric-data", 23*time.Hour+59*time.Minute+59*time.Second, func(context.Context) {
+			cmdb.SaveMetricData()
+		}),
+		// Ночная очистка метрик (была через 3 часа после сохранения и далее
+		// каждые 24 часа; здесь - ежедневно в 02:59:59).
+		newDailyJob("clear-metric-data", 2*time.Hour+59*time.Minute+59*time.Second, func(context.Context) {
+			cmdb.ClearMetricData()
+			cmdb.ClearOldMetric()
+			cmdb.ClearOldStorageEventLog()
+			cmdb.ClearOldHardwareEventLog()
+			auditlog.ClearOldServerSprEventLog()
+		}),
+	}
+	for _, j := range dailyJobs {
+		j.start(ctx)
+	}
 
-			case <-timer2.C:
-				ticker9 = time.NewTicker(time.Hour * time.Duration(24)) //инициировать запуск каждые 24 часа
-				go func() {
-					cmdb.ClearMetricData() // запустить очистку метрик
-					// cmdb.ClearOldMetric() сама вызывает cmdb.ClearOldStorageMetric()
-					// (см. cmdb/savemetric_orchestration.go) - раньше он ещё раз
-					// вызывался и тут, т.е. дважды подряд на каждый цикл (не баг,
-					// вторая итерация ничего не находит, но лишняя работа/шум в логе)
-					cmdb.ClearOldMetric()                // и из базы (включая storage_metric)
-					cmdb.ClearOldStorageEventLog()       // и журнала событий СХД (ретеншен 3 суток)
-					cmdb.ClearOldHardwareEventLog()      // и журнала изменений конфигурации (ретеншен 30 суток)
-					auditlog.ClearOldServerSprEventLog() // и журнала изменений карточек серверов (ретеншен 180 суток)
-				}()
-
-			case <-tickerNetworkIP.C:
-				go cmdb.SyncNetworkAndIPDirectories()
-
-			case <-tickerZabbix.C:
-				zabbix.Get10MinutesHistory()
-
-			case <-tickerStorageMetrics.C:
-				// Доп. страховка (2026-09-03) поверх recover() внутри самой
-				// cmdb.CollectStorageMetrics/cmdb.SyncStorageHardwareForSystem
-				// (см. комментарии там) - непойманная паника в этой горутине
-				// иначе убивает ВЕСЬ процесс metrics_grpc, а не только опрос
-				// одной СХД.
-				go func() {
-					defer func() {
-						if r := recover(); r != nil {
-							log.Println("metrics_grpc: ПАНИКА в cmdb.CollectStorageMetrics:", r)
-						}
-					}()
-					cmdb.CollectStorageMetrics()
-				}()
-
-			case <-ticker.C:
-				go func() {
-					log.Println("START")
-					log.Println("itsystem.LoadITSystemSpr() start")
-					itsystem.LoadITSystemSpr()
-					t := time.Now().Local()
-					log.Println("cmdb.UpdateClusterSprRecords()")
-					cmdb.UpdateClusterSprRecordsV2()
-					cmdb.UpdatePowerStateForServers()
-					if t.Hour() >= 4 && t.Hour() < 10 {
-						//cmdb.ReportDownload()
-						//cmdb.ReportImport()
-					}
-					log.Println("END")
-				}()
-			}
-		}
-	}()
+	<-ctx.Done()
+	vspheremetrics.GetGlobalVMInfrastructure().SetDoneVcenter()
+	log.Println("Получен сигнал на завершение loadmon")
+	os.Exit(0)
 
 	if config.ConfigData.WorkMode == "api" {
 
@@ -430,6 +302,42 @@ func main() {
 	} else {
 		fmt.Println("Попытка запуска api сервиса из папки с конфигурацией: ", config.ConfigData.WorkMode)
 	}
+}
+
+// runOneViewInventory - полный цикл инвентаризации HPE OneView: (опционально)
+// перечитывание конфигурации, сбор конфигураций, запись справочников и
+// обновление томов СХД. Вынесено из старой ветки ticker8/стартовой горутины,
+// чтобы задачу можно было запускать как единый single-flight job (2026-12-06,
+// п.4.2): при длинной инвентаризации два цикла больше не накладываются.
+//
+// reloadConfig=false при первом запуске: config.LoadConfigData/InitParams уже
+// вызваны в main, повторный InitParams зря перезапустил бы опрос vCenter.
+func runOneViewInventory(_ context.Context, reloadConfig bool) {
+	workStart := time.Now().Local()
+	if reloadConfig {
+		log.Println(workStart.Format("2006-01-02 15:04:05"), "Обновление данных конфигурации")
+		config.ConfigData.LoadConfigData()
+		config.ConfigData.InitParams()
+		log.Println(workStart.Format("2006-01-02 15:04:05"), "Обновление данных конфигурации завершено")
+	}
+	ov := oneview.GetGlobalOVInfrastructure()
+	log.Println("Загрузка данных по конфигурациям серверов")
+	srv, err := ov.LoadServerHardwareList()
+	if err != nil {
+		// 2026-10-05: при частичной ошибке сбора серверы всё равно есть -
+		// инвентаризацию выполняем, если что-то загружено; деактивацию
+		// "не найден" защищает LastError источника OneView
+		// (cmdb/serverstate_sources.go: ovCertain).
+		log.Println("Ошибка загрузки данных по конфигурациям серверов: ", err)
+	}
+	if len(srv) > 0 {
+		log.Println("Загрузка данных по конфигурациям серверов завершена. Всего серверов: ", len(srv))
+		log.Println("Обновление конфигураций серверов")
+		cmdb.UpdateServerInventory()
+		cmdb.ReconcileServerSprRecordsTypeAndState()
+		log.Println("Обновление конфигураций серверов завершено")
+	}
+	cmdb.UpdateVolumeStorage()
 }
 
 /*

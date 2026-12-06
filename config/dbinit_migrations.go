@@ -36,20 +36,71 @@ var dataMigrations = []dataMigration{
 	},
 }
 
-// runDataMigrations выполняет ещё не применённые миграции на алиасе alias.
-func runDataMigrations(alias string) {
+// ensureMigrationTable создаёт таблицу loadmon_migration, если её ещё нет.
+// Используется и SQL-миграциями (runDataMigrations), и одноразовыми
+// функциональными шагами (runOnceMigration, 2026-12-06).
+func ensureMigrationTable(alias string) bool {
 	o := orm.NewOrmUsingDB(alias)
 	if _, err := o.Raw("CREATE TABLE IF NOT EXISTS loadmon_migration (name VARCHAR(128) PRIMARY KEY, applied_at VARCHAR(32))").Exec(); err != nil {
 		log.Printf("runDataMigrations(%s): создание loadmon_migration: %v", alias, err)
+		return false
+	}
+	return true
+}
+
+// migrationApplied сообщает, помечен ли шаг name как выполненный на alias.
+func migrationApplied(alias, name string) bool {
+	o := orm.NewOrmUsingDB(alias)
+	var cnt int
+	if err := o.Raw("SELECT count(*) FROM loadmon_migration WHERE name = ?", name).QueryRow(&cnt); err != nil {
+		log.Printf("runDataMigrations(%s): проверка %s: %v", alias, name, err)
+		return false
+	}
+	return cnt > 0
+}
+
+// markMigrationApplied фиксирует факт выполнения шага name на alias.
+func markMigrationApplied(alias, name string) bool {
+	o := orm.NewOrmUsingDB(alias)
+	if _, err := o.Raw("INSERT INTO loadmon_migration (name, applied_at) VALUES (?, ?)", name, time.Now().Format(time.RFC3339)).Exec(); err != nil {
+		log.Printf("runDataMigrations(%s): %s: запись факта выполнения: %v", alias, name, err)
+		return false
+	}
+	return true
+}
+
+// runOnceMigration выполняет одноразовый функциональный шаг (дедупликация
+// шкафов, перенос размещения СХД, миграция индексов, триггер) ровно один раз
+// на базе и помечает его в loadmon_migration. 2026-12-06, п.4.1: раньше эти
+// шаги выполнялись при каждом старте, добавляя DDL и сканы в критический путь
+// запуска metrics_grpc.
+//
+// Если процесс упадёт внутри fn, отметка не запишется и шаг повторится при
+// следующем старте. Функции-шаги идемпотентны, поэтому безопасны и при
+// частичном выполнении.
+func runOnceMigration(alias, name string, fn func()) {
+	if !ensureMigrationTable(alias) {
+		fn()
 		return
 	}
+	if migrationApplied(alias, name) {
+		log.Printf("runOnceMigration(%s): %s уже применена - пропуск", alias, name)
+		return
+	}
+	started := time.Now()
+	fn()
+	markMigrationApplied(alias, name)
+	log.Printf("runOnceMigration(%s): %s выполнена за %s", alias, name, time.Since(started).Round(time.Millisecond))
+}
+
+// runDataMigrations выполняет ещё не применённые миграции на алиасе alias.
+func runDataMigrations(alias string) {
+	if !ensureMigrationTable(alias) {
+		return
+	}
+	o := orm.NewOrmUsingDB(alias)
 	for _, m := range dataMigrations {
-		var cnt int
-		if err := o.Raw("SELECT count(*) FROM loadmon_migration WHERE name = ?", m.name).QueryRow(&cnt); err != nil {
-			log.Printf("runDataMigrations(%s): %s: %v", alias, m.name, err)
-			continue
-		}
-		if cnt > 0 {
+		if migrationApplied(alias, m.name) {
 			continue
 		}
 		res, err := o.Raw(m.sql).Exec()
@@ -58,8 +109,7 @@ func runDataMigrations(alias string) {
 			continue
 		}
 		n, _ := res.RowsAffected()
-		if _, err := o.Raw("INSERT INTO loadmon_migration (name, applied_at) VALUES (?, ?)", m.name, time.Now().Format(time.RFC3339)).Exec(); err != nil {
-			log.Printf("runDataMigrations(%s): %s: запись факта выполнения: %v", alias, m.name, err)
+		if !markMigrationApplied(alias, m.name) {
 			continue
 		}
 		log.Println(fmt.Sprintf("runDataMigrations(%s): %s выполнена, строк: %d", alias, m.name, n))

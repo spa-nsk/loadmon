@@ -104,7 +104,9 @@ func Collect(ctx context.Context) error {
 	close(jobs)
 	wg.Wait()
 
-	if err := models.ReplaceStoragePower(ctx, rows); err != nil {
+	writeCtx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+	defer cancel()
+	if err := models.ReplaceStoragePower(writeCtx, rows); err != nil {
 		return fmt.Errorf("storagepower: store: %w", err)
 	}
 	initPower(o, systems, rows)

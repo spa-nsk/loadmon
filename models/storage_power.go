@@ -106,17 +106,19 @@ func ReplaceStoragePower(ctx context.Context, rows []*StoragePowerMetric) error 
 	if len(rows) == 0 {
 		return nil
 	}
-	return orm.NewOrm().DoTxWithCtx(ctx, func(ctx context.Context, tx orm.TxOrmer) error {
-		qs := tx.QueryTable(new(StoragePowerMetric))
-		for _, r := range rows {
-			if r.StorageSystemsId <= 0 {
-				return fmt.Errorf("models: StoragePowerMetric.StorageSystemsId is required")
+	return RetryDB(4, func() error {
+		return orm.NewOrm().DoTxWithCtx(ctx, func(ctx context.Context, tx orm.TxOrmer) error {
+			qs := tx.QueryTable(new(StoragePowerMetric))
+			for _, r := range rows {
+				if r.StorageSystemsId <= 0 {
+					return fmt.Errorf("models: StoragePowerMetric.StorageSystemsId is required")
+				}
+				if _, err := qs.Filter("StorageSystemsId", r.StorageSystemsId).Filter("CollectedAt", r.CollectedAt).Delete(); err != nil {
+					return err
+				}
 			}
-			if _, err := qs.Filter("StorageSystemsId", r.StorageSystemsId).Filter("CollectedAt", r.CollectedAt).Delete(); err != nil {
-				return err
-			}
-		}
-		_, err := tx.InsertMultiWithCtx(ctx, 50, rows)
-		return err
+			_, err := tx.InsertMultiWithCtx(ctx, 50, rows)
+			return err
+		})
 	})
 }

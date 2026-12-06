@@ -58,7 +58,9 @@ func Collect(ctx context.Context) error {
 	for _, r := range byServer {
 		rows = append(rows, r)
 	}
-	if err := models.ReplaceServerPower(ctx, rows); err != nil {
+	writeCtx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+	defer cancel()
+	if err := models.ReplaceServerPower(writeCtx, rows); err != nil {
 		return fmt.Errorf("zabbixpower: store: %w", err)
 	}
 	initHardwarePower(rows)

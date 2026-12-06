@@ -7,6 +7,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -15,6 +16,77 @@ import (
 	// sqlite3-драйвер регистрируется здесь один раз для всех бинарников, использующих config.DBInit()
 	_ "github.com/mattn/go-sqlite3"
 )
+
+// pgEnvInt читает целочисленную настройку PostgreSQL из окружения.
+// Пустое/невалидное значение или отрицательное число - берётся def.
+func pgEnvInt(name string, def int) int {
+	v := strings.TrimSpace(os.Getenv(name))
+	if v == "" {
+		return def
+	}
+	n, err := strconv.Atoi(v)
+	if err != nil || n < 0 {
+		log.Printf("config: переменная %s=%q не является неотрицательным целым - используется %d", name, v, def)
+		return def
+	}
+	return n
+}
+
+// pgApplicationName - application_name соединения (видно в pg_stat_activity):
+// по умолчанию loadmon-<WorkMode> (loadmon-api / loadmon-web), переопределяется
+// LOADMON_PG_APP_NAME (2026-12-06, п.4.1: без него в pg_stat_activity все
+// сессии выглядят безымянными и не понять, чей запрос тормозит).
+func pgApplicationName() string {
+	if v := strings.TrimSpace(os.Getenv("LOADMON_PG_APP_NAME")); v != "" {
+		return v
+	}
+	mode := strings.TrimSpace(ConfigData.WorkMode)
+	if mode == "" {
+		mode = "unknown"
+	}
+	return "loadmon-" + mode
+}
+
+// pgDataSource собирает DSN PostgreSQL с таймаутами и application_name.
+//
+// 2026-12-06 (п.4.1 анализа параллельного импорта): раньше DSN состоял только
+// из user/password/dbname/host/port/sslmode - без connect_timeout зависшее
+// соединение ждалось бесконечно, без statement_timeout один тяжёлый запрос
+// держал сессию (и снапшот/блокировки) сколько угодно, а без
+// application_name нельзя было отличить сессии metrics_grpc от web.
+//
+// Значения по умолчанию:
+//   - connect_timeout=10 c (не блокировать старт бесконечно);
+//   - statement_timeout=900000 мс (15 мин) - с запасом больше любой штатной
+//     пакетной операции, но зависший запрос будет прерван;
+//   - lock_timeout не задаётся (0 = ждать блокировку бесконечно): DDL в
+//     RunSyncdb не должен падать из-за чужой транзакции на старте; при
+//     необходимости включается LOADMON_PG_LOCK_TIMEOUT_MS.
+//
+// Переопределение: LOADMON_PG_CONNECT_TIMEOUT_SEC,
+// LOADMON_PG_STATEMENT_TIMEOUT_MS (0 - выключить),
+// LOADMON_PG_LOCK_TIMEOUT_MS (0 - не задавать).
+func pgDataSource(userName, password, dbName, hostName string, port int, sslMode string) string {
+	parts := []string{
+		fmt.Sprintf("user=%s", userName),
+		fmt.Sprintf("password=%s", password),
+		fmt.Sprintf("dbname=%s", dbName),
+		fmt.Sprintf("host=%s", hostName),
+		fmt.Sprintf("port=%d", port),
+		fmt.Sprintf("sslmode=%s", sslMode),
+		"application_name=" + pgApplicationName(),
+		fmt.Sprintf("connect_timeout=%d", pgEnvInt("LOADMON_PG_CONNECT_TIMEOUT_SEC", 10)),
+	}
+	// statement_timeout/lock_timeout - параметры сервера PostgreSQL (lib/pq
+	// передаёт их в startup-пакете); sqlite-ветка их не использует.
+	if ms := pgEnvInt("LOADMON_PG_STATEMENT_TIMEOUT_MS", 900000); ms > 0 {
+		parts = append(parts, fmt.Sprintf("statement_timeout=%d", ms))
+	}
+	if ms := pgEnvInt("LOADMON_PG_LOCK_TIMEOUT_MS", 0); ms > 0 {
+		parts = append(parts, fmt.Sprintf("lock_timeout=%d", ms))
+	}
+	return strings.Join(parts, " ")
+}
 
 // sqliteDataSource строит DSN для файловой базы sqlite3 на диске.
 // Путь берётся из app2.json (DBFile / DBFileAdd); относительный путь разрешается от каталога conf.
@@ -86,11 +158,9 @@ func buildDataSource(driverName, userName, password, dbName, dbFile, hostName st
 		return ConfigData.AliasName, "sqlite3", sqliteDataSource(dbFile)
 	case "":
 		// драйвер не указан в конфигурации - используем резервное подключение к postgres по умолчанию
-		return "default", "postgres", fmt.Sprintf("user=%s password=%s dbname=%s host=%s port=%d sslmode=%s",
-			"work", utilities.GetKeyData("work"), "loadmonv3", "172.18.112.125", 5432, "disable")
+		return "default", "postgres", pgDataSource("work", utilities.GetKeyData("work"), "loadmonv3", "172.18.112.125", 5432, "disable")
 	default:
-		return ConfigData.AliasName, driverName, fmt.Sprintf("user=%s password=%s dbname=%s host=%s port=%d sslmode=%s",
-			userName, password, dbName, hostName, port, sslMode)
+		return ConfigData.AliasName, driverName, pgDataSource(userName, password, dbName, hostName, port, sslMode)
 	}
 }
 
@@ -140,20 +210,43 @@ func DBInit() {
 		ConfigData.DBName, ConfigData.DBFile, ConfigData.HostName, ConfigData.Port, ConfigData.SSLmode)
 	dbInitStep("подключение к БД "+alias, func() { orm.RegisterDataBase(alias, driver, dataSource) })
 
-	// вторая база данных (default-add): для sqlite3 используем отдельный файл рядом с основным,
-	// для остальных драйверов поведение сохранено прежним (отдельный postgres-сервер)
-	if ConfigData.DriverName == "sqlite3" {
-		dbFileAdd := ConfigData.DBFileAdd
-		if dbFileAdd == "" {
-			ext := filepath.Ext(ConfigData.DBFile)
-			base := ConfigData.DBFile[:len(ConfigData.DBFile)-len(ext)]
-			if base == "" {
-				base = "loadmon"
+	// Вторая база "default-add" существовала для разовой конвертации данных
+	// (cmdb.ConvertDatabase("default","default-add")). В обычном запуске она
+	// не нужна: это лишний пул соединений, лишний RunSyncdb/DDL на старте и
+	// (для postgres) жёстко зашитый устаревший DSN loadmonv3@172.18.112.125,
+	// из-за которого старт мог зависнуть на недоступной базе.
+	// 2026-12-06 (п.4.1): подключаем default-add ТОЛЬКО в режиме конвертации
+	// LOADMON_DB_CONVERT=1, при этом режим предполагает разовый запуск, а не
+	// постоянную эксплуатацию.
+	convertMode := os.Getenv("LOADMON_DB_CONVERT") == "1"
+	addAliasRegistered := false
+	if convertMode {
+		if ConfigData.DriverName == "sqlite3" {
+			dbFileAdd := ConfigData.DBFileAdd
+			if dbFileAdd == "" {
+				ext := filepath.Ext(ConfigData.DBFile)
+				base := ConfigData.DBFile[:len(ConfigData.DBFile)-len(ext)]
+				if base == "" {
+					base = "loadmon"
+				}
+				dbFileAdd = base + "-add" + ext
 			}
-			dbFileAdd = base + "-add" + ext
+			dbInitStep("подключение к БД default-add", func() { orm.RegisterDataBase("default-add", "sqlite3", sqliteDataSource(dbFileAdd)) })
+			orm.SetMaxOpenConns("default-add", 1)
+			orm.SetMaxIdleConns("default-add", 1)
+			addAliasRegistered = true
+		} else {
+			dataSourceAdd := pgDataSource("work", utilities.GetKeyData("work"), "loadmonv3", "172.18.112.125", 5432, "disable")
+			dbInitStep("подключение к БД default-add (postgres, режим конвертации)", func() { orm.RegisterDataBase("default-add", "postgres", dataSourceAdd) })
+			orm.SetMaxOpenConns("default-add", pgEnvInt("LOADMON_PG_MAX_OPEN", 16))
+			orm.SetMaxIdleConns("default-add", pgEnvInt("LOADMON_PG_MAX_IDLE", 8))
+			addAliasRegistered = true
 		}
-		dbInitStep("подключение к БД default-add", func() { orm.RegisterDataBase("default-add", "sqlite3", sqliteDataSource(dbFileAdd)) })
+	} else {
+		log.Printf("DBInit: LOADMON_DB_CONVERT!=1 - база default-add (конвертация) не подключается")
+	}
 
+	if ConfigData.DriverName == "sqlite3" {
 		// sqlite поддерживает только ОДНОГО писателя одновременно (даже в
 		// режиме WAL) - пул из нескольких открытых на запись соединений не
 		// ускоряет запись, а только увеличивает число конкурентных
@@ -165,11 +258,28 @@ func DBInit() {
 		// полагаться только на busy_timeout драйвера.
 		orm.SetMaxOpenConns(alias, 1)
 		orm.SetMaxIdleConns(alias, 1)
-		orm.SetMaxOpenConns("default-add", 1)
-		orm.SetMaxIdleConns("default-add", 1)
 	} else {
-		dataSourceAdd := fmt.Sprintf("user=%s password=%s dbname=%s host=%s port=%d sslmode=%s", "work", utilities.GetKeyData("work"), "loadmonv3", "172.18.112.125", 5432, "disable")
-		dbInitStep("подключение к БД default-add (postgres)", func() { orm.RegisterDataBase("default-add", "postgres", dataSourceAdd) })
+		// PostgreSQL - основной режим эксплуатации. database/sql по умолчанию
+		// не ограничивает число открытых соединений (MaxOpenConns=0) и держит
+		// всего 2 idle, поэтому десятки горутин metrics_grpc (ночное
+		// сохранение, OneView, Zabbix, power-циклы) давали всплески соединений
+		// и churn, вплоть до "too many connections" при двух процессах на одной
+		// базе. 2026-12-06 (п.4.1): ограничиваем пул и время жизни соединений;
+		// значения переопределяются LOADMON_PG_MAX_OPEN / LOADMON_PG_MAX_IDLE.
+		maxOpen := pgEnvInt("LOADMON_PG_MAX_OPEN", 16)
+		maxIdle := pgEnvInt("LOADMON_PG_MAX_IDLE", 8)
+		if maxIdle > maxOpen && maxOpen > 0 {
+			maxIdle = maxOpen
+		}
+		orm.SetMaxOpenConns(alias, maxOpen)
+		orm.SetMaxIdleConns(alias, maxIdle)
+		if db, err := orm.GetDB(alias); err == nil {
+			db.SetConnMaxLifetime(30 * time.Minute)
+			db.SetConnMaxIdleTime(5 * time.Minute)
+		} else {
+			log.Printf("DBInit: orm.GetDB(%s): %v", alias, err)
+		}
+		log.Printf("DBInit: postgres pool: MaxOpenConns=%d MaxIdleConns=%d ConnMaxLifetime=30m ConnMaxIdleTime=5m, %s", maxOpen, maxIdle, pgApplicationName())
 	}
 
 	orm.Debug = ConfigData.ORMdebug
@@ -302,17 +412,26 @@ func DBInit() {
 		return
 	}
 
-	dbInitStep("дедупликация шкафов", dedupeDuplicateRackCabinets)
+	// Одноразовые шаги (дедупликация шкафов, перенос размещения СХД,
+	// уникальность server_metric, триггер) раньше выполнялись при КАЖДОМ
+	// старте. 2026-12-06 (п.4.1): они помечаются в loadmon_migration и
+	// повторяются только если ещё не применялись (или база восстановлена из
+	// старой копии) - это убирает лишние DDL/сканы на старте.
+	dbInitStep("дедупликация шкафов", func() {
+		runOnceMigration(alias, "2026-12-06-dedupe-rack-cabinets", dedupeDuplicateRackCabinets)
+	})
 
 	var err error
 	dbInitStep("RunSyncdb default", func() {
 		err = orm.RunSyncdb("default", false, false)
 		logSyncdbErr("default", err)
 	})
-	dbInitStep("RunSyncdb default-add", func() {
-		err = orm.RunSyncdb("default-add", false, false)
-		logSyncdbErr("default-add", err)
-	})
+	if addAliasRegistered {
+		dbInitStep("RunSyncdb default-add", func() {
+			err = orm.RunSyncdb("default-add", false, false)
+			logSyncdbErr("default-add", err)
+		})
+	}
 
 	// Одноразовый перенос старых данных размещения СХД (RackCabinetId/
 	// StartUnitPos/EndUnitPos/SizeUnit) из уже "осиротевших" колонок
@@ -320,7 +439,9 @@ func DBInit() {
 	// комментарий в models_add.go и migrateStorageSystemsPlacement ниже.
 	// Вызывается ПОСЛЕ RunSyncdb, т.к. таблица storage_system_placement
 	// должна уже существовать.
-	dbInitStep("перенос размещения СХД", migrateStorageSystemsPlacement)
+	dbInitStep("перенос размещения СХД", func() {
+		runOnceMigration(alias, "2026-12-06-storage-placement", migrateStorageSystemsPlacement)
+	})
 
 	// Перенос уникальности server_metric/server_metric_record с (HostId, ...)
 	// на (Source, HostId, ...) на уже существующих базах - см.
@@ -330,13 +451,24 @@ func DBInit() {
 	if ConfigData.DriverName == "sqlite3" {
 		addDriver = "sqlite3"
 	}
-	aliasDrivers := map[string]string{alias: driver, "default-add": addDriver}
-	dbInitStep("уникальность server_metric", func() { migrateServerMetricSourceUnique(aliasDrivers) })
+	aliasDrivers := map[string]string{alias: driver}
+	if addAliasRegistered {
+		aliasDrivers["default-add"] = addDriver
+	}
+	dbInitStep("уникальность server_metric", func() {
+		runOnceMigration(alias, "2026-12-06-servermetric-source-unique", func() {
+			migrateServerMetricSourceUnique(aliasDrivers)
+		})
+	})
 
 	// Записи server_spr_records со Stat=666 ("к уничтожению") не должны
 	// меняться никаким кодом - защита триггером БД, см.
 	// config/dbinit_serverspr_destroy.go.
-	dbInitStep("триггер server_spr_records (блокировка таблицы)", func() { ensureServerSprDestroyTrigger(aliasDrivers) })
+	dbInitStep("триггер server_spr_records (блокировка таблицы)", func() {
+		runOnceMigration(alias, "2026-12-06-serverspr-destroy-trigger", func() {
+			ensureServerSprDestroyTrigger(aliasDrivers)
+		})
+	})
 
 	// Одноразовые миграции данных (таблица loadmon_migration), см.
 	// config/dbinit_migrations.go. Справочник серверов живёт в "default".
