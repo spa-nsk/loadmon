@@ -174,8 +174,15 @@ type JsonConfig struct {
 	// DBConvert - параметры второй базы для разовой конвертации
 	// (DBConvertMode=true). В обычном запуске не используются.
 	DBConvert DBConvertConfig
-	WorkMode  string
-	AuthMode  string // режим авторизации пользователей веб-интерфейса: "domain" - Kerberos/SPNEGO (Active Directory), "local" - логин/пароль по локальной таблице models.AuthUser. Пусто или неизвестное значение трактуется как "domain" (поведение по умолчанию, сохраняет совместимость)
+	// --- Сбор метрик СХД (2026-12-06): тяжёлые live-KPI (Unity real-time
+	// запросы пачками с ожиданием ~11 с, Huawei/Lenovo KPI) выполняются реже
+	// лёгкого опроса пулов/использования, чтобы не нагружать процесс и не
+	// задерживать сбор метрик VMware.
+	StorageMetricIntervalSec    int // период лёгкого опроса СХД, с; 0 -> 60
+	StorageMetricKpiIntervalSec int // период тяжёлых KPI СХД, с; 0 -> 300
+	StorageMetricWorkers        int // параллельных СХД в цикле; 0 -> 2
+	WorkMode                    string
+	AuthMode                    string // режим авторизации пользователей веб-интерфейса: "domain" - Kerberos/SPNEGO (Active Directory), "local" - логин/пароль по локальной таблице models.AuthUser. Пусто или неизвестное значение трактуется как "domain" (поведение по умолчанию, сохраняет совместимость)
 	// PowerLight - вариант световых столбов мощности над шкафами на
 	// /sprsrv/datacentersiteview и /sprsrv/datacentersitemap:
 	//   "AnimatedFire"  - анимированное пламя (поведение по умолчанию);
@@ -656,6 +663,37 @@ func (s *JsonConfig) EffectivePGLockTimeoutMs() (int, bool) {
 	return 0, false
 }
 
+// EffectiveStorageMetricInterval - период лёгкого опроса метрик СХД (0/не
+// задано -> 60 с).
+func (s *JsonConfig) EffectiveStorageMetricInterval() time.Duration {
+	if s == nil || s.StorageMetricIntervalSec <= 0 {
+		return 60 * time.Second
+	}
+	return time.Duration(s.StorageMetricIntervalSec) * time.Second
+}
+
+// EffectiveStorageKpiInterval - период тяжёлых live-KPI СХД (0/не задано ->
+// 300 с). Между этими опросами используются последние собранные KPI.
+func (s *JsonConfig) EffectiveStorageKpiInterval() time.Duration {
+	if s == nil || s.StorageMetricKpiIntervalSec <= 0 {
+		return 300 * time.Second
+	}
+	return time.Duration(s.StorageMetricKpiIntervalSec) * time.Second
+}
+
+// EffectiveStorageMetricWorkers - сколько СХД опрашивать параллельно в одном
+// цикле (0/не задано -> 2; 4+ заметно нагружают CPU/сеть и мешают сбору
+// метрик VMware).
+func (s *JsonConfig) EffectiveStorageMetricWorkers() int {
+	if s == nil || s.StorageMetricWorkers <= 0 {
+		return 2
+	}
+	if s.StorageMetricWorkers > 8 {
+		return 8
+	}
+	return s.StorageMetricWorkers
+}
+
 func (s *JsonConfig) PowerLightMode() string {
 	switch strings.ToLower(strings.TrimSpace(s.PowerLight)) {
 	case "animatedlight":
@@ -705,6 +743,7 @@ func pollVCenter(vc *vspheremetrics.VCenter) {
 		return
 	}
 	log.Printf("опрос метрик: %s", vc.Hostname)
+	started := time.Now()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	if err := infra.UpdateListCluster(ctx, *vc); err != nil {
@@ -722,6 +761,10 @@ func pollVCenter(vc *vspheremetrics.VCenter) {
 	if err := infra.PruneStaleObjects(ctx, *vc); err != nil {
 		log.Printf("PruneStaleObjects %s: %v", vc.Hostname, err)
 	}
+	// Длительность цикла - диагностика «задержек между источниками»
+	// (2026-12-06): по ней видно, действительно ли сбор vSphere тормозит из-за
+	// нагрузки (например, при тяжёлом опросе СХД) или это сеть/сам vCenter.
+	log.Printf("опрос метрик завершён: %s за %s", vc.Hostname, time.Since(started).Round(time.Millisecond))
 }
 
 // StartGetMetricThread запускает по отдельной горутине на каждый настроенный

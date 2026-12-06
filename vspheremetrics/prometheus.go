@@ -147,6 +147,15 @@ func init() {
 // SetMetric публикует текущие значения показателей всех виртуальных машин
 // глобальной инфраструктуры (ресурсы и последний снимок метрик производительности)
 // в зарегистрированные Prometheus-гейджи для последующего скрейпа через /metrics.
+//
+// 2026-12-06: блокировка ВМ берётся на время публикации ОДНОЙ машины и сразу
+// снимается. Раньше здесь стоял `defer vm.UnLockObject()` внутри цикла, из-за
+// чего блокировки всех уже обработанных ВМ удерживались до конца функции, а
+// сбор метрик (vspheremetrics.ImportData) в это время крутился в spin-wait на
+// LockObject - сбор метрик VMware «замирал» на время публикации (и тем дольше,
+// чем выше нагрузка на процесс, например при тяжёлом опросе СХД). Кроме того,
+// при первой же занятой ВМ функция делала return и вообще не публиковала
+// остальные - теперь занятая ВМ просто пропускается.
 func SetMetric() {
 	if infrastructureGlobal == nil {
 		return
@@ -160,36 +169,40 @@ func SetMetric() {
 			continue
 		}
 		if vm.LockObject() != nil {
-			return
-		}
-		defer vm.UnLockObject()
-
-		if len(vm.Perf) < 1 {
+			// ВМ сейчас обновляется сбором метрик - пропускаем только её,
+			// остальные публикуем; ждать (spin-wait) здесь нельзя.
 			continue
 		}
-
-		cpu.WithLabelValues(vm.Vcenter, vm.Datacenter, vm.Cluster, vm.Name, vm.HostName).Set(float64(vm.NumCPU))
-		core.WithLabelValues(vm.Vcenter, vm.Datacenter, vm.Cluster, vm.Name, vm.HostName).Set(float64(vm.NumCores))
-		mem.WithLabelValues(vm.Vcenter, vm.Datacenter, vm.Cluster, vm.Name, vm.HostName).Set(vm.MemorySizeGB)
-		diskCapacity.WithLabelValues(vm.Vcenter, vm.Datacenter, vm.Cluster, vm.Name, vm.HostName).Set(vm.CapacityGb)
-		diskFree.WithLabelValues(vm.Vcenter, vm.Datacenter, vm.Cluster, vm.Name, vm.HostName).Set(vm.FreeSpaceGb)
-		diskPercent.WithLabelValues(vm.Vcenter, vm.Datacenter, vm.Cluster, vm.Name, vm.HostName).Set(vm.PercentUsed)
-		ind := len(vm.Perf) - 1
-		if ind >= 0 {
-			if vm.Perf[ind] == nil {
-				continue
-			}
-			perf := *vm.Perf[ind]
-			cpuUsage.WithLabelValues(vm.Vcenter, vm.Datacenter, vm.Cluster, vm.Name, vm.HostName).Set(perf.CPUUsage)
-			memUsage.WithLabelValues(vm.Vcenter, vm.Datacenter, vm.Cluster, vm.Name, vm.HostName).Set(perf.MemUsage)
-			diskUsage.WithLabelValues(vm.Vcenter, vm.Datacenter, vm.Cluster, vm.Name, vm.HostName).Set(perf.DiskUsage)
-			diskReadLatency.WithLabelValues(vm.Vcenter, vm.Datacenter, vm.Cluster, vm.Name, vm.HostName).Set(perf.DiskTotalReadLatency)
-			diskWriteLatency.WithLabelValues(vm.Vcenter, vm.Datacenter, vm.Cluster, vm.Name, vm.HostName).Set(perf.DiskTotalWriteLatency)
-			diskWriteUsage.WithLabelValues(vm.Vcenter, vm.Datacenter, vm.Cluster, vm.Name, vm.HostName).Set(perf.DiskWrite)
-			diskReadUsage.WithLabelValues(vm.Vcenter, vm.Datacenter, vm.Cluster, vm.Name, vm.HostName).Set(perf.DiskRead)
-			netUsage.WithLabelValues(vm.Vcenter, vm.Datacenter, vm.Cluster, vm.Name, vm.HostName).Set(perf.NetUsage)
-			netReceived.WithLabelValues(vm.Vcenter, vm.Datacenter, vm.Cluster, vm.Name, vm.HostName).Set(perf.NetReceived)
-			netTransmitted.WithLabelValues(vm.Vcenter, vm.Datacenter, vm.Cluster, vm.Name, vm.HostName).Set(perf.NetTransmitted)
-		}
+		publishVMMetric(vm)
+		vm.UnLockObject()
 	}
+}
+
+// publishVMMetric публикует метрики одной ВМ. Вызывается под LockObject(vm),
+// снятие блокировки - на вызывающей стороне (SetMetric).
+func publishVMMetric(vm *VMPoint) {
+	if vm == nil || len(vm.Perf) < 1 {
+		return
+	}
+	cpu.WithLabelValues(vm.Vcenter, vm.Datacenter, vm.Cluster, vm.Name, vm.HostName).Set(float64(vm.NumCPU))
+	core.WithLabelValues(vm.Vcenter, vm.Datacenter, vm.Cluster, vm.Name, vm.HostName).Set(float64(vm.NumCores))
+	mem.WithLabelValues(vm.Vcenter, vm.Datacenter, vm.Cluster, vm.Name, vm.HostName).Set(vm.MemorySizeGB)
+	diskCapacity.WithLabelValues(vm.Vcenter, vm.Datacenter, vm.Cluster, vm.Name, vm.HostName).Set(vm.CapacityGb)
+	diskFree.WithLabelValues(vm.Vcenter, vm.Datacenter, vm.Cluster, vm.Name, vm.HostName).Set(vm.FreeSpaceGb)
+	diskPercent.WithLabelValues(vm.Vcenter, vm.Datacenter, vm.Cluster, vm.Name, vm.HostName).Set(vm.PercentUsed)
+	ind := len(vm.Perf) - 1
+	if ind < 0 || vm.Perf[ind] == nil {
+		return
+	}
+	perf := *vm.Perf[ind]
+	cpuUsage.WithLabelValues(vm.Vcenter, vm.Datacenter, vm.Cluster, vm.Name, vm.HostName).Set(perf.CPUUsage)
+	memUsage.WithLabelValues(vm.Vcenter, vm.Datacenter, vm.Cluster, vm.Name, vm.HostName).Set(perf.MemUsage)
+	diskUsage.WithLabelValues(vm.Vcenter, vm.Datacenter, vm.Cluster, vm.Name, vm.HostName).Set(perf.DiskUsage)
+	diskReadLatency.WithLabelValues(vm.Vcenter, vm.Datacenter, vm.Cluster, vm.Name, vm.HostName).Set(perf.DiskTotalReadLatency)
+	diskWriteLatency.WithLabelValues(vm.Vcenter, vm.Datacenter, vm.Cluster, vm.Name, vm.HostName).Set(perf.DiskTotalWriteLatency)
+	diskWriteUsage.WithLabelValues(vm.Vcenter, vm.Datacenter, vm.Cluster, vm.Name, vm.HostName).Set(perf.DiskWrite)
+	diskReadUsage.WithLabelValues(vm.Vcenter, vm.Datacenter, vm.Cluster, vm.Name, vm.HostName).Set(perf.DiskRead)
+	netUsage.WithLabelValues(vm.Vcenter, vm.Datacenter, vm.Cluster, vm.Name, vm.HostName).Set(perf.NetUsage)
+	netReceived.WithLabelValues(vm.Vcenter, vm.Datacenter, vm.Cluster, vm.Name, vm.HostName).Set(perf.NetReceived)
+	netTransmitted.WithLabelValues(vm.Vcenter, vm.Datacenter, vm.Cluster, vm.Name, vm.HostName).Set(perf.NetTransmitted)
 }

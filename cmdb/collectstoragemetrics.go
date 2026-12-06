@@ -41,10 +41,101 @@ var CollectStorageMetricsOnly string
 // 2026-10-02). Новый цикл, пока предыдущий не закончился, пропускается.
 var collectStorageMetricsRunning int32
 
-// storageMetricWorkers - сколько СХД опрашивается параллельно в одном цикле.
-// Разные СХД не делят лимит real-time подписок (он у каждой Unity свой),
-// а одну СХД в цикле опрашивает ровно один воркер.
-const storageMetricWorkers = 4
+// Настройки цикла опроса СХД. Задаются из metrics_grpc по app2.json
+// (StorageMetricWorkers / StorageMetricKpiIntervalSec, см. kontext/18):
+// переменные окружения в проекте не используются. Значения по умолчанию
+// безопасны и для tools/storagemetrics.
+var (
+	// CollectStorageMetricsWorkers - сколько СХД опрашивается параллельно в
+	// одном цикле. 4+ воркера заметно нагружают CPU/сеть и замедляют сбор
+	// метрик VMware (2026-12-06), поэтому по умолчанию 2.
+	CollectStorageMetricsWorkers = 2
+	// CollectStorageMetricsKpiInterval - как часто собирать ТЯЖЁЛЫЕ live-KPI
+	// (Unity real-time пачками по ~11 с, Huawei/Lenovo KPI). Между этими
+	// опросами в поминутную строку подставляются последние собранные KPI, а
+	// лёгкий опрос пулов/использования идёт каждый цикл. 0/отрицательное -
+	// 5 минут.
+	CollectStorageMetricsKpiInterval = 5 * time.Minute
+)
+
+// storageKPI - значения тяжёлых live-KPI, которые переиспользуются в лёгких
+// циклах, чтобы поминутная строка storage_metric не обнулялась.
+type storageKPI struct {
+	CPUUtilPercent float64
+	ReadIOPS       float64
+	WriteIOPS      float64
+	TotalIOPS      float64
+	ReadMBps       float64
+	WriteMBps      float64
+	ReadLatencyMs  float64
+	WriteLatencyMs float64
+}
+
+var (
+	storageKPIMu   sync.Mutex
+	storageKPILast = map[int64]storageKPI{}
+	storageHeavyAt = map[int64]time.Time{}
+)
+
+// storageHeavyDue сообщает, пора ли для СХД собирать тяжёлые KPI.
+func storageHeavyDue(id int64, now time.Time) bool {
+	interval := CollectStorageMetricsKpiInterval
+	if interval <= 0 {
+		interval = 5 * time.Minute
+	}
+	storageKPIMu.Lock()
+	defer storageKPIMu.Unlock()
+	last, ok := storageHeavyAt[id]
+	return !ok || now.Sub(last) >= interval
+}
+
+// storageHeavyMark фиксирует начало тяжёлого опроса СХД (в т.ч. неудачного,
+// чтобы не долбить массив каждую минуту).
+func storageHeavyMark(id int64, now time.Time) {
+	storageKPIMu.Lock()
+	storageHeavyAt[id] = now
+	storageKPIMu.Unlock()
+}
+
+// storageRememberKPI сохраняет тяжёлые KPI успешного опроса.
+func storageRememberKPI(id int64, row *models.StorageMetric) {
+	if row == nil || !row.PollOK {
+		return
+	}
+	storageKPIMu.Lock()
+	storageKPILast[id] = storageKPI{
+		CPUUtilPercent: row.CPUUtilPercent,
+		ReadIOPS:       row.ReadIOPS,
+		WriteIOPS:      row.WriteIOPS,
+		TotalIOPS:      row.TotalIOPS,
+		ReadMBps:       row.ReadMBps,
+		WriteMBps:      row.WriteMBps,
+		ReadLatencyMs:  row.ReadLatencyMs,
+		WriteLatencyMs: row.WriteLatencyMs,
+	}
+	storageKPIMu.Unlock()
+}
+
+// storageApplyKPI подставляет в лёгкую поминутную строку последние тяжёлые KPI.
+func storageApplyKPI(id int64, row *models.StorageMetric) {
+	if row == nil {
+		return
+	}
+	storageKPIMu.Lock()
+	k, ok := storageKPILast[id]
+	storageKPIMu.Unlock()
+	if !ok {
+		return
+	}
+	row.CPUUtilPercent = k.CPUUtilPercent
+	row.ReadIOPS = k.ReadIOPS
+	row.WriteIOPS = k.WriteIOPS
+	row.TotalIOPS = k.TotalIOPS
+	row.ReadMBps = k.ReadMBps
+	row.WriteMBps = k.WriteMBps
+	row.ReadLatencyMs = k.ReadLatencyMs
+	row.WriteLatencyMs = k.WriteLatencyMs
+}
 
 // CollectStorageMetrics собирает поминутные метрики всех активных СХД -
 // обязательно по КАЖДОЙ записи справочника storage_systems (Power==1),
@@ -93,19 +184,36 @@ func CollectStorageMetrics() {
 	}
 
 	collectedAt := time.Now().Local().Truncate(time.Minute)
+	workers := CollectStorageMetricsWorkers
+	if workers <= 0 {
+		workers = 2
+	}
+	if workers > 8 {
+		workers = 8
+	}
+	type storageJob struct {
+		shd   *models.StorageSystems
+		heavy bool
+	}
 	rows := make([]*models.StorageMetric, 0, len(systems))
+	heavyCount := 0
 	var (
 		mu   sync.Mutex
 		wg   sync.WaitGroup
-		jobs = make(chan *models.StorageSystems)
+		jobs = make(chan storageJob)
 	)
-	for w := 0; w < storageMetricWorkers; w++ {
+	for w := 0; w < workers; w++ {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			for shd := range jobs {
-				row := safeCollectStorageMetricForSystem(shd, collectedAt)
+			for job := range jobs {
+				row := safeCollectStorageMetricForSystem(job.shd, collectedAt, job.heavy)
 				if row != nil {
+					if job.heavy {
+						storageRememberKPI(job.shd.Id, row)
+					} else {
+						storageApplyKPI(job.shd.Id, row)
+					}
 					mu.Lock()
 					rows = append(rows, row)
 					mu.Unlock()
@@ -117,7 +225,12 @@ func CollectStorageMetrics() {
 		if shd == nil || shd.Id <= 0 {
 			continue
 		}
-		jobs <- shd
+		heavy := storageHeavyDue(shd.Id, collectedAt)
+		if heavy {
+			storageHeavyMark(shd.Id, collectedAt)
+			heavyCount++
+		}
+		jobs <- storageJob{shd: shd, heavy: heavy}
 	}
 	close(jobs)
 	wg.Wait()
@@ -142,7 +255,7 @@ func CollectStorageMetrics() {
 		log.Println("cmdb.CollectStorageMetrics: ошибка записи storage_metric:", err)
 		return
 	}
-	log.Printf("cmdb.CollectStorageMetrics: записано %d строк в storage_metric за %s (СХД с Power=1: %d), цикл занял %s", len(rows), collectedAt.Format("2006-01-02 15:04:05"), len(systems), time.Since(started).Round(time.Second))
+	log.Printf("cmdb.CollectStorageMetrics: записано %d строк в storage_metric за %s (СХД с Power=1: %d, тяжёлых KPI: %d, воркеров: %d), цикл занял %s", len(rows), collectedAt.Format("2006-01-02 15:04:05"), len(systems), heavyCount, workers, time.Since(started).Round(time.Second))
 }
 
 // safeCollectStorageMetricForSystem оборачивает collectStorageMetricForSystem
@@ -159,7 +272,7 @@ func CollectStorageMetrics() {
 // диагностируемый, так как трассировка уходит вглубь чужой библиотеки).
 // Теперь паника при опросе ОДНОЙ СХД лишь логируется (с Id/ShortName/
 // ApiType и текстом паники в PollError) и не мешает опросу остальных.
-func safeCollectStorageMetricForSystem(shd *models.StorageSystems, collectedAt time.Time) (row *models.StorageMetric) {
+func safeCollectStorageMetricForSystem(shd *models.StorageSystems, collectedAt time.Time, heavy bool) (row *models.StorageMetric) {
 	defer func() {
 		if r := recover(); r != nil {
 			log.Printf("cmdb.CollectStorageMetrics: ПАНИКА при опросе СХД Id=%d ShortName=%s ApiType=%d: %v", shd.Id, shd.ShortName, shd.ApiType, r)
@@ -173,7 +286,7 @@ func safeCollectStorageMetricForSystem(shd *models.StorageSystems, collectedAt t
 			}
 		}
 	}()
-	return collectStorageMetricForSystem(shd, collectedAt)
+	return collectStorageMetricForSystem(shd, collectedAt, heavy)
 }
 
 // collectStorageMetricForSystem собирает метрики ОДНОЙ СХД по её ApiType.
@@ -187,7 +300,7 @@ func safeCollectStorageMetricForSystem(shd *models.StorageSystems, collectedAt t
 // фиксируется, что живого API метрик для этого вендора в проекте пока нет
 // (row.PollError, row.PollOK=true - это не ошибка опроса, а
 // задокументированное ограничение).
-func collectStorageMetricForSystem(shd *models.StorageSystems, collectedAt time.Time) *models.StorageMetric {
+func collectStorageMetricForSystem(shd *models.StorageSystems, collectedAt time.Time, heavy bool) *models.StorageMetric {
 	row := &models.StorageMetric{
 		StorageSystemsId: shd.Id,
 		CollectedAt:      collectedAt,
@@ -247,14 +360,16 @@ func collectStorageMetricForSystem(shd *models.StorageSystems, collectedAt time.
 			row.PollError = "UsedPercent (пулы): " + err.Error()
 			log.Println("cmdb.collectStorageMetricForSystem: ошибка опроса пулов Unity", shd.ShortName, shd.IpAddress, "-", err)
 		}
-		log.Println("cmdb.collectStorageMetricForSystem: опрос живых KPI Unity", shd.ShortName, shd.IpAddress)
-		if err := collectUnityKpi(shd, row); err != nil {
-			row.PollOK = false
-			if row.PollError != "" {
-				row.PollError += "; "
+		if heavy {
+			log.Println("cmdb.collectStorageMetricForSystem: опрос живых KPI Unity", shd.ShortName, shd.IpAddress)
+			if err := collectUnityKpi(shd, row); err != nil {
+				row.PollOK = false
+				if row.PollError != "" {
+					row.PollError += "; "
+				}
+				row.PollError += "KPI: " + err.Error()
+				log.Println("cmdb.collectStorageMetricForSystem: ошибка опроса KPI Unity", shd.ShortName, shd.IpAddress, "-", err)
 			}
-			row.PollError += "KPI: " + err.Error()
-			log.Println("cmdb.collectStorageMetricForSystem: ошибка опроса KPI Unity", shd.ShortName, shd.IpAddress, "-", err)
 		}
 
 	case 3, 4: // Huawei Dorado / OceanStor REST.
@@ -275,13 +390,15 @@ func collectStorageMetricForSystem(shd *models.StorageSystems, collectedAt time.
 		// kontext/10-huawei-dorado-rest-api.md, раздел "Источник:
 		// huawei-api.md"). Раньше здесь не было вообще ничего, кроме
 		// UsedPercent - см. комментарий у collectHuaweiKpi ниже.
-		if err := collectHuaweiKpi(shd, row); err != nil {
-			row.PollOK = false
-			if row.PollError != "" {
-				row.PollError += "; "
+		if heavy {
+			if err := collectHuaweiKpi(shd, row); err != nil {
+				row.PollOK = false
+				if row.PollError != "" {
+					row.PollError += "; "
+				}
+				row.PollError += "KPI: " + err.Error()
+				log.Println("cmdb.collectStorageMetricForSystem: ошибка опроса KPI Huawei", shd.ShortName, shd.IpAddress, "-", err)
 			}
-			row.PollError += "KPI: " + err.Error()
-			log.Println("cmdb.collectStorageMetricForSystem: ошибка опроса KPI Huawei", shd.ShortName, shd.IpAddress, "-", err)
 		}
 
 	case 5: // Lenovo (SANtricity REST).
@@ -298,13 +415,15 @@ func collectStorageMetricForSystem(shd *models.StorageSystems, collectedAt time.
 		// из СХД... добавь функции в SDK для СХД, при потребности"). Раньше
 		// этих методов не было вовсе - см. комментарий выше у case 5 в
 		// прежней редакции.
-		if err := collectLenovoKpi(shd, row); err != nil {
-			row.PollOK = false
-			if row.PollError != "" {
-				row.PollError += "; "
+		if heavy {
+			if err := collectLenovoKpi(shd, row); err != nil {
+				row.PollOK = false
+				if row.PollError != "" {
+					row.PollError += "; "
+				}
+				row.PollError += "KPI: " + err.Error()
+				log.Println("cmdb.collectStorageMetricForSystem: ошибка опроса KPI Lenovo", shd.ShortName, shd.IpAddress, "-", err)
 			}
-			row.PollError += "KPI: " + err.Error()
-			log.Println("cmdb.collectStorageMetricForSystem: ошибка опроса KPI Lenovo", shd.ShortName, shd.IpAddress, "-", err)
 		}
 
 	default:
