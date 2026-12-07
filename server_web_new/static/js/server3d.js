@@ -875,6 +875,20 @@
         fillRR(x, mx, my, mw, Math.max(1, Math.round(mh * 0.035)), 0, '#cfd6df');
         return c;
     }
+    // texDimmCard - широкая грань вертикального модуля памяти: зелёный
+    // текстолит, чипы вдоль длины и светлый контактный край снизу.
+    function texDimmCard(w, h) {
+        var c = mk(w, h), x = c.getContext('2d');
+        fillRR(x, 0, 0, w, h, 1, '#1b7148');
+        x.fillStyle = '#0b0d10';
+        var n = Math.max(5, Math.min(10, Math.round(w / 100)));
+        var step = 0.86 / n;
+        for (var i = 0; i < n; i++) {
+            x.fillRect(w * (0.06 + i * step), h * 0.22, Math.max(1, w * step * 0.6), Math.max(1, h * 0.5));
+        }
+        fillRR(x, 0, h * 0.9, w, Math.max(1, h * 0.1), 0, '#cfd6df');
+        return c;
+    }
     function texConn(w, h) {
         var c = mk(w, h), x = c.getContext('2d');
         fillRR(x, 0, 0, w, h, 3, lg(x, 0, 0, 0, h, [[0, '#2b2e33'], [1, '#15171a']]));
@@ -1048,6 +1062,38 @@
     function info(kind, title, sub, power, rows, links) {
         return { kind: kind, title: title, sub: sub || '', power: power || 0, rows: rows || [], links: links || [] };
     }
+
+    // addDimmCard - вертикальный модуль памяти, стоящий В плите-слоте:
+    // плитка слота (тёмная колодка с бортиками, texDimm(false)) остаётся
+    // снизу, карта поднимается из неё на 18 мм. Так модуль выше разъёма,
+    // но его основание совпадает со слотом (не «между слотами»).
+    function addDimmCard(r, inf) {
+        var s = sz(r, 'top');
+        var w = Math.max(1.2, s.w * 0.45);
+        var len = Math.max(6, s.h * 0.80);
+        var hgt = 18;
+        var uc = (r.u0 + r.u1) / 2, vc = (r.v0 + r.v1) / 2;
+        var px = -BW / 2 + uc * BW;
+        var pz = -BD / 2 + vc * BD;
+        var py = BH / 2 + 4 + hgt / 2 - 0.4; // 4 мм — глубина плитки слота
+        var geo = new THREE.BoxGeometry(w, hgt, len);
+        var cv = texDimmCard(Math.max(8, len * S3), Math.max(8, hgt * S3));
+        var t = tex(cv, 'dimm-card-' + Math.round(w) + 'x' + Math.round(len) + 'x' + hgt);
+        var pcb = std({ color: 0x186b43, roughness: 0.55, metalness: 0.18 });
+        var faceMat = std({ map: t, roughness: 0.5, metalness: 0.2, emissive: new THREE.Color(0xffffff), emissiveMap: t, emissiveIntensity: 0 });
+        var dark = std({ color: 0x0f1318, roughness: 0.7, metalness: 0.25 });
+        var mats = [faceMat, faceMat, pcb, dark, pcb, pcb];
+        var m = new THREE.Mesh(geo, mats);
+        m.position.set(px, py, pz);
+        var bb = geo.parameters;
+        var hull = new THREE.Mesh(new THREE.BoxGeometry(bb.width + 0.7, bb.height + 0.7, bb.depth + 0.7),
+            new THREE.MeshBasicMaterial({ color: 0x4dabf7, side: THREE.FrontSide, transparent: true, opacity: 0.9, depthWrite: false }));
+        hull.visible = false; m.add(hull);
+        m.userData = { info: inf, faceMat: faceMat, hull: hull, hullSmall: true, flashUntil: 0 };
+        m.visible = false; // показывается при снятом кожухе (setLid)
+        rig.add(m); pickables.push(m); modules.push(m);
+        return m;
+    }
     var K = function (k, v) { return { k: k, v: v }; };
     var S3 = 3.2;
 
@@ -1180,11 +1226,12 @@
         // Установленный DIMM у rack-сервера рисуем объёмной планкой; у блейда
         // слоты горизонтальные (wide) - там оставляем плоскую плитку, иначе
         // планка перекрывает соседние мезонины.
-        // Слот и модуль рисуются одной плиткой: тёмная колодка с бортиками,
-        // внутри — зелёный модуль (texDimm). Это гарантирует, что модуль
-        // визуально находится В слоте, а не между слотами (2026-12-07).
-        addModule('top', r, comp ? 4 : 2, texDimm(!!comp, Math.max(8, s.w * S3), Math.max(8, s.h * S3), !!r.wide), inf,
+        // Rack: плитка-слот (тёмная колодка) + вертикальная карта DIMM сверху.
+        // Blade: плоская плитка с вписанным модулем (wide).
+        var card3d = !!comp && !r.wide;
+        addModule('top', r, card3d ? 4 : 2, texDimm(card3d ? false : !!comp, Math.max(8, s.w * S3), Math.max(8, s.h * S3), !!r.wide), inf,
             'dimm-' + (comp ? 1 : 0) + (r.wide ? 'w' : 'v') + '-' + Math.round(s.w) + 'x' + Math.round(s.h));
+        if (card3d) addDimmCard(r, inf);
     });
     LT.cards.forEach(function (r, i) {
         // Блейд: все мезонины сверху. Rack: сверху — адаптеры, не влезшие сзади (часто PCI Type=9).
