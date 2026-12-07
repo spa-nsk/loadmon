@@ -12,6 +12,7 @@ import (
 
 	"loadmon/lenovostorage"
 	models "loadmon/models"
+	"loadmon/storagepower"
 	"loadmon/storages"
 	datamap "loadmon/utilities"
 
@@ -56,6 +57,10 @@ var (
 	// лёгкий опрос пулов/использования идёт каждый цикл. 0/отрицательное -
 	// 5 минут.
 	CollectStorageMetricsKpiInterval = 5 * time.Minute
+	// CollectStorageMetricsStagger - пауза между опросами соседних СХД в
+	// одном воркере (4.4): массивы не опрашиваются строго одновременно.
+	// 0 - без паузы.
+	CollectStorageMetricsStagger = 2 * time.Second
 )
 
 // storageKPI - значения тяжёлых live-KPI, которые переиспользуются в лёгких
@@ -196,6 +201,7 @@ func CollectStorageMetrics() {
 		heavy bool
 	}
 	rows := make([]*models.StorageMetric, 0, len(systems))
+	powerRows := make([]*models.StoragePowerMetric, 0, len(systems))
 	heavyCount := 0
 	var (
 		mu   sync.Mutex
@@ -204,9 +210,16 @@ func CollectStorageMetrics() {
 	)
 	for w := 0; w < workers; w++ {
 		wg.Add(1)
-		go func() {
+		go func(worker int) {
 			defer wg.Done()
+			first := true
 			for job := range jobs {
+				// Stagger по СХД (4.4): не опрашиваем все массивы строго
+				// одновременно; задержка между СХД внутри воркера.
+				if !first && CollectStorageMetricsStagger > 0 {
+					time.Sleep(CollectStorageMetricsStagger)
+				}
+				first = false
 				row := safeCollectStorageMetricForSystem(job.shd, collectedAt, job.heavy)
 				if row != nil {
 					if job.heavy {
@@ -218,8 +231,24 @@ func CollectStorageMetrics() {
 					rows = append(rows, row)
 					mu.Unlock()
 				}
+				// Мощность собираем в этом же проходе (4.4): отдельный
+				// минутный цикл storagepower отключён в metrics_grpc.
+				if storagepower.Supported(job.shd.ApiType) {
+					watts, err := storagepower.CollectOne(context.Background(), job.shd)
+					if err != nil {
+						log.Printf("cmdb.CollectStorageMetrics: мощность %s (%s): %v", job.shd.ShortName, job.shd.IpAddress, err)
+					} else {
+						mu.Lock()
+						powerRows = append(powerRows, &models.StoragePowerMetric{
+							StorageSystemsId: job.shd.Id,
+							CollectedAt:      collectedAt,
+							Watts:            watts,
+						})
+						mu.Unlock()
+					}
+				}
 			}
-		}()
+		}(w)
 	}
 	for _, shd := range systems {
 		if shd == nil || shd.Id <= 0 {
@@ -251,11 +280,23 @@ func CollectStorageMetrics() {
 	// держала соединение и блокировала следующий цикл.
 	writeCtx, cancelWrite := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancelWrite()
-	if err := models.ReplaceStorageMetrics(writeCtx, rows); err != nil {
-		log.Println("cmdb.CollectStorageMetrics: ошибка записи storage_metric:", err)
-		return
+	if len(rows) > 0 {
+		if err := models.ReplaceStorageMetrics(writeCtx, rows); err != nil {
+			log.Println("cmdb.CollectStorageMetrics: ошибка записи storage_metric:", err)
+		}
+	} else {
+		log.Printf("cmdb.CollectStorageMetrics: из %d СХД (Power=1) не собрано ни одной строки метрик - storage_metric не пополнится в этом цикле", len(systems))
 	}
-	log.Printf("cmdb.CollectStorageMetrics: записано %d строк в storage_metric за %s (СХД с Power=1: %d, тяжёлых KPI: %d, воркеров: %d), цикл занял %s", len(rows), collectedAt.Format("2006-01-02 15:04:05"), len(systems), heavyCount, workers, time.Since(started).Round(time.Second))
+	// Мощность — в этом же проходе (4.4), отдельный цикл storagepower
+	// отключён в metrics_grpc (storagepower.CollectEnabled=false).
+	if len(powerRows) > 0 {
+		if err := models.ReplaceStoragePower(writeCtx, powerRows); err != nil {
+			log.Println("cmdb.CollectStorageMetrics: ошибка записи storage_power_metric:", err)
+		} else {
+			storagepower.ApplyInitialPower(o, systems, powerRows)
+		}
+	}
+	log.Printf("cmdb.CollectStorageMetrics: записано %d строк в storage_metric и %d строк мощности за %s (СХД с Power=1: %d, тяжёлых KPI: %d, воркеров: %d), цикл занял %s", len(rows), len(powerRows), collectedAt.Format("2006-01-02 15:04:05"), len(systems), heavyCount, workers, time.Since(started).Round(time.Second))
 }
 
 // safeCollectStorageMetricForSystem оборачивает collectStorageMetricForSystem

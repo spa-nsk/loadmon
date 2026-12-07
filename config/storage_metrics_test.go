@@ -70,3 +70,32 @@ func TestEffectiveNightlyAndBatch(t *testing.T) {
 		t.Errorf("OneViewCommitBatch: %d, ожидалось 5", got)
 	}
 }
+
+// TestEffectiveStorageMetricStagger: пауза между СХД в воркере (4.4).
+func TestEffectiveStorageMetricStagger(t *testing.T) {
+	if got := (&JsonConfig{}).EffectiveStorageMetricStagger(); got != 2*time.Second {
+		t.Errorf("по умолчанию: %s, ожидалось 2s", got)
+	}
+	if got := (&JsonConfig{StorageMetricStaggerSec: 5}).EffectiveStorageMetricStagger(); got != 5*time.Second {
+		t.Errorf("5: %s, ожидалось 5s", got)
+	}
+	if got := (&JsonConfig{StorageMetricStaggerSec: 500}).EffectiveStorageMetricStagger(); got != 60*time.Second {
+		t.Errorf("максимум: %s, ожидалось 60s", got)
+	}
+}
+
+// TestNormalizeVCenterHostKey: сравнение конфигурации vCenter без схемы и
+// хвостовых слэшей (4.4).
+func TestNormalizeVCenterHostKey(t *testing.T) {
+	cases := map[string]string{
+		"https://vc.example.local/": "vc.example.local",
+		"http://vc.example.local":   "vc.example.local",
+		"vc.example.local/sdk":      "vc.example.local",
+		" vc.example.local ":        "vc.example.local",
+	}
+	for in, want := range cases {
+		if got := normalizeVCenterHostKey(in); got != want {
+			t.Errorf("normalizeVCenterHostKey(%q) = %q, ожидалось %q", in, got, want)
+		}
+	}
+}

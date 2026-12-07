@@ -30,6 +30,12 @@ var (
 	Retention = 3 * 24 * time.Hour
 	// Workers — сколько СХД опрашивается параллельно.
 	Workers = 4
+	// CollectEnabled=false отключает САМОСТОЯТЕЛЬНЫЙ минутный сбор мощности:
+	// с 2026-12-06 (4.4) мощность собирается в общем проходе с метриками СХД
+	// (cmdb.CollectStorageMetrics), чтобы не было двух независимых циклов
+	// опроса одних и тех же массивов. Суточное обслуживание (maintenance)
+	// продолжает работать.
+	CollectEnabled = true
 )
 
 const (
@@ -62,6 +68,30 @@ func safeWatts(ctx context.Context, shd *models.StorageSystems) (w float64, err 
 		}
 	}()
 	return watts(ctx, shd)
+}
+
+// Supported сообщает, умеет ли пакет собирать мощность для данного ApiType.
+func Supported(apiType int) bool {
+	return apiType == apiUnity || apiType == apiDorado || apiType == apiOceanStor
+}
+
+// CollectOne опрашивает мощность ОДНОЙ СХД. Используется общим проходом
+// cmdb.CollectStorageMetrics (4.4, 2026-12-06): отдельный минутный цикл
+// storagepower в metrics_grpc при этом отключается (CollectEnabled=false).
+func CollectOne(ctx context.Context, shd *models.StorageSystems) (float64, error) {
+	if shd == nil {
+		return 0, fmt.Errorf("СХД не задана")
+	}
+	if !Supported(shd.ApiType) {
+		return 0, fmt.Errorf("ApiType=%d: мощность недоступна", shd.ApiType)
+	}
+	return safeWatts(ctx, shd)
+}
+
+// ApplyInitialPower проставляет PowerAvg24hW/PowerPeak24hW при первом замере
+// (когда оба поля ещё нулевые). Экспортировано для общего прохода метрик СХД.
+func ApplyInitialPower(o orm.Ormer, systems []*models.StorageSystems, rows []*models.StoragePowerMetric) {
+	initPower(o, systems, rows)
 }
 
 // Collect снимает мощность всех активных СХД (Power=1) за текущую минуту.
@@ -141,6 +171,9 @@ func RunAll(ctx context.Context) {
 	}
 	var running sync.Mutex // цикл опроса может занять больше минуты - пересекающиеся запуски пропускаем
 	tick := func() {
+		if !CollectEnabled {
+			return
+		}
 		if !running.TryLock() {
 			return
 		}

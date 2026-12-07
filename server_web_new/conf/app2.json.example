@@ -22,6 +22,7 @@
 	"StorageMetricIntervalSec": 60,
 	"StorageMetricKpiIntervalSec": 300,
 	"StorageMetricWorkers": 2,
+	"StorageMetricStaggerSec": 2,
 	"NightlySaveWorkers": 4,
 	"OneViewCommitBatch": 20,
 	"WorkMode": "web",
