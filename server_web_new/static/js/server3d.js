@@ -810,17 +810,28 @@
         fillRR(x, 0, 0, w, h, 4, lg(x, 0, 0, w, h, [[0, '#33363b'], [1, '#17191c']]));
         var cx = w / 2, cy = h / 2, R = Math.min(w, h) * 0.42;
         x.beginPath(); x.arc(cx, cy, R, 0, Math.PI * 2); x.fillStyle = '#050607'; x.fill();
-        x.save(); x.translate(cx, cy);
-        for (var i = 0; i < 7; i++) {
-            x.rotate(Math.PI * 2 / 7); x.beginPath(); x.moveTo(R * 0.2, 0);
-            x.quadraticCurveTo(R * 0.7, -R * 0.35, R * 0.92, -R * 0.06); x.quadraticCurveTo(R * 0.65, R * 0.06, R * 0.2, R * 0.12);
-            x.closePath(); x.fillStyle = 'rgba(78,82,90,.95)'; x.fill();
-        }
-        x.restore();
-        x.beginPath(); x.arc(cx, cy, R * 0.22, 0, Math.PI * 2); x.fillStyle = '#4a4e55'; x.fill();
+        // Лопасти не рисуем в текстуре плитки: поверх неё вращается отдельный
+        // ротор (texFanRotor/addFanRotor), иначе картинка двоится.
         x.beginPath(); x.arc(cx, cy, R, 0, Math.PI * 2); x.lineWidth = Math.max(2, R * 0.07); x.strokeStyle = '#70757e'; x.stroke();
         led(x, w * 0.14, h * 0.14, Math.max(2, Math.min(w, h) * 0.05), comp ? stColor(comp.status) : C_UNK, !!comp);
         txt(x, String(n), w * 0.86, h * 0.12, Math.max(8, Math.min(w, h) * 0.14), 'rgba(255,255,255,.5)');
+        return c;
+    }
+    // texFanRotor - прозрачная текстура ротора вентилятора (только лопасти
+    // и ступица), которая вращается поверх плитки вентилятора.
+    function texFanRotor(size) {
+        var c = mk(size, size), x = c.getContext('2d');
+        var cx = size / 2, cy = size / 2, R = size * 0.42;
+        x.save(); x.translate(cx, cy);
+        for (var i = 0; i < 7; i++) {
+            x.rotate(Math.PI * 2 / 7);
+            x.beginPath(); x.moveTo(R * 0.2, 0);
+            x.quadraticCurveTo(R * 0.7, -R * 0.35, R * 0.92, -R * 0.06);
+            x.quadraticCurveTo(R * 0.65, R * 0.06, R * 0.2, R * 0.12);
+            x.closePath(); x.fillStyle = 'rgba(150,156,166,.92)'; x.fill();
+        }
+        x.restore();
+        x.beginPath(); x.arc(cx, cy, R * 0.2, 0, Math.PI * 2); x.fillStyle = '#4a4e55'; x.fill();
         return c;
     }
     function texCpu(w, h, comp, n) {
@@ -1001,7 +1012,7 @@
         return true;
     }
 
-    var pickables = [], modules = [];
+    var pickables = [], modules = [], fanRotors = [];
 
     // корпус
     var sideMat = std({ map: tex(texSide(1024, 512)), roughness: 0.55, metalness: 0.45 });
@@ -1093,6 +1104,23 @@
         m.visible = false; // показывается при снятом кожухе (setLid)
         rig.add(m); pickables.push(m); modules.push(m);
         return m;
+    }
+    // addFanRotor - вращающийся ротор поверх плитки вентилятора (только при
+    // снятом кожухе). Геометрия — плоский круг с прозрачной текстурой
+    // лопастей; вращается вокруг вертикальной оси в frame(). Если сервер
+    // выключен или вентилятор в ошибке — ротор статичен.
+    function addFanRotor(fanMesh, s, comp, idx) {
+        if (!fanMesh) return;
+        var R = Math.min(s.w, s.h) * 0.42;
+        var texSize = 256;
+        var t = tex(texFanRotor(texSize), 'fan-rotor-' + texSize);
+        var mat = new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+        var rot = new THREE.Mesh(new THREE.CircleGeometry(R, 28), mat);
+        rot.rotation.set(-Math.PI / 2, 0, 0);
+        rot.position.set(0, 11 + 0.25, 0); // плитка вентилятора: глубина 22 мм
+        fanMesh.add(rot);
+        var failed = /crit|fail|error/i.test((comp && comp.status) || '');
+        fanRotors.push({ rot: rot, phase: idx * 1.7, dir: idx % 2 ? 1 : -1, spin: SRV.power === 1 && !failed });
     }
     var K = function (k, v) { return { k: k, v: v }; };
     var S3 = 3.2;
@@ -1189,7 +1217,7 @@
         var inf = comp ? info('fan', comp.name, comp.model || ('Вентилятор ' + (i + 1)), /crit|fail|error/i.test(comp.status || '') ? 4 : 1, comp.rows || [])
             : info('fan', 'Вентилятор ' + (i + 1), 'Модуль охлаждения (нет данных в справочнике)', 0,
                 [K('Позиция', String(i + 1)), K('Данные вентиляторов', 'OneView не отдаёт состав вентиляторов серверов в стойке (нужен опрос iLO / Redfish)')]);
-        addModule('top', r, 22, texFan(s.w * S3, s.h * S3, comp, i + 1), inf);
+        addFanRotor(addModule('top', r, 22, texFan(s.w * S3, s.h * S3, comp, i + 1), inf), s, comp, i);
     });
     LT.cpus.forEach(function (r, i) {
         var sockNo = r.sock || (i + 1);
@@ -1476,8 +1504,25 @@
         }
         return flashing;
     }
+    var fanAngle = 0, fanLast = 0, fanRenderAt = 0;
     function frame(now) {
         requestAnimationFrame(frame);
+        var fanDt = fanLast ? Math.min(0.05, (now - fanLast) / 1000) : 0;
+        fanLast = now;
+        if (!lidOn && fanRotors.length) {
+            var anyFan = false;
+            fanAngle += fanDt * 3.2;
+            fanRotors.forEach(function (f) {
+                if (!f.spin) return;
+                anyFan = true;
+                f.rot.rotation.set(-Math.PI / 2, 0, fanAngle * f.dir + f.phase);
+            });
+            // Анимация вращения: перерисовываем не чаще ~30 кадров/с.
+            if (anyFan && now - fanRenderAt >= 33) {
+                fanRenderAt = now;
+                dirty = true;
+            }
+        }
         if (anim) {
             var t = Math.min(1, (now - anim.t0) / anim.dur);
             var e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
