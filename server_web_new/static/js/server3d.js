@@ -833,35 +833,46 @@
         txt(x, 'CPU ' + n, w / 2, h * 0.5, Math.max(9, h * 0.13), '#e9edf1', 'center', '700');
         return c;
     }
-    // texDimmModule - верхняя кромка установленного модуля памяти: зелёный
-    // текстолит, чипы вдоль планки и светлый контактный край.
-    function texDimmModule(w, h) {
-        var c = mk(w, h), x = c.getContext('2d');
-        fillRR(x, 0, 0, w, h, 1, '#1b7148');
-        x.fillStyle = '#0b0d10';
-        // Чипы вдоль всей планки: число зависит от её длины (длинный DIMM не
-        // должен выглядеть как 6 чипов у одного края).
-        var n = Math.max(6, Math.min(10, Math.round(h / 90)));
-        var step = 0.86 / n;
-        for (var i = 0; i < n; i++) {
-            x.fillRect(w * 0.16, h * (0.06 + i * step), Math.max(1, w * 0.68), Math.max(1, h * step * 0.55));
-        }
-        fillRR(x, 0, 0, w, Math.max(1, h * 0.035), 0, '#cfd6df');
-        return c;
-    }
+    // texDimm - слот памяти и (если populated) модуль ВНУТРИ него: тёмная
+    // колодка с бортиками и контактной полосой, а зелёный модуль — вписанный
+    // прямоугольник с отступом от краёв. Так слот и модуль видны одновременно
+    // с любого ракурса (2026-12-07, /sprsrv/hwconfvisual).
     function texDimm(populated, w, h, wide) {
         var c = mk(w, h), x = c.getContext('2d');
-        if (!populated) {
-            fillRR(x, 0, 0, w, h, 1, '#0c0d0f');
-            x.fillStyle = '#26292e';
-            if (wide) { x.fillRect(w * 0.03, h * 0.4, w * 0.94, Math.max(1, h * 0.2)); } else { x.fillRect(w * 0.4, h * 0.03, Math.max(1, w * 0.2), h * 0.94); }
-            return c;
+        // Колодка слота.
+        fillRR(x, 0, 0, w, h, 1, '#0b0c0e');
+        var rail = Math.max(1, Math.round(w * 0.07));
+        x.fillStyle = '#3a4048';
+        x.fillRect(0, 0, rail, h);
+        x.fillRect(Math.max(0, w - rail), 0, rail, h);
+        if (wide) {
+            x.fillRect(0, 0, w, Math.max(1, Math.round(h * 0.07)));
+            x.fillRect(0, Math.max(0, h - Math.round(h * 0.07)), w, Math.max(1, Math.round(h * 0.07)));
         }
-        fillRR(x, 0, 0, w, h, 1, '#1a6b43');
+        // Контактная полоса разъёма.
+        x.fillStyle = '#26292e';
+        if (wide) {
+            x.fillRect(w * 0.03, h * 0.42, w * 0.94, Math.max(1, h * 0.16));
+        } else {
+            x.fillRect(w * 0.4, Math.max(1, h * 0.03), Math.max(1, w * 0.2), h * 0.94);
+        }
+        if (!populated) return c;
+
+        // Модуль внутри слота: отступ от бортиков и торцов.
+        var mx = Math.max(1, Math.round(w * 0.18));
+        var my = Math.max(1, Math.round(h * 0.05));
+        var mw = Math.max(1, w - 2 * mx);
+        var mh = Math.max(2, h - 2 * my);
+        fillRR(x, mx, my, mw, mh, 1, '#1a6b43');
         x.fillStyle = '#0d0f11';
-        if (wide) { for (var i = 0; i < 8; i++) x.fillRect(w * (0.06 + i * 0.115), h * 0.2, w * 0.09, h * 0.6); }
-        else { for (var j = 0; j < 8; j++) x.fillRect(w * 0.2, h * (0.08 + j * 0.115), w * 0.6, h * 0.09); }
-        fillRR(x, wide ? 0 : 0, wide ? 0 : 0, wide ? w * 0.02 : w, wide ? h : h * 0.02, 0, '#b8bdc4');
+        var i;
+        if (wide) {
+            for (i = 0; i < 8; i++) x.fillRect(mx + mw * (0.06 + i * 0.115), my + mh * 0.2, Math.max(1, mw * 0.09), mh * 0.6);
+        } else {
+            for (i = 0; i < 8; i++) x.fillRect(mx + mw * 0.2, my + mh * (0.08 + i * 0.115), Math.max(1, mw * 0.6), Math.max(1, mh * 0.09));
+        }
+        // Светлый контактный край модуля — у верхнего торца слота.
+        fillRR(x, mx, my, mw, Math.max(1, Math.round(mh * 0.035)), 0, '#cfd6df');
         return c;
     }
     function texConn(w, h) {
@@ -1034,41 +1045,6 @@
     }
     function sz(r, side) { return { w: (r.u1 - r.u0) * faceW(side), h: (side === 'top' ? (r.v1 - r.v0) * BD : (r.v1 - r.v0) * BH) }; }
 
-    // addDimmModule - установленный модуль памяти как объёмная планка: стоит
-    // вертикально в слоте и занимает почти всю его длину (как реальный DIMM,
-    // вставленный в разъём). Раньше планка была вдвое короче слота и
-    // визуально «висела» между направляющими (2026-12-07: жалоба по
-    // /sprsrv/hwconfvisual — 32 слота, 16 модулей, модули короче слотов).
-    function addDimmModule(r, inf) {
-        var s = sz(r, 'top');
-        var w = Math.max(1.4, s.w * 0.62);
-        // Длина — почти вся глубина слота (небольшой зазор на направляющие и
-        // защёлки). Раньше при s.h > 40 бралась половина длины слота.
-        var len = Math.max(6, s.h * 0.92);
-        var hgt = Math.max(6, Math.min(12, len * 0.1));
-        var uc = (r.u0 + r.u1) / 2, vc = (r.v0 + r.v1) / 2;
-        var px = -BW / 2 + uc * BW;
-        var py = BH / 2 + hgt / 2 - 0.2;
-        var pz = -BD / 2 + vc * BD;
-        var geo = new THREE.BoxGeometry(w, hgt, len);
-        var cv = texDimmModule(Math.max(8, w * S3), Math.max(8, len * S3));
-        var t = tex(cv, 'dimm-mod-' + Math.round(w) + 'x' + Math.round(len));
-        var pcb = std({ color: 0x186b43, roughness: 0.55, metalness: 0.18 });
-        var faceMat = std({ map: t, roughness: 0.5, metalness: 0.2, emissive: new THREE.Color(0xffffff), emissiveMap: t, emissiveIntensity: 0 });
-        var dark = std({ color: 0x0f1318, roughness: 0.7, metalness: 0.25 });
-        var mats = [pcb, pcb, faceMat, dark, pcb, pcb];
-        var m = new THREE.Mesh(geo, mats);
-        m.position.set(px, py, pz);
-        var bb = geo.parameters;
-        var hull = new THREE.Mesh(new THREE.BoxGeometry(bb.width + 0.7, bb.height + 0.7, bb.depth + 0.7),
-            new THREE.MeshBasicMaterial({ color: 0x4dabf7, side: THREE.FrontSide, transparent: true, opacity: 0.9, depthWrite: false }));
-        hull.visible = false; m.add(hull);
-        inf.side = 'top';
-        m.userData = { info: inf, faceMat: faceMat, hull: hull, hullSmall: true, flashUntil: 0 };
-        m.visible = false; // показывается при снятом кожухе (setLid)
-        rig.add(m); pickables.push(m); modules.push(m);
-        return m;
-    }
     function info(kind, title, sub, power, rows, links) {
         return { kind: kind, title: title, sub: sub || '', power: power || 0, rows: rows || [], links: links || [] };
     }
@@ -1204,12 +1180,11 @@
         // Установленный DIMM у rack-сервера рисуем объёмной планкой; у блейда
         // слоты горизонтальные (wide) - там оставляем плоскую плитку, иначе
         // планка перекрывает соседние мезонины.
-        if (comp && !r.wide) {
-            addDimmModule(r, inf);
-        } else {
-            addModule('top', r, comp ? 6 : 2, texDimm(!!comp, Math.max(8, s.w * S3), Math.max(8, s.h * S3), !!r.wide), inf,
-                'dimm-' + (comp ? 1 : 0) + (r.wide ? 'w' : 'v') + '-' + Math.round(s.w) + 'x' + Math.round(s.h));
-        }
+        // Слот и модуль рисуются одной плиткой: тёмная колодка с бортиками,
+        // внутри — зелёный модуль (texDimm). Это гарантирует, что модуль
+        // визуально находится В слоте, а не между слотами (2026-12-07).
+        addModule('top', r, comp ? 4 : 2, texDimm(!!comp, Math.max(8, s.w * S3), Math.max(8, s.h * S3), !!r.wide), inf,
+            'dimm-' + (comp ? 1 : 0) + (r.wide ? 'w' : 'v') + '-' + Math.round(s.w) + 'x' + Math.round(s.h));
     });
     LT.cards.forEach(function (r, i) {
         // Блейд: все мезонины сверху. Rack: сверху — адаптеры, не влезшие сзади (часто PCI Type=9).
@@ -1434,7 +1409,7 @@
         var flashing = false;
         for (var i = 0; i < modules.length; i++) {
             var m = modules[i], u = m.userData;
-            if (!m.visible) { u.hull.visible = false; continue; }
+            if (!m.visible) { if (u.hull) u.hull.visible = false; continue; }
             var isSel = m === selected, isHov = m === hovered, fl = u.flashUntil > now;
             var hullOn = false, color = 0x4dabf7, opacity = 0.9, emis = 0;
             if (isSel) { hullOn = true; color = 0xffcf4d; emis = 0.55; }
@@ -1444,8 +1419,12 @@
                 var ph = (u.flashUntil - now) / 2200;
                 opacity = 0.35 + 0.6 * Math.abs(Math.sin(ph * Math.PI * 4)); emis = 0.18 * opacity;
             }
-            u.hull.visible = hullOn;
-            if (hullOn) { u.hull.material.color.setHex(color); u.hull.material.opacity = u.hullSmall ? opacity * 0.6 : opacity; }
+            // У колодки слота (base) контура-оболочки нет — только подсветка
+            // материала; проверка обязательна, иначе TypeError при наведении.
+            if (u.hull) {
+                u.hull.visible = hullOn;
+                if (hullOn) { u.hull.material.color.setHex(color); u.hull.material.opacity = u.hullSmall ? opacity * 0.6 : opacity; }
+            }
             u.faceMat.emissiveIntensity = emis;
         }
         return flashing;
