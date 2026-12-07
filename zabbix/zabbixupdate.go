@@ -15,6 +15,7 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -131,15 +132,15 @@ type Interface struct {
 
 // Host - хост Zabbix (ответ метода host.get)
 type Host struct {
-	HostID       string      `json:"hostid"`
-	Host         string      `json:"host"`
-	Name         string      `json:"name"`
-	Status       string      `json:"status"`
-	Available    string      `json:"available"`
-	Error        string      `json:"error"`
-	Lastaccess   string      `json:"lastaccess"`
-	Maintenance  string      `json:"maintenance_status"`
-	Interfaces   []Interface `json:"interfaces"`
+	HostID      string      `json:"hostid"`
+	Host        string      `json:"host"`
+	Name        string      `json:"name"`
+	Status      string      `json:"status"`
+	Available   string      `json:"available"`
+	Error       string      `json:"error"`
+	Lastaccess  string      `json:"lastaccess"`
+	Maintenance string      `json:"maintenance_status"`
+	Interfaces  []Interface `json:"interfaces"`
 }
 
 // ItemId - идентификатор элемента данных (item) Zabbix
@@ -291,8 +292,8 @@ func (c *Client) GetItemidByHost(ctx context.Context, hostID string) ([]ItemId, 
 				"vm.memory.size[total]",
 				"vm.memory.size[used]",
 				"vm.memory.util",
-				"vfs.dev.util[",        //показывает утилизацию блочного устройства, то есть насколько диск/устройство было занято операциями ввода-вывода.
-				"vfs.dev.queue_size[",  //средний размер очереди запросов к блочному устройству
+				"vfs.dev.util[",       //показывает утилизацию блочного устройства, то есть насколько диск/устройство было занято операциями ввода-вывода.
+				"vfs.dev.queue_size[", //средний размер очереди запросов к блочному устройству
 				"vfs.dev.read[",
 				"vfs.dev.write[",
 				"net.if.in[",
@@ -673,7 +674,7 @@ func SaveItemValue(trn orm.TxOrmer, hostid int64, it Item, key string, commit *b
 // записи в БД loadmon (ZabbixHost, ZabbixKey, ZabbixItem, привязку к ServerSprRecords).
 func Get10MinutesHistory() {
 	url := "https://zabbixcorp.global.bcs/api_jsonrpc.php" // https://.../api_jsonrpc.php
-	token := utilities.GetKeyData("spausvc")              // API token
+	token := utilities.GetKeyData("spausvc")               // API token
 
 	ctx := context.Background()
 	c := NewClient(url, token)
@@ -689,26 +690,18 @@ func Get10MinutesHistory() {
 
 	o := orm.NewOrm()
 
+	// 2026-12-06 (4.4): справочник серверов читаем ОДИН раз и матчим
+	// хост↔сервер в памяти, вместо LIKE '%...%' запроса на каждого хоста
+	// (это была основная стоимость цикла при сотнях хостов Zabbix). Точное
+	// совпадение по имени/FQDN/короткому имени; если не нашлось - прежний
+	// нечёткий поиск по подстроке в памяти.
+	srvIndex := buildZabbixServerIndex(o)
+
 	for _, h := range hosts {
-		records := make([]*models.ServerSprRecords, 0)
-		qs := models.ServerSprQS(o)
-		qs = qs.OrderBy("active", "name")
-		cond := orm.NewCondition()
-		shortName := strings.Split(h.Host, ".")[0]
-		cond = cond.Or("Name__icontains", shortName)
-		cond = cond.Or("Name__icontains", h.Name)
-		cond = cond.Or("NameFQDN__icontains", h.Host)
-		cond = cond.Or("NameFQDN__icontains", h.Name)
-		qs = qs.SetCond(models.ExcludeDestroyedCond(cond))
+		records := srvIndex.match(h)
+		num := len(records)
 
-		num, err := qs.All(&records)
-		_ = num
-
-		foundSrv := false
-
-		if err == nil && num > 0 {
-			foundSrv = true
-		}
+		foundSrv := num > 0
 
 		//log.Printf("\nhost:%s %s\n", h.Host, h.Name)
 		log.Printf("host:%s\n", h.Host)
@@ -1155,4 +1148,100 @@ func Get10MinutesHistory() {
 			trn.Commit()
 		}
 	}
+}
+
+// zabbixServerIndex - кэш справочника серверов для сопоставления хостов
+// Zabbix ↔ ServerSprRecords без LIKE-запросов на каждый хост (4.4,
+// 2026-12-06).
+type zabbixServerIndex struct {
+	all     []*models.ServerSprRecords
+	byName  map[string][]*models.ServerSprRecords
+	byFQDN  map[string][]*models.ServerSprRecords
+	byShort map[string][]*models.ServerSprRecords
+}
+
+func zabbixNormKey(s string) string {
+	return strings.ToLower(strings.TrimSpace(s))
+}
+
+func buildZabbixServerIndex(o orm.Ormer) *zabbixServerIndex {
+	idx := &zabbixServerIndex{
+		byName:  map[string][]*models.ServerSprRecords{},
+		byFQDN:  map[string][]*models.ServerSprRecords{},
+		byShort: map[string][]*models.ServerSprRecords{},
+	}
+	if _, err := models.ServerSprQS(o).All(&idx.all); err != nil {
+		log.Printf("zabbix: чтение справочника серверов: %v", err)
+	}
+	for _, r := range idx.all {
+		if r == nil {
+			continue
+		}
+		if k := zabbixNormKey(r.Name); k != "" {
+			idx.byName[k] = append(idx.byName[k], r)
+			if short := strings.Split(k, ".")[0]; short != "" {
+				idx.byShort[short] = append(idx.byShort[short], r)
+			}
+		}
+		if k := zabbixNormKey(r.NameFQDN); k != "" {
+			idx.byFQDN[k] = append(idx.byFQDN[k], r)
+			if short := strings.Split(k, ".")[0]; short != "" {
+				idx.byShort[short] = append(idx.byShort[short], r)
+			}
+		}
+	}
+	return idx
+}
+
+// match возвращает серверы, соответствующие хосту Zabbix: сначала точное
+// совпадение FQDN/имени/короткого имени, затем (для сохранения прежнего
+// поведения) нечёткий поиск подстроки в памяти.
+func (idx *zabbixServerIndex) match(h Host) []*models.ServerSprRecords {
+	if idx == nil {
+		return nil
+	}
+	host := zabbixNormKey(h.Host)
+	name := zabbixNormKey(h.Name)
+	short := strings.Split(host, ".")[0]
+
+	seen := map[int64]bool{}
+	var out []*models.ServerSprRecords
+	add := func(rows []*models.ServerSprRecords) {
+		for _, r := range rows {
+			if r == nil || seen[r.Id] {
+				continue
+			}
+			seen[r.Id] = true
+			out = append(out, r)
+		}
+	}
+	add(idx.byFQDN[host])
+	add(idx.byFQDN[name])
+	add(idx.byName[name])
+	add(idx.byName[host])
+	add(idx.byShort[short])
+	if len(out) == 0 && idx.all != nil {
+		// Нечёткий поиск: то же, что раньше делали Name/NameFQDN__icontains,
+		// но без запроса к БД на каждого хоста.
+		for _, r := range idx.all {
+			if r == nil {
+				continue
+			}
+			n := zabbixNormKey(r.Name)
+			f := zabbixNormKey(r.NameFQDN)
+			if (short != "" && (strings.Contains(n, short) || strings.Contains(f, short))) ||
+				(name != "" && (strings.Contains(n, name) || strings.Contains(f, name))) ||
+				(host != "" && (strings.Contains(n, host) || strings.Contains(f, host))) {
+				add([]*models.ServerSprRecords{r})
+			}
+		}
+	}
+	// Детерминированный порядок, как раньше OrderBy("active","name").
+	sort.SliceStable(out, func(i, j int) bool {
+		if out[i].Active != out[j].Active {
+			return out[i].Active < out[j].Active
+		}
+		return out[i].Name < out[j].Name
+	})
+	return out
 }

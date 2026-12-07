@@ -181,6 +181,7 @@ type JsonConfig struct {
 	StorageMetricIntervalSec    int // период лёгкого опроса СХД, с; 0 -> 60
 	StorageMetricKpiIntervalSec int // период тяжёлых KPI СХД, с; 0 -> 300
 	StorageMetricWorkers        int // параллельных СХД в цикле; 0 -> 2
+	StorageMetricStaggerSec     int // пауза между СХД в воркере, с; 0 -> 2
 	NightlySaveWorkers          int // воркеры ночного сохранения кластеров; 0 -> 4 (2-8)
 	OneViewCommitBatch          int // серверов OneView на один commit; 0 -> 20 (1-100)
 	WorkMode                    string
@@ -394,6 +395,53 @@ func (s *JsonConfig) SaveConfigData() error {
 	return nil
 }
 
+// normalizeVCenterHostKey приводит hostname к тому же виду, что
+// vspheremetrics.normalizeVCenterHost (ключ VCenterMapList), для сравнения
+// конфигурации без учёта схемы/хвостового слэша.
+func normalizeVCenterHostKey(hostname string) string {
+	h := strings.TrimSpace(hostname)
+	h = strings.TrimPrefix(h, "https://")
+	h = strings.TrimPrefix(h, "http://")
+	h = strings.TrimSuffix(h, "/")
+	h = strings.TrimSuffix(h, "/sdk")
+	return h
+}
+
+// vCentersUnchanged проверяет, совпадает ли текущая инфраструктура с
+// конфигурацией (hostname/username/wait/пароль). 2026-12-06 (4.4): если
+// список не изменился, InitParams не должен останавливать и заново поднимать
+// опрос vCenter.
+func (s *JsonConfig) vCentersUnchanged(infra *vspheremetrics.VMInfrastructure) bool {
+	if infra == nil || infra.VCenterMapList.Count() != len(s.ConfigVCenters) {
+		return false
+	}
+	for _, vc := range s.ConfigVCenters {
+		want := normalizeVCenterHostKey(vc.Hostname)
+		found := false
+		for _, key := range infra.VCenterMapList.Keys() {
+			cur, ok := infra.VCenterMapList.Get(key)
+			if !ok || cur == nil {
+				continue
+			}
+			if normalizeVCenterHostKey(cur.Hostname) != want {
+				continue
+			}
+			if cur.Username != vc.Username || cur.Wait != vc.Wait {
+				return false
+			}
+			if cur.Password != utilities.GetKeyData(vc.Username) {
+				return false
+			}
+			found = true
+			break
+		}
+		if !found {
+			return false
+		}
+	}
+	return true
+}
+
 // InitParams применяет загруженную конфигурацию: обновляет список опрашиваемых
 // vCenter и OneView-эндпоинтов в глобальной инфраструктуре и, если WorkMode == "api",
 // запускает фоновый поток опроса метрик (StartGetMetricThread).
@@ -415,22 +463,30 @@ func (s *JsonConfig) InitParams() error {
 
 	defer infra.UnLockGetMetric() //после окончания изменения конфигурации разрешаем сбор метрик
 
-	if infra.VCenterMapList.Count() > 0 {
-		infra.SetDoneVcenter() //останавливаем опрос метрик
-	}
+	// 2026-12-06 (4.4): не перезапускаем опрос, если ConfigVCenters не
+	// изменился (раньше каждый InitParams, в т.ч. ежедневный перечит
+	// конфигурации в OneView-job, останавливал и заново поднимал опрос).
+	changed := !s.vCentersUnchanged(infra)
+	if changed {
+		if infra.VCenterMapList.Count() > 0 {
+			infra.SetDoneVcenter() //останавливаем опрос метрик
+		}
 
-	if infra.VCenterMapList.Count() > 0 { //если уже есть данные по vcenter
-		infra.VCenterMapList.Clear() //обнуляем хэш таблицу
-	}
+		if infra.VCenterMapList.Count() > 0 { //если уже есть данные по vcenter
+			infra.VCenterMapList.Clear() //обнуляем хэш таблицу
+		}
 
-	for _, vc := range s.ConfigVCenters {
-		//		switch vc.Password {
-		//		case "password":
-		//			infra.AddVCenter(vc.Hostname, vc.Username, password, vc.Wait) //добавляем запись с указанием времени опроса и заменой пароля 1
-		//		case "password2":
-		//			infra.AddVCenter(vc.Hostname, vc.Username, password2, vc.Wait) //добавляем запись с указанием времени опроса и заменой пароля
-		//		}
-		infra.AddVCenter(vc.Hostname, vc.Username, utilities.GetKeyData(vc.Username), vc.Wait) //добавляем запись с указанием времени опроса и заменой пароля
+		for _, vc := range s.ConfigVCenters {
+			//		switch vc.Password {
+			//		case "password":
+			//			infra.AddVCenter(vc.Hostname, vc.Username, password, vc.Wait) //добавляем запись с указанием времени опроса и заменой пароля 1
+			//		case "password2":
+			//			infra.AddVCenter(vc.Hostname, vc.Username, password2, vc.Wait) //добавляем запись с указанием времени опроса и заменой пароля
+			//		}
+			infra.AddVCenter(vc.Hostname, vc.Username, utilities.GetKeyData(vc.Username), vc.Wait) //добавляем запись с указанием времени опроса и заменой пароля
+		}
+	} else if infra.VCenterMapList.Count() > 0 {
+		log.Printf("InitParams: конфигурация vCenter не изменилась (%d) — опрос не перезапускается", infra.VCenterMapList.Count())
 	}
 	// A (2026-10-05): структура OneView больше НЕ пересоздаётся
 	// (GlobalInitOVInfrastructure обнуляла собранные данные, и на всё время
@@ -452,8 +508,12 @@ func (s *JsonConfig) InitParams() error {
 
 	if infra.VCenterMapList.Count() > 0 {
 		if s.WorkMode == "api" {
-			log.Printf("InitParams: запуск опроса метрик для %d vCenter", infra.VCenterMapList.Count())
-			go StartGetMetricThread() //запускаем опрос метрик
+			if changed || atomic.LoadInt64(&infra.CountThread) == 0 {
+				log.Printf("InitParams: запуск опроса метрик для %d vCenter", infra.VCenterMapList.Count())
+				go StartGetMetricThread() //запускаем опрос метрик
+			} else {
+				log.Printf("InitParams: опрос vCenter уже идёт (%d потоков) — повторный запуск не требуется", atomic.LoadInt64(&infra.CountThread))
+			}
 		} else {
 			log.Printf("InitParams: WorkMode=%q — фоновый опрос метрик не запускается (нужен \"api\")", s.WorkMode)
 		}
@@ -721,6 +781,18 @@ func (s *JsonConfig) EffectiveOneViewCommitBatch() int {
 		return 100
 	}
 	return s.OneViewCommitBatch
+}
+
+// EffectiveStorageMetricStagger - пауза между опросами соседних СХД в одном
+// воркере (0/не задано -> 2 с).
+func (s *JsonConfig) EffectiveStorageMetricStagger() time.Duration {
+	if s == nil || s.StorageMetricStaggerSec <= 0 {
+		return 2 * time.Second
+	}
+	if s.StorageMetricStaggerSec > 60 {
+		return 60 * time.Second
+	}
+	return time.Duration(s.StorageMetricStaggerSec) * time.Second
 }
 
 func (s *JsonConfig) PowerLightMode() string {

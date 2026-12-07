@@ -159,7 +159,10 @@ func main() {
 		defer stop()
 		zabbixpower.RunAll(ctx)
 	}()
-	// То же для СХД (Unity, Huawei) и суточные итоги шкафов/ЦОД (00:10).
+	// То же для СХД: с 2026-12-06 (4.4) мощность СХД собирается в общем
+	// проходе cmdb.CollectStorageMetrics (один опрос на массив вместо двух),
+	// здесь остаётся только суточное обслуживание storagepower.
+	storagepower.CollectEnabled = false
 	go func() {
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer stop()
@@ -316,12 +319,14 @@ func main() {
 func applyStorageMetricSettings() {
 	cmdb.CollectStorageMetricsWorkers = config.ConfigData.EffectiveStorageMetricWorkers()
 	cmdb.CollectStorageMetricsKpiInterval = config.ConfigData.EffectiveStorageKpiInterval()
+	cmdb.CollectStorageMetricsStagger = config.ConfigData.EffectiveStorageMetricStagger()
 	cmdb.NightlySaveWorkers = config.ConfigData.EffectiveNightlySaveWorkers()
 	cmdb.OneViewCommitBatch = config.ConfigData.EffectiveOneViewCommitBatch()
-	log.Printf("метрики СХД: период=%s, тяжёлые KPI=%s, воркеров=%d; ночное сохранение: воркеров=%d; OneView commit батч=%d",
+	log.Printf("метрики СХД: период=%s, тяжёлые KPI=%s, воркеров=%d, stagger=%s; ночное сохранение: воркеров=%d; OneView commit батч=%d",
 		config.ConfigData.EffectiveStorageMetricInterval(),
 		config.ConfigData.EffectiveStorageKpiInterval(),
 		config.ConfigData.EffectiveStorageMetricWorkers(),
+		config.ConfigData.EffectiveStorageMetricStagger(),
 		config.ConfigData.EffectiveNightlySaveWorkers(),
 		config.ConfigData.EffectiveOneViewCommitBatch())
 }
