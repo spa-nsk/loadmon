@@ -203,6 +203,12 @@
 
         <div class="tab-pane fade" id="tab-hw-base" role="tabpanel" aria-labelledby="tab-hw-base-btn" tabindex="0">
             <div class="row g-3">
+                <div class="col-12">
+                    <div class="alert alert-secondary py-2 mb-0">
+                        <span class="me-4"><b>Прошивка BIOS/ROM:</b> {{if .HW.RomVersion}}{{.HW.RomVersion}}{{else}}не определена{{end}}</span>
+                        <span><b>Прошивка контроллера (iLO/iDRAC):</b> {{if .HW.MpFirmwareVersion}}{{.HW.MpFirmwareVersion}}{{else}}не определена{{end}}</span>
+                    </div>
+                </div>
                 <div class="col-6">
                     <label for="CPUModel" class="form-label">Модель процессора</label>
                     <input type="text" id="CPUModel" name="CPUModel" class="form-control" value="{{.HW.CPUModel}}">

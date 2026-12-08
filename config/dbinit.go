@@ -455,6 +455,14 @@ func DBInit() {
 	// config/dbinit_migrations.go. Справочник серверов живёт в "default".
 	dbInitStep("одноразовые миграции данных", func() { runDataMigrations(alias) })
 
+	// 2026-12-08: дозаполнение версий BIOS/iLO из уже сохранённых компонентов
+	// прошивки (Type=10) для серверов, у которых identity-поля OneView пусты.
+	dbInitStep("бэкфилл версий прошивки серверов", func() {
+		if err := models.BackfillServerFirmwareVersions(); err != nil {
+			log.Printf("config: бэкфилл версий прошивки: %v", err)
+		}
+	})
+
 	/*
 		name := "default"
 		force := false

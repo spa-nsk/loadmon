@@ -1149,6 +1149,12 @@ func ImportHWSprRecord(o orm.QueryExecutor, h *models.ServerHardware, srv *onevi
 	h.MpIPAddress = identity.MpIPAddress
 	h.MpHostName = identity.MpHostName
 
+	// 2026-12-08: OneView не всегда заполняет identity.RomVersion/
+	// mpFirmwareVersion (на части Gen10/Gen11 поля пустые), но версии есть в
+	// srv.Firmware ("System ROM", "iLO"). Дозаполняем из него, чтобы карточка
+	// /sprsrv/hwconfedit-tab не оставалась с пустыми BIOS/прошивкой iLO.
+	applyFirmwareFallback(h, srv)
+
 	ApplyServerHardwarePowerFromOneView(h, srv.Power)
 
 	h.Time_Mfy = time.Now().Local()
