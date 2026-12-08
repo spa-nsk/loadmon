@@ -3,7 +3,12 @@
         <h2>{{if .IsNew}}Новая конфигурация сервера{{else}}Конфигурация сервера{{end}}</h2>
         <div class="text-muted">{{if .IsNew}}Запись ещё не создана{{else}}Id записи: <b>{{.Id}}</b>{{end}}</div>
     </div>
-    <a href="/sprsrv/hwconflist/0" class="btn btn-outline-secondary rounded-pill px-3">К списку</a>
+    <div class="d-flex gap-2">
+        {{if .HW}}{{if .HW.Id}}
+        <a href="/sprsrv/hwconfvisual/{{.HW.Id}}" class="btn btn-outline-secondary rounded-pill px-3" title="3D-визуализация сервера по модели">Визуализация</a>
+        {{end}}{{end}}
+        <a href="/sprsrv/hwconflist/0" class="btn btn-outline-secondary rounded-pill px-3">К списку</a>
+    </div>
 </div>
 
 {{if .flash.error}}
