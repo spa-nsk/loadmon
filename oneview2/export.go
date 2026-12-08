@@ -202,6 +202,7 @@ func (c *Client) exportHardware(ctx context.Context, listed *ServerHardware, opt
 
 	if !opts.SkipFirmware {
 		c.fillFirmware(ctx, hw, exp)
+		applyFirmwareToIdentity(exp)
 	}
 	if !opts.SkipLocalStorage {
 		c.fillLocalStorageV2(ctx, hw, exp)
@@ -823,6 +824,29 @@ func networkPortsFrom(pm PortMap) []NetworkPortExport {
 		}
 	}
 	return out
+}
+
+// applyFirmwareToIdentity дозаполняет identity.RomVersion/
+// MpFirmwareVersion из списка компонентов /firmware. OneView на части
+// Gen10/Gen11 отдаёт эти поля пустыми в самом server-hardware, хотя
+// System ROM/iLO в /firmware есть (2026-12-08).
+func applyFirmwareToIdentity(exp *ServerExport) {
+	if exp == nil {
+		return
+	}
+	for _, f := range exp.Firmware {
+		name := strings.ToLower(strings.TrimSpace(f.Name))
+		v := strings.TrimSpace(f.Version)
+		if v == "" {
+			continue
+		}
+		if exp.Identity.RomVersion == "" && (strings.Contains(name, "system rom") || strings.Contains(name, "bios")) {
+			exp.Identity.RomVersion = v
+		}
+		if exp.Identity.MpFirmwareVersion == "" && (strings.Contains(name, "ilo") || strings.Contains(name, "management processor")) {
+			exp.Identity.MpFirmwareVersion = v
+		}
+	}
 }
 
 func parseFirmwareBody(raw json.RawMessage) []FirmwareComponent {

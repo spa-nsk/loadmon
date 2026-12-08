@@ -149,6 +149,9 @@ func TestExportServerFromSubresources(t *testing.T) {
 	if len(exp.Firmware) != 1 || exp.Firmware[0].Name != "System ROM" {
 		t.Fatalf("fw %+v", exp.Firmware)
 	}
+	if exp.Identity.RomVersion != "I42 01/01/2024" {
+		t.Fatalf("identity BIOS из /firmware не заполнен: %+v", exp.Identity)
+	}
 	sum := exp.Summary()
 	if !strings.Contains(sum, "BL460c Gen10") || !strings.Contains(sum, "Disks: 1 physical") {
 		t.Fatalf("summary %q", sum)
