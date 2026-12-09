@@ -94,7 +94,7 @@ func (this *MainController) SprEquipmentVisual() {
 	this.Data["ResultCount"] = len(hits)
 
 	if len(hits) == 0 {
-		flash.Notice("По запросу «" + q + "» оборудование не найдено")
+		flash.Notice("По запросу «%s» оборудование не найдено", q)
 		return
 	}
 	if len(hits) == 1 && this.GetString("list") != "1" {
@@ -105,7 +105,7 @@ func (this *MainController) SprEquipmentVisual() {
 		}
 		this.Data["NotImplemented"] = true
 		this.Data["NotImplementedHit"] = h
-		flash.Notice(fmt.Sprintf("Визуализация для «%s» (%s) пока не реализована", h.KindLabel, h.Name))
+		flash.Notice("Визуализация для «%s» (%s) пока не реализована", h.KindLabel, h.Name)
 		return
 	}
 }
@@ -141,7 +141,7 @@ func (this *MainController) SprEquipmentVisualGo() {
 	case "chassis":
 		label = "Блейд-корзина"
 	}
-	flash.Notice(fmt.Sprintf("Визуализация для «%s» пока не реализована", label))
+	flash.Notice("Визуализация для «%s» пока не реализована", label)
 	flash.Store(&this.Controller)
 	q := strings.TrimSpace(this.GetString("q"))
 	if q != "" {
