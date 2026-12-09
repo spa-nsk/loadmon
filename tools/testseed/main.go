@@ -362,14 +362,23 @@ func seed(o orm.Ormer) error {
 		{"DE4000H-01", "DE4000-01", "Lenovo", "ThinkSystem DE4000H", "LN4000H003", "10.30.10.21", "8.52", 5, 24, 12, 192000, 41.5, 1, models.ItiliumStatusReserved},
 	}
 	for i, st := range storeSpecs {
+		// Для локального стенда (deploy/test): Dorado смотрит на эмулятор
+		// tools/doradosim (127.0.0.1:8088), остальные СХД выключены по
+		// питанию, чтобы сборщик не ходил на недоступные адреса.
+		stIP, stPower := st.ip, 1
+		if st.short == "DORADO-01" {
+			stIP = "127.0.0.1"
+		} else {
+			stPower = 0
+		}
 		s := &models.StorageSystems{
 			UID: st.uid, ShortName: st.short, TagName: st.short,
 			TypeWork: 1, Vendor: st.vendor, Model: st.model, PartNum: "",
 			Status: st.status, ItiliumStatus: st.itilium,
 			Description: fmt.Sprintf("Тестовая СХД %s %s", st.vendor, st.model),
-			Size: st.size, Used: st.used, IpAddress: st.ip,
+			Size: st.size, Used: st.used, IpAddress: stIP,
 			TotalSizeRAW: st.totalRaw, UsedPercent: st.usedPct,
-			Firmware: st.fw, SerialNum: st.serial, Power: 1, ApiType: st.api,
+			Firmware: st.fw, SerialNum: st.serial, Power: stPower, ApiType: st.api,
 			SourceUpdateType: models.StorageSourceUpdateManual,
 			Time_Mfy: now.Add(-time.Hour),
 		}

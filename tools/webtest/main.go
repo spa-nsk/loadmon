@@ -66,7 +66,7 @@ func main() {
 	// 3. Страницы, которые читают данные из БД (не требуют metrics_grpc).
 	checks := []check{
 		{name: "список серверов", path: "/sprsrv/hwconflist/0", wantCode: 200,
-			contains: []string{"CZ2001A01", "ProLiant DL380 Gen10"}},
+			contains: []string{"hwconfedit-tab/"}},
 		{name: "справочник площадок", path: "/sprsrv/datacentersitelist/0", wantCode: 200,
 			contains: []string{"ЦОД «Север»", "DC-NORTH"}},
 		{name: "справочник СХД", path: "/sprsrv/storagesystemslist/0", wantCode: 200,

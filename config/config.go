@@ -146,6 +146,32 @@ type DBConvertConfig struct {
 // JsonConfig — структура конфигурации приложения, загружаемая из файла app2.json:
 // параметры подключения к БД, режимы работы, адреса gRPC-серверов и клиентов,
 // список опрашиваемых vCenter и OneView.
+// ZabbixMetricsConfig — подключение к Zabbix для поминутных метрик серверов
+// (пакет zabbixmetrics) и задачи истории (пакет zabbix). Пустой Endpoint —
+// используются исторические значения по умолчанию из этих пакетов (стенд без
+// явной настройки ведёт себя как раньше).
+type ZabbixMetricsConfig struct {
+	Enabled            bool
+	Endpoint           string
+	Token              string
+	HostGroupID        int
+	IntervalSec        int
+	TimeoutSec         int
+	HistoryWindowSec   int
+	InsecureSkipVerify bool
+}
+
+// ZabbixPowerConfig — подключение к Zabbix для сбора мощности серверов
+// (пакет zabbixpower, item "Present Power Reading").
+type ZabbixPowerConfig struct {
+	Enabled     bool
+	Endpoint    string
+	Token       string
+	HostGroupID int
+	ItemName    string
+	TimeoutSec  int
+}
+
 type JsonConfig struct {
 	AliasName  string
 	DriverName string
@@ -236,6 +262,14 @@ type JsonConfig struct {
 	// метрик ОС серверов и сведений для ServerSprRecords (пакет
 	// scommetrics), см. ScomEndpoint и kontext/13-scom-metrics.md.
 	ConfigSCOM []ScomEndpoint
+
+	// ConfigZabbix - подключение к Zabbix для поминутных метрик серверов и
+	// истории (zabbixmetrics/zabbix), см. ZabbixMetricsConfig.
+	ConfigZabbix ZabbixMetricsConfig
+
+	// ConfigZabbixPower - подключение к Zabbix для сбора мощности серверов
+	// (zabbixpower), см. ZabbixPowerConfig.
+	ConfigZabbixPower ZabbixPowerConfig
 
 	// ConfigItilium - HTTP API 1С:ITILIUM (getCU и др.), см. ItiliumConfig
 	// и kontext/19-itilium-api.md. Импорт rack-серверов: tools/itiliumgetcu

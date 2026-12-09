@@ -25,6 +25,30 @@ import (
 	_ "github.com/lib/pq"
 )
 
+// Подключение к Zabbix для задачи истории (Get10MinutesHistory). Значения
+// задаются из app2.json (ConfigZabbix) через Configure; пустые/нулевые
+// значения сохраняют историческое поведение проекта.
+var (
+	MetricsEndpoint    = "https://zabbixcorp.global.bcs/api_jsonrpc.php"
+	MetricsToken       = ""
+	MetricsHostGroupID = 1185
+)
+
+// Configure задаёт подключение к Zabbix для Get10MinutesHistory: адрес
+// JSON-RPC, Bearer-токен и группа хостов. Пустые аргументы не меняют
+// значения по умолчанию.
+func Configure(endpoint, token string, hostGroupID int) {
+	if endpoint != "" {
+		MetricsEndpoint = endpoint
+	}
+	if token != "" {
+		MetricsToken = token
+	}
+	if hostGroupID > 0 {
+		MetricsHostGroupID = hostGroupID
+	}
+}
+
 // Client - клиент JSON-RPC API Zabbix (хранит URL, токен авторизации и http-клиент)
 type Client struct {
 	url   string
@@ -192,7 +216,7 @@ func (c *Client) GetHosts(ctx context.Context) ([]Host, error) {
 		"selectgroups":     []string{"extend"},
 		"selectinterfaces": []string{"interfaceid", "type", "main", "ip", "dns", "port", "useip"},
 		"filter": map[string]any{
-			"groupids": 1185, //только физические серверы
+			"groupids": MetricsHostGroupID, //только физические серверы
 		},
 	}
 
@@ -673,8 +697,11 @@ func SaveItemValue(trn orm.TxOrmer, hostid int64, it Item, key string, commit *b
 // элементы данных и историю значений за последние минуты и сохраняет/обновляет соответствующие
 // записи в БД loadmon (ZabbixHost, ZabbixKey, ZabbixItem, привязку к ServerSprRecords).
 func Get10MinutesHistory() {
-	url := "https://zabbixcorp.global.bcs/api_jsonrpc.php" // https://.../api_jsonrpc.php
-	token := utilities.GetKeyData("spausvc")               // API token
+	url := MetricsEndpoint
+	token := MetricsToken
+	if token == "" {
+		token = utilities.GetKeyData("spausvc")
+	}
 
 	ctx := context.Background()
 	c := NewClient(url, token)
