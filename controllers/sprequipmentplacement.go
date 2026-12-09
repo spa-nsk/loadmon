@@ -67,14 +67,14 @@ func (this *MainController) SprEquipmentPlacement() {
 	this.Data["ResultCount"] = len(hits)
 
 	if len(hits) == 0 {
-		flash.Notice("По запросу «" + q + "» оборудование не найдено")
+		flash.Notice("По запросу «%s» оборудование не найдено", q)
 		return
 	}
 	if len(hits) == 1 && this.GetString("list") != "1" {
 		h := hits[0]
 		if h.NoVisualization {
 			if h.CardURL == "" {
-				flash.Error("Найдено оборудование со статусом «" + h.StatusName + "» без карточки")
+				flash.Error("Найдено оборудование со статусом «%s» без карточки", h.StatusName)
 				return
 			}
 			this.Redirect(h.CardURL, 302)
@@ -347,7 +347,7 @@ func (this *MainController) SprEquipmentPlacementGo() {
 		itiliumStatus = tl.ItiliumStatus
 		siteId, _, rackId, _ = resolveRackPlacement(o, tl.RackCabinetId)
 	default:
-		flash.Error("Неизвестный тип оборудования: " + kind)
+		flash.Error("Неизвестный тип оборудования: %s", kind)
 		flash.Store(&this.Controller)
 		this.Redirect("/sprsrv/equipmentplacement", 302)
 		return
@@ -355,7 +355,7 @@ func (this *MainController) SprEquipmentPlacementGo() {
 	cardURL := equipCardURL(kind, id)
 	if models.ItiliumStatusHiddenFromPlans(itiliumStatus) {
 		if cardURL == "" {
-			flash.Error("Оборудование со статусом «" + models.ItiliumStatusName(itiliumStatus) + "» без карточки")
+			flash.Error("Оборудование со статусом «%s» без карточки", models.ItiliumStatusName(itiliumStatus))
 			flash.Store(&this.Controller)
 			this.Redirect("/sprsrv/equipmentplacement", 302)
 			return

@@ -41,7 +41,7 @@ func (this *MainController) SprSrvLocationURI() {
 	o := orm.NewOrm()
 	loc, errMsg := resolveServerLocationURI(o, id)
 	if errMsg != "" {
-		flash.Error(errMsg)
+		flash.Error("%s", errMsg)
 		flash.Store(&this.Controller)
 		this.Redirect(fmt.Sprintf("/sprsrv/updatebase-tab/%d", id), 302)
 		return

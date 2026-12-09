@@ -1,0 +1,29 @@
+# Тестовая среда Loadmon: PostgreSQL в контейнере.
+#   up:    sg docker -c 'docker compose -f deploy/test/docker-compose.yml up -d'
+#   psql:  sg docker -c 'docker compose -f deploy/test/docker-compose.yml exec postgres psql -U loadmon -d loadmon_test'
+#   reset: sg docker -c 'docker compose -f deploy/test/docker-compose.yml down -v'
+name: loadmon-test
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: loadmon-test-pg
+    environment:
+      POSTGRES_USER: loadmon
+      POSTGRES_PASSWORD: loadmon
+      POSTGRES_DB: loadmon_test
+      PGDATA: /var/lib/postgresql/data/pgdata
+    ports:
+      # только loopback: песочница агента делит сетевой namespace с хостом
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - loadmon_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U loadmon -d loadmon_test"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+volumes:
+  loadmon_pgdata:

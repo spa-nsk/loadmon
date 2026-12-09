@@ -85,6 +85,7 @@ func main() {
 		log.Printf("InitParams: %v", err)
 	}
 	applyStorageMetricSettings()
+	applyZabbixSettings()
 
 	httpKey := config.ConfigData.HttpKey
 	httpsKey := config.ConfigData.HttpsKey
@@ -134,6 +135,9 @@ func main() {
 	// 2026-12-06, п.4.2.
 
 	go func() {
+		if !zabbixMetricsEnabled {
+			return
+		}
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer stop()
 
@@ -155,6 +159,9 @@ func main() {
 	// Поминутная мощность серверов ("Present Power Reading" из Zabbix, пакет
 	// zabbixpower): хранение 3 суток, суточная агрегация в 00:00.
 	go func() {
+		if !zabbixPowerEnabled {
+			return
+		}
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer stop()
 		zabbixpower.RunAll(ctx)
@@ -245,6 +252,9 @@ func main() {
 		// синхронно на старте), блокируя остальные задачи на всё время обхода
 		// хостов. Теперь - отдельная single-flight задача, первый прогон сразу.
 		newPeriodicJob("zabbix-history", 10*time.Minute, 45*time.Second, true, func(context.Context) {
+			if !zabbixMetricsEnabled {
+				return
+			}
 			zabbix.Get10MinutesHistory()
 		}),
 		// Синхронизация с Итилиум (ранее ticker 10h + отдельный старт).
@@ -331,6 +341,56 @@ func applyStorageMetricSettings() {
 		config.ConfigData.EffectiveOneViewCommitBatch())
 }
 
+// Флаги сбора из Zabbix: при явной настройке в app2.json (ConfigZabbix /
+// ConfigZabbixPower с непустым Endpoint) можно выключить соответствующий
+// сбор. Без настройки поведение прежнее — оба сбора работают на значениях по
+// умолчанию из пакетов.
+var (
+	zabbixMetricsEnabled = true
+	zabbixPowerEnabled   = true
+)
+
+// applyZabbixSettings передаёт в пакеты zabbixmetrics/zabbix/zabbixpower
+// параметры подключения из app2.json. Правило проекта: параметры только в
+// app2.json, без переменных окружения. Пустой Endpoint означает «не
+// настроено» — остаются исторические значения по умолчанию.
+func applyZabbixSettings() {
+	z := config.ConfigData.ConfigZabbix
+	if z.Endpoint != "" {
+		zabbixMetricsEnabled = z.Enabled
+		zabbixmetrics.Endpoint = z.Endpoint
+		if z.Token != "" {
+			zabbixmetrics.Token = z.Token
+		}
+		if z.HostGroupID > 0 {
+			zabbixmetrics.HostGroupID = z.HostGroupID
+		}
+		if z.IntervalSec > 0 {
+			zabbixmetrics.Interval = time.Duration(z.IntervalSec) * time.Second
+		}
+		if z.TimeoutSec > 0 {
+			zabbixmetrics.Timeout = time.Duration(z.TimeoutSec) * time.Second
+		}
+		if z.HistoryWindowSec > 0 {
+			zabbixmetrics.HistoryWindow = time.Duration(z.HistoryWindowSec) * time.Second
+		}
+		zabbixmetrics.InsecureSkipVerify = z.InsecureSkipVerify
+		zabbix.Configure(z.Endpoint, z.Token, z.HostGroupID)
+		log.Printf("Zabbix метрики: endpoint=%s группа=%d interval=%s включено=%v",
+			z.Endpoint, zabbixmetrics.HostGroupID, zabbixmetrics.Interval, zabbixMetricsEnabled)
+	}
+	p := config.ConfigData.ConfigZabbixPower
+	if p.Endpoint != "" {
+		zabbixPowerEnabled = p.Enabled
+		zabbixpower.Configure(p.Endpoint, p.Token, p.HostGroupID, p.ItemName)
+		if p.TimeoutSec > 0 {
+			zabbixpower.Timeout = time.Duration(p.TimeoutSec) * time.Second
+		}
+		log.Printf("Zabbix мощность: endpoint=%s группа=%d item=%q включено=%v",
+			p.Endpoint, zabbixpower.HostGroupID, zabbixpower.ItemName, zabbixPowerEnabled)
+	}
+}
+
 // runOneViewInventory - полный цикл инвентаризации HPE OneView: (опционально)
 // перечитывание конфигурации, сбор конфигураций, запись справочников и
 // обновление томов СХД. Вынесено из старой ветки ticker8/стартовой горутины,
@@ -346,6 +406,7 @@ func runOneViewInventory(_ context.Context, reloadConfig bool) {
 		config.ConfigData.LoadConfigData()
 		config.ConfigData.InitParams()
 		applyStorageMetricSettings()
+	applyZabbixSettings()
 		log.Println(workStart.Format("2006-01-02 15:04:05"), "Обновление данных конфигурации завершено")
 	}
 	ov := oneview.GetGlobalOVInfrastructure()

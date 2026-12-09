@@ -1575,10 +1575,8 @@ func (a *StorageEventLog) TableName() string {
 // TableIndex возвращает список индексов для регистрации таблицы модели StorageEventLog в beego ORM.
 func (u *StorageEventLog) TableIndex() [][]string {
 	return [][]string{
-		[]string{"Time"},
 		[]string{"EventType"},
 		[]string{"StorageSystemsId"},
-		[]string{"Key"},
 	}
 }
 
@@ -1612,16 +1610,6 @@ const (
 // TableName — имя таблицы БД для ItiliumImportLog.
 func (a *ItiliumImportLog) TableName() string {
 	return "itilium_import_log"
-}
-
-// TableIndex — индексы ItiliumImportLog.
-func (u *ItiliumImportLog) TableIndex() [][]string {
-	return [][]string{
-		[]string{"Time"},
-		[]string{"CUClass"},
-		[]string{"Result"},
-		[]string{"Key"},
-	}
 }
 
 // HardwareEventLog - журнал изменений аппаратной конфигурации серверов и
@@ -1671,17 +1659,6 @@ func (a *HardwareEventLog) TableName() string {
 	return "hardware_event_log"
 }
 
-// TableIndex возвращает список индексов для регистрации таблицы модели HardwareEventLog в beego ORM.
-func (u *HardwareEventLog) TableIndex() [][]string {
-	return [][]string{
-		[]string{"Time"},
-		[]string{"EventType"},
-		[]string{"ServerId"},
-		[]string{"BladeSystemId"},
-		[]string{"Key"},
-	}
-}
-
 // ServerSprEventLog - журнал изменений карточки сервера
 // (models.ServerSprRecords), таблица server_spr_event_log, добавлена
 // 2026-09-04 по запросу "сделай аналогичную историю изменений карточки
@@ -1728,17 +1705,6 @@ const (
 // TableName возвращает имя таблицы БД для модели ServerSprEventLog (используется beego ORM).
 func (a *ServerSprEventLog) TableName() string {
 	return "server_spr_event_log"
-}
-
-// TableIndex возвращает список индексов для регистрации таблицы модели ServerSprEventLog в beego ORM.
-func (u *ServerSprEventLog) TableIndex() [][]string {
-	return [][]string{
-		[]string{"Time"},
-		[]string{"EventType"},
-		[]string{"ServerId"},
-		[]string{"Key"},
-		[]string{"UserId"},
-	}
 }
 
 // Datastore описывает запись/справочник БД loadmon, соответствующую сущности Datastore.

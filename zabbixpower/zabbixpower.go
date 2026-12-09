@@ -31,6 +31,23 @@ var (
 	Timeout = 60 * time.Second
 )
 
+// Configure задаёт подключение к Zabbix из app2.json (ConfigZabbixPower).
+// Пустые аргументы не меняют значения по умолчанию.
+func Configure(endpoint, token string, groupID int, itemName string) {
+	if endpoint != "" {
+		Endpoint = endpoint
+	}
+	if token != "" {
+		Token = token
+	}
+	if groupID > 0 {
+		HostGroupID = groupID
+	}
+	if itemName != "" {
+		ItemName = itemName
+	}
+}
+
 // Source — один сервер Zabbix. У разных серверов свои hostid/itemid, поэтому
 // связка с ServerSprRecords идёт только по имени хоста.
 type Source struct {
