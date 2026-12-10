@@ -98,9 +98,20 @@ wait_port() {
 
 start_proc() {
   local name="$1"; shift
-  if [ -f "$RUN/$name.pid" ] && kill -0 "$(cat "$RUN/$name.pid")" 2>/dev/null; then
-    echo "  $name уже запущен (pid $(cat "$RUN/$name.pid"))"
-    return 0
+  local bin="${1:-}"
+  if [ -f "$RUN/$name.pid" ]; then
+    local oldpid; oldpid="$(cat "$RUN/$name.pid")"
+    if kill -0 "$oldpid" 2>/dev/null; then
+      # pid мог достаться другому процессу после перезапуска сессии — сверяем cmdline
+      local cmd; cmd="$(tr '\0' ' ' < "/proc/$oldpid/cmdline" 2>/dev/null || true)"
+      case "$cmd" in
+        *"$(basename "${bin:-x}")"*)
+          echo "  $name уже запущен (pid $oldpid)"
+          return 0
+          ;;
+      esac
+    fi
+    rm -f "$RUN/$name.pid"
   fi
   # setsid — отдельная сессия: процесс переживает завершение команды,
   # которая запустила стенд (иначе харнес убивает всю группу процессов).
