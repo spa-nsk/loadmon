@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/beego/beego/v2/client/orm"
@@ -421,7 +422,7 @@ func (this *MainController) exportStorageVolumesCSV(rows []models.StorageVolumes
 //
 // Маршрут: /sprsrv/storagevolumeview/:id
 func (this *MainController) SprStorageVolumeView() {
-	sprStorageVolumeViewPage(this, "sprsrv/storagevolumeview", this.Ctx.Input.Param(":id"))
+	sprStorageVolumeViewPage(this, "sprsrv/storagevolumeview", this.Ctx.Input.Param(":id"), false)
 }
 
 // SprStorageVolumeViewTab - та же read-only карточка тома СХД, что
@@ -430,18 +431,34 @@ func (this *MainController) SprStorageVolumeView() {
 //
 // Маршрут: /sprsrv/storagevolumeview-tab/:id([0-9]+)
 func (this *MainController) SprStorageVolumeViewTab() {
-	sprStorageVolumeViewPage(this, "sprsrv/storagevolumeview_tab", this.Ctx.Input.Param(":id"))
+	sprStorageVolumeViewPage(this, "sprsrv/storagevolumeview_tab", this.Ctx.Input.Param(":id"), false)
+}
+
+// SprStorageVolumeEdit - редактирование карточки тома СХД (GET - форма,
+// POST - сохранение). Переделано из режима просмотра по запросу пользователя
+// (2026-12-10): карточка стала редактируемой, поле DiskType показывается в
+// списке и редактируется здесь.
+//
+// Маршрут: /sprsrv/storagevolumeedit/:id([0-9]+) (get,post)
+func (this *MainController) SprStorageVolumeEdit() {
+	sprStorageVolumeViewPage(this, "sprsrv/storagevolumeview_tab", this.Ctx.Input.Param(":id"), true)
 }
 
 // sprStorageVolumeViewPage - общая логика GET карточки StorageVolumes.
 // tpl - sprsrv/storagevolumeview или sprsrv/storagevolumeview_tab.
-func sprStorageVolumeViewPage(this *MainController, tpl, idStr string) {
+func sprStorageVolumeViewPage(this *MainController, tpl, idStr string, edit bool) {
 
 	// Проверка сессии централизована в AuthFilter (см. controllers/auth_filter.go).
-	RegisterRequest(this, LogTypeViewReference) // просмотр карточки тома СХД
+	if edit {
+		RegisterRequest(this, LogTypeEditReference)
+	} else {
+		RegisterRequest(this, LogTypeViewReference)
+	}
 
 	this.activeContent(tpl)
 	this.Data["Id"] = idStr
+	this.Data["EditMode"] = edit
+	this.Data["CanEdit"] = this.CanEditReference()
 
 	flash := beego.NewFlash()
 
@@ -460,6 +477,40 @@ func sprStorageVolumeViewPage(this *MainController, tpl, idStr string) {
 		flash.Store(&this.Controller)
 		return
 	}
+	// Сохранение формы редактирования (POST): правим только «ручные» поля,
+	// MediaType/MediaComposition остаются автозаполняемыми.
+	if edit && this.Ctx.Input.Method() == "POST" {
+		if !this.CanEditReference() {
+			flash.Error("Недостаточно прав для редактирования тома")
+		} else {
+			rec.Status, _ = strconv.Atoi(strings.TrimSpace(this.GetString("Status")))
+			rec.DiskType = strings.TrimSpace(this.GetString("DiskType"))
+			rec.StorageName = strings.TrimSpace(this.GetString("StorageName"))
+			rec.VirtualName = strings.TrimSpace(this.GetString("VirtualName"))
+			rec.ShortName = strings.TrimSpace(this.GetString("ShortName"))
+			rec.Vcenter = strings.TrimSpace(this.GetString("Vcenter"))
+			rec.Datacenter = strings.TrimSpace(this.GetString("Datacenter"))
+			rec.Cluster = strings.TrimSpace(this.GetString("Cluster"))
+			rec.Server = strings.TrimSpace(this.GetString("Server"))
+			rec.CapacityGb, _ = strconv.ParseFloat(strings.TrimSpace(this.GetString("CapacityGb")), 64)
+			rec.FreeSpaceGb, _ = strconv.ParseFloat(strings.TrimSpace(this.GetString("FreeSpaceGb")), 64)
+			rec.PercentUsed, _ = strconv.ParseFloat(strings.TrimSpace(this.GetString("PercentUsed")), 64)
+			rec.Owner = strings.TrimSpace(this.GetString("Owner"))
+			rec.Allocation = strings.TrimSpace(this.GetString("Allocation"))
+			rec.Annotation = strings.TrimSpace(this.GetString("Annotation"))
+			rec.Time_Mfy = time.Now().Local()
+			fields := []string{"Status", "DiskType", "StorageName", "VirtualName", "ShortName",
+				"Vcenter", "Datacenter", "Cluster", "Server", "CapacityGb", "FreeSpaceGb",
+				"PercentUsed", "Owner", "Allocation", "Annotation", "Time_Mfy"}
+			if _, err := o.Update(&rec, fields...); err != nil {
+				flash.Error("Ошибка сохранения: %v", err)
+			} else {
+				flash.Notice("Изменения сохранены")
+			}
+		}
+		flash.Store(&this.Controller)
+	}
+
 	this.Data["ST"] = rec
 
 	if rec.StorageSystemsId != 0 {

@@ -58,6 +58,7 @@
                 <button type="submit" name="ViewBTN" value="Просмотр" title="Просмотреть данные с учётом фильтров" class="btn btn-primary rounded-pill px-3" onclick="document.getElementById('pageField').value=1;">Просмотр</button>
                 <button type="submit" name="ExportBTN" value="Экспорт в CSV" formtarget="_blank" title="Экспорт данных с учётом фильтров в CSV (utf8, разделитель |)" class="btn btn-outline-success rounded-pill px-3">Экспорт в CSV</button>
                 <button type="submit" name="ExportBTN2" value="Экспорт в XLSX" formtarget="_blank" title="Экспорт данных с учётом фильтров в XLSX" class="btn btn-outline-success rounded-pill px-3">Экспорт в XLSX</button>
+                <button type="button" id="svBulkEditBtn" title="Редактировать выбранные в списке тома" class="btn btn-outline-warning rounded-pill px-3" disabled onclick="svBulkEditGo()">Редактировать выделенные</button>
             </div>
         </div>
         <div class="row mt-2">
@@ -74,6 +75,7 @@
     <table class="table table-bordered table-striped table-hover align-middle spr-classic-table">
         <thead>
             <tr>
+                <th class="text-center"><input type="checkbox" id="svSelectAll" onchange="svToggleSelectAll(this)"></th>
                 <th class="text-center">Id</th>
                 <th>Статус</th>
                 <th>СХД</th>
@@ -81,6 +83,7 @@
                 <th>Кластер</th>
                 <th>Тип дисков</th>
                 <th>Состав</th>
+                <th>DiskType</th>
                 <th class="text-end">Ёмкость, Gb</th>
                 <th class="text-end">Свободно, Gb</th>
                 <th class="text-end">Занято, %</th>
@@ -90,6 +93,7 @@
         <tbody>
             {{range $sv := .StorageVolumesList}}
             <tr class="row-context-target" data-menu-id="svRowMenu{{$sv.Id}}">
+                <td class="text-center"><input type="checkbox" class="sv-select" value="{{$sv.Id}}" onchange="svUpdateBulkBtn()"></td>
                 <td class="text-end">{{$sv.Id}}</td>
                 <td>
                     <span class="badge {{if eq $sv.Status 1}}text-bg-success{{else if eq $sv.Status 2}}text-bg-info{{else}}text-bg-secondary{{end}}">
@@ -105,17 +109,18 @@
                 <td>{{$sv.Vcenter}} {{if ne $sv.Cluster ""}}/ {{$sv.Cluster}}{{end}}</td>
                 <td>{{if $sv.MediaType}}{{$sv.MediaType}}{{else}}<span class="text-muted">&mdash;</span>{{end}}</td>
                 <td>{{if $sv.MediaComposition}}{{$sv.MediaComposition}}{{else}}<span class="text-muted">&mdash;</span>{{end}}</td>
+                <td>{{if $sv.DiskType}}{{$sv.DiskType}}{{else}}<span class="text-muted">&mdash;</span>{{end}}</td>
                 <td class="text-end">{{printf "%.1f" $sv.CapacityGb}}</td>
                 <td class="text-end">{{printf "%.1f" $sv.FreeSpaceGb}}</td>
                 <td class="text-end">{{printf "%.1f" $sv.PercentUsed}}</td>
                 <td style="max-width:220px; word-wrap:break-word;">{{$sv.Server}}</td>
                 <td id="svRowMenu{{$sv.Id}}" class="d-none">
-                    <a class="ctx-menu-item" href="/sprsrv/storagevolumeview-tab/{{$sv.Id}}" target="_blank">Просмотр</a>
+                    <a class="ctx-menu-item" href="/sprsrv/storagevolumeedit/{{$sv.Id}}" target="_blank">Редактировать</a>
                 </td>
             </tr>
             {{else}}
             <tr>
-                <td colspan="10" class="text-center text-muted py-4">По выбранным условиям фильтра записи не найдены</td>
+                <td colspan="13" class="text-center text-muted py-4">По выбранным условиям фильтра записи не найдены</td>
             </tr>
             {{end}}
         </tbody>
@@ -152,6 +157,28 @@
      страница полностью повторяет стиль /sprsrv/storagesystemslist. -->
 
 <script>
+    // Групповой выбор строк для группового редактирования (как в справочнике серверов).
+    function svToggleSelectAll(master) {
+        document.querySelectorAll('.sv-select').forEach(function (b) { b.checked = master.checked; });
+        svUpdateBulkBtn();
+    }
+
+    function svUpdateBulkBtn() {
+        var checked = document.querySelectorAll('.sv-select:checked');
+        var btn = document.getElementById('svBulkEditBtn');
+        if (btn) btn.disabled = checked.length === 0;
+        var all = document.querySelectorAll('.sv-select');
+        var master = document.getElementById('svSelectAll');
+        if (master) master.checked = all.length > 0 && checked.length === all.length;
+    }
+
+    function svBulkEditGo() {
+        var checked = document.querySelectorAll('.sv-select:checked');
+        if (checked.length === 0) return;
+        var ids = Array.prototype.map.call(checked, function (b) { return b.value; }).join(',');
+        window.location.href = '/sprsrv/storagevolumebulkedit?ids=' + encodeURIComponent(ids);
+    }
+
     // Закрепление панели фильтра и sticky-заголовок таблицы - приём идентичен
     // /sprsrv/storagesystemslist (см. подробный комментарий там / в
     // /sprsrv/hwconflist).
