@@ -104,6 +104,7 @@
     var selSite = null, selRack = null, selShelfUnit = -1, hovCity = null;
     var hits = [];                                 // [{site, rack, shelfUnit, pts}] в координатах мира, порядок = порядок рисования
     var overlay = [];                              // выноски/подписи - рисуются последним проходом поверх всего
+    var entranceMarks = [];                        // метки входа - рисуются ещё позже, как в редакторе размещения
     var allSites = [];
     // статистика одной секции стеллажа (как в просмотре оборудования площадки)
     function unitStats(r, u) {
@@ -373,8 +374,13 @@
                     s.shelves = s.racks.filter(function (r) { return r.shelf; });
                     var n = s.normal.length, su = 0;
                     s.shelves.forEach(function (r) { packShelf(r); su += r.units; });
-                    s.cols = n ? Math.max(1, Math.ceil(Math.sqrt(n * 1.3))) : 0;     // нет шкафов - стеллаж по левому краю
-                    s.rows = n ? Math.ceil(n / s.cols) : 1;
+                    if (s.mapEnabled) {                                                // сохранённый план размещения
+                        s.cols = s.mapWidth;
+                        s.rows = s.mapHeight;
+                    } else {
+                        s.cols = n ? Math.max(1, Math.ceil(Math.sqrt(n * 1.3))) : 0;   // нет шкафов - стеллаж по левому краю
+                        s.rows = n ? Math.ceil(n / s.cols) : 1;
+                    }
                     s.shelfUnits = su;
                     s.shelfStart = s.cols ? s.cols + 0.6 : 0.15;                       // стеллаж - справа от группы шкафов
                     var gridW = s.cols ? s.cols + (su ? 0.6 + su : 0) : (su ? su + 0.3 : 2);
@@ -510,17 +516,19 @@
         faceTransform(left[0], (a1 - a0) * s, (a1 - a0) * s / 2, 0, (H - z0) * s, 120, 300);
         ctx.strokeStyle = 'rgba(255,255,255,0.14)'; ctx.lineWidth = 1.4;
         ctx.strokeRect(5, 5, 110, 290);
-        if (cam.k > 1.3) {
-            ctx.fillStyle = 'rgba(0,0,0,0.55)';
-            for (var yy = 40; yy < 282; yy += 9) for (var xx = 14; xx < 94; xx += 8) {
-                ctx.beginPath(); ctx.arc(xx + ((((yy - 40) / 9) | 0) % 2 ? 4 : 0), yy, 2.1, 0, TAU); ctx.fill();
-            }
-        } else {
-            ctx.fillStyle = 'rgba(0,0,0,0.4)';
-            for (var q = 0; q < 6; q++) ctx.fillRect(14, 50 + q * 38, 80, 20);
+        ctx.fillStyle = 'rgba(0,0,0,0.55)';
+        for (var yy = 40; yy < 282; yy += 9) for (var xx = 14; xx < 94; xx += 8) {
+            ctx.beginPath(); ctx.arc(xx + ((((yy - 40) / 9) | 0) % 2 ? 4 : 0), yy, 2.1, 0, TAU); ctx.fill();
         }
         ctx.fillStyle = lin(98, 0, 108, 0, [[0, '#b8bcc6'], [1, '#6f7480']]);
         ctx.fillRect(100, 120, 7, 60);
+        ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(103.5, 150, 2.2, 0, TAU); ctx.fill();
+        ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(12, 12, 96, 22);
+        ctx.fillStyle = '#3dcd58'; ctx.font = '700 15px "Segoe UI", Arial, sans-serif';
+        ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+        ctx.fillText('APC', 18, 24);
+        ctx.fillStyle = 'rgba(230,232,240,0.6)'; ctx.font = '600 8px "Segoe UI", Arial, sans-serif';
+        ctx.fillText('NetShelter', 58, 24);
         ctx.restore();
 
         // боковая панель
@@ -534,6 +542,10 @@
         if (cam.k > 0.22) {
             ctx.save();
             faceTransform(P(so, a0, b0, H), (a1 - a0) * s, (a1 - a0) * s / 2, -(b1 - b0) * s, (b1 - b0) * s / 2, 100, 130);
+            ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(12, 8, 76, 24);
+            ctx.fillStyle = 'rgba(255,255,255,0.12)';
+            for (var fk = 0; fk < 6; fk++) ctx.fillRect(16 + fk * 12, 11, 7, 18);
+            ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(12, 40, 34, 28); ctx.fillRect(54, 40, 34, 28);
             var fsz = 34, nm = r.name;
             ctx.font = '800 ' + fsz + 'px ' + FONT;
             var tw = ctx.measureText(nm).width;
@@ -734,6 +746,151 @@
         ctx.restore();
     }
 
+    // выпуклая оболочка (для hit-test повёрнутого шкафа)
+    function hull2(pts) {
+        var p = pts.slice().sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; });
+        function cross(o, a, b) { return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]); }
+        var lo = [], up = [], i;
+        for (i = 0; i < p.length; i++) { while (lo.length >= 2 && cross(lo[lo.length - 2], lo[lo.length - 1], p[i]) <= 0) lo.pop(); lo.push(p[i]); }
+        for (i = p.length - 1; i >= 0; i--) { while (up.length >= 2 && cross(up[up.length - 2], up[up.length - 1], p[i]) <= 0) up.pop(); up.push(p[i]); }
+        lo.pop(); up.pop();
+        return lo.concat(up);
+    }
+
+    // повёрнутый шкаф на карте площадок: основание по MapRot, передняя грань —
+    // с перфорированной дверью, боковые — с рёбрами (как в просмотре площадки)
+    function drawRackRotMap(so, site, r, gi, gj) {
+        var z0 = SLAB, H = z0 + hz(r), s = U;
+        var cx = 0.3 + gi + 0.5, cy = 0.3 + gj + 0.5;
+        var th = (r.mapRot || 0) * Math.PI / 180;
+        var lx = Math.cos(th) * FW / 2, ly = Math.sin(th) * FW / 2;
+        var dx = -Math.sin(th) * FD / 2, dy = Math.cos(th) * FD / 2;
+        var c = [[cx + lx + dx, cy + ly + dy], [cx - lx + dx, cy - ly + dy],
+                 [cx - lx - dx, cy - ly - dy], [cx + lx - dx, cy + ly - dy]];
+        var isSel = selRack === r, isHov = hovRack === r;
+        poly(c.map(function (p) { return P(so, p[0] + 0.05, p[1] + 0.05, z0); }), 'rgba(0,0,0,0.28)');
+        var faces = [
+            { kind: 'front', a: c[0], b: c[1] },
+            { kind: 'back', a: c[2], b: c[3] },
+            { kind: 'side', a: c[1], b: c[2] },
+            { kind: 'side', a: c[3], b: c[0] }
+        ];
+        faces.forEach(function (f) {
+            var ma = (f.a[0] + f.b[0]) / 2, mb = (f.a[1] + f.b[1]) / 2;
+            if (ma + mb <= cx + cy) return;                       // дальние грани не видны
+            var pA = P(so, f.a[0], f.a[1], H), pB = P(so, f.b[0], f.b[1], H);
+            var qA = P(so, f.a[0], f.a[1], z0), qB = P(so, f.b[0], f.b[1], z0);
+            var quad = [pA, pB, qB, qA];
+            var l = pA, rr = pB;
+            if (l[0] > rr[0]) { var tmp = l; l = rr; rr = tmp; }
+            if (f.kind === 'front') {
+                poly(quad, lin(0, Math.min(pA[1], pB[1]), 0, Math.max(qA[1], qB[1]), [[0, '#2c2f37'], [1, '#1b1d22']]));
+                ctx.save();
+                faceTransform(l, rr[0] - l[0], rr[1] - l[1], 0, (H - z0) * s, 120, 300);
+                ctx.strokeStyle = 'rgba(255,255,255,0.14)'; ctx.lineWidth = 1.4;
+                ctx.strokeRect(5, 5, 110, 290);
+                ctx.fillStyle = 'rgba(0,0,0,0.55)';
+                for (var yy = 40; yy < 282; yy += 9) for (var xx = 14; xx < 94; xx += 8) {
+                    ctx.beginPath(); ctx.arc(xx + ((((yy - 40) / 9) | 0) % 2 ? 4 : 0), yy, 2.1, 0, TAU); ctx.fill();
+                }
+                ctx.fillStyle = lin(98, 0, 108, 0, [[0, '#b8bcc6'], [1, '#6f7480']]);
+                ctx.fillRect(100, 120, 7, 60);
+                ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(103.5, 150, 2.2, 0, TAU); ctx.fill();
+                ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(12, 12, 96, 22);
+                ctx.fillStyle = '#3dcd58'; ctx.font = '700 15px "Segoe UI", Arial, sans-serif';
+                ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+                ctx.fillText('APC', 18, 24);
+                ctx.fillStyle = 'rgba(230,232,240,0.6)'; ctx.font = '600 8px "Segoe UI", Arial, sans-serif';
+                ctx.fillText('NetShelter', 58, 24);
+                ctx.restore();
+            } else {
+                poly(quad, lin(0, Math.min(pA[1], pB[1]), 0, Math.max(qA[1], qB[1]), [[0, '#2a2d34'], [1, '#121317']]));
+                ctx.save();
+                faceTransform(l, rr[0] - l[0], rr[1] - l[1], 0, (H - z0) * s, 160, 300);
+                ctx.strokeStyle = 'rgba(255,255,255,0.08)'; ctx.lineWidth = 1.2;
+                ctx.strokeRect(8, 8, 144, 284);
+                ctx.fillStyle = 'rgba(255,255,255,0.05)';
+                ctx.fillRect(75, 8, 10, 284);
+                ctx.restore();
+            }
+        });
+        var top = c.map(function (p) { return P(so, p[0], p[1], H); });
+        poly(top, '#3a3d47');
+        var edge = isSel ? PAL.sel : (isHov ? PAL.hov : '#5a7898');
+        poly(top, null, edge, lw(isSel ? 2.4 : (isHov ? 2 : 1.2)));
+        if (cam.k > 0.22) {
+            var tc = P(so, cx, cy, H);
+            var fs = Math.max(9, Math.min(U * 0.55, 14));
+            ctx.save();
+            ctx.font = '800 ' + fs + 'px ' + FONT;
+            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            var tw = ctx.measureText(r.name).width;
+            if (tw > U * 1.1) { fs = Math.max(8, Math.floor(fs * U * 1.1 / tw)); ctx.font = '800 ' + fs + 'px ' + FONT; }
+            ctx.fillStyle = PAL.labelShadow; ctx.fillText(r.name, tc[0] + 1, tc[1] + 1);
+            ctx.fillStyle = isSel ? PAL.selTxt : PAL.labelText; ctx.fillText(r.name, tc[0], tc[1]);
+            ctx.restore();
+        }
+        var pts = [];
+        c.forEach(function (p) { pts.push(P(so, p[0], p[1], z0)); pts.push(P(so, p[0], p[1], H)); });
+        hits.push({ site: site, rack: r, pts: hull2(pts) });
+    }
+
+    // ---- вход на площадку: полоса по краю плана + подпись вдоль кромки ----
+    function siteEntranceEdge(site) {
+        var W = site.mapWidth, H = site.mapHeight;
+        var x = Math.max(0, Math.min(W, site.entranceX || 0));
+        var y = Math.max(0, Math.min(H, site.entranceY || 0));
+        var d0 = x, d1 = W - x, d2 = y, d3 = H - y;
+        var m = Math.min(d0, d1, d2, d3);
+        if (m === d0) return { edge: 'x0', along: y };
+        if (m === d1) return { edge: 'x1', along: y };
+        if (m === d2) return { edge: 'y0', along: x };
+        return { edge: 'y1', along: x };
+    }
+    function drawSiteFloorText(so, ax, ay, ux, uy, text, color) {
+        var o = P(so, ax, ay, SLAB + 0.01);
+        var u1 = P(so, ax + ux, ay + uy, SLAB + 0.01);
+        var Uv = [u1[0] - o[0], u1[1] - o[1]];
+        if (Uv[0] < 0) { ux = -ux; uy = -uy; Uv = [-Uv[0], -Uv[1]]; }
+        var p1 = P(so, ax - uy, ay + ux, SLAB + 0.01);
+        var Vv = [p1[0] - o[0], p1[1] - o[1]];
+        ctx.save();
+        ctx.transform(Uv[0], Uv[1], Vv[0], Vv[1], o[0], o[1]);
+        ctx.scale(1 / 100, 1 / 100);
+        var fs = 30;
+        ctx.font = '800 ' + fs + 'px ' + FONT;
+        var tw = ctx.measureText(text).width;
+        if (tw > 92) { fs = Math.max(14, Math.floor(fs * 92 / tw)); ctx.font = '800 ' + fs + 'px ' + FONT; }
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillText(text, 4, 4);
+        ctx.fillStyle = color || '#5a3d00'; ctx.fillText(text, 0, 0);
+        ctx.restore();
+    }
+    function drawSiteEntrance(so, site) {
+        var W = site.mapWidth, H = site.mapHeight;
+        var se = siteEntranceEdge(site);
+        var half = 0.5, t = 0.15, ox = 0.3, oy = 0.3;   // полоса — в зазоре между сеткой и краем плиты
+        var along = se.edge === 'x0' || se.edge === 'x1'
+            ? Math.max(half, Math.min(H - half, se.along))
+            : Math.max(half, Math.min(W - half, se.along));
+        var rect, labelAt, lx = 1, ly = 0;
+        if (se.edge === 'y0') {
+            rect = [[ox + along - half, oy - t], [ox + along + half, oy - t], [ox + along + half, oy], [ox + along - half, oy]];
+            labelAt = [ox + along, oy - 0.45];
+        } else if (se.edge === 'y1') {
+            rect = [[ox + along - half, oy + H], [ox + along + half, oy + H], [ox + along + half, oy + H + t], [ox + along - half, oy + H + t]];
+            labelAt = [ox + along, oy + H + 0.45];
+        } else if (se.edge === 'x0') {
+            rect = [[ox - t, oy + along - half], [ox - t, oy + along + half], [ox, oy + along + half], [ox, oy + along - half]];
+            labelAt = [ox - 0.45, oy + along]; lx = 0; ly = 1;
+        } else {
+            rect = [[ox + W, oy + along - half], [ox + W, oy + along + half], [ox + W + t, oy + along + half], [ox + W + t, oy + along - half]];
+            labelAt = [ox + W + 0.45, oy + along]; lx = 0; ly = 1;
+        }
+        poly(rect.map(function (p) { return P(so, p[0], p[1], SLAB + 0.002); }), 'rgba(255,193,7,0.92)', 'rgba(120,80,0,0.95)', 1);
+        drawSiteFloorText(so, labelAt[0], labelAt[1], lx, ly, 'ВХОД', '#ffd54f');
+    }
+
     // ---- один ЦОД: тонкая основа + шкафы ----
     function drawSite(o, site, zf) {
         var t = site.e * site.e * (3 - 2 * site.e) * 1.5;              // выдвижение (плавно)
@@ -760,19 +917,41 @@
         poly(top, null, edge, elw); poly(fL, null, edge, elw); poly(fR, null, edge, elw);
         if (cam.k > 0.5) {
             ctx.strokeStyle = PAL.slabGrid; ctx.lineWidth = lw(1);
-            for (var i = 1; i < A; i++) { var p = P(so, i, 0, SLAB), q = P(so, i, B, SLAB); ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); ctx.stroke(); }
-            for (var j = 1; j < B; j++) { var p2 = P(so, 0, j, SLAB), q2 = P(so, A, j, SLAB); ctx.beginPath(); ctx.moveTo(p2[0], p2[1]); ctx.lineTo(q2[0], q2[1]); ctx.stroke(); }
+            if (site.mapEnabled) {
+                // разметка по клеткам плана: шкафы стоят в клетках 0.3+MapX/MapY
+                var step = Math.max(1, Math.ceil(6 / Math.max(1, U)));
+                var gx0 = 0.3, gy0 = 0.3, gw = site.mapWidth, gh = site.mapHeight;
+                for (var gi = 0; gi <= gw; gi += step) {
+                    var gp = P(so, gx0 + gi, gy0, SLAB), gq = P(so, gx0 + gi, gy0 + gh, SLAB);
+                    ctx.beginPath(); ctx.moveTo(gp[0], gp[1]); ctx.lineTo(gq[0], gq[1]); ctx.stroke();
+                }
+                for (var gj = 0; gj <= gh; gj += step) {
+                    var gp2 = P(so, gx0, gy0 + gj, SLAB), gq2 = P(so, gx0 + gw, gy0 + gj, SLAB);
+                    ctx.beginPath(); ctx.moveTo(gp2[0], gp2[1]); ctx.lineTo(gq2[0], gq2[1]); ctx.stroke();
+                }
+            } else {
+                for (var i = 1; i < A; i++) { var p = P(so, i, 0, SLAB), q = P(so, i, B, SLAB); ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); ctx.stroke(); }
+                for (var j = 1; j < B; j++) { var p2 = P(so, 0, j, SLAB), q2 = P(so, A, j, SLAB); ctx.beginPath(); ctx.moveTo(p2[0], p2[1]); ctx.lineTo(q2[0], q2[1]); ctx.stroke(); }
+            }
         }
         hits.push({ site: site, rack: null, pts: top });
 
         // шкафы: сзади вперёд
-        var rs = site.normal.map(function (r, i) { return { r: r, gi: i % site.cols, gj: Math.floor(i / site.cols) }; });
+        var rs = site.normal.map(function (r, i) {
+            if (site.mapEnabled && r.mapX >= 0 && r.mapY >= 0) return { r: r, gi: r.mapX, gj: r.mapY };
+            return { r: r, gi: i % (site.cols || 1), gj: Math.floor(i / (site.cols || 1)) };
+        });
         rs.sort(function (x, y) { return (x.gi + x.gj) - (y.gi + y.gj) || x.gi - y.gi; });
         site.shelves.forEach(function (r) { for (var u = 0; u < r.units; u++) rs.push({ r: r, gi: r.gi + u, gj: r.gj, shelfUnit: u }); });
         rs.sort(function (x, y) { return (x.gi + x.gj) - (y.gi + y.gj) || x.gi - y.gi; });
         var shelfLabels = [];
-        rs.forEach(function (it) { if (it.shelfUnit !== undefined) drawShelfUnit(so, site, it.r, it.shelfUnit, shelfLabels); else drawRack(so, site, it.r, it.gi, it.gj); });
+        rs.forEach(function (it) {
+            if (it.shelfUnit !== undefined) drawShelfUnit(so, site, it.r, it.shelfUnit, shelfLabels);
+            else if (it.r.mapRot) drawRackRotMap(so, site, it.r, it.gi, it.gj);
+            else drawRack(so, site, it.r, it.gi, it.gj);
+        });
         shelfLabels.forEach(function (L) { drawShelfLabel(so, L); });
+        if (site.mapEnabled) entranceMarks.push({ so: so, site: site });
 
         // выноска с названием в плоскости этажа - перед передней кромкой основы (поверх всего)
         overlay.push({ site: site, so: so, A: A, B: B });
@@ -780,7 +959,8 @@
 
     function drawCallout(c) {
         var site = c.site, so = c.so, isSel = selSite === site, isHov = hovSite === site;
-        var pa0 = 0.1, pa1 = c.A - 0.1, pb0 = c.B + 0.12, pb1 = c.B + 0.78;
+        var off = site.mapEnabled ? 0.32 : 0;              // место под подпись «ВХОД» у края плиты
+        var pa0 = 0.1, pa1 = c.A - 0.1, pb0 = c.B + 0.12 + off, pb1 = c.B + 0.78 + off;
         var plate = [P(so, pa0, pb0, SLAB), P(so, pa1, pb0, SLAB), P(so, pa1, pb1, SLAB), P(so, pa0, pb1, SLAB)];
         poly(plate, PAL.plateFill, isSel ? PAL.sel : (isHov ? PAL.hov : PAL.plateStroke), lw(1.3));
         if (cam.k < 0.2) return;
@@ -1157,7 +1337,7 @@
         ctx.save();
         ctx.translate(cam.tx, cam.ty); ctx.scale(cam.k, cam.k);
         var vx0 = -cam.tx / cam.k, vy0 = -cam.ty / cam.k, vx1 = vx0 + G.w / cam.k, vy1 = vy0 + G.h / cam.k;
-        hits = []; overlay = [];
+        hits = []; overlay = []; entranceMarks = [];
         // подложка строк городов (чередование) - на всю видимую ширину
         cities.forEach(function (ct, i) {
             if (ct.y > vy1 || ct.y + ct.h + 1.2 * U < vy0) return;
@@ -1173,6 +1353,7 @@
             });
         });
         overlay.forEach(function (c) { if (c.site) drawCallout(c); else drawOverlayText(c); });
+        entranceMarks.forEach(function (m) { drawSiteEntrance(m.so, m.site); });
         drawFlows(vx0, vy0, vx1, vy1);              // дуги поверх площадок, под UI списка городов
         ctx.restore();
         drawCityList();

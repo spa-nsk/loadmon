@@ -101,6 +101,8 @@ func init() {
 	beego.Router("/sprsrv/datacentersiteedit/:id([0-9]+)", &controllers.MainController{}, "get,post:SprDatacenterSiteEdit")
 	beego.Router("/sprsrv/datacentersiteupdateselected/:selected", &controllers.MainController{}, "get,post:SprDatacenterSiteUpdateSelected") // групповое редактирование выбранных площадок/ЦОД (IsDatacenter/CodeJira/Annotation), см. controllers/sprdatacenterbulk.go
 
+	beego.Router("/sprsrv/datacentersiterackmap/:id([0-9]+)", &controllers.MainController{}, "get:SprDatacenterSiteRackMap")         // редактор размещения шкафов на площадке (план, drag&drop, точка входа), см. controllers/sprdatacentersiterackmap.go
+	beego.Router("/sprsrv/datacentersiterackmapsave/:id([0-9]+)", &controllers.MainController{}, "post:SprDatacenterSiteRackMapSave") // сохранение плана размещения шкафов (JSON)
 	// Справочник шкафов (models.RackCabinet) - по аналогии с Rack из oneview2, связан с ЦОД (DatacenterSiteId)
 	// и с BladeSystems/ServerHardware (RackCabinetId на этих моделях).
 	beego.Router("/sprsrv/rackcabinetlist/:id([0-9]+)", &controllers.MainController{}, "get,post:SprRackCabinet")

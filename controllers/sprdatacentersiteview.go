@@ -39,6 +39,11 @@ type dcViewRack struct {
 	Eq []rackViewItem `json:"eq,omitempty"`
 	// SiteId - площадка шкафа (в режиме ИТ-системы на сцене несколько площадок сразу).
 	SiteId int64 `json:"siteId,omitempty"`
+	// MapX/MapY - координаты шкафа на плане размещения площадки (режим
+	// /sprsrv/datacentersiterackmap), в «клетках», -1 = не размещён.
+	MapX   float64 `json:"mapX"`
+	MapY   float64 `json:"mapY"`
+	MapRot int     `json:"mapRot"`
 }
 
 // dcShelfBlade - занятый слот блейд-корзины на стеллаже (для отрисовки лицевой панели).
@@ -72,6 +77,19 @@ type dcViewData struct {
 	Racks      []dcViewRack `json:"racks"`
 	PowerAvgW  float64      `json:"powerAvgW"`
 	PowerPeakW float64      `json:"powerPeakW"`
+	// План размещения шкафов площадки (режим /sprsrv/datacentersiterackmap):
+	// размеры и точка входа в «клетках»; enabled — есть сохранённый план.
+	MapWidth   int     `json:"mapWidth"`
+	MapHeight  int     `json:"mapHeight"`
+	EntranceX  float64 `json:"entranceX"`
+	EntranceY  float64 `json:"entranceY"`
+	MapEnabled bool    `json:"mapEnabled"`
+	// Режим редактирования размещения (/sprsrv/datacentersiterackmap/:id):
+	// EDIT — сцена используется как редактор (drag&drop шкафов и входа),
+	// EditAutoFilled — план был пуст и шкафы расставлены автоматически.
+	EditMode       bool `json:"editMode"`
+	MapFilled      bool `json:"mapFilled"`
+	EditAutoFilled bool `json:"editAutoFilled"`
 	// IT - данные режима «Оборудование ИТ-системы» (nil для обычного просмотра площадки).
 	IT *itSysScene `json:"it,omitempty"`
 }
@@ -189,6 +207,13 @@ func fillDatacenterSiteViewPage(this *MainController, o orm.Ormer, id int64, fla
 		return
 	}
 	data := dcViewData{SiteId: id, SiteName: site.Name, Racks: make([]dcViewRack, 0, len(racks))}
+	// План размещения (2026-12-10): сохранённые координаты шкафов и точка
+	// входа; если план ещё не задан — сцена рисуется прежней сеткой.
+	data.MapWidth, data.MapHeight = site.MapWidth, site.MapHeight
+	data.EntranceX, data.EntranceY = site.EntranceX, site.EntranceY
+	// План считается заданным только если хотя бы один шкаф площадки уже
+	// размещён (MapX/MapY >= 0): иначе площадка рисуется прежней сеткой, а не
+	// «стопкой» шкафов в одной клетке.
 	this.Data["RackCount"] = len(racks)
 	if len(racks) == 0 {
 		flash.Notice("В этой площадке нет шкафов")
@@ -202,7 +227,11 @@ func fillDatacenterSiteViewPage(this *MainController, o orm.Ormer, id int64, fla
 		if u <= 0 {
 			u = 42
 		}
-		data.Racks = append(data.Racks, dcViewRack{Id: r.Id, Name: r.Name, UHeight: u})
+		data.Racks = append(data.Racks, dcViewRack{Id: r.Id, Name: r.Name, UHeight: u,
+			MapX: r.MapX, MapY: r.MapY, MapRot: normalizeRackMapRot(r.MapRot)})
+		if r.MapX >= 0 && r.MapY >= 0 {
+			data.MapEnabled = true
+		}
 		ids = append(ids, r.Id)
 	}
 	for i := range data.Racks {

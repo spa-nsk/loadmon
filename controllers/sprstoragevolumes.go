@@ -20,13 +20,15 @@ import (
 // отличать "фильтр не применён" от осмысленного значения 0 - тот же приём,
 // что и StorageSystemsFilter (controllers/sprstoragesystems.go).
 type StorageVolumesFilter struct {
-	Status      string `form:"Status"`
-	ShortName   string `form:"ShortName"`   // мнемоническое имя СХД (StorageVolumes.ShortName)
-	StorageName string `form:"StorageName"` // имя тома на СХД
-	VirtualName string `form:"VirtualName"` // имя хранилища в vmware
-	Vcenter     string `form:"Vcenter"`
-	Cluster     string `form:"Cluster"`
-	DiskType    string `form:"DiskType"`
+	Status           string `form:"Status"`
+	ShortName        string `form:"ShortName"`   // мнемоническое имя СХД (StorageVolumes.ShortName)
+	StorageName      string `form:"StorageName"` // имя тома на СХД
+	VirtualName      string `form:"VirtualName"` // имя хранилища в vmware
+	Vcenter          string `form:"Vcenter"`
+	Cluster          string `form:"Cluster"`
+	MediaType        string `form:"MediaType"`        // тип дисков (SSD/SAS/NL-SAS/HDD/NVMe)
+	MediaComposition string `form:"MediaComposition"` // состав по тирам, например "SSD 70% / SAS 30%"
+	DiskType         string `form:"DiskType"`         // историческое поле, оставлено для совместимости ссылок
 }
 
 func defaultStorageVolumesFilter() *StorageVolumesFilter {
@@ -164,8 +166,14 @@ func (this *MainController) SprStorageVolumes() {
 	if filter.Cluster != "" {
 		qs = qs.Filter("Cluster__icontains", filter.Cluster)
 	}
-	if filter.DiskType != "" {
-		qs = qs.Filter("DiskType__icontains", filter.DiskType)
+	if filter.MediaType == "" && filter.DiskType != "" {
+		filter.MediaType = filter.DiskType // совместимость со старыми ссылками ?DiskType=
+	}
+	if filter.MediaType != "" {
+		qs = qs.Filter("MediaType__icontains", filter.MediaType)
+	}
+	if filter.MediaComposition != "" {
+		qs = qs.Filter("MediaComposition__icontains", filter.MediaComposition)
 	}
 
 	totalRecords, err := qs.Count()

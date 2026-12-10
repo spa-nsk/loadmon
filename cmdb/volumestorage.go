@@ -310,6 +310,21 @@ func UpdateVolumeStorage() {
 						fmt.Fprintf(file, "%s %s %s\n", shd.ShortName, shd.IpAddress, hostsErr)
 					}
 				}
+				// Тиры пулов Unity нужны для состава тома по perTierSizeUsed
+				// (порядок pool.tiers совпадает с порядком массива у LUN).
+				poolTiers := map[string][]int{}
+				if pools, pErr := storages.GetUnityPools(shd.IpAddress); pErr == nil {
+					for _, p := range pools {
+						tiers := make([]int, 0, len(p.Tiers))
+						for _, t := range p.Tiers {
+							tiers = append(tiers, t.TierType)
+						}
+						poolTiers[p.ID] = tiers
+					}
+				} else {
+					fmt.Println("Ошибка получения тиров пулов Unity:", shd.ShortName, pErr)
+				}
+
 				luns, lunsErr := storages.GetLunsRest(shd.IpAddress)
 				pollErr = lunsErr
 				if lunsErr != nil {
@@ -349,6 +364,12 @@ func UpdateVolumeStorage() {
 						}
 					}
 
+					mediaType, mediaComposition := unityMediaComposition(lun.PerTierSizeUsed, poolTiers[lun.Pool.ID])
+					if mediaComposition != "" {
+						voln.MediaType = mediaType
+						voln.MediaComposition = mediaComposition
+					}
+
 					mode := storageAPIWriteModeFor(voln, foundLUN)
 					if mode == storageAPIWriteSkip {
 						continue // запись заведена вручную - опрос СХД её не трогает
@@ -373,7 +394,7 @@ func UpdateVolumeStorage() {
 							voln.Server = listHostName
 						}
 						voln.Time_Mfy = time.Now().Local()
-						if _, updErr := o.Update(&voln, "StorageSystemsId", "ShortName", "StorageName", "Annotation", "PoolExternalKey", "Server", "Time_Mfy"); updErr != nil {
+						if _, updErr := o.Update(&voln, "StorageSystemsId", "ShortName", "StorageName", "Annotation", "PoolExternalKey", "Server", "MediaType", "MediaComposition", "Time_Mfy"); updErr != nil {
 							fmt.Println("Ошибка дополнения данных тома (приоритет vSphere):", lun.Name, updErr)
 						} else {
 							touchedIds = append(touchedIds, voln.Id)
@@ -456,6 +477,18 @@ func UpdateVolumeStorage() {
 		}
 	}
 
+	// Тип дисков пулов (MediaType) - для томов, у которых есть PoolExternalKey
+	// (Huawei/Lenovo; Unity/VNX пока без медиа в инвентаризации).
+	poolMedia := map[string]string{}
+	var pools []*models.StoragePool
+	if _, err := o.QueryTable("storage_pool").All(&pools); err == nil {
+		for _, p := range pools {
+			if p != nil && p.MediaType != "" {
+				poolMedia[fmt.Sprintf("%d|%s", p.StorageSystemsId, p.ExternalKey)] = p.MediaType
+			}
+		}
+	}
+
 	var storVol []*models.StorageVolumes
 	qs = o.QueryTable("storage_volumes")
 	qs = qs.OrderBy("Id")
@@ -508,6 +541,11 @@ func UpdateVolumeStorage() {
 						volumes.ShortName = shd.ShortName
 					}
 				}
+			}
+			// Приоритет типа дисков: пул СХД -> имя тома (см. cmdb/mediatype.go).
+			// Считается после привязки к СХД, чтобы ключ пула был корректным.
+			if mt := mediaTypeForVolume(&volumes, poolMedia); mt != "" && volumes.MediaComposition == "" {
+				volumes.MediaType = mt
 			}
 			_, err = o.Update(&volumes)
 			if err != nil {

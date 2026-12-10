@@ -392,7 +392,7 @@ func seed(o orm.Ormer) error {
 				Vcenter: "vc-nsk-01", Datacenter: "DC-NORTH", Cluster: "CL-PROD",
 				Server:      "esxi-nsk-01",
 				VirtualName: fmt.Sprintf("LUN_%s_%02d", st.short, v+1),
-				ShortName:   st.short, DiskType: "SSD", StorageName: st.short,
+				ShortName: st.short, DiskType: "SSD", MediaType: "SSD", StorageName: st.short,
 				CapacityGb: cap, FreeSpaceGb: cap * 0.35, PercentUsed: 65,
 				Owner: owners[i%len(owners)], Allocation: allocations[i%len(allocations)],
 				SourceUpdateType: models.StorageSourceUpdateManual,

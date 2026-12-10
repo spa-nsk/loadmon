@@ -1,9 +1,16 @@
 <div class="hero-text mb-3 d-flex flex-wrap justify-content-between align-items-start gap-2">
     <div>
-        <h2>{{if .ITMode}}Оборудование ИТ-системы{{if .HasSystem}} {{.SystemName}}{{end}}{{else if .ShowEquipFilters}}Оборудование площадки/ЦОД{{else}}Оборудование ЦОД {{.SiteName}}{{end}}</h2>
-        <div class="text-muted" id="dvSummary">{{if .SiteName}}{{.SiteName}} &middot; {{end}}Шкафов: {{.RackCount}}</div>
+        <h2>{{if .EditMode}}Размещение шкафов — {{.SiteName}}{{else if .ITMode}}Оборудование ИТ-системы{{if .HasSystem}} {{.SystemName}}{{end}}{{else if .ShowEquipFilters}}Оборудование площадки/ЦОД{{else}}Оборудование ЦОД {{.SiteName}}{{end}}</h2>
+        <div class="text-muted" id="dvSummary">{{if .EditMode}}Площадка/ЦОД: <b>{{.SiteName}}</b> &middot; шкафов: <b>{{.RackCount}}</b> &middot; 3D-план: перетаскивайте шкафы и точку входа{{else}}{{if .SiteName}}{{.SiteName}} &middot; {{end}}Шкафов: {{.RackCount}}{{end}}</div>
     </div>
-    {{if .ITMode}}
+    {{if .EditMode}}
+    <div class="d-flex flex-wrap gap-2">
+        <button type="button" id="dvAutoLayout" class="btn btn-outline-secondary btn-sm rounded-pill px-3">Авторазмещение</button>
+        <button type="button" id="dvSaveMap" class="btn btn-primary btn-sm rounded-pill px-3">Сохранить</button>
+        <button type="button" id="dvResetViewTop" class="btn btn-outline-secondary btn-sm rounded-pill px-3">Сброс вида</button>
+        <a class="btn btn-outline-primary btn-sm rounded-pill px-3" href="/sprsrv/datacentersitelist/0">К списку</a>
+    </div>
+    {{else if .ITMode}}
     <a class="btn btn-outline-primary btn-sm rounded-pill px-3" href="/sprsrv/datacenterequipview/0">Оборудование площадки/ЦОД</a>
     {{else if .ShowEquipFilters}}
     <a class="btn btn-outline-primary btn-sm rounded-pill px-3" href="/sprsrv/datacentersitemap">Карта площадок/ЦОД</a>
@@ -97,11 +104,14 @@
 </div>
 {{else}}
 <div id="dvEquipRoot">
-<div class="dv-layout{{if or .ShowEquipFilters .ITMode}} dv-layout-filters{{end}}{{if .ITMode}} dv-layout-it{{end}}" id="dvLayout">
+<div class="dv-layout{{if or .ShowEquipFilters .ITMode}} dv-layout-filters{{end}}{{if .ITMode}} dv-layout-it{{end}}{{if .EditMode}} dv-layout-edit{{end}}" id="dvLayout">
     <div class="dv-left">
         <div class="dv-sel d-flex align-items-center justify-content-between gap-2">
-            <div id="dvSel" class="dv-sel-text">{{if .ITMode}}Наведите курсор на оборудование ИТ-системы - откроется карточка со ссылками{{else}}Наведите курсор на шкаф{{end}}</div>
+            <div id="dvSel" class="dv-sel-text">{{if .ITMode}}Наведите курсор на оборудование ИТ-системы - откроется карточка со ссылками{{else if .EditMode}}Перетаскивайте шкафы и маркер «ВХОД»; колесо — масштаб, фон — панорама{{else}}Наведите курсор на шкаф{{end}}</div>
         </div>
+        {{if .EditMode}}
+        <div id="dvEditStatus" class="alert alert-info py-1 px-2 small d-none" role="status"></div>
+        {{end}}
         <div class="dv-stage" id="dvStage">
             <canvas id="dvCanvas"></canvas>
             <div id="dvTip" class="dv-tip" hidden></div>
@@ -111,6 +121,7 @@
             <div class="dv-view-hint">Колесо - масштаб (и справа у шкафа) &middot; тяните за угол основания - ракурс &middot; тяните пустое место - сдвиг</div>
         </div>
     </div>
+    {{if not .EditMode}}
     {{if .ITMode}}
     <div class="dv-right">
         <div class="dv-right-head">
@@ -128,6 +139,7 @@
     <div class="dv-right">
         <iframe id="dvFrame" class="dv-frame" title="Шкаф" src="about:blank"></iframe>
     </div>
+    {{end}}
     {{end}}
 </div>
 {{if .ITMode}}
@@ -169,6 +181,7 @@
     [data-bs-theme="light"] .dv-reset-view { background: rgba(255, 255, 255, 0.92); color: #34506a; border-color: rgba(52, 96, 120, 0.5); }
     [data-bs-theme="light"] .dv-reset-view:hover { color: #0f766e; border-color: #0d9488; }
     .dv-layout-it { grid-template-columns: minmax(0, 1.5fr) minmax(300px, 0.9fr); }
+    .dv-layout-edit { grid-template-columns: minmax(0, 1fr); }
     @media (max-width: 1100px) { .dv-layout-it { grid-template-columns: 1fr; } .it-list-body { max-height: 50vh; } }
     .it-list-body { flex: 1 1 auto; min-height: 0; overflow: auto; }
     .it-legend span { display: inline-flex; align-items: center; gap: 0.3rem; margin-right: 0.8rem; }
@@ -378,6 +391,10 @@
     'use strict';
 
     var DATA = {{.DCJSON}};
+    // Режим редактирования размещения шкафов (/sprsrv/datacentersiterackmap):
+    // та же 3D-сцена, но шкафы и точка входа перетаскиваются и сохраняются.
+    var EDIT = {{if .EditMode}}true{{else}}false{{end}};
+    var entrance = { x: (DATA && DATA.entranceX) || 0, y: (DATA && DATA.entranceY) || 0 };
     var canvas = document.getElementById('dvCanvas');
     var emptyEl = document.getElementById('dvEmpty');
     var layoutEl = document.getElementById('dvLayout');
@@ -400,6 +417,10 @@
     var ctx = canvas.getContext('2d');
     var allRacks = DATA.racks || [];
     var racks = allRacks.filter(function (r) { return !r.shelf; });   // шкафы
+    allRacks.forEach(function (r) {
+        var v = ((Number(r.mapRot) || 0) % 360 + 360) % 360;
+        r.rot = v - v % 90;                                           // 0/90/180/270
+    });
     var shelves = allRacks.filter(function (r) { return r.shelf; });  // стеллаж площадки без шкафов ("вне шкафа")
     var TAU = Math.PI * 2;
 
@@ -642,14 +663,28 @@
     } else {
         groups.push({ id: DATA.siteId || 0, name: '', equip: 0, racks: racks, shelves: shelves });
     }
+    // План размещения площадки (редактор /sprsrv/datacentersiterackmap):
+    // если он сохранён — шкафы ставятся по своим координатам, пол площадки
+    // получает размеры плана и точку входа; иначе прежняя автоматическая сетка.
+    var MAPMODE = !IT && (!!DATA.editMode || !!DATA.mapEnabled) && DATA.mapWidth > 0 && DATA.mapHeight > 0;
     groups.forEach(function (g) {
         var n = g.racks.length;
-        g.gridCols = n ? Math.max(1, Math.ceil(Math.sqrt(n * 1.3))) : 0;   // нет шкафов - стеллаж по левому краю
-        g.rows = n ? Math.ceil(n / g.gridCols) : 1;
-        g.racks.forEach(function (r, k) {
-            r.gi = k % g.gridCols; r.gj = Math.floor(k / g.gridCols);
-            if (r.powerAvgW > maxPower) maxPower = r.powerAvgW;
-        });
+        if (MAPMODE) {
+            g.gridCols = DATA.mapWidth;
+            g.rows = DATA.mapHeight;
+            g.racks.forEach(function (r) {
+                r.gi = (r.mapX >= 0 ? r.mapX : 1);
+                r.gj = (r.mapY >= 0 ? r.mapY : 1);
+                if (r.powerAvgW > maxPower) maxPower = r.powerAvgW;
+            });
+        } else {
+            g.gridCols = n ? Math.max(1, Math.ceil(Math.sqrt(n * 1.3))) : 0;   // нет шкафов - стеллаж по левому краю
+            g.rows = n ? Math.ceil(n / g.gridCols) : 1;
+            g.racks.forEach(function (r, k) {
+                r.gi = k % g.gridCols; r.gj = Math.floor(k / g.gridCols);
+                if (r.powerAvgW > maxPower) maxPower = r.powerAvgW;
+            });
+        }
         // стеллаж - справа от группы шкафов, габариты каждой секции как у шкафа 42U (на клетку по ширине)
         var su = 0;
         g.shelves.forEach(function (r) {
@@ -748,6 +783,179 @@
     }
     function depthOf(ca, cb) { return (ca - cols / 2) * CV.sy + (cb - rows / 2) * CV.cy; }
 
+    // ---- редактор размещения: экран -> пол и обратно ----------------------
+    // Обратное к P() преобразование для плоскости пола (z=0): нужно, чтобы
+    // перетаскивать шкафы и точку входа мышью в изометрии.
+    function groundAtScreen(x, y) {
+        var X = (x - CV.offX) / CV.K;
+        var Y = (y - CV.offY) / (CV.K * CV.sp);
+        var ca = X * CV.cy + Y * CV.sy;
+        var cb = -X * CV.sy + Y * CV.cy;
+        return { a: ca + cols / 2, b: cb + rows / 2 };
+    }
+    var editDrag = null;      // {type:'rack'|'entrance'|'edge', ...}
+    var editEdgeHover = null; // какая грань пола подсвечена под курсором: x0|x1|y0|y1
+    function editEntranceAt(x, y) {
+        if (!MAPMODE) return false;
+        var st = entranceStripSeg();
+        var pa = P(st.a[0], st.a[1], 0.03), pb = P(st.b[0], st.b[1], 0.03);
+        return distToSeg(x, y, pa[0], pa[1], pb[0], pb[1]) <= Math.max(11, G.s * 0.4);
+    }
+    function refreshItems3d() {
+        items3d.forEach(function (it) {
+            if (it.shelfUnit < 0 && !it.r.shelf) { it.ca = it.r.gi + 0.5; it.cb = it.r.gj + 0.5; }
+        });
+    }
+    function editShowStatus(text, kind) {
+        var el = document.getElementById('dvEditStatus');
+        if (!el) return;
+        el.textContent = text;
+        el.className = 'alert alert-' + (kind || 'info') + ' py-1 px-2 small';
+        el.classList.remove('d-none');
+    }
+    function editMapPayload(width, height) {
+        var W = width || DATA.mapWidth || cols, H = height || DATA.mapHeight || rows;
+        return {
+            width: Math.round(W), height: Math.round(H),
+            entranceX: entrance.x, entranceY: entrance.y,
+            racks: racks.filter(function (r) { return !r.shelf; })
+                .map(function (r) { return { id: r.id, x: r.gi, y: r.gj, rot: r.rot || 0 }; })
+        };
+    }
+    function editAutoLayout() {
+        var list = racks.filter(function (r) { return !r.shelf; });
+        var n = list.length;
+        if (!n) return;
+        // Плотная упаковка: шкафы вплотную друг к другу, без отступов,
+        // габариты площадки ровно по границе группы шкафов.
+        var c = Math.max(1, Math.ceil(Math.sqrt(n)));
+        var rr = Math.ceil(n / c);
+        list.forEach(function (r, i) {
+            r.gi = i % c;
+            r.gj = Math.floor(i / c);
+        });
+        editApplySize(c, rr);
+        entrance.x = c / 2;
+        entrance.y = rr;
+        snapEntranceToEdge(entrance.x, entrance.y);
+        refreshItems3d();
+        render();
+    }
+
+    // ---- изменение размеров площадки перетаскиванием граней пола ----------
+    function editMaxRackX() { var m = 0; racks.forEach(function (r) { if (!r.shelf) m = Math.max(m, r.gi); }); return m; }
+    function editMaxRackY() { var m = 0; racks.forEach(function (r) { if (!r.shelf) m = Math.max(m, r.gj); }); return m; }
+    function editMinRackX() {
+        var m = 1e9; racks.forEach(function (r) { if (!r.shelf) m = Math.min(m, r.gi); });
+        return m === 1e9 ? 0 : m;
+    }
+    function editMinRackY() {
+        var m = 1e9; racks.forEach(function (r) { if (!r.shelf) m = Math.min(m, r.gj); });
+        return m === 1e9 ? 0 : m;
+    }
+    // Сдвиг всех координат по оси (при перетаскивании левой/задней грани:
+    // система координат остаётся с началом в (0,0), меняется ширина).
+    function editShiftRacksX(dx) {
+        if (!dx) return;
+        racks.forEach(function (r) { if (!r.shelf) r.gi = Math.max(0, r.gi + dx); });
+        entrance.x = Math.max(0, entrance.x + dx);
+    }
+    function editShiftRacksY(dy) {
+        if (!dy) return;
+        racks.forEach(function (r) { if (!r.shelf) r.gj = Math.max(0, r.gj + dy); });
+        entrance.y = Math.max(0, entrance.y + dy);
+    }
+    // Применить новые габариты плана: пересчитать пол, камеру и масштаб сцены.
+    function editApplySize(w, h) {
+        // Ограничение только снизу — габаритами расставленных шкафов
+        // (проверяется в editResizeByEdge); сверху искусственных пределов нет.
+        w = Math.max(1, Math.round(w));
+        h = Math.max(1, Math.round(h));
+        if (w === (DATA.mapWidth || cols) && h === (DATA.mapHeight || rows)) return;
+        DATA.mapWidth = w; DATA.mapHeight = h;
+        DATA.mapEnabled = true;
+        cols = w; rows = h;
+        groups.forEach(function (g) {
+            g.gridCols = w; g.rows = h; g.ox = 0; g.oy = 0;
+            var su = 0;
+            g.shelves.forEach(function (r) { packShelf(r); su += r.units; r.gi = (w ? w + 0.6 : 0.15) + su; r.gj = Math.floor((h - 1) / 2); });
+            g.w = w + (su ? 0.6 + su : 0);
+        });
+        racks.forEach(function (r) { if (!r.shelf) { r.gi = Math.min(r.gi, w - 1); r.gj = Math.min(r.gj, h - 1); } });
+        entrance.x = Math.min(entrance.x, w);
+        entrance.y = Math.min(entrance.y, h);
+        snapEntranceToEdge(entrance.x, entrance.y);
+        refreshItems3d();
+        layout();
+    }
+    // Грани пола в экранных координатах (для поиска под курсором).
+    function editEdgeSegs() {
+        // Внешний край плиты пола (FLOOR_M), а не линии разметочной сетки:
+        // курсор должен меняться у видимой кромки площадки.
+        var m = FLOOR_M;
+        return [
+            { e: 'x0', p: [-m, -m], q: [-m, rows + m] },
+            { e: 'x1', p: [cols + m, -m], q: [cols + m, rows + m] },
+            { e: 'y0', p: [-m, -m], q: [cols + m, -m] },
+            { e: 'y1', p: [-m, rows + m], q: [cols + m, rows + m] }
+        ].map(function (s) {
+            var a = P(s.p[0], s.p[1], 0), b = P(s.q[0], s.q[1], 0);
+            return { e: s.e, x1: a[0], y1: a[1], x2: b[0], y2: b[1] };
+        });
+    }
+    function distToSeg(px, py, x1, y1, x2, y2) {
+        var dx = x2 - x1, dy = y2 - y1, l2 = dx * dx + dy * dy;
+        var t = l2 ? ((px - x1) * dx + (py - y1) * dy) / l2 : 0;
+        t = Math.max(0, Math.min(1, t));
+        var qx = x1 + t * dx, qy = y1 + t * dy;
+        return Math.sqrt((px - qx) * (px - qx) + (py - qy) * (py - qy));
+    }
+    function editEdgeAt(x, y) {
+        if (!MAPMODE) return null;
+        var best = null, bd = 11;
+        editEdgeSegs().forEach(function (s) {
+            var d = distToSeg(x, y, s.x1, s.y1, s.x2, s.y2);
+            if (d < bd) { bd = d; best = s.e; }
+        });
+        return best;
+    }
+    // Курсор по направлению грани на экране (изометрия — диагонали).
+    function editEdgeCursor(edge) {
+        var o = P(0, 0, 0), vx = P(1, 0, 0), vy = P(0, 1, 0);
+        var v = (edge === 'x0' || edge === 'x1') ? [vx[0] - o[0], vx[1] - o[1]] : [vy[0] - o[0], vy[1] - o[1]];
+        return (v[0] * v[1] >= 0) ? 'nwse-resize' : 'nesw-resize';
+    }
+    function editResizeByEdge(edge, g) {
+        var W = DATA.mapWidth || cols, H = DATA.mapHeight || rows;
+        if (edge === 'x1') {
+            editApplySize(Math.max(editMaxRackX() + 1, Math.round(g.a)), H);
+        } else if (edge === 'y1') {
+            editApplySize(W, Math.max(editMaxRackY() + 1, Math.round(g.b)));
+        } else if (edge === 'x0') {
+            var d = Math.round(g.a);            // >0 — сузить слева, <0 — расширить влево
+            if (d > 0) {
+                d = Math.min(d, W - 1, editMinRackX());
+                if (d <= 0) return;
+                editShiftRacksX(-d);
+                editApplySize(W - d, H);
+            } else if (d < 0) {
+                editShiftRacksX(-d);
+                editApplySize(W - d, H);
+            }
+        } else if (edge === 'y0') {
+            var d2 = Math.round(g.b);
+            if (d2 > 0) {
+                d2 = Math.min(d2, H - 1, editMinRackY());
+                if (d2 <= 0) return;
+                editShiftRacksY(-d2);
+                editApplySize(W, H - d2);
+            } else if (d2 < 0) {
+                editShiftRacksY(-d2);
+                editApplySize(W, H - d2);
+            }
+        }
+    }
+
     function layout() {
         var rect = stage.getBoundingClientRect();
         G.dpr = window.devicePixelRatio || 1;
@@ -829,6 +1037,95 @@
             for (var i = 0; i <= gw; i++) { var a = P(ox + i, oy, 0), b = P(ox + i, oy + gh, 0); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); }
             for (var j = 0; j <= gh; j++) { var c = P(ox, oy + j, 0), d = P(ox + gw, oy + j, 0); ctx.beginPath(); ctx.moveTo(c[0], c[1]); ctx.lineTo(d[0], d[1]); ctx.stroke(); }
         });
+
+    }
+
+    // Точка входа на площадку из редактора размещения (только обычный
+    // просмотр одной площадки; в режиме ИТ-системы площадок несколько).
+    // Точка входа — полоска вдоль внешнего края площадки (не внутри плана).
+    // Край определяется по ближайшей границе; координата вдоль края — entrance.x/y.
+    // Вход: полоса шириной ровно 1 клетка вдоль кромки, в зазоре между
+    // внешней границей плиты (FLOOR_M) и границей разметочной сетки (0).
+    // Толщина полосы — половина этого зазора; полоса примыкает к сетке.
+    function entranceAlong(v, limit) {
+        var h = 0.5;
+        if (limit <= 1) return limit / 2;
+        return Math.max(h, Math.min(limit - h, v));
+    }
+    function entranceEdge() {
+        var W = cols, H = rows, x = entrance.x, y = entrance.y;
+        var d0 = x, d1 = W - x, d2 = y, d3 = H - y;
+        var m = Math.min(d0, d1, d2, d3);
+        if (m === d0) return { edge: 'x0', along: entranceAlong(y, H) };
+        if (m === d1) return { edge: 'x1', along: entranceAlong(y, H) };
+        if (m === d2) return { edge: 'y0', along: entranceAlong(x, W) };
+        return { edge: 'y1', along: entranceAlong(x, W) };
+    }
+    function snapEntranceToEdge(x, y) {
+        var W = cols, H = rows;
+        x = Math.max(0, Math.min(W, x));
+        y = Math.max(0, Math.min(H, y));
+        var d0 = x, d1 = W - x, d2 = y, d3 = H - y;
+        var m = Math.min(d0, d1, d2, d3);
+        if (m === d0) { entrance.x = 0; entrance.y = entranceAlong(y, H); }
+        else if (m === d1) { entrance.x = W; entrance.y = entranceAlong(y, H); }
+        else if (m === d2) { entrance.x = entranceAlong(x, W); entrance.y = 0; }
+        else { entrance.x = entranceAlong(x, W); entrance.y = H; }
+    }
+    function entranceStripSeg() {
+        var se = entranceEdge(), half = 0.5, t = FLOOR_M / 2, a, b, out;
+        // подпись вплотную к внешней границе площадки (центр — сразу за плитой)
+        var lo = FLOOR_M + 0.16;
+        if (se.edge === 'x0') { a = [-t / 2, se.along - half]; b = [-t / 2, se.along + half]; out = [-lo, se.along]; }
+        else if (se.edge === 'x1') { a = [cols + t / 2, se.along - half]; b = [cols + t / 2, se.along + half]; out = [cols + lo, se.along]; }
+        else if (se.edge === 'y0') { a = [se.along - half, -t / 2]; b = [se.along + half, -t / 2]; out = [se.along, -lo]; }
+        else { a = [se.along - half, rows + t / 2]; b = [se.along + half, rows + t / 2]; out = [se.along, rows + lo]; }
+        return { a: a, b: b, out: out, edge: se.edge };
+    }
+    // Текст, лежащий на полу: базис строится по кромке (одна ось — вдоль
+    // кромки, вторая — перпендикуляр в плоскости пола), поэтому подпись
+    // параллельна полоске входа при любом ракурсе/масштабе.
+    function drawFloorText(text, ax, ay, ux, uy, size) {
+        var o = P(ax, ay, 0.04);
+        var u1 = P(ax + ux, ay + uy, 0.04);
+        var U = [u1[0] - o[0], u1[1] - o[1]];
+        if (Math.abs(U[0]) < 1e-6 && Math.abs(U[1]) < 1e-6) return;
+        if (U[0] < 0) {                                   // читаем слева направо
+            ux = -ux; uy = -uy;
+            U = [-U[0], -U[1]];
+        }
+        var p1 = P(ax - uy, ay + ux, 0.04);
+        var V = [p1[0] - o[0], p1[1] - o[1]];
+        var fs = Math.round((size || 0.42) * 100);   // размер в 1/100 клетки
+        ctx.save();
+        ctx.transform(U[0], U[1], V[0], V[1], o[0], o[1]);
+        ctx.scale(1 / 100, 1 / 100);                 // локальные единицы — 1/100 клетки
+        ctx.font = '800 ' + fs + 'px "Segoe UI", Arial, sans-serif';
+        var tw = ctx.measureText(text).width;
+        if (tw > 92) {                               // вписываем в 0.92 клетки
+            fs = Math.max(20, Math.floor(fs * 92 / tw));
+            ctx.font = '800 ' + fs + 'px "Segoe UI", Arial, sans-serif';
+        }
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = 'rgba(0,0,0,0.45)';
+        ctx.fillText(text, 5, 5);
+        ctx.fillStyle = '#ffd54f';
+        ctx.fillText(text, 0, 0);
+        ctx.restore();
+    }
+    function drawEntrance() {
+        if (IT || !MAPMODE) return;
+        var st = entranceStripSeg(), t = FLOOR_M / 2, rect;
+        if (st.edge === 'x0') rect = [[-t, st.a[1]], [-t, st.b[1]], [0, st.b[1]], [0, st.a[1]]];
+        else if (st.edge === 'x1') rect = [[cols, st.a[1]], [cols, st.b[1]], [cols + t, st.b[1]], [cols + t, st.a[1]]];
+        else if (st.edge === 'y0') rect = [[st.a[0], -t], [st.b[0], -t], [st.b[0], 0], [st.a[0], 0]];
+        else rect = [[st.a[0], rows], [st.b[0], rows], [st.b[0], rows + t], [st.a[0], rows + t]];
+        poly(rect.map(function (p) { return P(p[0], p[1], 0.03); }), 'rgba(255,193,7,0.92)', 'rgba(120,80,0,0.95)', 1.5);
+        // подпись параллельна полоске: ось текста — вдоль кромки
+        var ux = (st.edge === 'y0' || st.edge === 'y1') ? 1 : 0;
+        var uy = (st.edge === 'x0' || st.edge === 'x1') ? 1 : 0;
+        drawFloorText('ВХОД', st.out[0], st.out[1], ux, uy, 0.30);
     }
 
     // ---- режим IT: линии связи между площадками (по полу) с анимацией передачи данных и подписи площадок ----
@@ -1116,6 +1413,138 @@
         if (IT && hasDoor) eqHits(r, fb, H);
     }
 
+    // ---- поворот шкафа на плане (0/90/180/270) ---------------------------
+    // Основание шкафа поворачивается вокруг центра клетки; грани рисуются
+    // как у обычного шкафа (перфорированная дверь спереди, панели с боков),
+    // но в повёрнутых координатах. Поворот меняется перетаскиванием за
+    // верхний угол (маркер над шкафом) с шагом 90 градусов.
+    function rackFootprint(r) {
+        var cx = r.gi + 0.5, cy = r.gj + 0.5;
+        var th = (r.rot || 0) * Math.PI / 180;
+        var lx = Math.cos(th) * FW / 2, ly = Math.sin(th) * FW / 2;   // вдоль передней двери
+        var dx = -Math.sin(th) * FD / 2, dy = Math.cos(th) * FD / 2;  // вглубь (нормаль двери)
+        return [
+            [cx + lx + dx, cy + ly + dy],   // 0: +L +D (передний правый)
+            [cx - lx + dx, cy - ly + dy],   // 1: -L +D (передний левый)
+            [cx - lx - dx, cy - ly - dy],   // 2: -L -D (задний левый)
+            [cx + lx - dx, cy + ly - dy]    // 3: +L -D (задний правый)
+        ];
+    }
+    function rackTopCorner(r) {
+        var c = rackFootprint(r), best = c[0], bd = -1e9;
+        c.forEach(function (p) { var d = depthOf(p[0], p[1]); if (d > bd) { bd = d; best = p; } });
+        return best;
+    }
+    function rackHandlePoint(r) {
+        var w = rackTopCorner(r);
+        var p = P(w[0], w[1], hz(r));
+        return [p[0], p[1] - Math.max(16, Math.min(G.s * 0.55, 24))];
+    }
+    function drawRackRot(r) {
+        var H = hz(r), c = rackFootprint(r), cx = r.gi + 0.5, cy = r.gj + 0.5;
+        var isSel = sameHit(selected, hitOf(r, -1)), isHov = sameHit(hovered, hitOf(r, -1)), lit = isSel || isHov;
+        // тень на полу
+        poly(c.map(function (p) { return P(p[0] + 0.06, p[1] + 0.06, 0); }), 'rgba(0,0,0,0.28)');
+        // видимые боковые грани (две ближайшие к зрителю)
+        var faces = [
+            { kind: 'front', a: c[0], b: c[1] },
+            { kind: 'back', a: c[2], b: c[3] },
+            { kind: 'side', a: c[1], b: c[2] },
+            { kind: 'side', a: c[3], b: c[0] }
+        ];
+        faces.forEach(function (f) {
+            var ma = (f.a[0] + f.b[0]) / 2, mb = (f.a[1] + f.b[1]) / 2;
+            if (depthOf(ma, mb) <= depthOf(cx, cy)) return;
+            var p0 = P(f.a[0], f.a[1], H), p1 = P(f.b[0], f.b[1], H);
+            var q0 = P(f.a[0], f.a[1], 0), q1 = P(f.b[0], f.b[1], 0);
+            var quad = [p0, p1, q1, q0];
+            if (f.kind === 'front') {
+                poly(quad, lin(0, Math.min(p0[1], p1[1]), 0, Math.max(q0[1], q1[1]), [[0, lit ? '#3a3e48' : '#2c2f37'], [1, lit ? '#262930' : '#1b1d22']]));
+                ctx.save();
+                vertFaceXf(p0, p1, H, 120, 300);
+                ctx.strokeStyle = 'rgba(255,255,255,0.14)'; ctx.lineWidth = 1.4;
+                ctx.strokeRect(5, 5, 110, 290);
+                ctx.fillStyle = 'rgba(0,0,0,0.55)';
+                for (var yy = 40; yy < 282; yy += 9) {
+                    for (var xx = 14; xx < 94; xx += 8) {
+                        ctx.beginPath(); ctx.arc(xx + ((((yy - 40) / 9) | 0) % 2 ? 4 : 0), yy, 2.1, 0, TAU); ctx.fill();
+                    }
+                }
+                ctx.fillStyle = lin(98, 0, 108, 0, [[0, '#b8bcc6'], [1, '#6f7480']]);
+                ctx.fillRect(100, 120, 7, 60);
+                ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(103.5, 150, 2.2, 0, TAU); ctx.fill();
+                ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(12, 12, 96, 22);
+                ctx.fillStyle = '#3dcd58'; ctx.font = '700 15px "Segoe UI", Arial, sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+                ctx.fillText('APC', 18, 24);
+                ctx.fillStyle = 'rgba(230,232,240,0.6)'; ctx.font = '600 8px "Segoe UI", Arial, sans-serif';
+                ctx.fillText('NetShelter', 58, 24);
+                ctx.restore();
+            } else {
+                poly(quad, lin(0, Math.min(p0[1], p1[1]), 0, Math.max(q0[1], q1[1]), [[0, lit ? '#2a2d34' : '#202228'], [1, '#121317']]));
+                ctx.save();
+                vertFaceXf(p0, p1, H, 160, 300);
+                ctx.strokeStyle = 'rgba(255,255,255,0.08)'; ctx.lineWidth = 1.2;
+                ctx.strokeRect(8, 8, 144, 284);
+                ctx.fillStyle = 'rgba(255,255,255,0.05)'; ctx.fillRect(75, 8, 10, 284);
+                ctx.restore();
+            }
+        });
+        var top = c.map(function (p) { return P(p[0], p[1], H); });
+        poly(top, lit ? '#4a4e5a' : '#3a3d47');
+        var edge = isSel ? PAL.sel : (isHov ? PAL.hov : 'rgba(255,255,255,0.16)');
+        poly(top, null, edge, isSel ? 2.4 : (isHov ? 2 : 1));
+        // имя шкафа над верхней гранью
+        var tc = P(cx, cy, H + 0.02);
+        var fsz = Math.max(9, Math.min(G.s * 0.55, 15));
+        ctx.save();
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.font = '800 ' + fsz + 'px "Segoe UI", Arial, sans-serif';
+        var tw = ctx.measureText(r.name).width;
+        if (tw > G.s * 0.9) {
+            fsz = Math.max(8, Math.floor(fsz * G.s * 0.9 / tw));
+            ctx.font = '800 ' + fsz + 'px "Segoe UI", Arial, sans-serif';
+        }
+        ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillText(r.name, tc[0] + 1, tc[1] + 1);
+        ctx.fillStyle = isSel ? PAL.selTxt : (isHov ? PAL.hovTxt : '#d9dcea');
+        ctx.fillText(r.name, tc[0], tc[1]);
+        ctx.restore();
+        // силуэт для hit-test
+        var pts = [];
+        c.forEach(function (p) { pts.push(P(p[0], p[1], 0)); pts.push(P(p[0], p[1], H)); });
+        polys.push({ r: r, u: -1, pts: hull(pts) });
+    }
+    // маркеры поворота над верхними углами шкафов (только в редакторе)
+    function drawRackRotHandles() {
+        if (!EDIT) return;
+        racks.forEach(function (r) {
+            var w = rackTopCorner(r);
+            var corner = P(w[0], w[1], hz(r));
+            var p = rackHandlePoint(r);
+            var rad = Math.max(9, Math.min(G.s * 0.3, 12));
+            ctx.save();
+            ctx.strokeStyle = PAL.sel; ctx.lineWidth = 1.5;
+            ctx.setLineDash([4, 3]);
+            ctx.beginPath(); ctx.moveTo(corner[0], corner[1]); ctx.lineTo(p[0], p[1]); ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.beginPath(); ctx.arc(p[0], p[1], rad, 0, TAU);
+            ctx.fillStyle = 'rgba(15,23,32,0.9)'; ctx.fill();
+            ctx.strokeStyle = PAL.sel; ctx.lineWidth = 2.5; ctx.stroke();
+            ctx.fillStyle = PAL.sel; ctx.font = '700 ' + Math.round(rad * 1.6) + 'px "Segoe UI", Arial, sans-serif';
+            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText('⟳', p[0], p[1] + 1);
+            ctx.restore();
+        });
+    }
+    function editRackHandleAt(x, y) {
+        if (!EDIT) return null;
+        for (var i = 0; i < racks.length; i++) {
+            var p = rackHandlePoint(racks[i]);
+            var dx = x - p[0], dy = y - p[1];
+            if (dx * dx + dy * dy <= 16 * 16) return racks[i];
+        }
+        return null;
+    }
+
     // ---- режим IT: оборудование ИТ-системы на лицевой стороне шкафа (локальные координаты грани 120 x 300) ----
     var EQ_X0 = 8, EQ_X1 = 112, EQ_Y0 = 10, EQ_Y1 = 290;
     function eqBand(r, e) {                                    // положение полосы оборудования в локальных координатах грани
@@ -1368,7 +1797,11 @@
         // порядок рисования - по глубине относительно наблюдателя (дальние первыми)
         var order = items3d.slice().sort(function (x, y) { return depthOf(x.ca, x.cb) - depthOf(y.ca, y.cb) || x.ca - y.ca; });
         var labels = [];
-        order.forEach(function (it) { if (it.shelfUnit >= 0) drawShelfUnit(it.r, it.shelfUnit, labels); else drawRack(it.r); });
+        order.forEach(function (it) {
+            if (it.shelfUnit >= 0) drawShelfUnit(it.r, it.shelfUnit, labels);
+            else if (it.r.rot) drawRackRot(it.r);
+            else drawRack(it.r);
+        });
         // подпись "СТЕЛЛАЖ N" на верхнем ободе каждой секции (N - порядок наполнения), поверх всего
         labels.forEach(function (L) {
             var txt = 'СТЕЛЛАЖ ' + L.num;
@@ -1380,6 +1813,8 @@
             }
             ctx.restore();
         });
+        drawEntrance();                    // поверх шкафов: полоска входа не пропадает
+        drawRackRotHandles();
         drawSiteLabels();
         drawCorners();
     }
@@ -1456,6 +1891,7 @@
     var selTimer = null;
     function selectHit(hit) {
         if (!hit) return;
+        if (EDIT) { selected = hit; render(); return; }   // редактор: правая панель скрыта
         if (selTimer) { clearTimeout(selTimer); selTimer = null; }
         if (IT) { selected = hit; render(); return; }                // IT: справа список, шкаф во фрейме не открываем
         if (sameHit(selected, hit) && document.getElementById('dvFrame').getAttribute('src') !== 'about:blank') return;
@@ -1550,17 +1986,91 @@
         var rect = canvas.getBoundingClientRect();
         var x = e.clientX - rect.left, y = e.clientY - rect.top;
         tip.hidden = true;
+        if (EDIT) {
+            var ciEdit = cornerAt(x, y);
+            if (ciEdit >= 0) {
+                dragMode = 'rotate'; dragCorner = ciEdit;
+                dragStart = { x: x, y: y }; lastPt = { x: x, y: y }; dragMoved = false;
+                canvas.style.cursor = 'move';
+                e.preventDefault();
+                return;
+            }
+            var hr = editRackHandleAt(x, y);
+            if (hr) {
+                var gH = groundAtScreen(x, y);
+                editDrag = { type: 'rotate', r: hr, cx: hr.gi + 0.5, cy: hr.gj + 0.5,
+                    a0: Math.atan2(gH.b - (hr.gj + 0.5), gH.a - (hr.gi + 0.5)), r0: hr.rot || 0,
+                    sx: x, sy: y, moved: false };
+                canvas.style.cursor = 'grabbing';
+                e.preventDefault();
+                return;
+            }
+            var eEdge = editEdgeAt(x, y);
+            if (eEdge) {
+                editDrag = { type: 'edge', edge: eEdge };
+                canvas.style.cursor = editEdgeCursor(eEdge);
+                e.preventDefault();
+                return;
+            }
+            if (editEntranceAt(x, y)) {
+                editDrag = { type: 'entrance' };
+                canvas.style.cursor = 'grabbing';
+                e.preventDefault();
+                return;
+            }
+            var hR = pick(x, y);
+            if (hR && !hR.r.shelf) {
+                var gR = groundAtScreen(x, y);
+                editDrag = { type: 'rack', r: hR.r, dx: gR.a - hR.r.gi, dy: gR.b - hR.r.gj };
+                selected = hR;
+                canvas.style.cursor = 'grabbing';
+                render();
+                e.preventDefault();
+                return;
+            }
+        }
         var ci = cornerAt(x, y);
         dragStart = { x: x, y: y }; lastPt = { x: x, y: y }; dragMoved = false;
-        if (ci >= 0) { dragMode = 'rotate'; dragCorner = ci; canvas.style.cursor = 'move'; }
+        if (ci >= 0 && !EDIT) { dragMode = 'rotate'; dragCorner = ci; canvas.style.cursor = 'move'; }
         else if (!pick(x, y)) { dragMode = 'pan'; canvas.style.cursor = 'grabbing'; }
         else dragMode = 'click';
         e.preventDefault();
     });
     window.addEventListener('mousemove', function (e) {
-        if (!dragMode || dragMode === 'click') return;
         var rect = canvas.getBoundingClientRect();
         var x = e.clientX - rect.left, y = e.clientY - rect.top;
+        if (editDrag) {
+            var g = groundAtScreen(x, y);
+            var W = DATA.mapWidth || cols, H = DATA.mapHeight || rows;
+            function snap(v, max) { return Math.max(0, Math.min(max - 1, Math.round(v * 2) / 2)); }
+            if (editDrag.type === 'rotate') {
+                if (!editDrag.moved && Math.abs(x - editDrag.sx) + Math.abs(y - editDrag.sy) > 4) editDrag.moved = true;
+                var ang = Math.atan2(g.b - editDrag.cy, g.a - editDrag.cx);
+                var da = ang - editDrag.a0;
+                while (da > Math.PI) da -= 2 * Math.PI;
+                while (da < -Math.PI) da += 2 * Math.PI;
+                var steps = Math.round(da / (Math.PI / 2));
+                var nr = ((editDrag.r0 + steps * 90) % 360 + 360) % 360;
+                editDrag.r.rot = nr;
+                render();
+                return;
+            }
+            if (editDrag.type === 'edge') {
+                editResizeByEdge(editDrag.edge, g);
+                render();
+                return;
+            }
+            if (editDrag.type === 'rack') {
+                editDrag.r.gi = snap(g.a - editDrag.dx, W);
+                editDrag.r.gj = snap(g.b - editDrag.dy, H);
+                refreshItems3d();
+            } else if (editDrag.type === 'entrance') {
+                snapEntranceToEdge(g.a, g.b);
+            }
+            render();
+            return;
+        }
+        if (!dragMode || dragMode === 'click') return;
         if (!dragMoved && Math.abs(x - dragStart.x) + Math.abs(y - dragStart.y) > 3) dragMoved = true;
         if (!dragMoved) return;
         var dx = x - lastPt.x, dy = y - lastPt.y;
@@ -1570,6 +2080,15 @@
         render();
     });
     window.addEventListener('mouseup', function (e) {
+        if (editDrag) {
+            if (editDrag.type === 'rotate' && !editDrag.moved && editDrag.r) {
+                editDrag.r.rot = ((editDrag.r.rot || 0) + 90) % 360;
+            }
+            editDrag = null;
+            canvas.style.cursor = 'grab';
+            render();
+            return;
+        }
         if (!dragMode) return;
         var mode = dragMode, moved = dragMoved;
         dragMode = null; dragCorner = -1;
@@ -1593,6 +2112,19 @@
         var x = e.clientX - rect.left, y = e.clientY - rect.top;
         var ci = cornerAt(x, y);
         var h = ci >= 0 ? null : pick(x, y);
+        if (EDIT) {
+            if (cornerAt(x, y) >= 0) { canvas.style.cursor = 'move'; return; }
+            if (editRackHandleAt(x, y)) { canvas.style.cursor = 'grab'; return; }
+            var eEdge = editEdgeAt(x, y);
+            var nh = eEdge ? null : (h && !h.r.shelf ? h : null);
+            if (eEdge !== editEdgeHover || !sameHit(nh, hovered)) {
+                editEdgeHover = eEdge;
+                hovered = nh;
+                render();
+            }
+            canvas.style.cursor = eEdge ? editEdgeCursor(eEdge) : ((nh || editEntranceAt(x, y)) ? 'grab' : 'default');
+            return;
+        }
         var changed = false;
         if (ci !== hoverCorner) { hoverCorner = ci; changed = true; }
         if (IT) {                                                    // IT: наведение на оборудование - расширенная карточка
@@ -1609,12 +2141,56 @@
         canvas.style.cursor = ci >= 0 ? 'move' : ((h || (IT && siteLabelAt(x, y))) ? 'pointer' : 'grab');
         canvas.title = ci >= 0 ? 'Потяните за угол, чтобы изменить ракурс' : '';
     });
-    canvas.addEventListener('mouseleave', function () { hovered = null; hoverCorner = -1; if (selTimer) { clearTimeout(selTimer); selTimer = null; } tip.hidden = true; if (IT) itHideSoon(); if (!dragMode) render(); });
+    canvas.addEventListener('mouseleave', function () { hovered = null; hoverCorner = -1; editEdgeHover = null; if (selTimer) { clearTimeout(selTimer); selTimer = null; } tip.hidden = true; if (IT) itHideSoon(); if (!dragMode) render(); });
     canvas.addEventListener('dblclick', function (e) {
         var rect = canvas.getBoundingClientRect();
         if (cornerAt(e.clientX - rect.left, e.clientY - rect.top) >= 0 || !pick(e.clientX - rect.left, e.clientY - rect.top)) resetView();
     });
     document.getElementById('dvResetView').addEventListener('click', resetView);
+
+    // ---- кнопки режима редактирования размещения --------------------------
+    if (EDIT) {
+        var saveMapBtn = document.getElementById('dvSaveMap');
+        var autoMapBtn = document.getElementById('dvAutoLayout');
+        var resetTopBtn = document.getElementById('dvResetViewTop');
+        var mapSaveUrl = '/sprsrv/datacentersiterackmapsave/{{.Id}}';
+
+        function postMap(payload, done) {
+            if (saveMapBtn) saveMapBtn.disabled = true;
+            fetch(mapSaveUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            }).then(function (resp) {
+                return resp.json().catch(function () { return { ok: false, error: 'HTTP ' + resp.status }; });
+            }).then(function (res) {
+                done(res);
+            }).catch(function (err) {
+                done({ ok: false, error: String(err) });
+            }).finally(function () {
+                if (saveMapBtn) saveMapBtn.disabled = false;
+            });
+        }
+
+        if (resetTopBtn) resetTopBtn.addEventListener('click', resetView);
+        if (autoMapBtn) autoMapBtn.addEventListener('click', function () {
+            editAutoLayout();
+            editShowStatus('Шкафы расставлены сеткой. Проверьте план и нажмите «Сохранить».', 'info');
+        });
+        if (saveMapBtn) saveMapBtn.addEventListener('click', function () {
+            postMap(editMapPayload(), function (res) {
+                if (res && res.ok) {
+                    editShowStatus('Размещение сохранено: шкафов ' + (res.saved || 0) +
+                        ', план ' + res.width + '×' + res.height + '.', 'success');
+                } else {
+                    editShowStatus('Не сохранено: ' + ((res && res.error) || 'неизвестная ошибка'), 'danger');
+                }
+            });
+        });
+        if (DATA.editAutoFilled) {
+            editShowStatus('План был пуст — шкафы расставлены автоматически. Проверьте расположение и нажмите «Сохранить».', 'info');
+        }
+    }
 
     // масштаб шкафа в правой части меняется колесом мыши внутри фрейма; индикатор масштаба показывает сам фрейм (всплывающий)
 
@@ -1630,6 +2206,7 @@
         // столбы мощности и/или мерцание светодиодов на полках
         glowRaf = requestAnimationFrame(glowFrame);
     }
+    if (MAPMODE) snapEntranceToEdge(entrance.x, entrance.y);
     layout();
     requestAnimationFrame(glowFrame);
 
