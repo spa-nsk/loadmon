@@ -309,6 +309,10 @@ func (infra *VMInfrastructure) LoadVmMetricV4(ctx context.Context, vc VCenter) e
 		keyNameUUID := ""
 
 		switch keyName {
+		case "s-vc-02.global.bcs/BCS-Production/CL-PROD-CMN-01/s-nsk01-naise02_restored":
+			keyNameUUID = fmt.Sprintf("%s/%s", vc.Hostname, "420f745e-3c3f-74b4-a795-8c748ed7d0d0s-nsk01-naise02_restored")
+		case "s-vc-02.global.bcs/BCS-Production/CL-PROD-CMN-05/s-nsk01-naise02":
+			keyNameUUID = fmt.Sprintf("%s/%s", vc.Hostname, "420f745e-3c3f-74b4-a795-8c748ed7d0d0s-nsk01-naise02")
 		case "s-mf-vc-01.global.bcs/MF-DC-01/CL-MF-DITRB/s-mf-portal-ws-03":
 			keyNameUUID = fmt.Sprintf("%s/%s", vc.Hostname, "420f697e-e446-e1ae-3f18-442e1403fb6f-s-mf-portal-ws-03")
 		case "s-mf-vc-01.global.bcs/MF-DC-01/CL-MF-DITRB/s-mf-portal-ws-07":
