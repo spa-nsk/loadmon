@@ -529,6 +529,10 @@ func SaveVMCMDBData(cl *vsphere.Cluster, clusterId int64, currentTime time.Time,
 		if vm.Template { //пропускаем шаблоны
 			continue
 		}
+		// vCLS-... — служебные ВМ vSphere Cluster Services, в БД не пишем.
+		if IsVCLSVM(vm.Name) {
+			continue
+		}
 		/*
 			//блок для записи данных для Игоря Титова
 			insightVm := models.InsightVm{Vcenter: vm.Vcenter,
