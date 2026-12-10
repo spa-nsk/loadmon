@@ -198,6 +198,11 @@ func UpdateSprVM() {
 		if vm.WorkStation { //пропускаем рабочие станции windows
 			continue
 		}
+		// Служебные ВМ vSphere Cluster Services (vCLS-...) не заводим и не
+		// обновляем — это внутренние объекты vCenter, не ИТ-инфраструктура.
+		if IsVCLSVM(vm.Name) {
+			continue
+		}
 		if vm.Cluster == "не в кластере" && vm.Datacenter == "нет данных" { //пропускаем vm без заполненных данных (возникает при длительной потере связи с vcenter)
 			continue
 		}
@@ -294,7 +299,17 @@ func UpdateSprVM() {
 			serverId = records[0].Id //всё отлично одна запись в справочнике
 		case num > 1:
 			serverId = checkAndCorrectVM(records, *vm) //требуется коррекция с удалением лишних записей или корректировкой
-		case num == 0: //требуется вставка записи
+		case num == 0:
+			// Переименование ВМ: карточка уже существует и связана с этой же
+			// записью vm_spr_record (VMSprId), просто под прежним именем.
+			// Ищем её по VMSprId, без условия по имени, и переименовываем на
+			// месте вместо вставки дубля. OldId не используется (выведен из
+			// работы), поэтому единственная связь "та же ВМ" - VMSprId/UUID.
+			if reused, ok := findVMServerCardBySprID(o, VMSprId, vmspr.ServerId); ok {
+				serverId = reused.Id
+				break
+			}
+			//требуется вставка записи
 			CopyVmToSprSrv(*vm, &srvspr)
 			srvspr.Type = 1
 			srvspr.Stat = 1
@@ -344,4 +359,29 @@ func UpdateSprVM() {
 			_ = err
 		}
 	}
+}
+
+// findVMServerCardBySprID ищет карточку сервера (Type=1), уже связанную с
+// записью vm_spr_record через VMSprId, НЕ опираясь на имя: при переименовании
+// ВМ имя меняется, и поиск по имени в UpdateSprVM заводил новую карточку-дубль
+// (2026-12-09; OldId выведен из работы, связь "та же ВМ" — VMSprId/UUID).
+//
+// Если карточек несколько (дубли, накопленные до исправления), остаётся
+// выбранная pickVMKeeper, остальные помечаются Stat=666 с переносом ссылок
+// (см. demoteVM Cards). Возвращает оставленную карточку.
+func findVMServerCardBySprID(o orm.Ormer, vmSprID, linkedID int64) (models.ServerSprRecords, bool) {
+	if vmSprID <= 0 {
+		return models.ServerSprRecords{}, false
+	}
+	cards, err := loadVMCardsBySprID(o, vmSprID)
+	if err != nil {
+		fmt.Println("UpdateSprVM: поиск карточки по VMSprId=", vmSprID, ":", err)
+		return models.ServerSprRecords{}, false
+	}
+	if len(cards) == 0 {
+		return models.ServerSprRecords{}, false
+	}
+	keeper := pickVMKeeper(o, cards, linkedID)
+	_, _ = demoteVMCards(o, keeper, cards, true)
+	return *keeper, true
 }

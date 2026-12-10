@@ -63,6 +63,11 @@ func SaveVMRecord(cl *vsphere.Cluster, clusterId int64, currentTime time.Time) {
 		if vm.Template { //пропускаем шаблоны
 			continue
 		}
+		// Служебные ВМ vSphere Cluster Services (vCLS-...) в учёте не нужны:
+		// ни справочники, ни vm_record/insight_vm по ним не пишем.
+		if IsVCLSVM(vm.Name) {
+			continue
+		}
 
 		//блок для записи данных для Игоря Титова
 		insightVm := models.InsightVm{Vcenter: vm.Vcenter,
@@ -128,6 +133,11 @@ func SaveVMRecord(cl *vsphere.Cluster, clusterId int64, currentTime time.Time) {
 			}
 		*/
 		if vm.Template { //пропускаем шаблоны
+			continue
+		}
+		// Служебные ВМ vSphere Cluster Services (vCLS-...) в учёте не нужны:
+		// ни справочники, ни vm_record/insight_vm по ним не пишем.
+		if IsVCLSVM(vm.Name) {
 			continue
 		}
 		//rec := models.VMRecord{ClusterId: clusterId, Date: time.Now().Local()} //создаем пустую запись по виртуальной машине и запоминаем привязку к кластеру
