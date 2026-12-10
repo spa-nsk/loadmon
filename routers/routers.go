@@ -157,6 +157,8 @@ func init() {
 	beego.Router("/sprsrv/storagevolumeslist/:id([0-9]+)", &controllers.MainController{}, "get,post:SprStorageVolumes") // список записей models.StorageVolumes (справочник томов) с фильтром, пагинацией и экспортом в CSV/XLSX, см. controllers/sprstoragevolumes.go
 	beego.Router("/sprsrv/storagevolumeview/:id([0-9]+)", &controllers.MainController{}, "get:SprStorageVolumeView")    // read-only карточка детального просмотра одной записи models.StorageVolumes по Id (без формы сохранения - у StorageVolumes нет CRUD)
 	beego.Router("/sprsrv/storagevolumeview-tab/:id([0-9]+)", &controllers.MainController{}, "get:SprStorageVolumeViewTab") // read-only карточка тома СХД с закладками (storagevolumeview_tab.tpl)
+	beego.Router("/sprsrv/storagevolumeedit/:id([0-9]+)", &controllers.MainController{}, "get,post:SprStorageVolumeEdit") // редактирование тома СХД (storagevolumeview_tab.tpl, поле DiskType и ручные поля)
+	beego.Router("/sprsrv/storagevolumebulkedit", &controllers.MainController{}, "get,post:SprStorageVolumeBulkEdit") // групповое редактирование выбранных томов (по аналогии с hwconfbulkedit)
 	beego.Router("/sprsrv/clustersprlist/:id([0-9]+)", &controllers.MainController{}, "get,post:SprClusterList") // список записей models.ClusterSprRecords (справочник кластеров) с фильтром, пагинацией и экспортом в CSV/XLSX
 	beego.Router("/sprsrv/clusterspredit/:id([0-9]+)", &controllers.MainController{}, "get,post:SprClusterEdit") // просмотр/редактирование одной записи models.ClusterSprRecords по Id (добавление вручную не предусмотрено - справочник наполняется автоматически)
 	//beego.Router("/sprsrv/storagesystemconfig/:Id", &controllers.MainController{}, "get,post:SprStorageSystemConfig") // метод SprStorageSystemConfig не реализован в controllers
