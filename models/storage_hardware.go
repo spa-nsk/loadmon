@@ -202,6 +202,9 @@ type StoragePool struct {
 	FreeCapacityGb   float64   `form:"FreeCapacityGb"`
 	UsedCapacityGb   float64   `form:"UsedCapacityGb"`
 	UsedPercent      float64   `form:"UsedPercent"`
+	// MediaType - тип дисков пула (SSD/SAS/NL-SAS/HDD/NVMe), если API отдаёт
+	// (2026-12-10): Huawei TIER0DISKTYPE, Lenovo DriveMediaType.
+	MediaType        string    `orm:"size(32)" form:"MediaType"`
 	Status           int       `form:"Status"` // StorageHWStatus*
 	SourceUpdateType int       `form:"SourceUpdateType"`
 	Time_Mfy         time.Time `form:"Time_Mfy"`

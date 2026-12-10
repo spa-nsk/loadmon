@@ -162,6 +162,10 @@ func ImportStorage(from *vsphere.Datastore, to *models.StorageVolumes) {
 	to.UID = strings.ToUpper(from.UID)
 	to.VirtualName = from.StorageName
 	to.DiskType = from.Type
+	// MediaType - тип дисков (SSD/SAS/NL-SAS/HDD/NVMe): у vSphere его нет,
+	// поэтому сразу пробуем имя тома; если том позже найдётся опросом СХД,
+	// UpdateVolumeStorage уточнит значение по пулу.
+	to.MediaType = MediaTypeFromName(from.StorageName)
 	to.CapacityGb = from.CapacityGb
 	to.FreeSpaceGb = from.FreeSpaceGb
 	to.PercentUsed = from.PercentUsed

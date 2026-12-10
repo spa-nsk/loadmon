@@ -18,20 +18,28 @@ import (
 // siteMapSite - площадка/ЦОД (одна "комната" на этаже здания) на карте.
 // На карте показываются только площадки с признаком ЦОД.
 type siteMapSite struct {
-	Id          int64         `json:"id"`
-	Name        string        `json:"name"`
-	Room        string        `json:"room"` // текст выноски: комната из описания ("комната: ..."), иначе наименование
-	Floor       int           `json:"floor"`
-	Racks       []*dcViewRack `json:"racks"`
-	Servers     int           `json:"servers"`
-	Blades      int           `json:"blades"`
-	Chassis     int           `json:"chassis"`
-	Storages    int           `json:"storages"`
-	Switches    int           `json:"switches"` // сетевое оборудование
-	Tapes       int           `json:"tapes"`    // ленточные библиотеки
-	PowerAvgW   float64       `json:"powerAvgW"`
-	PowerPeakW  float64       `json:"powerPeakW"`
-	PowerRatedW float64       `json:"powerRatedW"`
+	Id       int64         `json:"id"`
+	Name     string        `json:"name"`
+	Room     string        `json:"room"` // текст выноски: комната из описания ("комната: ..."), иначе наименование
+	Floor    int           `json:"floor"`
+	Racks    []*dcViewRack `json:"racks"`
+	Servers  int           `json:"servers"`
+	Blades   int           `json:"blades"`
+	Chassis  int           `json:"chassis"`
+	Storages int           `json:"storages"`
+	Switches int           `json:"switches"` // сетевое оборудование
+	Tapes    int           `json:"tapes"`    // ленточные библиотеки
+	// План размещения шкафов (редактор /sprsrv/datacentersiterackmap):
+	// размеры площадки и точка входа в клетках; если план сохранён, карта
+	// рисует шкафы по сохранённым координатам, а не сеткой.
+	MapWidth    int     `json:"mapWidth"`
+	MapHeight   int     `json:"mapHeight"`
+	MapEnabled  bool    `json:"mapEnabled"`
+	EntranceX   float64 `json:"entranceX"`
+	EntranceY   float64 `json:"entranceY"`
+	PowerAvgW   float64 `json:"powerAvgW"`
+	PowerPeakW  float64 `json:"powerPeakW"`
+	PowerRatedW float64 `json:"powerRatedW"`
 }
 
 type siteMapFloor struct {
@@ -162,6 +170,14 @@ func (this *MainController) SprDatacenterSiteMap() {
 			room = strings.TrimSpace(s.Name)
 		}
 		it := &siteMapSite{Id: s.Id, Name: s.Name, Room: room, Floor: siteMapFloorNum(s.Floor), Racks: []*dcViewRack{}}
+		it.MapWidth, it.MapHeight = s.MapWidth, s.MapHeight
+		if it.MapWidth <= 0 {
+			it.MapWidth = 40
+		}
+		if it.MapHeight <= 0 {
+			it.MapHeight = 24
+		}
+		it.EntranceX, it.EntranceY = s.EntranceX, s.EntranceY
 		items = append(items, it)
 		bySite[s.Id] = it
 		addrOf[s.Id] = addr
@@ -183,7 +199,8 @@ func (this *MainController) SprDatacenterSiteMap() {
 			if u <= 0 {
 				u = 42
 			}
-			rk := &dcViewRack{Id: r.Id, Name: r.Name, UHeight: u}
+			rk := &dcViewRack{Id: r.Id, Name: r.Name, UHeight: u,
+				MapX: r.MapX, MapY: r.MapY, MapRot: normalizeRackMapRot(r.MapRot)}
 			if r.Name == models.RackCabinetOutsideName { // служебный шкаф "вне шкафа" - стеллаж с оборудованием
 				rk.Shelf = true
 				rk.Items = shelfItems(o, r.Id)
@@ -196,6 +213,12 @@ func (this *MainController) SprDatacenterSiteMap() {
 		for _, s := range items {
 			rs := s.Racks
 			sort.SliceStable(rs, func(i, j int) bool { return naturalLess(rs[i].Name, rs[j].Name) })
+			for _, rk := range rs {
+				if rk.MapX >= 0 && rk.MapY >= 0 {
+					s.MapEnabled = true
+					break
+				}
+			}
 		}
 	}
 

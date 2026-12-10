@@ -1482,7 +1482,9 @@ type StorageVolumes struct {
 	Server      string    `form:"Server"`      //Имя сервера к которому подключено хранилище (если их несколько то проблема будет один из них)
 	VirtualName string    `form:"VirtualName"` //Имя хранилища в vmware
 	ShortName   string    `form:"ShortName"`   //мнемоническое имя для систем
-	DiskType    string    `form:"DiskType"`    //тип дисков в lun
+	DiskType    string    `form:"DiskType"`    //историческое поле (тип датастора vSphere/токен имени)
+	MediaType   string    `orm:"size(32)" form:"MediaType" csv:"Тип дисков"`                        //SSD/SAS/NL-SAS/HDD/NVMe (2026-12-10)
+	MediaComposition string `orm:"size(64)" form:"MediaComposition" csv:"Состав"`                   //состав по тирам, напр. "SSD 70% / SAS 30%" (Unity)
 	StorageName string    `form:"StorageName"` //краткое наименование СХД
 	CapacityGb  float64   `form:"CapacityGb"`  //емкость
 	FreeSpaceGb float64   `form:"FreeSpaceGb"` //свободно
@@ -2203,6 +2205,13 @@ type DatacenterSite struct {
 	CodeJira     string    `orm:"null" form:"CodeJira" csv:"Код Jira"`                 //ключ в Jira для ЦОД
 	Id_User      int64     `orm:"null" form:"Id_User" csv:"Автор последних изменений"` //
 	Time_Mfy     time.Time `orm:"null" form:"Time_Mfy" csv:"Дата изменения"`           //
+
+	// План размещения шкафов (2026-12-10): ширина/высота площадки и точка
+	// входа в «клетках» (1 клетка = место под шкаф 600 мм).
+	MapWidth   int     `orm:"default(40)" form:"MapWidth" csv:"Ширина плана"`
+	MapHeight  int     `orm:"default(24)" form:"MapHeight" csv:"Высота плана"`
+	EntranceX  float64 `orm:"default(20)" form:"EntranceX" csv:"Точка входа X"`
+	EntranceY  float64 `orm:"default(22)" form:"EntranceY" csv:"Точка входа Y"`
 }
 
 // TableName возвращает имя таблицы БД для модели DatacenterSite (используется beego ORM).
@@ -2265,6 +2274,11 @@ type RackCabinet struct {
 	Annotation       string    `orm:"null" form:"Annotation" csv:"Описание"`                                //
 	Id_User          int64     `orm:"null" form:"Id_User" csv:"Автор последних изменений"`                  //
 	Time_Mfy         time.Time `orm:"null" form:"Time_Mfy" csv:"Дата изменения"`                            //
+
+	// Координаты на плане площадки (2026-12-10), в «клетках»; -1 — не размещён.
+	MapX   float64 `orm:"default(-1)" form:"MapX" csv:"План X"`
+	MapY   float64 `orm:"default(-1)" form:"MapY" csv:"План Y"`
+	MapRot int     `orm:"default(0)" form:"MapRot" csv:"План поворот"`
 }
 
 // TableName возвращает имя таблицы БД для модели RackCabinet (используется beego ORM).

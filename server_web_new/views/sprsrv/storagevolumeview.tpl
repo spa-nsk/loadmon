@@ -41,7 +41,11 @@
                 </div>
                 <div class="col-6">
                     <div class="form-label mb-0 text-muted small">Тип дисков</div>
-                    <div>{{if .ST.DiskType}}{{.ST.DiskType}}{{else}}&mdash;{{end}}</div>
+                    <div>{{if .ST.MediaType}}{{.ST.MediaType}}{{else}}&mdash;{{end}}
+            </div>
+            <div class="col-6">
+                <div class="form-label mb-0 text-muted small">Состав</div>
+                <div>{{if .ST.MediaComposition}}{{.ST.MediaComposition}}{{else}}&mdash;{{end}}</div></div>
                 </div>
                 <div class="col-6">
                     <div class="form-label mb-0 text-muted small">Мнемоническое имя СХД (ShortName)</div>

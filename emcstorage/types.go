@@ -151,15 +151,26 @@ type BasicSystemInfo struct {
 // Description/Health добавлены 2026-09-16 по запросу пользователя loadmon
 // "для VNX/Unity/Lenovo тоже нужно" (обработка пулов, обязательно с полем
 // description) - см. GetPool (запрошены в fields) и cmdb.syncUnityHardware.
+// PoolTier - тир пула Unity (pool.tiers): tierType + размеры. Порядок
+// элементов соответствует порядку perTierSizeUsed у LUN/файловых систем
+// этого пула (см. REST API Reference, LUN.perTierSizeUsed).
+type PoolTier struct {
+	TierType  int    `json:"tierType"`
+	SizeTotal uint64 `json:"sizeTotal"`
+	SizeUsed  uint64 `json:"sizeUsed"`
+	SizeFree  uint64 `json:"sizeFree"`
+}
+
 type PoolContent struct {
 	ID             string     `json:"id"`             //Unique identifier of the pool instance.
 	Name           string     `json:"name"`           //Pool name, unique in the storage system.
 	Description    string     `json:"description"`    //Description задаётся администратором СХД - может быть пустой строкой
-	Health         HealthInfo `json:"health"`          //Health information for the pool
+	Health         HealthInfo `json:"health"`         //Health information for the pool
 	SizeFree       uint64     `json:"sizeFree"`       //Size of free space available in the pool.
 	SizeTotal      uint64     `json:"sizeTotal"`      //The total size of space from the pool, which will be the sum of sizeFree, sizeUsed and sizePreallocated space.
 	SizeUsed       uint64     `json:"sizeUsed"`       //Size allocated from the pool by storage resources, used for storing data. This will be the sum of the sizeAllocated values of each storage resource in t
 	SizeSubscribed uint64     `json:"sizeSubscribed"` //Size of space requested by the storage resources allocated in the pool for possible future allocations. If this value is greater than the total size of t
+	Tiers          []PoolTier `json:"tiers"`          // тиры пула (порядок = порядок perTierSizeUsed у LUN)
 }
 
 // Pool struct

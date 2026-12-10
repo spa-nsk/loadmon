@@ -119,8 +119,11 @@ func UpdateLenovoVolume(shd *models.StorageSystems) ([]int64, error) {
 			voln.StorageSystemsId = shd.Id
 			voln.ShortName = shd.ShortName
 			voln.StorageName = strings.TrimSpace(volume.Name)
+			if volume.VolumeGroupRef != "" {
+				voln.PoolExternalKey = "lenovo:pool:" + volume.VolumeGroupRef
+			}
 			voln.Time_Mfy = time.Now().Local()
-			if _, updErr := o.Update(&voln, "StorageSystemsId", "ShortName", "StorageName", "Time_Mfy"); updErr != nil {
+			if _, updErr := o.Update(&voln, "StorageSystemsId", "ShortName", "StorageName", "PoolExternalKey", "Time_Mfy"); updErr != nil {
 				fmt.Println("Ошибка дополнения данных тома (приоритет vSphere):", volume.Name, updErr)
 			} else {
 				touchedIds = append(touchedIds, voln.Id)
@@ -134,6 +137,10 @@ func UpdateLenovoVolume(shd *models.StorageSystems) ([]int64, error) {
 		voln.ShortName = shd.ShortName //запоминаем краткое наименование СХД
 		voln.StorageName = strings.TrimSpace(volume.Name)
 		voln.CapacityGb = float64(capacity)
+		if volume.VolumeGroupRef != "" {
+			voln.PoolExternalKey = "lenovo:pool:" + volume.VolumeGroupRef
+		}
+		voln.MediaType = MediaTypeFromName(volume.Name)
 		voln.Time_Mfy = time.Now().Local()
 		voln.SourceUpdateType = models.StorageSourceUpdateStorageAPI
 

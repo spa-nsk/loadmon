@@ -45,8 +45,12 @@
                 <input type="text" id="Cluster" name="Cluster" class="form-control" value="{{.StorageVolumesFilter.Cluster}}">
             </div>
             <div class="col-6 col-md-3">
-                <label for="DiskType" class="form-label">Тип дисков</label>
-                <input type="text" id="DiskType" name="DiskType" class="form-control" value="{{.StorageVolumesFilter.DiskType}}">
+                <label for="MediaType" class="form-label">Тип дисков</label>
+                <input type="text" id="MediaType" name="MediaType" class="form-control" value="{{.StorageVolumesFilter.MediaType}}" placeholder="SSD/SAS/NL-SAS/HDD/NVMe">
+            </div>
+            <div class="col-6 col-md-3">
+                <label for="MediaComposition" class="form-label">Состав</label>
+                <input type="text" id="MediaComposition" name="MediaComposition" class="form-control" value="{{.StorageVolumesFilter.MediaComposition}}" placeholder="SSD 70% / SAS 30%">
             </div>
         </div>
         <div class="row mt-3">
@@ -76,6 +80,7 @@
                 <th>Имя тома</th>
                 <th>Кластер</th>
                 <th>Тип дисков</th>
+                <th>Состав</th>
                 <th class="text-end">Ёмкость, Gb</th>
                 <th class="text-end">Свободно, Gb</th>
                 <th class="text-end">Занято, %</th>
@@ -98,7 +103,8 @@
                     </div>
                 </td>
                 <td>{{$sv.Vcenter}} {{if ne $sv.Cluster ""}}/ {{$sv.Cluster}}{{end}}</td>
-                <td>{{$sv.DiskType}}</td>
+                <td>{{if $sv.MediaType}}{{$sv.MediaType}}{{else}}<span class="text-muted">&mdash;</span>{{end}}</td>
+                <td>{{if $sv.MediaComposition}}{{$sv.MediaComposition}}{{else}}<span class="text-muted">&mdash;</span>{{end}}</td>
                 <td class="text-end">{{printf "%.1f" $sv.CapacityGb}}</td>
                 <td class="text-end">{{printf "%.1f" $sv.FreeSpaceGb}}</td>
                 <td class="text-end">{{printf "%.1f" $sv.PercentUsed}}</td>

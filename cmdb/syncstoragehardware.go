@@ -802,6 +802,7 @@ func syncHuaweiHardware(o orm.Ormer, shd *models.StorageSystems) error {
 			// приходить пустой строкой, если пул не аннотирован администратором
 			// СХД, это ожидаемо и не является ошибкой синхронизации.
 			Description:      p.DESCRIPTION,
+			MediaType:        NormalizeMediaType(models.HuaweiDiskTypeLabel(p.TIER0DISKTYPE)),
 			HealthStatus:      huaweiHealthStatusCode(p.HEALTHSTATUS),
 			TotalCapacityGb:   totalGb,
 			FreeCapacityGb:    freeGb,
@@ -974,6 +975,7 @@ func syncLenovoHardware(o orm.Ormer, shd *models.StorageSystems) error {
 				// использовано выше как Name) - поэтому здесь Description
 				// остаётся пустой строкой, это ограничение API, а не ошибка.
 				Description:      "",
+				MediaType:        NormalizeMediaType(p.DriveMediaType),
 				TotalCapacityGb:  totalGb,
 				FreeCapacityGb:   freeGb,
 				UsedCapacityGb:   usedGb,
