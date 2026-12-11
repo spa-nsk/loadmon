@@ -25,6 +25,7 @@ type VMCardMerge struct {
 	VMSprID  int64
 	VMName   string
 	UUID     string
+	InstanceUUID string
 	KeepID   int64
 	KeepName string
 	Items    []VMCardMergeItem

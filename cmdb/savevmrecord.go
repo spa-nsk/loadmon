@@ -178,7 +178,7 @@ func SaveVMRecord(cl *vsphere.Cluster, clusterId int64, currentTime time.Time) {
 			fmt.Println("rec.Mem_usage_minimum > 100.0", vm.Name, vm.HostName)
 		}
 
-		vmSpr := models.VMSprRecord{Vcenter: vm.Vcenter, Vm_Uuid: vm.UUID}
+		vmSpr := models.VMSprRecord{Vcenter: vm.Vcenter, Vm_Uuid: vm.UUID, Vm_InstanceUuid: vm.InstanceUUID}
 		srvSpr := models.ServerSprRecords{}
 		VMSprId := int64(0)
 		serverId := int64(0)

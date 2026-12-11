@@ -59,6 +59,7 @@ func (vmp *VMPoint) ImportData(vm mo.VirtualMachine, infra *VMInfrastructure, vc
 
 	if vm.Config != nil {
 
+		vmp.InstanceUUID = vm.Config.InstanceUuid
 		vmp.NumCores = vm.Config.Hardware.NumCPU
 		if vm.Config.Hardware.NumCoresPerSocket != nil && *vm.Config.Hardware.NumCoresPerSocket > 0 {
 			vmp.NumCPU = vm.Config.Hardware.NumCPU / *vm.Config.Hardware.NumCoresPerSocket

@@ -96,6 +96,7 @@ func GetVMDirect(vcenterHost, datacenter, cluster, vmName string) (VMPoint, erro
 	if mvm.Config != nil {
 		point.Template = mvm.Config.Template
 		point.UUID = mvm.Config.Uuid
+		point.InstanceUUID = mvm.Config.InstanceUuid
 		point.GuestID = mvm.Config.GuestId
 	}
 

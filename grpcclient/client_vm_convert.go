@@ -234,6 +234,7 @@ func GetVMPointRPC(in *pb.VMPoint) vsphere.VMPoint {
 
 	vm.KeyName = in.KeyName
 	vm.UUID = in.Uuid
+	vm.InstanceUUID = in.InstanceUuid
 	vm.GuestID = in.GuestId
 	vm.Annotation = in.Annotation
 	vm.NumEthernetCards = in.NumEthernetCards
@@ -352,6 +353,7 @@ func GetVMPointShortRPC(in *pb.VMPointShort) vsphere.VMPoint {
 	vm.Cluster = in.Cluster
 	vm.KeyName = in.KeyName
 	vm.UUID = in.Uuid
+	vm.InstanceUUID = in.InstanceUuid
 	vm.GuestID = in.GuestId
 	vm.Annotation = in.Annotation
 	vm.NumEthernetCards = in.NumEthernetCards

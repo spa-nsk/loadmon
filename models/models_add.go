@@ -600,6 +600,10 @@ type VMSprRecord struct {
 	Vm_PowerState        bool    `form:"Vm_PowerState"` //true - VM включена
 	KeyName              string  `form:"KeyName"`       // формат Vcenter/Datacenter/Cluster/Vm_Name
 	Vm_Uuid              string  `form:"Vm_Uuid"`
+	// Vm_InstanceUuid - VC-specific instance UUID (vSphere Config.InstanceUuid).
+	// Добавлено аддитивно 2026-12-11 для перехода на instance UUID; Vm_Uuid
+	// остаётся BIOS/SMBIOS UUID и пока используется для сопоставления.
+	Vm_InstanceUuid      string  `form:"Vm_InstanceUuid"`
 	Vm_GuestId           string  `form:"Vm_GuestId"`
 	Vm_Annotation        string  `form:"Vm_Annotation" csv:"-"`
 	Vm_NumCPU            int32   `form:"Vm_NumCPU"`
@@ -640,6 +644,7 @@ func (u *VMSprRecord) TableIndex() [][]string {
 	return [][]string{
 		[]string{"Vm_Uuid"},
 		[]string{"Vcenter", "Vm_Uuid"},
+		[]string{"Vcenter", "Vm_InstanceUuid"},
 		[]string{"KeyName"},
 		[]string{"Vm_HostName"},
 		[]string{"Vm_GuestFullName"},
@@ -2000,6 +2005,7 @@ type VMSpr struct {
 	PathName          string    `form:"PathName"`                 //путь к файлам виртуальной машины на хранилище
 	PowerState        bool      `form:"PowerState"`               //состояние включения виртуальной машины true - включена
 	Uuid              string    `form:"Uuid"`                     //уникальный в рамках vcenter идентификатор виртуальной машины
+	InstanceUuid      string    `form:"InstanceUuid"`             //VC-specific instance UUID (BIOS остаётся в Uuid)
 	Annotation        string    `form:"Annotation" csv:"-"`       //описание виртуальной машины в свободном формате
 	NumCPU            int32     `form:"NumCPU"`                   //количество vCPU
 	NumCores          int32     `form:"NumCores"`                 //количество ядер

@@ -587,6 +587,9 @@ message VMPoint {
   double DiskTotalWriteLatencyAverage = 85;
   double DiskTotalWriteLatencyMinimum = 86;
   google.protobuf.Timestamp DiskTotalWriteLatencyMinimumTime = 87;
+  // InstanceUuid - VC-specific идентификатор экземпляра ВМ (аддитивно
+  // 2026-12-11 для перехода на instance UUID; Uuid остаётся BIOS UUID).
+  string InstanceUuid = 88;
 }
 
 // NetInterface — один сетевой интерфейс (пара MAC+IP) сервера в
@@ -691,6 +694,7 @@ message VMPointShort {
   double DiskUncommittedGB = 81;
   string EsxHost = 82;
   repeated NetInterface Interfaces = 83;
+  string InstanceUuid = 84;
 }
 
 //

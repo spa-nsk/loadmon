@@ -3195,8 +3195,11 @@ type VMPoint struct {
 	DiskTotalWriteLatencyAverage     float64                `protobuf:"fixed64,85,opt,name=DiskTotalWriteLatencyAverage,proto3" json:"DiskTotalWriteLatencyAverage,omitempty"`
 	DiskTotalWriteLatencyMinimum     float64                `protobuf:"fixed64,86,opt,name=DiskTotalWriteLatencyMinimum,proto3" json:"DiskTotalWriteLatencyMinimum,omitempty"`
 	DiskTotalWriteLatencyMinimumTime *timestamppb.Timestamp `protobuf:"bytes,87,opt,name=DiskTotalWriteLatencyMinimumTime,proto3" json:"DiskTotalWriteLatencyMinimumTime,omitempty"`
-	unknownFields                    protoimpl.UnknownFields
-	sizeCache                        protoimpl.SizeCache
+	// InstanceUuid - VC-specific идентификатор экземпляра ВМ (аддитивно
+	// 2026-12-11 для перехода на instance UUID; Uuid остаётся BIOS UUID).
+	InstanceUuid  string `protobuf:"bytes,88,opt,name=InstanceUuid,proto3" json:"InstanceUuid,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *VMPoint) Reset() {
@@ -3838,6 +3841,13 @@ func (x *VMPoint) GetDiskTotalWriteLatencyMinimumTime() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *VMPoint) GetInstanceUuid() string {
+	if x != nil {
+		return x.InstanceUuid
+	}
+	return ""
+}
+
 // NetInterface — один сетевой интерфейс (пара MAC+IP) сервера в
 // структурированном виде, соответствует vspheremetrics.NetInterfacePoint.
 // Общее сообщение для VMPoint.Interfaces и Host/HostFull.Interfaces.
@@ -3995,6 +4005,7 @@ type VMPointShort struct {
 	DiskUncommittedGB                float64                `protobuf:"fixed64,81,opt,name=DiskUncommittedGB,proto3" json:"DiskUncommittedGB,omitempty"`
 	EsxHost                          string                 `protobuf:"bytes,82,opt,name=EsxHost,proto3" json:"EsxHost,omitempty"`
 	Interfaces                       []*NetInterface        `protobuf:"bytes,83,rep,name=Interfaces,proto3" json:"Interfaces,omitempty"`
+	InstanceUuid                     string                 `protobuf:"bytes,84,opt,name=InstanceUuid,proto3" json:"InstanceUuid,omitempty"`
 	unknownFields                    protoimpl.UnknownFields
 	sizeCache                        protoimpl.SizeCache
 }
@@ -4608,6 +4619,13 @@ func (x *VMPointShort) GetInterfaces() []*NetInterface {
 		return x.Interfaces
 	}
 	return nil
+}
+
+func (x *VMPointShort) GetInstanceUuid() string {
+	if x != nil {
+		return x.InstanceUuid
+	}
+	return ""
 }
 
 type VMPointSlice struct {
@@ -11874,7 +11892,7 @@ const file_vm_proto_rawDesc = "" +
 	"\bScsiLuns\x18\x02 \x03(\v2\x11.protocol.ScsiLunR\bScsiLuns\":\n" +
 	"\x06Metric\x12\x1a\n" +
 	"\bInstance\x18\x01 \x01(\tR\bInstance\x12\x14\n" +
-	"\x05Value\x18\x02 \x01(\x01R\x05Value\"\x84 \n" +
+	"\x05Value\x18\x02 \x01(\x01R\x05Value\"\xa8 \n" +
 	"\aVMPoint\x12\x0e\n" +
 	"\x02Id\x18\x01 \x01(\x03R\x02Id\x12\x12\n" +
 	"\x04Name\x18\x02 \x01(\tR\x04Name\x12$\n" +
@@ -11983,7 +12001,8 @@ const file_vm_proto_rawDesc = "" +
 	" DiskTotalWriteLatencyMaximumTime\x18T \x01(\v2\x1a.google.protobuf.TimestampR DiskTotalWriteLatencyMaximumTime\x12B\n" +
 	"\x1cDiskTotalWriteLatencyAverage\x18U \x01(\x01R\x1cDiskTotalWriteLatencyAverage\x12B\n" +
 	"\x1cDiskTotalWriteLatencyMinimum\x18V \x01(\x01R\x1cDiskTotalWriteLatencyMinimum\x12f\n" +
-	" DiskTotalWriteLatencyMinimumTime\x18W \x01(\v2\x1a.google.protobuf.TimestampR DiskTotalWriteLatencyMinimumTime\"\x8e\x01\n" +
+	" DiskTotalWriteLatencyMinimumTime\x18W \x01(\v2\x1a.google.protobuf.TimestampR DiskTotalWriteLatencyMinimumTime\x12\"\n" +
+	"\fInstanceUuid\x18X \x01(\tR\fInstanceUuid\"\x8e\x01\n" +
 	"\fNetInterface\x12\x1e\n" +
 	"\n" +
 	"MacAddress\x18\x01 \x01(\tR\n" +
@@ -11992,7 +12011,7 @@ const file_vm_proto_rawDesc = "" +
 	"\vNetworkName\x18\x03 \x01(\tR\vNetworkName\x12\x1e\n" +
 	"\n" +
 	"SubnetMask\x18\x04 \x01(\tR\n" +
-	"SubnetMask\"\xc0\x1e\n" +
+	"SubnetMask\"\xe4\x1e\n" +
 	"\fVMPointShort\x12\x0e\n" +
 	"\x02Id\x18\x01 \x01(\x03R\x02Id\x12\x12\n" +
 	"\x04Name\x18\x02 \x01(\tR\x04Name\x12$\n" +
@@ -12097,7 +12116,8 @@ const file_vm_proto_rawDesc = "" +
 	"\aEsxHost\x18R \x01(\tR\aEsxHost\x126\n" +
 	"\n" +
 	"Interfaces\x18S \x03(\v2\x16.protocol.NetInterfaceR\n" +
-	"Interfaces\"S\n" +
+	"Interfaces\x12\"\n" +
+	"\fInstanceUuid\x18T \x01(\tR\fInstanceUuid\"S\n" +
 	"\fVMPointSlice\x12\x14\n" +
 	"\x05Count\x18\x01 \x01(\x03R\x05Count\x12-\n" +
 	"\bVMPoints\x18\x02 \x03(\v2\x11.protocol.VMPointR\bVMPoints\"\x97\x1d\n" +
