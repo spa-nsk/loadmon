@@ -93,7 +93,13 @@ func mediaTypeForVolume(v *models.StorageVolumes, poolMedia map[string]string) s
 	if mt := MediaTypeFromName(v.StorageName); mt != "" {
 		return mt
 	}
-	return MediaTypeFromName(v.VirtualName)
+	if mt := MediaTypeFromName(v.VirtualName); mt != "" {
+		return mt
+	}
+	// Последний резерв — историческое DiskType: у части записей (импорт
+	// Итиллиум/старые данные) там лежит читаемый тип диска (SSD/SAS/NL-SAS),
+	// а не тип датастора. "VMFS"/"NFS" нормализация отбросит.
+	return NormalizeMediaType(v.DiskType)
 }
 
 // unityTierMedia переводит TierTypeEnum пула Unity в MediaType.

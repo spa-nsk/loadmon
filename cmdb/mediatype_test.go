@@ -78,3 +78,14 @@ func TestUnityMediaComposition(t *testing.T) {
 		t.Fatalf("tie: got %q / %q", mt, comp)
 	}
 }
+
+func TestMediaTypeForVolumeDiskTypeFallback(t *testing.T) {
+	v := &models.StorageVolumes{StorageName: "LUN_01", VirtualName: "LUN_01", DiskType: "SSD"}
+	if got := mediaTypeForVolume(v, nil); got != MediaSSD {
+		t.Fatalf("disk_type fallback: got %q", got)
+	}
+	v.DiskType = "VMFS"
+	if got := mediaTypeForVolume(v, nil); got != "" {
+		t.Fatalf("datastore type must not map: got %q", got)
+	}
+}
