@@ -80,6 +80,14 @@ func (this *MainController) SprStorageVolumeBulkEdit() {
 					values["Status"] = v
 				}
 			}
+			if this.GetString("apply_DiskSpeed") == "on" {
+				v, err := strconv.Atoi(strings.TrimSpace(this.GetString("DiskSpeed")))
+				if err != nil {
+					parseErr = err
+				} else {
+					values["DiskSpeed"] = v
+				}
+			}
 			for _, f := range []string{"DiskType", "ShortName", "Owner", "Allocation", "Annotation"} {
 				if this.GetString("apply_"+f) == "on" {
 					values[f] = strings.TrimSpace(this.GetString(f))

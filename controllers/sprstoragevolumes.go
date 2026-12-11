@@ -485,6 +485,7 @@ func sprStorageVolumeViewPage(this *MainController, tpl, idStr string, edit bool
 		} else {
 			rec.Status, _ = strconv.Atoi(strings.TrimSpace(this.GetString("Status")))
 			rec.DiskType = strings.TrimSpace(this.GetString("DiskType"))
+			rec.DiskSpeed, _ = strconv.Atoi(strings.TrimSpace(this.GetString("DiskSpeed")))
 			rec.StorageName = strings.TrimSpace(this.GetString("StorageName"))
 			rec.VirtualName = strings.TrimSpace(this.GetString("VirtualName"))
 			rec.ShortName = strings.TrimSpace(this.GetString("ShortName"))
@@ -499,7 +500,7 @@ func sprStorageVolumeViewPage(this *MainController, tpl, idStr string, edit bool
 			rec.Allocation = strings.TrimSpace(this.GetString("Allocation"))
 			rec.Annotation = strings.TrimSpace(this.GetString("Annotation"))
 			rec.Time_Mfy = time.Now().Local()
-			fields := []string{"Status", "DiskType", "StorageName", "VirtualName", "ShortName",
+			fields := []string{"Status", "DiskType", "DiskSpeed", "StorageName", "VirtualName", "ShortName",
 				"Vcenter", "Datacenter", "Cluster", "Server", "CapacityGb", "FreeSpaceGb",
 				"PercentUsed", "Owner", "Allocation", "Annotation", "Time_Mfy"}
 			if _, err := o.Update(&rec, fields...); err != nil {

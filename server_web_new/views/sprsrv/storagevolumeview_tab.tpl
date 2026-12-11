@@ -73,6 +73,18 @@
                 <div>{{if .ST.UID}}{{.ST.UID}}{{else}}&mdash;{{end}}</div>
             </div>
             <div class="col-6 col-md-4">
+                <div class="form-label mb-1 text-muted small">Скорость дисков (DiskSpeed)</div>
+                {{if .EditMode}}
+                <select name="DiskSpeed" class="form-select" {{if not .CanEdit}}disabled{{end}}>
+                    <option value="0" {{if eq .ST.DiskSpeed 0}}selected{{end}}>0 — не задано</option>
+                    <option value="1" {{if eq .ST.DiskSpeed 1}}selected{{end}}>1 — Быстрый (SSD, NVMe)</option>
+                    <option value="2" {{if eq .ST.DiskSpeed 2}}selected{{end}}>2 — Медленный (NLSAS, Capacity Flash SAS, HDD)</option>
+                </select>
+                {{else}}
+                <div>{{if eq .ST.DiskSpeed 1}}Быстрый (SSD, NVMe){{else if eq .ST.DiskSpeed 2}}Медленный (NLSAS, Capacity Flash SAS, HDD){{else}}&mdash;{{end}}</div>
+                {{end}}
+            </div>
+            <div class="col-6 col-md-4">
                 <div class="form-label mb-1 text-muted small">DiskType (историческое поле)</div>
                 {{if .EditMode}}
                 <input type="text" name="DiskType" class="form-control" value="{{.ST.DiskType}}" placeholder="VMFS / NFS / …" {{if not .CanEdit}}disabled{{end}}>

@@ -1485,6 +1485,10 @@ type StorageVolumes struct {
 	DiskType    string    `form:"DiskType"`    //историческое поле (тип датастора vSphere/токен имени)
 	MediaType   string    `orm:"size(32)" form:"MediaType" csv:"Тип дисков"`                        //SSD/SAS/NL-SAS/HDD/NVMe (2026-12-10)
 	MediaComposition string `orm:"size(64)" form:"MediaComposition" csv:"Состав"`                   //состав по тирам, напр. "SSD 70% / SAS 30%" (Unity)
+	// DiskSpeed - скорость дисков тома (2026-12-11): 1 - быстрый (SSD/NVMe),
+	// 2 - медленный (NLSAS/Capacity Flash SAS/HDD); 0 - не задано. Правится
+	// вручную в карточке/групповом редактировании.
+	DiskSpeed int `orm:"default(0)" form:"DiskSpeed" csv:"Скорость дисков"`
 	StorageName string    `form:"StorageName"` //краткое наименование СХД
 	CapacityGb  float64   `form:"CapacityGb"`  //емкость
 	FreeSpaceGb float64   `form:"FreeSpaceGb"` //свободно

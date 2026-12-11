@@ -84,6 +84,7 @@
                 <th>Тип дисков</th>
                 <th>Состав</th>
                 <th>DiskType</th>
+                <th>Скорость</th>
                 <th class="text-end">Ёмкость, Gb</th>
                 <th class="text-end">Свободно, Gb</th>
                 <th class="text-end">Занято, %</th>
@@ -110,6 +111,7 @@
                 <td>{{if $sv.MediaType}}{{$sv.MediaType}}{{else}}<span class="text-muted">&mdash;</span>{{end}}</td>
                 <td>{{if $sv.MediaComposition}}{{$sv.MediaComposition}}{{else}}<span class="text-muted">&mdash;</span>{{end}}</td>
                 <td>{{if $sv.DiskType}}{{$sv.DiskType}}{{else}}<span class="text-muted">&mdash;</span>{{end}}</td>
+                <td>{{if eq $sv.DiskSpeed 1}}<span class="badge text-bg-success">Быстрый</span>{{else if eq $sv.DiskSpeed 2}}<span class="badge text-bg-secondary">Медленный</span>{{else}}<span class="text-muted">&mdash;</span>{{end}}</td>
                 <td class="text-end">{{printf "%.1f" $sv.CapacityGb}}</td>
                 <td class="text-end">{{printf "%.1f" $sv.FreeSpaceGb}}</td>
                 <td class="text-end">{{printf "%.1f" $sv.PercentUsed}}</td>
@@ -120,7 +122,7 @@
             </tr>
             {{else}}
             <tr>
-                <td colspan="13" class="text-center text-muted py-4">По выбранным условиям фильтра записи не найдены</td>
+                <td colspan="14" class="text-center text-muted py-4">По выбранным условиям фильтра записи не найдены</td>
             </tr>
             {{end}}
         </tbody>
