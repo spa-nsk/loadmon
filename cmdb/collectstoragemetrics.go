@@ -906,8 +906,8 @@ func collectLenovoKpi(shd *models.StorageSystems, row *models.StorageMetric) err
 		row.ReadIOPS = readIOPS
 		row.WriteIOPS = writeIOPS
 		row.TotalIOPS = readIOPS + writeIOPS
-		row.ReadMBps = readBps / (1024 * 1024)
-		row.WriteMBps = writeBps / (1024 * 1024)
+		row.ReadMBps = readBps / (1000 * 1000)
+		row.WriteMBps = writeBps / (1000 * 1000)
 		if readLatN > 0 {
 			row.ReadLatencyMs = readLatSum / float64(readLatN)
 		}

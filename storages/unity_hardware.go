@@ -537,9 +537,9 @@ func DumpUnityLunRealtimeByName(address, lunName string, interval uint32, wait t
 // неудачной гипотезы - в GetUnityLiveKpi больше НЕ используются, реальный
 // сбор строит литеральные пути через unityLunMetricSuffixes/unitySPNames.
 const (
-	unityKpiLunReadIOPS      = "kpi.lun.+.sp.+.readIOPS"
-	unityKpiLunWriteIOPS     = "kpi.lun.+.sp.+.writeIOPS"
-	unityKpiLunTotalIOPS     = "kpi.lun.+.sp.+.totalIOPS"
+	unityKpiLunReadIOPS       = "kpi.lun.+.sp.+.readIOPS"
+	unityKpiLunWriteIOPS      = "kpi.lun.+.sp.+.writeIOPS"
+	unityKpiLunTotalIOPS      = "kpi.lun.+.sp.+.totalIOPS"
 	unityKpiLunReadBandwidth  = "kpi.lun.+.sp.+.readBandwidth"  // KB/s, подтверждено каталогом
 	unityKpiLunWriteBandwidth = "kpi.lun.+.sp.+.writeBandwidth" // KB/s
 	unityKpiLunTotalBandwidth = "kpi.lun.+.sp.+.totalBandwidth" // KB/s
@@ -572,7 +572,7 @@ const (
 // ошибках/таймаутах на массивах с сотнями LUN стоит уменьшить.
 var (
 	unityLunMetricSuffixes = []string{"readIOPS", "writeIOPS", "totalIOPS", "readBandwidth", "writeBandwidth", "totalBandwidth", "responseTime"}
-	unitySPNames            = []string{"spa", "spb"}
+	unitySPNames           = []string{"spa", "spb"}
 )
 
 const unityLunRealtimeBatchSize = 200
@@ -787,15 +787,15 @@ func GetUnityLiveKpi(address string) (*UnityLiveKpi, error) {
 			haveAny = true
 		}
 		if counts["readBandwidth"] > 0 {
-			out.ReadMBps = sums["readBandwidth"] / 1024
+			out.ReadMBps = sums["readBandwidth"] / 1000
 			haveAny = true
 		}
 		if counts["writeBandwidth"] > 0 {
-			out.WriteMBps = sums["writeBandwidth"] / 1024
+			out.WriteMBps = sums["writeBandwidth"] / 1000
 			haveAny = true
 		}
 		if counts["totalBandwidth"] > 0 {
-			out.TotalMBps = sums["totalBandwidth"] / 1024
+			out.TotalMBps = sums["totalBandwidth"] / 1000
 			haveAny = true
 		}
 		if counts["responseTime"] > 0 {

@@ -159,7 +159,7 @@ func syncUnityHardware(o orm.Ormer, shd *models.StorageSystems) error {
 		} else {
 			inUse++
 		}
-		capGb := float64(d.Size) / (1024 * 1024 * 1024)
+		capGb := float64(d.Size) / 1e9
 		totalCapacityGb += capGb
 		// StorageEnclosureId - ИСПРАВЛЕНО 2026-09-17 по замечанию пользователя
 		// "по Unity полки с данными не связаны с дисками, диски без привязки к
@@ -206,9 +206,9 @@ func syncUnityHardware(o orm.Ormer, shd *models.StorageSystems) error {
 	} else {
 		log.Printf("[HW-sync] Unity Id=%d: GetUnityPools вернул %d записей", shd.Id, len(pools))
 		for _, p := range pools {
-			totalGb := float64(p.SizeTotal) / (1024 * 1024 * 1024)
-			freeGb := float64(p.SizeFree) / (1024 * 1024 * 1024)
-			usedGb := float64(p.SizeUsed) / (1024 * 1024 * 1024)
+			totalGb := float64(p.SizeTotal) / 1e9
+			freeGb := float64(p.SizeFree) / 1e9
+			usedGb := float64(p.SizeUsed) / 1e9
 			usedPercent := 0.0
 			if p.SizeTotal > 0 {
 				usedPercent = float64(p.SizeUsed) / float64(p.SizeTotal) * 100
@@ -293,7 +293,7 @@ func syncVNXHardware(o orm.Ormer, shd *models.StorageSystems) error {
 		} else {
 			status = 2
 		}
-		capGb := float64(d.Capacity) / (1024 * 1024 * 1024)
+		capGb := float64(d.Capacity) / 1e9
 		totalCapacityGb += capGb
 		id, err := upsertStorageDisk(o, shd.Id, models.StorageDisk{
 			StorageEnclosureId: encId,
@@ -515,7 +515,7 @@ func updateStorageSystemsDiskStats(o orm.Ormer, shd *models.StorageSystems, tota
 // остаётся единственным источником - см. updateStorageSystemsDiskStats.
 // TOTALCAPACITY у Huawei API приходит в Мб (см. GetDoradoLun/GetHuaweyVolume
 // - там же встречается тот же паттерн перевода capacity/sectorsize в Гб),
-// поэтому переводится в Гб делением на 1024.
+// поэтому переводится в десятичные Гб делением на 1000.
 func syncHuaweiSystemTotals(o orm.Ormer, shd *models.StorageSystems) error {
 	key := "spaview"
 	keypass := datamap.GetKeyData(key)
@@ -541,7 +541,7 @@ func syncHuaweiSystemTotals(o orm.Ormer, shd *models.StorageSystems) error {
 		return fmt.Errorf("не удалось разобрать TOTALCAPACITY=%q: %w", sys.TOTALCAPACITY, tErr)
 	}
 
-	shd.TotalSizeRAW = totalMb / 1024
+	shd.TotalSizeRAW = totalMb / 1000
 	if uErr == nil && totalMb > 0 {
 		shd.UsedPercent = usedMb / totalMb * 100
 		_, err = o.Update(shd, "TotalSizeRAW", "UsedPercent")
@@ -835,7 +835,7 @@ func huaweiCapacityMbToGb(raw string) float64 {
 	if err != nil {
 		return 0
 	}
-	return mb / 1024
+	return mb / 1000
 }
 
 // huaweiHealthStatusCode разбирает строковое поле HEALTHSTATUS Huawei
@@ -907,7 +907,7 @@ func syncLenovoHardware(o orm.Ormer, shd *models.StorageSystems) error {
 		}
 		capGb, cErr := strconv.ParseFloat(strings.TrimSpace(d.RawCapacity), 64)
 		if cErr == nil {
-			capGb = capGb / (1024 * 1024 * 1024)
+			capGb = capGb / 1e9
 		} else {
 			capGb = 0
 		}
@@ -947,17 +947,17 @@ func syncLenovoHardware(o orm.Ormer, shd *models.StorageSystems) error {
 			totalGb, tErr := strconv.ParseFloat(strings.TrimSpace(p.TotalRaidedSpace), 64)
 			freeGb, fErr := strconv.ParseFloat(strings.TrimSpace(p.FreeSpace), 64)
 			if uErr == nil {
-				usedGb = usedGb / (1024 * 1024 * 1024)
+				usedGb = usedGb / 1e9
 			} else {
 				usedGb = 0
 			}
 			if tErr == nil {
-				totalGb = totalGb / (1024 * 1024 * 1024)
+				totalGb = totalGb / 1e9
 			} else {
 				totalGb = 0
 			}
 			if fErr == nil {
-				freeGb = freeGb / (1024 * 1024 * 1024)
+				freeGb = freeGb / 1e9
 			} else {
 				freeGb = 0
 			}

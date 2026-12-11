@@ -164,8 +164,8 @@ function clusterMetricsExportPagerChangePageSize(size) {
             <th>Datacenter</th>
             <th>Cluster</th>
             <th>Дата</th>
-            <th class="text-end">Cluster DISK (Gb)</th>
-            <th class="text-end">Cluster DISK Free (Gb)</th>
+            <th class="text-end">Cluster DISK (GB)</th>
+            <th class="text-end">Cluster DISK Free (GB)</th>
             <th class="text-end">Cluster DISK Used %</th>
             <th class="text-end">Cluster CPU max %</th>
             <th class="text-end">Cluster CPU avg %</th>
@@ -173,9 +173,9 @@ function clusterMetricsExportPagerChangePageSize(size) {
             <th class="text-end">Cluster MEM max %</th>
             <th class="text-end">Cluster MEM avg %</th>
             <th class="text-end">Cluster MEM min %</th>
-            <th class="text-end">Cluster DISK Usage max %</th>
-            <th class="text-end">Cluster DISK Usage avg %</th>
-            <th class="text-end">Cluster DISK Usage min %</th>
+            <th class="text-end">Cluster DISK Usage max (MB/s)</th>
+            <th class="text-end">Cluster DISK Usage avg (MB/s)</th>
+            <th class="text-end">Cluster DISK Usage min (MB/s)</th>
             <th class="text-end">Cluster CPU MHz Avg</th>
             <th class="text-end">Cluster CPU Pkgs</th>
             <th class="text-end">Cluster CPU Cores</th>
@@ -187,15 +187,15 @@ function clusterMetricsExportPagerChangePageSize(size) {
             <th class="text-end">Cluster DISK Write Latency max (ms)</th>
             <th class="text-end">Cluster DISK Write Latency avg (ms)</th>
             <th class="text-end">Cluster DISK Write Latency min (ms)</th>
-            <th class="text-end">Cluster DISK Write max (KB/s)</th>
-            <th class="text-end">Cluster DISK Write avg (KB/s)</th>
-            <th class="text-end">Cluster DISK Write min (KB/s)</th>
-            <th class="text-end">Cluster DISK Read max (KB/s)</th>
-            <th class="text-end">Cluster DISK Read avg (KB/s)</th>
-            <th class="text-end">Cluster DISK Read min (KB/s)</th>
-            <th class="text-end">Cluster NET Usage max (KB/s)</th>
-            <th class="text-end">Cluster NET Usage avg (KB/s)</th>
-            <th class="text-end">Cluster NET Usage min (KB/s)</th>
+            <th class="text-end">Cluster DISK Write max (MB/s)</th>
+            <th class="text-end">Cluster DISK Write avg (MB/s)</th>
+            <th class="text-end">Cluster DISK Write min (MB/s)</th>
+            <th class="text-end">Cluster DISK Read max (MB/s)</th>
+            <th class="text-end">Cluster DISK Read avg (MB/s)</th>
+            <th class="text-end">Cluster DISK Read min (MB/s)</th>
+            <th class="text-end">Cluster NET Usage max (MB/s)</th>
+            <th class="text-end">Cluster NET Usage avg (MB/s)</th>
+            <th class="text-end">Cluster NET Usage min (MB/s)</th>
             <th class="text-end">Cluster CPU Billing (MHz*h)</th>
             <th class="text-end">Cluster MEM Billing (MB*h)</th>
             <th class="text-end">Cluster DISK Billing (GB*h)</th>

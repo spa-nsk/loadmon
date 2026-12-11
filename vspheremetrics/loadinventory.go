@@ -90,8 +90,8 @@ func (infra *VMInfrastructure) UpdateClusterInfo(ctx context.Context, vc VCenter
 			}
 
 			lun := Datastore{ID: int64(ids), Type: ds.Summary.Type, UID: uid, StorageName: ds.Summary.Name,
-				CapacityGb:  float64(ds.Summary.Capacity) / (1024.0 * 1024.0 * 1024.0),
-				FreeSpaceGb: float64(ds.Summary.FreeSpace) / (1024.0 * 1024.0 * 1024.0),
+				CapacityGb:  float64(ds.Summary.Capacity) / 1e9,
+				FreeSpaceGb: float64(ds.Summary.FreeSpace) / 1e9,
 				PercentUsed: 100.0 * (float64(ds.Summary.Capacity) - float64(ds.Summary.FreeSpace)) / float64(ds.Summary.Capacity)}
 			for _, vmd := range ds.Vm {
 				vmdNew := vmd

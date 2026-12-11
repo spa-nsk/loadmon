@@ -146,7 +146,7 @@ func SyncServerHardwareComponents(o orm.QueryExecutor, hw *models.ServerHardware
 			Type:       ServerHWComponentRAM,
 			Vendor:     mem.Manufacturer,
 			Model:      fmt.Sprintf("%.0fGb %s %s %d", float64(mem.CapacityMiB)/1024.0, mem.BaseModuleType, mem.MemoryDeviceType, mem.OperatingSpeedMHz),
-			CapacityGb: float64(mem.CapacityMiB) / 1024.0,
+			CapacityGb: float64(mem.CapacityMiB) * 1024.0 * 1024.0 / 1e9,
 			SerialNum:  firstNonEmpty(strings.TrimSpace(mem.SerialNumber), hw.SerialNum+"-ram-"+strconv.Itoa(idx)),
 			Slot:       mem.Name,
 			Status:     healthStatus(mem.Health, mem.State),
@@ -161,7 +161,7 @@ func SyncServerHardwareComponents(o orm.QueryExecutor, hw *models.ServerHardware
 			Type:       ServerHWComponentRAID,
 			Vendor:     "HPE",
 			Model:      hwComponentModelWithFW(fmt.Sprintf("%s %s", storage.Model, storage.AdapterType), storage.FirmwareVersion, "Mode: "+storage.CurrentOperatingMode),
-			CapacityGb: float64(storage.CacheMemorySizeMiB) / 1024.0,
+			CapacityGb: float64(storage.CacheMemorySizeMiB) * 1024.0 * 1024.0 / 1e9,
 			SerialNum:  strings.TrimSpace(storage.SerialNumber),
 			Slot:       storage.Location, // формат строки расположения "ControllerPort:Box:Bay"
 			Status:     healthStatus(storage.Health, storage.State),
@@ -170,7 +170,7 @@ func SyncServerHardwareComponents(o orm.QueryExecutor, hw *models.ServerHardware
 			dsk := models.ServerHardwareComponents{
 				Type:       ServerHWComponentDisk,
 				Vendor:     "HPE",
-				Model:      hwComponentModelWithFW(fmt.Sprintf("%.0fGb %s %s (%s)", float64(disk.CapacityMiB)/1024.0, disk.MediaType, strings.TrimSpace(disk.Model), strings.TrimSpace(disk.SerialNumber)), disk.FirmwareVersion, ""),
+				Model:      hwComponentModelWithFW(fmt.Sprintf("%.0fGb %s %s (%s)", float64(disk.CapacityMiB)*1024.0*1024.0/1e9, disk.MediaType, strings.TrimSpace(disk.Model), strings.TrimSpace(disk.SerialNumber)), disk.FirmwareVersion, ""),
 				CapacityGb: float64(disk.CapacityMiB) / 1000.0,
 				SerialNum:  strings.TrimSpace(disk.SerialNumber),
 				Slot:       disk.Location,

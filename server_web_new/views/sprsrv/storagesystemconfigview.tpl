@@ -123,7 +123,7 @@
                     <div>{{.SHD.Size}} / {{.SHD.Used}}</div>
                 </div>
                 <div class="col-4">
-                    <div class="form-label mb-0 text-muted small">Ёмкость (сырая), Gb</div>
+                    <div class="form-label mb-0 text-muted small">Ёмкость (сырая), GB</div>
                     <div>{{printf "%.1f" .SHD.TotalSizeRAW}}</div>
                 </div>
                 <div class="col-4">
@@ -210,7 +210,7 @@
                                 <th>Производитель / модель</th>
                                 <th>Тип</th>
                                 <th>Серийный №</th>
-                                <th class="text-end">Ёмкость, Gb</th>
+                                <th class="text-end">Ёмкость, GB</th>
                                 <th>RAID-группа</th>
                                 <th>Статус</th>
                             </tr>
@@ -266,7 +266,7 @@
                     <th>Производитель / модель</th>
                     <th>Тип</th>
                     <th>Серийный №</th>
-                    <th class="text-end">Ёмкость, Gb</th>
+                    <th class="text-end">Ёмкость, GB</th>
                     <th>RAID-группа</th>
                     <th>Статус</th>
                 </tr>
@@ -327,9 +327,9 @@
             <tr>
                 <th>Имя</th>
                 <th>Description</th>
-                <th class="text-end">Всего, Gb</th>
-                <th class="text-end">Свободно, Gb</th>
-                <th class="text-end">Занято, Gb</th>
+                <th class="text-end">Всего, GB</th>
+                <th class="text-end">Свободно, GB</th>
+                <th class="text-end">Занято, GB</th>
                 <th class="text-end">Занято, %</th>
                 <th>Статус</th>
                 <th class="text-end">LUN</th>
@@ -359,7 +359,7 @@
                             <tr>
                                 <th>Имя LUN</th>
                                 <th>UID</th>
-                                <th class="text-end">Ёмкость, Gb</th>
+                                <th class="text-end">Ёмкость, GB</th>
                                 <th>Сервер(ы)</th>
                                 <th>Описание</th>
                             </tr>
@@ -399,7 +399,7 @@
                 <th>Производитель / модель</th>
                 <th>Тип</th>
                 <th>Серийный №</th>
-                <th class="text-end">Ёмкость, Gb</th>
+                <th class="text-end">Ёмкость, GB</th>
                 <th>Статус</th>
             </tr>
         </thead>

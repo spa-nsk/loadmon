@@ -237,7 +237,7 @@ func CopyHostToSprHW(from vsphere.HostInfo, to *models.ServerHardware) {
 	to.CPUCount = int(from.NumCPUPkgs)
 	to.CorePerCPU = int(from.NumCPUCores) //проверить може это общее количество ядер
 	to.CoreMHz = int(from.CPUMhz)
-	to.MemoryMb = int(from.MemorySizeGB * 1024)
+	to.MemoryMb = int(from.MemorySizeGB * 1000)
 	to.Time_Mfy = time.Now().Local()
 }
 
@@ -1251,13 +1251,13 @@ func ImportServerSprFromHW(srvspr *models.ServerSprRecords, srv *oneview.Server)
 	if len(srv.Processors) > 0 {
 		srvspr.CPULogical = float64(len(srv.Processors)) * float64(srv.Processors[0].TotalCores)
 	}
-	srvspr.MemSize = float64(oneview.TotalMemoryMb(srv)) / 1024.0
+	srvspr.MemSize = float64(oneview.TotalMemoryMb(srv)) * 1024.0 * 1024.0 / 1e9
 	if srvspr.Type == 0 { //физический сервер
 		srvspr.DiskSize = 0.0
 		srvspr.SerialNumber = srv.Identity.SerialNumber
 		for _, storage := range srv.Controllers {
 			for _, logical := range storage.Volumes {
-				srvspr.DiskSize += float64(logical.CapacityMiB) / 1024 //добавляем емкость всех Raid
+				srvspr.DiskSize += float64(logical.CapacityMiB) * 1024.0 * 1024.0 / 1e9 //добавляем емкость всех Raid
 			}
 		}
 	}
@@ -1342,13 +1342,13 @@ func ImportServerSprFromHWInfra(srvspr *models.ServerSprRecords, srv *oneview.Se
 	if len(srv.Processors) > 0 {
 		srvspr.CPULogical = float64(len(srv.Processors)) * float64(srv.Processors[0].TotalCores)
 	}
-	srvspr.MemSize = float64(oneview.TotalMemoryMb(srv)) / 1024.0
+	srvspr.MemSize = float64(oneview.TotalMemoryMb(srv)) * 1024.0 * 1024.0 / 1e9
 	if srvspr.Type == 0 { //физический сервер
 		srvspr.DiskSize = 0.0
 		srvspr.SerialNumber = srv.Identity.SerialNumber
 		for _, storage := range srv.Controllers {
 			for _, logical := range storage.Volumes {
-				srvspr.DiskSize += float64(logical.CapacityMiB) / 1024 //добавляем емкость всех Raid
+				srvspr.DiskSize += float64(logical.CapacityMiB) * 1024.0 * 1024.0 / 1e9 //добавляем емкость всех Raid
 			}
 		}
 	}

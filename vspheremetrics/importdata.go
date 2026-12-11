@@ -66,11 +66,11 @@ func (vmp *VMPoint) ImportData(vm mo.VirtualMachine, infra *VMInfrastructure, vc
 		} else {
 			vmp.NumCPU = vm.Config.Hardware.NumCPU
 		}
-		vmp.MemorySizeGB = float64(vm.Config.Hardware.MemoryMB) / 1024.0
+		vmp.MemorySizeGB = float64(vm.Config.Hardware.MemoryMB) * 1024.0 * 1024.0 / 1e9
 	} else {
 		vmp.NumCores = vm.Summary.Config.NumCpu
 		vmp.NumCPU = vm.Summary.Config.NumCpu
-		vmp.MemorySizeGB = float64(vm.Summary.Config.MemorySizeMB) / 1024.0
+		vmp.MemorySizeGB = float64(vm.Summary.Config.MemorySizeMB) * 1024.0 * 1024.0 / 1e9
 	}
 
 	vmp.CapacityGb = 0.0
@@ -86,9 +86,9 @@ func (vmp *VMPoint) ImportData(vm mo.VirtualMachine, infra *VMInfrastructure, vc
 					Datacenter:             datacenter,
 					Cluster:                cluster,
 					Datastore:              vcenter + "/" + st.Datastore.Value,
-					CommittedGb:            float64(st.Committed) / (1024.0 * 1024.0 * 1024.0),
-					UncommittedGb:          float64(st.Uncommitted) / (1024.0 * 1024.0 * 1024.0),
-					UnsharedGb:             float64(st.Unshared) / (1024.0 * 1024.0 * 1024.0),
+					CommittedGb:            float64(st.Committed) / 1e9,
+					UncommittedGb:          float64(st.Uncommitted) / 1e9,
+					UnsharedGb:             float64(st.Unshared) / 1e9,
 					PercentAllocateStorage: 0.0}
 				if !strings.Contains(st.Datastore.Value, "datastore") {
 					fmt.Println("local storage", st.Datastore.Value)
@@ -183,8 +183,8 @@ func (vmp *VMPoint) ImportData(vm mo.VirtualMachine, infra *VMInfrastructure, vc
 
 		for _, disk := range vm.Guest.Disk {
 			d := GuestDiskInfo{DiskPath: disk.DiskPath, FileSystemType: disk.FilesystemType}
-			d.CapacityGb = float64(disk.Capacity) / (1024.0 * 1024.0 * 1024)
-			d.FreeSpaceGb = float64(disk.FreeSpace) / (1024.0 * 1024.0 * 1024)
+			d.CapacityGb = float64(disk.Capacity) / 1e9
+			d.FreeSpaceGb = float64(disk.FreeSpace) / 1e9
 			d.PercentUsed = 100.0 * (d.CapacityGb - d.FreeSpaceGb) / d.CapacityGb
 			vmp.CapacityGb = vmp.CapacityGb + d.CapacityGb
 			vmp.FreeSpaceGb = vmp.FreeSpaceGb + d.FreeSpaceGb
@@ -204,8 +204,8 @@ func (vmp *VMPoint) ImportData(vm mo.VirtualMachine, infra *VMInfrastructure, vc
 		vmp.NumVirtualDisks = vm.Summary.Config.NumVirtualDisks
 	}
 	if vm.Summary.Storage != nil {
-		vmp.DiskCommittedGB = float64(vm.Summary.Storage.Committed) / (1024.0 * 1024.0 * 1024)
-		vmp.DiskUncommittedGB = float64(vm.Summary.Storage.Uncommitted) / (1024.0 * 1024.0 * 1024.0)
+		vmp.DiskCommittedGB = float64(vm.Summary.Storage.Committed) / 1e9
+		vmp.DiskUncommittedGB = float64(vm.Summary.Storage.Uncommitted) / 1e9
 	}
 	if vm.Config == nil {
 		return
@@ -225,7 +225,7 @@ func (vmp *VMPoint) ImportData(vm mo.VirtualMachine, infra *VMInfrastructure, vc
 				UID:                    scsiLun.UID,
 				StorageName:            vm.Name + "/" + label,
 				Datastore:              vcenter + "/" + scsiLun.CanonicalName,
-				CommittedGb:            float64(dev.(*types.VirtualDisk).CapacityInKB) / (1024.0 * 1024.0),
+				CommittedGb:            float64(dev.(*types.VirtualDisk).CapacityInKB) * 1024.0 / 1e9,
 				UncommittedGb:          0.0,
 				UnsharedGb:             0.0,
 				PercentAllocateStorage: 0.0}
@@ -266,8 +266,8 @@ func (hs *HostInfo) ImportData(hi mo.HostSystem) {
 	if h == nil {
 		return
 	}
-	hs.MemorySizeGB = float64(h.MemorySize) / (1024.0 * 1024.0 * 1024.0)
-	hs.HostMaxVirtualDiskCapacity = float64(r.HostMaxVirtualDiskCapacity) / (1024.0 * 1024.0)
+	hs.MemorySizeGB = float64(h.MemorySize) / 1e9
+	hs.HostMaxVirtualDiskCapacity = float64(r.HostMaxVirtualDiskCapacity) / 1e6
 	hs.Name = s.Config.Name
 
 	hs.Vendor = h.Vendor

@@ -57,39 +57,39 @@ func SetHostPerfMetrics(perf *HSPerf, metric performance.EntityMetric) {
 			switch v.Name {
 			case "net.transmitted.average":
 				if v.Instance == "" {
-					perf.NetTransmitted = float64(maxValue(v.Value)) / 1024.0 //unit:"kiloBytesPerSecond"
+					perf.NetTransmitted = float64(maxValue(v.Value)) / 1000.0 //unit:"MBps"
 				}
-				//perf.NetTransmittedMap = append(perf.NetTransmittedMap, Metric{v.Instance, float64(maxValue(v.Value)) / 1024.0}) //unit:"kiloBytesPerSecond"
+				//perf.NetTransmittedMap = append(perf.NetTransmittedMap, Metric{v.Instance, float64(maxValue(v.Value)) / 1000.0}) //unit:"MBps"
 			case "net.received.average":
 				if v.Instance == "" {
-					perf.NetReceived = float64(maxValue(v.Value)) / 1024.0 //unit:"kiloBytesPerSecond"
+					perf.NetReceived = float64(maxValue(v.Value)) / 1000.0 //unit:"MBps"
 				}
-				//perf.NetReceivedMap = append(perf.NetReceivedMap, Metric{v.Instance, float64(maxValue(v.Value)) / 1024.0}) //unit:"kiloBytesPerSecond"
+				//perf.NetReceivedMap = append(perf.NetReceivedMap, Metric{v.Instance, float64(maxValue(v.Value)) / 1000.0}) //unit:"MBps"
 			case "cpu.usage.average":
 				if v.Instance == "" {
-					perf.CPUUsage = float64(maxValue(v.Value)) / 100.0
+					perf.CPUUsage = float64(maxValue(v.Value))
 				} else {
 					//perf.CPUUsageMap = append(perf.CPUUsageMap, Metric{v.Instance, float64(maxValue(v.Value)) / 100.0})
 				}
 			case "cpu.utilization.average":
 				if v.Instance == "" {
-					perf.CPUUtilization = float64(maxValue(v.Value)) / 100.0
+					perf.CPUUtilization = float64(maxValue(v.Value))
 				}
 			case "mem.usage.average":
 				if v.Instance == "" {
-					perf.MemUsage = float64(maxValue(v.Value)) / 100.0
+					perf.MemUsage = float64(maxValue(v.Value))
 				}
 			case "disk.usage.average":
 				if v.Instance == "" {
-					perf.DiskUsage = float64(maxValue(v.Value)) / 1024.0
+					perf.DiskUsage = float64(maxValue(v.Value)) / 1000.0
 				}
 			case "net.usage.average": //может быть несколько сетевых карт с именем в Instance
 				if v.Instance == "4000" {
-					//perf.NetUsageMap = append(perf.NetUsageMap, Metric{v.Instance, float64(maxValue(v.Value)) / 1024.0}) //unit:"kiloBytesPerSecond"
+					//perf.NetUsageMap = append(perf.NetUsageMap, Metric{v.Instance, float64(maxValue(v.Value)) / 1000.0}) //unit:"MBps"
 				}
 				if v.Instance == "" {
-					perf.NetUsage = float64(maxValue(v.Value)) / 1024.0 //unit:"kiloBytesPerSecond"
-					//perf.NetUsageMap = append(perf.NetUsageMap, Metric{v.Instance, float64(maxValue(v.Value)) / 1024.0}) //unit:"kiloBytesPerSecond"
+					perf.NetUsage = float64(maxValue(v.Value)) / 1000.0 //unit:"MBps"
+					//perf.NetUsageMap = append(perf.NetUsageMap, Metric{v.Instance, float64(maxValue(v.Value)) / 1000.0}) //unit:"MBps"
 				}
 			case "disk.deviceReadLatency.average":
 				if v.Instance == "" {
@@ -105,15 +105,15 @@ func SetHostPerfMetrics(perf *HSPerf, metric performance.EntityMetric) {
 				}
 			case "disk.write.average":
 				if v.Instance == "" {
-					perf.DiskWrite = float64(maxValue(v.Value)) / 1024.0
+					perf.DiskWrite = float64(maxValue(v.Value)) / 1000.0
 				} else {
-					//perf.DiskWriteMap = append(perf.DiskWriteMap, Metric{v.Instance, float64(maxValue(v.Value)) / 1024.0})
+					//perf.DiskWriteMap = append(perf.DiskWriteMap, Metric{v.Instance, float64(maxValue(v.Value)) / 1000.0})
 				}
 			case "disk.read.average":
 				if v.Instance == "" {
-					perf.DiskRead = float64(maxValue(v.Value)) / 1024.0
+					perf.DiskRead = float64(maxValue(v.Value)) / 1000.0
 				} else {
-					//perf.DiskReadMap = append(perf.DiskReadMap, Metric{v.Instance, float64(maxValue(v.Value)) / 1024.0})
+					//perf.DiskReadMap = append(perf.DiskReadMap, Metric{v.Instance, float64(maxValue(v.Value)) / 1000.0})
 				}
 			}
 		}
@@ -133,9 +133,9 @@ func SetHostMetric(hi *HostInfo, perf HSPerf) {
 	// perf_recalc.go:ReCalcVMPerfomance. ИЗМЕНЕНО 2026-09-01: CPU/Mem
 	// переведены с зашитого /180.0 на реальный интервал опроса vCenter.
 	hiIntervalSec := billingIntervalSeconds(hi.Vcenter)
-	hi.CPUBilling = hi.CPUBilling + float64(perf.CPUUsage)*float64(hi.CPUMhz)*float64(hi.NumCPUCores)*hiIntervalSec/3600.0 //утилизация процессора частота в мегагерцах умноженная процент утилизации и промежуток времени
-	hi.MemBilling = hi.MemBilling + float64(perf.MemUsage)*hi.MemorySizeGB*1024.0*hiIntervalSec/3600.0                    // утилизация памяти мегабайт часах
-	hi.DiskBilling = hi.DiskBilling + perf.DiskUsage*hiIntervalSec/3600.0
+	hi.CPUBilling = hi.CPUBilling + float64(perf.CPUUsage)/100.0*float64(hi.CPUMhz)*float64(hi.NumCPUCores)*hiIntervalSec/3600.0 //утилизация процессора частота в мегагерцах умноженная процент утилизации и промежуток времени
+	hi.MemBilling = hi.MemBilling + float64(perf.MemUsage)/100.0*hi.MemorySizeGB*1000.0*hiIntervalSec/3600.0                     // утилизация памяти мегабайт часах
+	hi.DiskBilling = hi.DiskBilling + perf.DiskUsage*hiIntervalSec/3600.0/1000.0
 	hi.NetBilling = hi.NetBilling + perf.NetUsage*hiIntervalSec/3600.0
 
 	if hi.CPUUsageMaximum < perf.CPUUsage {
@@ -232,48 +232,48 @@ func SetVMPerfMetrics(perf *VMPerf, metric performance.EntityMetric) {
 			switch v.Name {
 			case "net.transmitted.average":
 				if v.Instance == "" {
-					perf.NetTransmitted = float64(maxValue(v.Value)) / 1024.0 //unit:"kiloBytesPerSecond"
+					perf.NetTransmitted = float64(maxValue(v.Value)) / 1000.0 //unit:"MBps"
 				}
 				if v.Instance == "4000" {
-					//perf.NetTransmittedMap = append(perf.NetTransmittedMap, Metric{v.Instance, float64(maxValue(v.Value)) / 1024.0}) //unit:"kiloBytesPerSecond"
+					//perf.NetTransmittedMap = append(perf.NetTransmittedMap, Metric{v.Instance, float64(maxValue(v.Value)) / 1000.0}) //unit:"MBps"
 				}
 			case "net.received.average":
-				perf.NetReceived = float64(maxValue(v.Value)) / 1024.0 //unit:"kiloBytesPerSecond"
+				perf.NetReceived = float64(maxValue(v.Value)) / 1000.0 //unit:"MBps"
 				if v.Instance == "4000" {
-					//perf.NetReceivedMap = append(perf.NetReceivedMap, Metric{v.Instance, float64(maxValue(v.Value)) / 1024.0}) //unit:"kiloBytesPerSecond"
+					//perf.NetReceivedMap = append(perf.NetReceivedMap, Metric{v.Instance, float64(maxValue(v.Value)) / 1000.0}) //unit:"MBps"
 				}
 			case "cpu.usage.average":
 				if v.Instance == "" {
-					perf.CPUUsage = float64(maxValue(v.Value)) / 100.0 //unit:"percent"
+					perf.CPUUsage = float64(maxValue(v.Value)) //unit:"percent"
 				} else {
 					//perf.CPUUsageMap = append(perf.CPUUsageMap, Metric{v.Instance, float64(maxValue(v.Value)) / 100.0}) //unit:"percent"
 				}
 			case "mem.usage.average":
 				if v.Instance == "" {
-					perf.MemUsage = float64(maxValue(v.Value)) / 100.0 //unit:"percent"
+					perf.MemUsage = float64(maxValue(v.Value)) //unit:"percent"
 				}
 			case "disk.usage.average":
 				if v.Instance == "" {
-					perf.DiskUsage = float64(maxValue(v.Value)) / 1024.0 //unit:"kiloBytesPerSecond"
+					perf.DiskUsage = float64(maxValue(v.Value)) / 1000.0 //unit:"MBps"
 				} else {
-					//perf.DiskUsageMap = append(perf.DiskUsageMap, Metric{v.Instance, float64(maxValue(v.Value)) / 1024.0}) //unit:"kiloBytesPerSecond"
+					//perf.DiskUsageMap = append(perf.DiskUsageMap, Metric{v.Instance, float64(maxValue(v.Value)) / 1000.0}) //unit:"MBps"
 				}
 			case "net.usage.average": //может быть несколько сетевых карт с именем в Instance
 				if v.Instance == "4000" {
-					//perf.NetUsageMap = append(perf.NetUsageMap, Metric{v.Instance, float64(maxValue(v.Value)) / 1024.0}) //unit:"kiloBytesPerSecond"
+					//perf.NetUsageMap = append(perf.NetUsageMap, Metric{v.Instance, float64(maxValue(v.Value)) / 1000.0}) //unit:"MBps"
 				}
 				if v.Instance == "" {
-					perf.NetUsage = float64(maxValue(v.Value)) / 1024.0 //unit:"kiloBytesPerSecond"
-					//perf.NetUsageMap = append(perf.NetUsageMap, Metric{v.Instance, float64(maxValue(v.Value)) / 1024.0}) //unit:"kiloBytesPerSecond"
+					perf.NetUsage = float64(maxValue(v.Value)) / 1000.0 //unit:"MBps"
+					//perf.NetUsageMap = append(perf.NetUsageMap, Metric{v.Instance, float64(maxValue(v.Value)) / 1000.0}) //unit:"MBps"
 				}
 			case "virtualDisk.totalReadLatency.average":
 				perf.DiskTotalReadLatency = float64(maxValue(v.Value)) //unit:"millisecond"
 			case "virtualDisk.totalWriteLatency.average":
 				perf.DiskTotalWriteLatency = float64(maxValue(v.Value)) //unit:"millisecond"
 			case "virtualDisk.write.average":
-				perf.DiskWrite = float64(maxValue(v.Value)) / 1024.0 //unit:"kiloBytesPerSecond"
+				perf.DiskWrite = float64(maxValue(v.Value)) / 1000.0 //unit:"MBps"
 			case "virtualDisk.read.average":
-				perf.DiskRead = float64(maxValue(v.Value)) / 1024.0 //unit:"kiloBytesPerSecond"
+				perf.DiskRead = float64(maxValue(v.Value)) / 1000.0 //unit:"MBps"
 			}
 		}
 	}
@@ -334,9 +334,9 @@ func SetVMMetric(vmP *VMPoint, perf VMPerf, cpuMhz float64) {
 	// perf_recalc.go:ReCalcVMPerfomance. ИЗМЕНЕНО 2026-09-01: CPU/Mem
 	// переведены с зашитого /180.0 на реальный интервал опроса vCenter.
 	vmIntervalSec := billingIntervalSeconds(vmP.Vcenter)
-	vmP.CPUBilling = vmP.CPUBilling + float64(perf.CPUUsage)*float64(cpuMhz)*float64(vmP.NumCores)*vmIntervalSec/3600.0 //утилизация процессора частота в мегагерцах умноженная процент утилизации и промежуток времени
-	vmP.MemBilling = vmP.MemBilling + float64(perf.MemUsage)*vmP.MemorySizeGB*1024.0*vmIntervalSec/3600.0               // утилизация памяти мегабайт часах
-	vmP.DiskBilling = vmP.DiskBilling + perf.DiskUsage*vmIntervalSec/3600.0
+	vmP.CPUBilling = vmP.CPUBilling + float64(perf.CPUUsage)/100.0*float64(cpuMhz)*float64(vmP.NumCores)*vmIntervalSec/3600.0 //утилизация процессора частота в мегагерцах умноженная процент утилизации и промежуток времени
+	vmP.MemBilling = vmP.MemBilling + float64(perf.MemUsage)/100.0*vmP.MemorySizeGB*1000.0*vmIntervalSec/3600.0               // утилизация памяти мегабайт часах
+	vmP.DiskBilling = vmP.DiskBilling + perf.DiskUsage*vmIntervalSec/3600.0/1000.0
 	vmP.NetBilling = vmP.NetBilling + perf.NetUsage*vmIntervalSec/3600.0
 
 	if vmP.CPUUsageMaximum < perf.CPUUsage {

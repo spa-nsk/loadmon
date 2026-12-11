@@ -148,7 +148,7 @@ func powerResolve(o orm.Ormer, kind string, id int64) (title, note string, membe
 				nStorage++
 			}
 		}
-		note = fmt.Sprintf("Расчётный график: сумма мощности серверов шкафа (%d), долей СХД (%d) и блейд-корзин целиком (%d; по ним только среднее за 24 ч из OneView, снимок раз в сутки - в детальном графике они идут ступенями по суткам). Коммутаторы и прочее оборудование не учтены. Минимум/максимум за сутки - суммы суточных значений устройств (оценка; у корзин минимум равен среднему, максимум - пику за 24 ч).", nServers, nStorage, len(chassis))
+		note = fmt.Sprintf("Расчётный график: сумма мощности серверов шкафа (%d), долей СХД (%d) и блейд-корзин целиком (%d; по ним только среднее за 24 ч из OneView, снимок раз в сутки - в детальном графике они идут ступенями по суткам). Коммутаторы и прочее оборудование не учтены. Минимум/максимум за сутки - суммы суточных значений устройств (оценка; у корзин минимум равен среднему, максимум - пику за 24 ч). Максимум шкафа - сумма суточных пиков устройств (верхняя оценка), а не совпадающий по времени пик.", nServers, nStorage, len(chassis))
 	default:
 		return "", "", nil, fmt.Errorf("неизвестный тип объекта: %s", kind)
 	}
@@ -314,6 +314,45 @@ func powerDaily(o orm.Ormer, members []powerMember, from, to time.Time) (min, av
 	return powerPoints(mn), powerPoints(av), powerPoints(mx), nil
 }
 
+// powerEnergyKWh считает суммарную энергию по устройствам за период:
+// для серверов/СХД - сумма суточных EnergyKWh, для блейд-корзин - оценка
+// AvgW*24/1000 (у корзины нет отдельного счётчика энергии).
+func powerEnergyKWh(o orm.Ormer, members []powerMember, from, to time.Time) (float64, error) {
+	srv, sto, chs := powerSplit(members)
+	var total float64
+	if len(srv) > 0 {
+		var rows []models.ServerPowerRecord
+		if _, err := o.QueryTable(new(models.ServerPowerRecord)).Filter("ServerId__in", powerKeys(srv)).
+			Filter("Date__gte", from).Filter("Date__lt", to).All(&rows, "ServerId", "EnergyKWh"); err != nil {
+			return 0, err
+		}
+		for _, r := range rows {
+			total += r.EnergyKWh * srv[r.ServerId]
+		}
+	}
+	if len(sto) > 0 {
+		var rows []models.StoragePowerRecord
+		if _, err := o.QueryTable(new(models.StoragePowerRecord)).Filter("StorageSystemsId__in", powerKeys(sto)).
+			Filter("Date__gte", from).Filter("Date__lt", to).All(&rows, "StorageSystemsId", "EnergyKWh"); err != nil {
+			return 0, err
+		}
+		for _, r := range rows {
+			total += r.EnergyKWh * sto[r.StorageSystemsId]
+		}
+	}
+	if len(chs) > 0 {
+		var rows []models.BladePowerRecord
+		if _, err := o.QueryTable(new(models.BladePowerRecord)).Filter("BladeSystemId__in", powerKeys(chs)).
+			Filter("Date__gte", from).Filter("Date__lt", to).All(&rows, "BladeSystemId", "AvgW"); err != nil {
+			return 0, err
+		}
+		for _, r := range rows {
+			total += r.AvgW * chs[r.BladeSystemId] * 24.0 / 1000.0
+		}
+	}
+	return total, nil
+}
+
 // SprPowerRecent - график мощности за последние 3 суток по поминутным данным.
 //
 // Маршрут: /sprsrv/powerrecent/:kind/:id
@@ -343,6 +382,7 @@ func (this *MainController) powerPage(mode string) {
 	this.Data["Title"] = ""
 	this.Data["Note"] = ""
 	this.Data["RecordCount"] = 0
+	this.Data["EnergyKWh"] = 0.0
 	this.Data["ChartsJSON"] = template.JS("[]")
 
 	flash := beego.NewFlash()
@@ -419,6 +459,17 @@ func (this *MainController) powerPage(mode string) {
 		count = len(av)
 	}
 	this.Data["RecordCount"] = count
+	if mode == "period" {
+		if energy, eerr := powerEnergyKWh(o, members, from, to.AddDate(0, 0, 1)); eerr == nil {
+			this.Data["EnergyKWh"] = energy
+		}
+	} else {
+		var energy float64
+		for _, p := range chart.Raw {
+			energy += p.V / 60.0 / 1000.0
+		}
+		this.Data["EnergyKWh"] = energy
+	}
 
 	b, jerr := json.Marshal([]*vmPerfPeriodChart{chart})
 	if jerr != nil {

@@ -47,11 +47,11 @@
         </div>
     </div>
     <div class="row mt-2">
-        <div class="col-12 text-muted small">Суточных записей за период: {{.RecordCount}}. Детальная линия показывает поминутные данные за последние 3 суток (глубже они не хранятся).</div>
+        <div class="col-12 text-muted small">Суточных записей за период: {{.RecordCount}}. Детальная линия показывает поминутные данные за последние 3 суток (глубже они не хранятся). Энергия за период: {{printf "%.2f" .EnergyKWh}} кВт·ч (по серверам/СХД; для корзин — оценка по среднему).</div>
     </div>
 </form>
 {{else}}
-<div class="text-muted small mb-3">Поминутных точек за период: {{.RecordCount}}</div>
+<div class="text-muted small mb-3">Поминутных точек за период: {{.RecordCount}}. Энергия за 3 суток: {{printf "%.2f" .EnergyKWh}} кВт·ч (по серверам/СХД).</div>
 {{end}}
 
 {{if eq .RecordCount 0}}

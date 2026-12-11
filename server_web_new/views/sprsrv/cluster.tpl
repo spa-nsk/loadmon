@@ -153,13 +153,13 @@ function selectcluster(val) {
             <th></th>
             <th>Кластеры (одиночные хосты)</th>
             <th class="text-center">Процессоры / Ядра (частота МГц)</th>
-            <th class="text-center">Память (Гб)</th>
+            <th class="text-center">Память (ГБ)</th>
             <th class="text-center">Процессор (макс. %)</th>
             <th class="text-center">Память (макс. %)</th>
             <th class="text-center">Диск (макс. Мб/сек)</th>
             <th class="text-center">Сеть (макс. Мб/сек)</th>
-            <th class="text-center">Диски всего (Гб)</th>
-            <th class="text-center">Диски свободно (Гб)</th>
+            <th class="text-center">Диски всего (ГБ)</th>
+            <th class="text-center">Диски свободно (ГБ)</th>
             <th class="text-center">Диски занято (%)</th>
         </tr>
     </thead>
@@ -208,7 +208,7 @@ function selectcluster(val) {
                         <tr>
                             <th>Хосты кластера</th>
                             <th class="text-center">Процессоры / Ядра (частота МГц)</th>
-                       C:\work\loadmon\server_web_new\views\sprsrv\cluster.tpl     <th class="text-center">Память (Гб)</th>
+                       C:\work\loadmon\server_web_new\views\sprsrv\cluster.tpl     <th class="text-center">Память (ГБ)</th>
                             <th class="text-center">Процессор (макс. %)</th>
                             <th class="text-center">Процессор (ср. %)</th>
                             <th class="text-center">Процессор (мин. %)</th>
@@ -302,7 +302,7 @@ function selectcluster(val) {
                             <th></th>
                             <th>Виртуальные машины кластера</th>
                             <th class="text-center">Процессоры / Ядра</th>
-                            <th class="text-center">Память (Гб)</th>
+                            <th class="text-center">Память (ГБ)</th>
                             <th class="text-center">Процессор (макс. %)</th>
                             <th class="text-center">Процессор (ср. %)</th>
                             <th class="text-center">Процессор (мин. %)</th>
@@ -371,10 +371,10 @@ function selectcluster(val) {
                     <thead>
                         <tr>
                             <th>Хранилища кластера / Виртуальные машины</th>
-                            <th class="text-center">Ёмкость (Гб)</th>
-                            <th class="text-center">Свободно (Гб)</th>
+                            <th class="text-center">Ёмкость (ГБ)</th>
+                            <th class="text-center">Свободно (ГБ)</th>
                             <th class="text-center">Занято (%)</th>
-                            <th class="text-center">Занято VM (Гб)</th>
+                            <th class="text-center">Занято VM (ГБ)</th>
                             <th class="text-center">Использовано в хранилище (%)</th>
                         </tr>
                     </thead>

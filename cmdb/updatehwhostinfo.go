@@ -666,7 +666,7 @@ func UpdateHWHostInfoInfra(infra *vsphere.VMInfrastructure) {
 				srvHW.CorePerCPU = hostCoresPerCPU(hs)
 			}
 			if srvHW.MemoryMb == 0 {
-				srvHW.MemoryMb = int(hs.MemorySizeGB * 1024)
+				srvHW.MemoryMb = int(hs.MemorySizeGB * 1000)
 			}
 			if srvHW.CoreMHz == 0 {
 				srvHW.CoreMHz = int(hs.CPUMhz)
@@ -716,7 +716,7 @@ func insertHostServerHardware(o orm.Ormer, hs *vsphere.HostInfo, serialNum strin
 		CPUCount:         int(hs.NumCPUPkgs),
 		CorePerCPU:       hostCoresPerCPU(hs),
 		CoreMHz:          int(hs.CPUMhz),
-		MemoryMb:         int(hs.MemorySizeGB * 1024),
+		MemoryMb:         int(hs.MemorySizeGB * 1000),
 		SourceUpdate:     "Vmware " + hs.Vcenter + " " + hs.Datacenter + " " + hs.Cluster,
 		SourceUpdateType: models.SourceUpdateVMware,
 		TimeCreate:       now,
