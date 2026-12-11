@@ -387,6 +387,7 @@ func (infra *VMInfrastructure) LoadVmMetricV4(ctx context.Context, vc VCenter) e
 				keyNameUUID2 := fmt.Sprintf("%s/%s", vc.Hostname, vmP.UUID) //делаем подмену UUID
 				infra.VMUUIDMapList.Remove(keyNameUUID2)                    //
 				vmP.UUID = vm.Config.Uuid                                   //
+				vmP.InstanceUUID = vm.Config.InstanceUuid                   //
 				infra.VMUUIDMapList.Set(keyNameUUID, vmP)                   //
 			}
 		}

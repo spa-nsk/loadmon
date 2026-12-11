@@ -899,13 +899,14 @@ type VMSprRecord struct {
 	// метрики. Заполняется отдельно от остальных полей, см. UpdateVMSprDatacenterName.
 	DatacenterName string `protobuf:"bytes,35,opt,name=DatacenterName,proto3" json:"DatacenterName,omitempty"`
 	// Добавлено при аудите контрактов (2026-11): поля модели, ранее не передававшиеся.
-	Production    int32  `protobuf:"varint,36,opt,name=Production,proto3" json:"Production,omitempty"`               // среда 0-не заполнено 1-продуктовая 2-тестовая
-	TypeWork      int32  `protobuf:"varint,37,opt,name=TypeWork,proto3" json:"TypeWork,omitempty"`                   // 0 - не указано 1 - продуктовая 2 - внутренний тест 3 - внешний тест
-	Vm_EsxHost    string `protobuf:"bytes,38,opt,name=Vm_EsxHost,json=VmEsxHost,proto3" json:"Vm_EsxHost,omitempty"` // имя ESXi хоста, на котором размещена ВМ
-	Vm_Network    string `protobuf:"bytes,39,opt,name=Vm_Network,json=VmNetwork,proto3" json:"Vm_Network,omitempty"` // список сетей через ";"
-	WorkStation   bool   `protobuf:"varint,40,opt,name=WorkStation,proto3" json:"WorkStation,omitempty"`             // признак рабочей станции Windows
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Production      int32  `protobuf:"varint,36,opt,name=Production,proto3" json:"Production,omitempty"`                              // среда 0-не заполнено 1-продуктовая 2-тестовая
+	TypeWork        int32  `protobuf:"varint,37,opt,name=TypeWork,proto3" json:"TypeWork,omitempty"`                                  // 0 - не указано 1 - продуктовая 2 - внутренний тест 3 - внешний тест
+	Vm_EsxHost      string `protobuf:"bytes,38,opt,name=Vm_EsxHost,json=VmEsxHost,proto3" json:"Vm_EsxHost,omitempty"`                // имя ESXi хоста, на котором размещена ВМ
+	Vm_Network      string `protobuf:"bytes,39,opt,name=Vm_Network,json=VmNetwork,proto3" json:"Vm_Network,omitempty"`                // список сетей через ";"
+	WorkStation     bool   `protobuf:"varint,40,opt,name=WorkStation,proto3" json:"WorkStation,omitempty"`                            // признак рабочей станции Windows
+	Vm_InstanceUuid string `protobuf:"bytes,41,opt,name=Vm_InstanceUuid,json=VmInstanceUuid,proto3" json:"Vm_InstanceUuid,omitempty"` // VC-specific instance UUID (аддитивно 2026-12-11; Vm_Uuid остаётся BIOS)
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *VMSprRecord) Reset() {
@@ -1216,6 +1217,13 @@ func (x *VMSprRecord) GetWorkStation() bool {
 		return x.WorkStation
 	}
 	return false
+}
+
+func (x *VMSprRecord) GetVm_InstanceUuid() string {
+	if x != nil {
+		return x.Vm_InstanceUuid
+	}
+	return ""
 }
 
 // VMSprDatacenterNameRequest - запрос на точечное обновление
@@ -3766,7 +3774,7 @@ const file_db_proto_rawDesc = "" +
 	"\fSerialNumber\x18E \x01(\tR\fSerialNumber\x12*\n" +
 	"\x10SourceUpdateType\x18F \x01(\x05R\x10SourceUpdateType\x12\x18\n" +
 	"\aTagName\x18G \x01(\tR\aTagName\x12&\n" +
-	"\x0eTagDescription\x18H \x01(\tR\x0eTagDescription\"\x8f\v\n" +
+	"\x0eTagDescription\x18H \x01(\tR\x0eTagDescription\"\xb8\v\n" +
 	"\vVMSprRecord\x12\x0e\n" +
 	"\x02Id\x18\x01 \x01(\x03R\x02Id\x12\x1a\n" +
 	"\bServerId\x18\x02 \x01(\x03R\bServerId\x12\x18\n" +
@@ -3820,7 +3828,8 @@ const file_db_proto_rawDesc = "" +
 	"Vm_EsxHost\x18& \x01(\tR\tVmEsxHost\x12\x1d\n" +
 	"\n" +
 	"Vm_Network\x18' \x01(\tR\tVmNetwork\x12 \n" +
-	"\vWorkStation\x18( \x01(\bR\vWorkStation\"T\n" +
+	"\vWorkStation\x18( \x01(\bR\vWorkStation\x12'\n" +
+	"\x0fVm_InstanceUuid\x18) \x01(\tR\x0eVmInstanceUuid\"T\n" +
 	"\x1aVMSprDatacenterNameRequest\x12\x0e\n" +
 	"\x02Id\x18\x01 \x01(\x03R\x02Id\x12&\n" +
 	"\x0eDatacenterName\x18\x02 \x01(\tR\x0eDatacenterName\"\xf6\x02\n" +

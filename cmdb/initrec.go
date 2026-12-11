@@ -334,6 +334,7 @@ func CopyVmToSprVm(from vsphere.VMPoint, to *models.VMSprRecord) {
 	to.Vm_PathName = from.PathName
 	to.Vm_PowerState = from.PowerState
 	to.Vm_Uuid = from.UUID
+	to.Vm_InstanceUuid = from.InstanceUUID
 	to.Vm_GuestId = from.GuestID
 	to.Vm_Annotation = from.Annotation
 	to.Vm_NumCPU = from.NumCPU
@@ -373,6 +374,7 @@ func CopySprVmToVm(from models.VMSprRecord, to *vsphere.VMPoint) {
 	to.PathName = from.Vm_PathName
 	to.PowerState = from.Vm_PowerState
 	to.UUID = from.Vm_Uuid
+	to.InstanceUUID = from.Vm_InstanceUuid
 	to.GuestID = from.Vm_GuestId
 	to.Annotation = from.Vm_Annotation
 	to.NumCPU = from.Vm_NumCPU

@@ -50,6 +50,7 @@ func VMToMessageShort(vm vsphere.VMPoint, out *pb.VMPointShort) {
 	out.Cluster = vm.Cluster
 	out.KeyName = vm.KeyName
 	out.Uuid = vm.UUID
+	out.InstanceUuid = vm.InstanceUUID
 	out.GuestId = vm.GuestID
 	out.Annotation = vm.Annotation
 	out.NumEthernetCards = vm.NumEthernetCards
@@ -121,6 +122,7 @@ func VMToMessageFull(vm vsphere.VMPoint, out *pb.VMPoint) {
 	out.TypeWork = int32(vm.TypeWork)
 	out.KeyName = vm.KeyName
 	out.Uuid = vm.UUID
+	out.InstanceUuid = vm.InstanceUUID
 	out.GuestId = vm.GuestID
 	out.Annotation = vm.Annotation
 	out.NumEthernetCards = vm.NumEthernetCards

@@ -364,6 +364,9 @@ type VMPoint struct {
 	PathName                         string               `form:"PathName"`
 	PowerState                       bool                 `form:"PowerState"` //true - VM включена
 	UUID                             string               `form:"UUID"`
+	// InstanceUUID - VC-specific instance UUID (vm.Config.InstanceUuid).
+	// Добавлено аддитивно 2026-12-11; UUID остаётся BIOS/SMBIOS.
+	InstanceUUID                     string               `form:"InstanceUUID"`
 	GuestID                          string               `form:"GuestID"`
 	Annotation                       string               `form:"Annotation"`
 	CPUMhz                           float64              `form:"CPUMhz"`

@@ -225,6 +225,7 @@ message VMSprRecord{
   string Vm_EsxHost = 38;  // имя ESXi хоста, на котором размещена ВМ
   string Vm_Network = 39;  // список сетей через ";"
   bool WorkStation = 40;   // признак рабочей станции Windows
+  string Vm_InstanceUuid = 41; // VC-specific instance UUID (аддитивно 2026-12-11; Vm_Uuid остаётся BIOS)
 }
 
 // VMSprDatacenterNameRequest - запрос на точечное обновление

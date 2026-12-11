@@ -101,6 +101,7 @@ func MessageToVMSprRecod(in *pb.VMSprRecord, out *models.VMSprRecord) {
 	out.Vm_PowerState = in.Vm_PowerState
 	out.KeyName = in.KeyName
 	out.Vm_Uuid = in.Vm_Uuid
+	out.Vm_InstanceUuid = in.Vm_InstanceUuid
 	out.Vm_GuestId = in.Vm_GuestId
 	out.Vm_Annotation = in.Vm_Annotation
 	out.Vm_NumCPU = in.Vm_NumCPU
