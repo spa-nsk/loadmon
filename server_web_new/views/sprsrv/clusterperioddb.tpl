@@ -155,11 +155,11 @@ function clusterPeriodNavigate() {
             <th></th>
             <th>Кластеры (одиночные хосты)</th>
             <th class="text-center">Процессоры / Ядра (частота МГц)</th>
-            <th class="text-center">Память (Гб)</th>
+            <th class="text-center">Память (ГБ)</th>
             <th class="text-center">Процессор (макс. %)</th>
             <th class="text-center">Память (макс. %)</th>
-            <th class="text-center">Диски всего (Гб)</th>
-            <th class="text-center">Диски свободно (Гб)</th>
+            <th class="text-center">Диски всего (ГБ)</th>
+            <th class="text-center">Диски свободно (ГБ)</th>
             <th class="text-center">Диски занято (%)</th>
             <th class="text-center">Записей за период</th>
         </tr>
@@ -208,7 +208,7 @@ function clusterPeriodNavigate() {
                         <tr>
                             <th>Хосты кластера</th>
                             <th class="text-center">Процессоры / Ядра (частота МГц)</th>
-                            <th class="text-center">Память (Гб)</th>
+                            <th class="text-center">Память (ГБ)</th>
                             <th class="text-center">Процессор (макс. %)</th>
                             <th class="text-center">Процессор (ср. %)</th>
                             <th class="text-center">Процессор (мин. %)</th>
@@ -307,7 +307,7 @@ function clusterPeriodNavigate() {
                         <tr>
                             <th>Виртуальные машины кластера</th>
                             <th class="text-center">Процессоры / Ядра</th>
-                            <th class="text-center">Память (Гб)</th>
+                            <th class="text-center">Память (ГБ)</th>
                             <th class="text-center">Процессор (макс. %)</th>
                             <th class="text-center">Процессор (ср. %)</th>
                             <th class="text-center">Процессор (мин. %)</th>

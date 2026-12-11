@@ -214,8 +214,8 @@ type VMRecord struct {
 	Vm_NumVirtualDisks                  int32     `form:"Vm_NumVirtualDisks" csv:"VM Virtual Disks"`
 	Vm_DiskCommittedGB                  float64   `form:"Vm_DiskCommittedGB" csv:"VM Disk Committed (GB)"`
 	Vm_DiskUncommittedGB                float64   `form:"Vm_DiskUncommittedGB" csv:"VM Disk Uncommitted (GB)"`
-	Vm_CapacityGb                       float64   `form:"Vm_CapacityGb" csv:"VM DISK (Gb)"`
-	Vm_FreeSpaceGb                      float64   `form:"Vm_FreeSpaceGb" csv:"VM DISK Free (Gb)"`
+	Vm_CapacityGb                       float64   `form:"Vm_CapacityGb" csv:"VM DISK (GB)"`
+	Vm_FreeSpaceGb                      float64   `form:"Vm_FreeSpaceGb" csv:"VM DISK Free (GB)"`
 	Vm_PercentUsed                      float64   `form:"Vm_PercentUsed" csv:"VM DISK Used %"`
 	Cpu_usage_maximum                   float64   `form:"Cpu_usage_maximum" csv:"VM CPU max %"`
 	Cpu_usage_maximum_time              time.Time `orm:"null" form:"Cpu_usage_maximum_time" csv:"VM CPU max time"`
@@ -227,10 +227,10 @@ type VMRecord struct {
 	Mem_usage_average                   float64   `form:"Mem_usage_average" csv:"VM MEM avg %"`
 	Mem_usage_minimum                   float64   `form:"Mem_usage_minimum" csv:"VM MEM min %"`
 	Mem_usage_minimum_time              time.Time `orm:"null" form:"Mem_usage_minimum_time" csv:"VM MEM min time"`
-	Disk_usage_maximum                  float64   `form:"Disk_usage_maximum" csv:"VM DISK Usage max %"`
+	Disk_usage_maximum                  float64   `form:"Disk_usage_maximum" csv:"VM DISK Usage max (MB/s)"`
 	Disk_usage_maximum_time             time.Time `orm:"null" form:"Disk_usage_maximum_time" csv:"VM DISK Usage max time"`
-	Disk_usage_average                  float64   `form:"Disk_usage_average" csv:"VM DISK Usage avg %"`
-	Disk_usage_minimum                  float64   `form:"Disk_usage_minimum" csv:"VM DISK Usage min %"`
+	Disk_usage_average                  float64   `form:"Disk_usage_average" csv:"VM DISK Usage avg (MB/s)"`
+	Disk_usage_minimum                  float64   `form:"Disk_usage_minimum" csv:"VM DISK Usage min (MB/s)"`
 	Disk_usage_minimum_time             time.Time `orm:"null" form:"Disk_usage_minimum_time" csv:"VM DISK Usage min time"`
 	Disk_totalReadLatency_maximum       float64   `form:"Disk_totalReadLatency_maximum" csv:"VM DISK Read Latency max (ms)"`
 	Disk_totalReadLatency_maximum_time  time.Time `orm:"null" form:"Disk_totalReadLatency_maximum_time" csv:"VM DISK Read Latency max time"`
@@ -242,20 +242,20 @@ type VMRecord struct {
 	Disk_totalWriteLatency_average      float64   `form:"Disk_totalWriteLatency_average" csv:"VM DISK Write Latency avg (ms)"`
 	Disk_totalWriteLatency_minimum      float64   `form:"Disk_totalWriteLatency_minimum" csv:"VM DISK Write Latency min (ms)"`
 	Disk_totalWriteLatency_minimum_time time.Time `orm:"null" form:"Disk_totalWriteLatency_minimum_time" csv:"VM DISK Write Latency min time"`
-	Disk_write_maximum                  float64   `form:"Disk_write_maximum" csv:"VM DISK Write max (KB/s)"`
+	Disk_write_maximum                  float64   `form:"Disk_write_maximum" csv:"VM DISK Write max (MB/s)"`
 	Disk_write_maximum_time             time.Time `orm:"null" form:"Disk_write_maximum_time" csv:"VM DISK Write max time"`
-	Disk_write_average                  float64   `form:"Disk_write_average" csv:"VM DISK Write avg (KB/s)"`
-	Disk_write_minimum                  float64   `form:"Disk_write_minimum" csv:"VM DISK Write min (KB/s)"`
+	Disk_write_average                  float64   `form:"Disk_write_average" csv:"VM DISK Write avg (MB/s)"`
+	Disk_write_minimum                  float64   `form:"Disk_write_minimum" csv:"VM DISK Write min (MB/s)"`
 	Disk_write_minimum_time             time.Time `orm:"null" form:"Disk_write_minimum_time" csv:"VM DISK Write min time"`
-	Disk_read_maximum                   float64   `form:"Disk_read_maximum" csv:"VM DISK Read max (KB/s)"`
+	Disk_read_maximum                   float64   `form:"Disk_read_maximum" csv:"VM DISK Read max (MB/s)"`
 	Disk_read_maximum_time              time.Time `orm:"null" form:"Disk_read_maximum_time" csv:"VM DISK Read max time"`
-	Disk_read_average                   float64   `form:"Disk_read_average" csv:"VM DISK Read avg (KB/s)"`
-	Disk_read_minimum                   float64   `form:"Disk_read_minimum" csv:"VM DISK Read min (KB/s)"`
+	Disk_read_average                   float64   `form:"Disk_read_average" csv:"VM DISK Read avg (MB/s)"`
+	Disk_read_minimum                   float64   `form:"Disk_read_minimum" csv:"VM DISK Read min (MB/s)"`
 	Disk_read_minimum_time              time.Time `orm:"null" form:"Disk_read_minimum_time" csv:"VM DISK Read min time"`
-	Net_usage_maximum                   float64   `form:"Net_usage_maximum" csv:"VM NET Usage max (KB/s)"`
+	Net_usage_maximum                   float64   `form:"Net_usage_maximum" csv:"VM NET Usage max (MB/s)"`
 	Net_usage_maximum_time              time.Time `orm:"null" form:"Net_usage_maximum_time" csv:"VM NET Usage max time"`
-	Net_usage_average                   float64   `form:"Net_usage_average" csv:"VM NET Usage avg (KB/s)"`
-	Net_usage_minimum                   float64   `form:"Net_usage_minimum" csv:"VM NET Usage min (KB/s)"`
+	Net_usage_average                   float64   `form:"Net_usage_average" csv:"VM NET Usage avg (MB/s)"`
+	Net_usage_minimum                   float64   `form:"Net_usage_minimum" csv:"VM NET Usage min (MB/s)"`
 	Net_usage_minimum_time              time.Time `orm:"null" form:"Net_usage_minimum_time" csv:"VM NET Usage min time"`
 	CpuBilling                          float64   `form:"CpuBilling" csv:"VM CPU Billing (MHz*h)"`  // в мегагерц часах
 	MemBilling                          float64   `form:"MemBilling" csv:"VM MEM Billing (MB*h)"`   // в мегабайт часах
@@ -428,8 +428,8 @@ type ClusterRecord struct {
 	AllNumCpuCores                      int16     `form:"AllNumCpuCores" csv:"Cluster CPU Cores"`
 	AllNumCpuThreads                    int16     `form:"AllNumCpuThreads" csv:"Cluster CPU Threads"`
 	AllMemorySizeGB                     float64   `form:"AllMemorySizeGB" csv:"Cluster Memory (GB)"`
-	AllCapacityGb                       float64   `form:"AllCapacityGb" csv:"Cluster DISK (Gb)"`
-	AllFreeSpaceGb                      float64   `form:"AllFreeSpaceGb" csv:"Cluster DISK Free (Gb)"`
+	AllCapacityGb                       float64   `form:"AllCapacityGb" csv:"Cluster DISK (GB)"`
+	AllFreeSpaceGb                      float64   `form:"AllFreeSpaceGb" csv:"Cluster DISK Free (GB)"`
 	AllPercentUsed                      float64   `form:"AllPercentUsed" csv:"Cluster DISK Used %"`
 	Cpu_usage_maximum                   float64   `orm:"null" form:"Cpu_usage_maximum" csv:"Cluster CPU max %"`
 	Cpu_usage_maximum_time              time.Time `orm:"null" form:"Cpu_usage_maximum_time" csv:"Cluster CPU max time"`
@@ -441,10 +441,10 @@ type ClusterRecord struct {
 	Mem_usage_average                   float64   `orm:"null" form:"Mem_usage_average" csv:"Cluster MEM avg %"`
 	Mem_usage_minimum                   float64   `orm:"null" form:"Mem_usage_minimum" csv:"Cluster MEM min %"`
 	Mem_usage_minimum_time              time.Time `orm:"null" form:"Mem_usage_minimum_time" csv:"Cluster MEM min time"`
-	Disk_usage_maximum                  float64   `orm:"null" form:"Disk_usage_maximum" csv:"Cluster DISK Usage max %"`
+	Disk_usage_maximum                  float64   `orm:"null" form:"Disk_usage_maximum" csv:"Cluster DISK Usage max (MB/s)"`
 	Disk_usage_maximum_time             time.Time `orm:"null" form:"Disk_usage_maximum_time" csv:"Cluster DISK Usage max time"`
-	Disk_usage_average                  float64   `orm:"null" form:"Disk_usage_average" csv:"Cluster DISK Usage avg %"`
-	Disk_usage_minimum                  float64   `orm:"null" form:"Disk_usage_minimum" csv:"Cluster DISK Usage min %"`
+	Disk_usage_average                  float64   `orm:"null" form:"Disk_usage_average" csv:"Cluster DISK Usage avg (MB/s)"`
+	Disk_usage_minimum                  float64   `orm:"null" form:"Disk_usage_minimum" csv:"Cluster DISK Usage min (MB/s)"`
 	Disk_usage_minimum_time             time.Time `orm:"null" form:"Disk_usage_minimum_time" csv:"Cluster DISK Usage min time"`
 	Disk_totalReadLatency_maximum       float64   `orm:"null" form:"Disk_totalReadLatency_maximum" csv:"Cluster DISK Read Latency max (ms)"`
 	Disk_totalReadLatency_maximum_time  time.Time `orm:"null" form:"Disk_totalReadLatency_maximum_time" csv:"Cluster DISK Read Latency max time"`
@@ -456,20 +456,20 @@ type ClusterRecord struct {
 	Disk_totalWriteLatency_average      float64   `orm:"null" form:"Disk_totalWriteLatency_average" csv:"Cluster DISK Write Latency avg (ms)"`
 	Disk_totalWriteLatency_minimum      float64   `orm:"null" form:"Disk_totalWriteLatency_minimum" csv:"Cluster DISK Write Latency min (ms)"`
 	Disk_totalWriteLatency_minimum_time time.Time `orm:"null" form:"Disk_totalWriteLatency_minimum_time" csv:"Cluster DISK Write Latency min time"`
-	Disk_write_maximum                  float64   `orm:"null" form:"Disk_write_maximum" csv:"Cluster DISK Write max (KB/s)"`
+	Disk_write_maximum                  float64   `orm:"null" form:"Disk_write_maximum" csv:"Cluster DISK Write max (MB/s)"`
 	Disk_write_maximum_time             time.Time `orm:"null" form:"Disk_write_maximum_time" csv:"Cluster DISK Write max time"`
-	Disk_write_average                  float64   `orm:"null" form:"Disk_write_average" csv:"Cluster DISK Write avg (KB/s)"`
-	Disk_write_minimum                  float64   `orm:"null" form:"Disk_write_minimun" csv:"Cluster DISK Write min (KB/s)"`
+	Disk_write_average                  float64   `orm:"null" form:"Disk_write_average" csv:"Cluster DISK Write avg (MB/s)"`
+	Disk_write_minimum                  float64   `orm:"null" form:"Disk_write_minimun" csv:"Cluster DISK Write min (MB/s)"`
 	Disk_write_minimum_time             time.Time `orm:"null" form:"Disk_write_minimum_time" csv:"Cluster DISK Write min time"`
-	Disk_read_maximum                   float64   `orm:"null" form:"Disk_read_maximun" csv:"Cluster DISK Read max (KB/s)"`
+	Disk_read_maximum                   float64   `orm:"null" form:"Disk_read_maximun" csv:"Cluster DISK Read max (MB/s)"`
 	Disk_read_maximum_time              time.Time `orm:"null" form:"Disk_read_maximum_time" csv:"Cluster DISK Read max time"`
-	Disk_read_average                   float64   `orm:"null" form:"Disk_read_average" csv:"Cluster DISK Read avg (KB/s)"`
-	Disk_read_minimum                   float64   `orm:"null" form:"Disk_read_minimun" csv:"Cluster DISK Read min (KB/s)"`
+	Disk_read_average                   float64   `orm:"null" form:"Disk_read_average" csv:"Cluster DISK Read avg (MB/s)"`
+	Disk_read_minimum                   float64   `orm:"null" form:"Disk_read_minimun" csv:"Cluster DISK Read min (MB/s)"`
 	Disk_read_minimum_time              time.Time `orm:"null" form:"Disk_read_minimum_time" csv:"Cluster DISK Read min time"`
-	Net_usage_maximum                   float64   `orm:"null" form:"Net_usage_maximun" csv:"Cluster NET Usage max (KB/s)"`
+	Net_usage_maximum                   float64   `orm:"null" form:"Net_usage_maximun" csv:"Cluster NET Usage max (MB/s)"`
 	Net_usage_maximum_time              time.Time `orm:"null" form:"Net_usage_maximun_time" csv:"Cluster NET Usage max time"`
-	Net_usage_average                   float64   `orm:"null" form:"Net_usage_average" csv:"Cluster NET Usage avg (KB/s)"`
-	Net_usage_minimum                   float64   `orm:"null" form:"Net_usage_minimun" csv:"Cluster NET Usage min (KB/s)"`
+	Net_usage_average                   float64   `orm:"null" form:"Net_usage_average" csv:"Cluster NET Usage avg (MB/s)"`
+	Net_usage_minimum                   float64   `orm:"null" form:"Net_usage_minimun" csv:"Cluster NET Usage min (MB/s)"`
 	Net_usage_minimum_time              time.Time `orm:"null" form:"Net_usage_minimum_time" csv:"Cluster NET Usage min time"`
 	CpuBilling                          float64   `form:"CpuBilling" csv:"Cluster CPU Billing (MHz*h)"`  // в мегагерц часах
 	DiskBilling                         float64   `form:"DiskBilling" csv:"Cluster DISK Billing (GB*h)"` // по занимаемому месту в гигабайт часах
@@ -681,14 +681,14 @@ type ClusterPerf struct {
 	Start                  time.Time `form:"Start"`
 	Cpu_usage              float64   `form:"Cpu_usage"`
 	Mem_usage              float64   `form:"Mem_usage"`
-	Disk_usage             float64   `form:"Disk_usage"`             //скорость диска kbps
+	Disk_usage             float64   `form:"Disk_usage"`             //скорость диска MB/s
 	Disk_totalReadLatency  float64   `form:"Disk_totalReadLatency"`  //Среднее время чтения с виртуального диска
 	Disk_totalWriteLatency float64   `form:"Disk_totalWriteLatency"` //Среднее время записи на виртуальный диск
-	Disk_write             float64   `form:"Disk_write"`             //Скорость записи данных на виртуальный диск kbps
-	Disk_read              float64   `form:"Disk_read"`              //Скорость чтения данных с виртуального диска kbps
-	Net_usage              float64   `form:"Net_usage"`              //Использование сети (комбинированные скорости передачи и скорости приема) в течение интервала kbps
-	Net_received           float64   `form:"Net_received"`           //Использование сети (скорость приема) в течение интервала kbps
-	Net_transmitted        float64   `form:"Net_transmitted"`        //Использование сети (скорость передачи) в течение интервала kbps
+	Disk_write             float64   `form:"Disk_write"`             //Скорость записи данных на виртуальный диск MB/s
+	Disk_read              float64   `form:"Disk_read"`              //Скорость чтения данных с виртуального диска MB/s
+	Net_usage              float64   `form:"Net_usage"`              //Использование сети (комбинированные скорости передачи и скорости приема) в течение интервала MB/s
+	Net_received           float64   `form:"Net_received"`           //Использование сети (скорость приема) в течение интервала MB/s
+	Net_transmitted        float64   `form:"Net_transmitted"`        //Использование сети (скорость передачи) в течение интервала MB/s
 }
 
 // TableIndex возвращает список индексов для регистрации таблицы модели ClusterPerf в beego ORM.
@@ -711,14 +711,14 @@ type HostPerf struct {
 	Start                  time.Time `form:"Start"`
 	Cpu_usage              float64   `form:"Cpu_usage"`
 	Mem_usage              float64   `form:"Mem_usage"`
-	Disk_usage             float64   `form:"Disk_usage"`             //скорость диска kbps
+	Disk_usage             float64   `form:"Disk_usage"`             //скорость диска MB/s
 	Disk_totalReadLatency  float64   `form:"Disk_totalReadLatency"`  //Среднее время чтения с виртуального диска
 	Disk_totalWriteLatency float64   `form:"Disk_totalWriteLatency"` //Среднее время записи на виртуальный диск
-	Disk_write             float64   `form:"Disk_write"`             //Скорость записи данных на виртуальный диск kbps
-	Disk_read              float64   `form:"Disk_read"`              //Скорость чтения данных с виртуального диска kbps
-	Net_usage              float64   `form:"Net_usage"`              //Использование сети (комбинированные скорости передачи и скорости приема) в течение интервала kbps
-	Net_received           float64   `form:"Net_received"`           //Использование сети (скорость приема) в течение интервала kbps
-	Net_transmitted        float64   `form:"Net_transmitted"`        //Использование сети (скорость передачи) в течение интервала kbps
+	Disk_write             float64   `form:"Disk_write"`             //Скорость записи данных на виртуальный диск MB/s
+	Disk_read              float64   `form:"Disk_read"`              //Скорость чтения данных с виртуального диска MB/s
+	Net_usage              float64   `form:"Net_usage"`              //Использование сети (комбинированные скорости передачи и скорости приема) в течение интервала MB/s
+	Net_received           float64   `form:"Net_received"`           //Использование сети (скорость приема) в течение интервала MB/s
+	Net_transmitted        float64   `form:"Net_transmitted"`        //Использование сети (скорость передачи) в течение интервала MB/s
 }
 
 // TableIndex возвращает список индексов для регистрации таблицы модели HostPerf в beego ORM.
@@ -741,14 +741,14 @@ type VMPerfRecord struct {
 	Start                  time.Time `form:"Start"`
 	Cpu_usage              float64   `form:"Cpu_usage"`
 	Mem_usage              float64   `form:"Mem_usage"`
-	Disk_usage             float64   `form:"Disk_usage"`             //скорость диска kbps
+	Disk_usage             float64   `form:"Disk_usage"`             //скорость диска MB/s
 	Disk_totalReadLatency  float64   `form:"Disk_totalReadLatency"`  //Среднее время чтения с виртуального диска
 	Disk_totalWriteLatency float64   `form:"Disk_totalWriteLatency"` //Среднее время записи на виртуальный диск
-	Disk_write             float64   `form:"Disk_write"`             //Скорость записи данных на виртуальный диск kbps
-	Disk_read              float64   `form:"Disk_read"`              //Скорость чтения данных с виртуального диска kbps
-	Net_usage              float64   `form:"Net_usage"`              //Использование сети (комбинированные скорости передачи и скорости приема) в течение интервала kbps
-	Net_received           float64   `form:"Net_received"`           //Использование сети (скорость приема) в течение интервала kbps
-	Net_transmitted        float64   `form:"Net_transmitted"`        //Использование сети (скорость передачи) в течение интервала kbps
+	Disk_write             float64   `form:"Disk_write"`             //Скорость записи данных на виртуальный диск MB/s
+	Disk_read              float64   `form:"Disk_read"`              //Скорость чтения данных с виртуального диска MB/s
+	Net_usage              float64   `form:"Net_usage"`              //Использование сети (комбинированные скорости передачи и скорости приема) в течение интервала MB/s
+	Net_received           float64   `form:"Net_received"`           //Использование сети (скорость приема) в течение интервала MB/s
+	Net_transmitted        float64   `form:"Net_transmitted"`        //Использование сети (скорость передачи) в течение интервала MB/s
 }
 
 // TableIndex возвращает список индексов для регистрации таблицы модели VMPerfRecord в beego ORM.
@@ -1186,24 +1186,24 @@ func (u *ServerSprRecordsArch) TableIndex() [][]string {
 
 // BladeSystems описывает запись/справочник БД loadmon, соответствующую сущности BladeSystems.
 type BladeSystems struct {
-	Id                int64     `form:"Id"`
-	PowerState        int       `form:"PowerState" csv:"Состояние питания" json:"PowerState"`               // 0 не указано 1 включен 2 выключен (последнее состояние) при отображении
-	Active            int       `form:"Active" csv:"Статус" json:"Active"`                                  // 0 не указано 1 активен 2 выведен из эксплуатации
+	Id         int64 `form:"Id"`
+	PowerState int   `form:"PowerState" csv:"Состояние питания" json:"PowerState"` // 0 не указано 1 включен 2 выключен (последнее состояние) при отображении
+	Active     int   `form:"Active" csv:"Статус" json:"Active"`                    // 0 не указано 1 активен 2 выведен из эксплуатации
 	// ItiliumStatus - статус по данным Итилиум; коды и имена - models.ItiliumStatusList.
 	ItiliumStatus int `orm:"default(0)" form:"ItiliumStatus" csv:"Статус Итилиум" json:"ItiliumStatus"`
 	// Description / StatusHistory — из getCU (description / statusHistory).
-	Description   string    `orm:"null;type(text)" form:"Description" csv:"Описание (Итилиум)" json:"Description"`
-	StatusHistory time.Time `orm:"null" form:"StatusHistory" csv:"Дата статуса Итилиум" json:"StatusHistory"`
-	Name          string    `form:"Name"`       //короткое наименование
-	Vendor        string    `form:"Vendor"`     //производитель
-	Model         string    `form:"Model"`      //модель
-	Type          string    `form:"Type"`       //тип c7000 ...
-	PartNum       string    `form:"PartNum"`    //продуктовый номер
-	Size          int       `form:"Size"`       //количество слотов
-	Used          int       `form:"Used"`       //количество занятых слотов
-	SerialNum     string    `form:"SerialNum"`  //серийный номер
-	Owner         string    `form:"Owner"`      //владелец
-	Anotation     string    `form:"Anotation"`  //описане
+	Description       string    `orm:"null;type(text)" form:"Description" csv:"Описание (Итилиум)" json:"Description"`
+	StatusHistory     time.Time `orm:"null" form:"StatusHistory" csv:"Дата статуса Итилиум" json:"StatusHistory"`
+	Name              string    `form:"Name"`                                                               //короткое наименование
+	Vendor            string    `form:"Vendor"`                                                             //производитель
+	Model             string    `form:"Model"`                                                              //модель
+	Type              string    `form:"Type"`                                                               //тип c7000 ...
+	PartNum           string    `form:"PartNum"`                                                            //продуктовый номер
+	Size              int       `form:"Size"`                                                               //количество слотов
+	Used              int       `form:"Used"`                                                               //количество занятых слотов
+	SerialNum         string    `form:"SerialNum"`                                                          //серийный номер
+	Owner             string    `form:"Owner"`                                                              //владелец
+	Anotation         string    `form:"Anotation"`                                                          //описане
 	StartUnitPos      int       `form:"StartUnitPos"`                                                       //стартовая позиция в шкафу (юнит с которого начинается шасси, в случае нескольких шкафов писать через запятую)
 	EndUnitPos        int       `form:"EndUnitPos"`                                                         //конечнкая позиция в шкафу (юнит с которого заканчивается шасси, в случае нескольких шкафов писать через запятую)
 	SizeUnit          int       `form:"SizeUnit"`                                                           //размер в юнитах
@@ -1294,10 +1294,10 @@ type StorageSystems struct {
 	TagName   string `form:"TagName"`                  //список мнемонических имён встречающихся для этой СХД в именах LUN
 	TypeWork  int    `form:"TypeWork" json:"TypeWork"` //0 - не указано 1 - продуктовая среда 2- тестовая 3 - бэкап
 	//0 - не указано 1 - продуктовая среда 2- внутренний тест 3 - внешний тест
-	Vendor        string    `form:"Vendor"`                                                           //производитель
-	Model         string    `form:"Model"`                                                            //модель
-	PartNum       string    `form:"PartNum"`                                                          //код продукта у вендора
-	Status        int       `form:"Status"`                                                           //0-не указано 1-используется, 2-выключен, 3- не используется, 4 - тестирование, 5-приемка, 6- демонтирован,
+	Vendor  string `form:"Vendor"`  //производитель
+	Model   string `form:"Model"`   //модель
+	PartNum string `form:"PartNum"` //код продукта у вендора
+	Status  int    `form:"Status"`  //0-не указано 1-используется, 2-выключен, 3- не используется, 4 - тестирование, 5-приемка, 6- демонтирован,
 	// ItiliumStatus - статус по данным Итилиум; коды и имена - models.ItiliumStatusList.
 	ItiliumStatus int `orm:"default(0)" form:"ItiliumStatus" csv:"Статус Итилиум" json:"ItiliumStatus"`
 	// Description / StatusHistory — из getCU (description / statusHistory).
@@ -2218,10 +2218,10 @@ type DatacenterSite struct {
 
 	// План размещения шкафов (2026-12-10): ширина/высота площадки и точка
 	// входа в «клетках» (1 клетка = место под шкаф 600 мм).
-	MapWidth   int     `orm:"default(40)" form:"MapWidth" csv:"Ширина плана"`
-	MapHeight  int     `orm:"default(24)" form:"MapHeight" csv:"Высота плана"`
-	EntranceX  float64 `orm:"default(20)" form:"EntranceX" csv:"Точка входа X"`
-	EntranceY  float64 `orm:"default(22)" form:"EntranceY" csv:"Точка входа Y"`
+	MapWidth  int     `orm:"default(40)" form:"MapWidth" csv:"Ширина плана"`
+	MapHeight int     `orm:"default(24)" form:"MapHeight" csv:"Высота плана"`
+	EntranceX float64 `orm:"default(20)" form:"EntranceX" csv:"Точка входа X"`
+	EntranceY float64 `orm:"default(22)" form:"EntranceY" csv:"Точка входа Y"`
 }
 
 // TableName возвращает имя таблицы БД для модели DatacenterSite (используется beego ORM).
@@ -2363,9 +2363,9 @@ type SwitchSprRecords struct {
 	ItiliumStatus   int       `orm:"default(0)" form:"ItiliumStatus" csv:"Статус Итилиум"`          // коды и имена - models.ItiliumStatusList
 	TimeActiveState time.Time `orm:"null" form:"TimeActiveState" csv:"Дата изменения статуса"`      //
 	// Description / StatusHistory — из getCU (description / statusHistory).
-	Description   string    `orm:"null;type(text)" form:"Description" csv:"Описание (Итилиум)" json:"Description"`
-	StatusHistory time.Time `orm:"null" form:"StatusHistory" csv:"Дата статуса Итилиум" json:"StatusHistory"`
-	MacAddress    string    `orm:"null" form:"MacAddress" csv:"MAC адрес"` //
+	Description       string    `orm:"null;type(text)" form:"Description" csv:"Описание (Итилиум)" json:"Description"`
+	StatusHistory     time.Time `orm:"null" form:"StatusHistory" csv:"Дата статуса Итилиум" json:"StatusHistory"`
+	MacAddress        string    `orm:"null" form:"MacAddress" csv:"MAC адрес"`                          //
 	StartUnitPos      int       `orm:"default(0)" form:"StartUnitPos" csv:"Номер юнита"`                //
 	SizeUnit          int       `orm:"default(0)" form:"SizeUnit" csv:"Количество юнитов"`              //
 	InventoryNum      string    `orm:"null" form:"InventoryNum" csv:"Инвентарный номер"`                //

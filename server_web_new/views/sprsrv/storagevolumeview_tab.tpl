@@ -182,12 +182,12 @@
     <div class="tab-pane fade" id="tab-sv-cap" role="tabpanel" aria-labelledby="tab-sv-cap-btn" tabindex="0">
         <div class="row g-3">
             <div class="col-4">
-                <div class="form-label mb-1 text-muted small">Ёмкость, Gb</div>
+                <div class="form-label mb-1 text-muted small">Ёмкость, GB</div>
                 {{if .EditMode}}<input type="number" step="0.1" name="CapacityGb" class="form-control" value="{{printf "%.1f" .ST.CapacityGb}}" {{if not .CanEdit}}disabled{{end}}>
                 {{else}}<div>{{printf "%.1f" .ST.CapacityGb}}</div>{{end}}
             </div>
             <div class="col-4">
-                <div class="form-label mb-1 text-muted small">Свободно, Gb</div>
+                <div class="form-label mb-1 text-muted small">Свободно, GB</div>
                 {{if .EditMode}}<input type="number" step="0.1" name="FreeSpaceGb" class="form-control" value="{{printf "%.1f" .ST.FreeSpaceGb}}" {{if not .CanEdit}}disabled{{end}}>
                 {{else}}<div>{{printf "%.1f" .ST.FreeSpaceGb}}</div>{{end}}
             </div>

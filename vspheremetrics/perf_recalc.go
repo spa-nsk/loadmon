@@ -15,9 +15,9 @@ func ReCalcVMPerfomance(vmP *VMPoint, perf VMPerf) {
 	// добавлены сразу с реальным интервалом - по просьбе пользователя все
 	// четыре формулы приведены к одному виду.
 	intervalSec := billingIntervalSeconds(vmP.Vcenter)
-	vmP.CPUBilling = vmP.CPUBilling + float64(perf.CPUUsage)*float64(vmP.CPUMhz)*float64(vmP.NumCores)*intervalSec/3600.0 //утилизация процессора частота в мегагерцах умноженная процент утилизации и промежуток времени
-	vmP.MemBilling = vmP.MemBilling + float64(perf.MemUsage)*vmP.MemorySizeGB*1024.0*intervalSec/3600.0                  // утилизация памяти мегабайт часах
-	vmP.DiskBilling = vmP.DiskBilling + perf.DiskUsage*intervalSec/3600.0
+	vmP.CPUBilling = vmP.CPUBilling + float64(perf.CPUUsage)/100.0*float64(vmP.CPUMhz)*float64(vmP.NumCores)*intervalSec/3600.0 //утилизация процессора частота в мегагерцах умноженная процент утилизации и промежуток времени
+	vmP.MemBilling = vmP.MemBilling + float64(perf.MemUsage)/100.0*vmP.MemorySizeGB*1000.0*intervalSec/3600.0                   // утилизация памяти мегабайт часах
+	vmP.DiskBilling = vmP.DiskBilling + perf.DiskUsage*intervalSec/3600.0/1000.0
 	vmP.NetBilling = vmP.NetBilling + perf.NetUsage*intervalSec/3600.0
 
 	if vmP.CPUUsageMaximum < perf.CPUUsage {

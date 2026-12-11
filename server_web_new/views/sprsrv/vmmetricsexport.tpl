@@ -171,8 +171,8 @@ function vmMetricsExportPagerChangePageSize(size) {
             <th>TagName</th>
             <th>TagDescription</th>
             <th>Дата</th>
-            <th class="text-end">VM DISK (Gb)</th>
-            <th class="text-end">VM DISK Free (Gb)</th>
+            <th class="text-end">VM DISK (GB)</th>
+            <th class="text-end">VM DISK Free (GB)</th>
             <th class="text-end">VM DISK Used %</th>
             <th class="text-end">VM CPU max %</th>
             <th class="text-end">VM CPU avg %</th>
@@ -180,9 +180,9 @@ function vmMetricsExportPagerChangePageSize(size) {
             <th class="text-end">VM MEM max %</th>
             <th class="text-end">VM MEM avg %</th>
             <th class="text-end">VM MEM min %</th>
-            <th class="text-end">VM DISK Usage max %</th>
-            <th class="text-end">VM DISK Usage avg %</th>
-            <th class="text-end">VM DISK Usage min %</th>
+            <th class="text-end">VM DISK Usage max (MB/s)</th>
+            <th class="text-end">VM DISK Usage avg (MB/s)</th>
+            <th class="text-end">VM DISK Usage min (MB/s)</th>
             <th class="text-end">VM CPU Count</th>
             <th class="text-end">VM CPU Cores</th>
             <th class="text-end">VM Memory (GB)</th>
@@ -198,15 +198,15 @@ function vmMetricsExportPagerChangePageSize(size) {
             <th class="text-end">VM DISK Write Latency max (ms)</th>
             <th class="text-end">VM DISK Write Latency avg (ms)</th>
             <th class="text-end">VM DISK Write Latency min (ms)</th>
-            <th class="text-end">VM DISK Write max (KB/s)</th>
-            <th class="text-end">VM DISK Write avg (KB/s)</th>
-            <th class="text-end">VM DISK Write min (KB/s)</th>
-            <th class="text-end">VM DISK Read max (KB/s)</th>
-            <th class="text-end">VM DISK Read avg (KB/s)</th>
-            <th class="text-end">VM DISK Read min (KB/s)</th>
-            <th class="text-end">VM NET Usage max (KB/s)</th>
-            <th class="text-end">VM NET Usage avg (KB/s)</th>
-            <th class="text-end">VM NET Usage min (KB/s)</th>
+            <th class="text-end">VM DISK Write max (MB/s)</th>
+            <th class="text-end">VM DISK Write avg (MB/s)</th>
+            <th class="text-end">VM DISK Write min (MB/s)</th>
+            <th class="text-end">VM DISK Read max (MB/s)</th>
+            <th class="text-end">VM DISK Read avg (MB/s)</th>
+            <th class="text-end">VM DISK Read min (MB/s)</th>
+            <th class="text-end">VM NET Usage max (MB/s)</th>
+            <th class="text-end">VM NET Usage avg (MB/s)</th>
+            <th class="text-end">VM NET Usage min (MB/s)</th>
             <th class="text-end">VM CPU Billing (MHz*h)</th>
             <th class="text-end">VM MEM Billing (MB*h)</th>
             <th class="text-end">VM DISK Billing (GB*h)</th>

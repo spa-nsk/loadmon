@@ -85,8 +85,8 @@
                 <th>Состав</th>
                 <th>DiskType</th>
                 <th>Скорость</th>
-                <th class="text-end">Ёмкость, Gb</th>
-                <th class="text-end">Свободно, Gb</th>
+                <th class="text-end">Ёмкость, GB</th>
+                <th class="text-end">Свободно, GB</th>
                 <th class="text-end">Занято, %</th>
                 <th>Сервер(-а)</th>
             </tr>

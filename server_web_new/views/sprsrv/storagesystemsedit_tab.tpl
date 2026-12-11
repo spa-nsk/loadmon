@@ -230,7 +230,7 @@
                     <input type="number" id="Used" name="Used" class="form-control" value="{{.ST.Used}}">
                 </div>
                 <div class="col-4">
-                    <label for="TotalSizeRAW" class="form-label">Ёмкость (сырая), Гб</label>
+                    <label for="TotalSizeRAW" class="form-label">Ёмкость (сырая), ГБ</label>
                     <input type="number" step="0.01" id="TotalSizeRAW" name="TotalSizeRAW" class="form-control" value="{{printf "%.2f" .ST.TotalSizeRAW}}">
                 </div>
                 <div class="col-4">

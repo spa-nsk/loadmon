@@ -116,11 +116,11 @@
             <h6>Ёмкость</h6>
             <div class="row g-3">
                 <div class="col-4">
-                    <div class="form-label mb-0 text-muted small">Ёмкость, Gb</div>
+                    <div class="form-label mb-0 text-muted small">Ёмкость, GB</div>
                     <div>{{printf "%.1f" .ST.CapacityGb}}</div>
                 </div>
                 <div class="col-4">
-                    <div class="form-label mb-0 text-muted small">Свободно, Gb</div>
+                    <div class="form-label mb-0 text-muted small">Свободно, GB</div>
                     <div>{{printf "%.1f" .ST.FreeSpaceGb}}</div>
                 </div>
                 <div class="col-4">

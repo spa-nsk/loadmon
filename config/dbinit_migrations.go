@@ -34,6 +34,118 @@ var dataMigrations = []dataMigration{
 		name: "2026-10-02-serverspr-stat6666-to-666",
 		sql:  "UPDATE server_spr_records SET stat = 666 WHERE stat = 6666",
 	},
+	// 2026-12-11: vSphere CPU/MEM раньше хранились долями 0..1, теперь
+	// канонические проценты 0..100 (perf_metrics.go больше не делит на 100).
+	// Условие <= 1 защищает уже пересчитанные строки при повторном запуске;
+	// каждое значение обновляется не более одного раза за один UPDATE.
+	{
+		name: "2026-12-11-vsphere-percent-vm-perf",
+		sql:  "UPDATE vm_perf SET cpu_usage = cpu_usage * 100, mem_usage = mem_usage * 100 WHERE cpu_usage <= 1 OR mem_usage <= 1",
+	},
+	{
+		name: "2026-12-11-vsphere-percent-host-perf",
+		sql:  "UPDATE host_perf SET cpu_usage = cpu_usage * 100, mem_usage = mem_usage * 100 WHERE cpu_usage <= 1 OR mem_usage <= 1",
+	},
+	{
+		name: "2026-12-11-vsphere-percent-cluster-perf",
+		sql:  "UPDATE cluster_perf SET cpu_usage = cpu_usage * 100, mem_usage = mem_usage * 100 WHERE cpu_usage <= 1 OR mem_usage <= 1",
+	},
+	{
+		name: "2026-12-11-vsphere-percent-vm-record",
+		sql:  "UPDATE vm_record SET cpu_usage_maximum = cpu_usage_maximum * 100, cpu_usage_average = cpu_usage_average * 100, cpu_usage_minimum = cpu_usage_minimum * 100, mem_usage_maximum = mem_usage_maximum * 100, mem_usage_average = mem_usage_average * 100, mem_usage_minimum = mem_usage_minimum * 100 WHERE cpu_usage_maximum <= 1 OR cpu_usage_average <= 1 OR cpu_usage_minimum <= 1 OR mem_usage_maximum <= 1 OR mem_usage_average <= 1 OR mem_usage_minimum <= 1",
+	},
+	{
+		name: "2026-12-11-vsphere-percent-host-record",
+		sql:  "UPDATE host_record SET cpu_usage_maximum = cpu_usage_maximum * 100, cpu_usage_average = cpu_usage_average * 100, cpu_usage_minimum = cpu_usage_minimum * 100, mem_usage_maximum = mem_usage_maximum * 100, mem_usage_average = mem_usage_average * 100, mem_usage_minimum = mem_usage_minimum * 100 WHERE cpu_usage_maximum <= 1 OR cpu_usage_average <= 1 OR cpu_usage_minimum <= 1 OR mem_usage_maximum <= 1 OR mem_usage_average <= 1 OR mem_usage_minimum <= 1",
+	},
+	{
+		name: "2026-12-11-vsphere-percent-cluster-record",
+		sql:  "UPDATE cluster_record SET cpu_usage_maximum = cpu_usage_maximum * 100, cpu_usage_average = cpu_usage_average * 100, cpu_usage_minimum = cpu_usage_minimum * 100, mem_usage_maximum = mem_usage_maximum * 100, mem_usage_average = mem_usage_average * 100, mem_usage_minimum = mem_usage_minimum * 100 WHERE cpu_usage_maximum <= 1 OR cpu_usage_average <= 1 OR cpu_usage_minimum <= 1 OR mem_usage_maximum <= 1 OR mem_usage_average <= 1 OR mem_usage_minimum <= 1",
+	},
+	{
+		name: "2026-12-11-vsphere-percent-insight-vm-perf",
+		sql:  "UPDATE insight_vm_perf SET cpu_usage = cpu_usage * 100, mem_usage = mem_usage * 100 WHERE cpu_usage <= 1 OR mem_usage <= 1",
+	},
+	// 2026-12-11: DiskBilling раньше считался в MB*h, но подписывался GB*h;
+	// формула исправлена на GB*h, старые значения приводим делением на 1024.
+	{
+		name: "2026-12-11-diskbilling-mb-to-gb-vm-record",
+		sql:  "UPDATE vm_record SET disk_billing = disk_billing / 1000 WHERE disk_billing > 0",
+	},
+	{
+		name: "2026-12-11-diskbilling-mb-to-gb-host-record",
+		sql:  "UPDATE host_record SET disk_billing = disk_billing / 1000 WHERE disk_billing > 0",
+	},
+	{
+		name: "2026-12-11-diskbilling-mb-to-gb-cluster-record",
+		sql:  "UPDATE cluster_record SET disk_billing = disk_billing / 1000 WHERE disk_billing > 0",
+	},
+	// 2026-12-11: throughput переведён с MiB/s (деление на 1024) на десятичные
+	// MB/s (деление на 1000); старые значения умножаем на 1024/1000 = 1.024.
+	{
+		name: "2026-12-11-throughput-mib-to-mb-vm-perf",
+		sql:  "UPDATE vm_perf SET disk_usage = disk_usage * 1.024, disk_read = disk_read * 1.024, disk_write = disk_write * 1.024, net_usage = net_usage * 1.024, net_received = net_received * 1.024, net_transmitted = net_transmitted * 1.024",
+	},
+	{
+		name: "2026-12-11-throughput-mib-to-mb-host-perf",
+		sql:  "UPDATE host_perf SET disk_usage = disk_usage * 1.024, disk_read = disk_read * 1.024, disk_write = disk_write * 1.024, net_usage = net_usage * 1.024, net_received = net_received * 1.024, net_transmitted = net_transmitted * 1.024",
+	},
+	{
+		name: "2026-12-11-throughput-mib-to-mb-cluster-perf",
+		sql:  "UPDATE cluster_perf SET disk_usage = disk_usage * 1.024, disk_read = disk_read * 1.024, disk_write = disk_write * 1.024, net_usage = net_usage * 1.024, net_received = net_received * 1.024, net_transmitted = net_transmitted * 1.024",
+	},
+	{
+		name: "2026-12-11-throughput-mib-to-mb-vm-record",
+		sql:  "UPDATE vm_record SET disk_usage_maximum = disk_usage_maximum * 1.024, disk_usage_average = disk_usage_average * 1.024, disk_usage_minimum = disk_usage_minimum * 1.024, disk_read_maximum = disk_read_maximum * 1.024, disk_read_average = disk_read_average * 1.024, disk_read_minimum = disk_read_minimum * 1.024, disk_write_maximum = disk_write_maximum * 1.024, disk_write_average = disk_write_average * 1.024, disk_write_minimum = disk_write_minimum * 1.024, net_usage_maximum = net_usage_maximum * 1.024, net_usage_average = net_usage_average * 1.024, net_usage_minimum = net_usage_minimum * 1.024",
+	},
+	{
+		name: "2026-12-11-throughput-mib-to-mb-host-record",
+		sql:  "UPDATE host_record SET disk_usage_maximum = disk_usage_maximum * 1.024, disk_usage_average = disk_usage_average * 1.024, disk_usage_minimum = disk_usage_minimum * 1.024, disk_read_maximum = disk_read_maximum * 1.024, disk_read_average = disk_read_average * 1.024, disk_read_minimum = disk_read_minimum * 1.024, disk_write_maximum = disk_write_maximum * 1.024, disk_write_average = disk_write_average * 1.024, disk_write_minimum = disk_write_minimum * 1.024, net_usage_maximum = net_usage_maximum * 1.024, net_usage_average = net_usage_average * 1.024, net_usage_minimum = net_usage_minimum * 1.024",
+	},
+	{
+		name: "2026-12-11-throughput-mib-to-mb-cluster-record",
+		sql:  "UPDATE cluster_record SET disk_usage_maximum = disk_usage_maximum * 1.024, disk_usage_average = disk_usage_average * 1.024, disk_usage_minimum = disk_usage_minimum * 1.024, disk_read_maximum = disk_read_maximum * 1.024, disk_read_average = disk_read_average * 1.024, disk_read_minimum = disk_read_minimum * 1.024, disk_write_maximum = disk_write_maximum * 1.024, disk_write_average = disk_write_average * 1.024, disk_write_minimum = disk_write_minimum * 1.024, net_usage_maximum = net_usage_maximum * 1.024, net_usage_average = net_usage_average * 1.024, net_usage_minimum = net_usage_minimum * 1.024",
+	},
+	{
+		name: "2026-12-11-throughput-mib-to-mb-insight-vm-perf",
+		sql:  "UPDATE insight_vm_perf SET disk_usage = disk_usage * 1.024",
+	},
+	// Unity/Lenovo throughput раньше тоже был двоичным (KB/1024 и байты/1024²);
+	// Huawei/прочие уже отдавали десятичные MB/s и не трогаются.
+	{
+		name: "2026-12-11-throughput-mib-to-mb-storage-unity",
+		sql:  "UPDATE storage_metric SET read_m_bps = read_m_bps * 1.024, write_m_bps = write_m_bps * 1.024 WHERE storage_systems_id IN (SELECT id FROM storage_systems WHERE api_type = 2)",
+	},
+	{
+		name: "2026-12-11-throughput-mib-to-mb-storage-lenovo",
+		sql:  "UPDATE storage_metric SET read_m_bps = read_m_bps * 1.048576, write_m_bps = write_m_bps * 1.048576 WHERE storage_systems_id IN (SELECT id FROM storage_systems WHERE api_type = 5)",
+	},
+	{
+		name: "2026-12-11-throughput-mib-to-mb-storage-record-unity",
+		sql:  "UPDATE storage_metric_record SET read_m_bps_maximum = read_m_bps_maximum * 1.024, read_m_bps_average = read_m_bps_average * 1.024, read_m_bps_minimum = read_m_bps_minimum * 1.024, write_m_bps_maximum = write_m_bps_maximum * 1.024, write_m_bps_average = write_m_bps_average * 1.024, write_m_bps_minimum = write_m_bps_minimum * 1.024 WHERE storage_systems_id IN (SELECT id FROM storage_systems WHERE api_type = 2)",
+	},
+	{
+		name: "2026-12-11-throughput-mib-to-mb-storage-record-lenovo",
+		sql:  "UPDATE storage_metric_record SET read_m_bps_maximum = read_m_bps_maximum * 1.048576, read_m_bps_average = read_m_bps_average * 1.048576, read_m_bps_minimum = read_m_bps_minimum * 1.048576, write_m_bps_maximum = write_m_bps_maximum * 1.048576, write_m_bps_average = write_m_bps_average * 1.048576, write_m_bps_minimum = write_m_bps_minimum * 1.048576 WHERE storage_systems_id IN (SELECT id FROM storage_systems WHERE api_type = 5)",
+	},
+	// 2026-12-11: ёмкости vSphere/OneView переведены с GiB на десятичные GB
+	// (байты / 1e9); старые значения умножаем на 1024³/1e9 = 1.073741824.
+	{
+		name: "2026-12-11-capacity-gib-to-gb-vm-record",
+		sql:  "UPDATE vm_record SET vm__memory_size_g_b = vm__memory_size_g_b * 1.073741824, vm__disk_committed_g_b = vm__disk_committed_g_b * 1.073741824, vm__disk_uncommitted_g_b = vm__disk_uncommitted_g_b * 1.073741824, vm__capacity_gb = vm__capacity_gb * 1.073741824, vm__free_space_gb = vm__free_space_gb * 1.073741824",
+	},
+	{
+		name: "2026-12-11-capacity-gib-to-gb-vm-spr-record",
+		sql:  "UPDATE vm_spr_record SET vm__memory_size_g_b = vm__memory_size_g_b * 1.073741824, vm__disk_committed_g_b = vm__disk_committed_g_b * 1.073741824, vm__disk_uncommitted_g_b = vm__disk_uncommitted_g_b * 1.073741824, vm__capacity_gb = vm__capacity_gb * 1.073741824, vm__free_space_gb = vm__free_space_gb * 1.073741824",
+	},
+	{
+		name: "2026-12-11-capacity-gib-to-gb-cluster-record",
+		sql:  "UPDATE cluster_record SET all_memory_size_g_b = all_memory_size_g_b * 1.073741824, all_capacity_gb = all_capacity_gb * 1.073741824, all_free_space_gb = all_free_space_gb * 1.073741824",
+	},
+	{
+		name: "2026-12-11-capacity-gib-to-gb-host-record",
+		sql:  "UPDATE host_record SET memory_size_g_b = memory_size_g_b * 1.073741824",
+	},
 }
 
 // ensureMigrationTable создаёт таблицу loadmon_migration, если её ещё нет.

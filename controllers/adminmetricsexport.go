@@ -21,11 +21,16 @@ import (
 // Совпадает со сроком хранения детальных метрик ВМ (vmPerfRetention,
 // cmdb/savemetric_orchestration.go) не случайно: для периодов длиннее
 // этого срока подробных данных по ВМ в базе уже физически нет (они
-// вычищены ClearOldMetric), поэтому и Zabbix-часть выгрузки за такие
-// периоды агрегируется по дням - чтобы формат обеих частей выгрузки был
-// согласован по смыслу гранулярности, даже если для Zabbix "сырые" точки
-// технически ещё могли бы быть доступны дольше.
+// вычищены ClearOldMetric), поэтому ВМ выгружаются по дням. Для серверов
+// Zabbix/SCOM используется отдельный, более длинный предел
+// serverDetailedPeriodLimit - их сырые точки хранятся 30 суток.
 const detailedPeriodLimit = 3 * 24 * time.Hour
+
+// serverDetailedPeriodLimit - для Zabbix/SCOM "сырые" server_metric хранятся
+// 30 суток (cmdb/serverMetricRetention), поэтому серверную часть можно
+// выгружать поминутно дольше, чем ВМ (vm_perf - только 3 суток). Для
+// периодов 3..30 суток ВМ идут по дням, серверы - по минутам (2026-12-11).
+const serverDetailedPeriodLimit = 30 * 24 * time.Hour
 
 // AdminMetricsUnifiedExport - единообразная выгрузка метрик утилизации ресурсов
 // (CPU/память/диск/сеть) серверов за произвольный период, объединяющая два
@@ -318,15 +323,18 @@ func (this *MainController) AdminMetricsUnifiedExport() {
 	}
 	dateTo := to.AddDate(0, 0, 1) // верхняя граница периода включительна по дате
 	detailed := dateTo.Sub(from) <= detailedPeriodLimit
+	serverDetailed := dateTo.Sub(from) <= serverDetailedPeriodLimit
 
 	this.Data["FromDate"] = from.Format("2006-01-02")
 	this.Data["ToDate"] = to.Format("2006-01-02")
 	this.Data["Detailed"] = detailed
 	this.Data["DetailedPeriodLimitDays"] = int(detailedPeriodLimit.Hours() / 24)
+	this.Data["ServerDetailedPeriodLimitDays"] = int(serverDetailedPeriodLimit.Hours() / 24)
+	this.Data["ServerDetailed"] = serverDetailed
 
 	nameFilter := strings.TrimSpace(this.GetString("name"))
 	itSystemFilter := strings.TrimSpace(this.GetString("itsystem"))
-	includeVM := this.GetString("includevm") != "off"     // чекбоксы по умолчанию включены (см. шаблон - "off" передаётся только явно снятым чекбоксом)
+	includeVM := this.GetString("includevm") != "off" // чекбоксы по умолчанию включены (см. шаблон - "off" передаётся только явно снятым чекбоксом)
 	includeZabbix := this.GetString("includezabbix") != "off"
 	this.Data["CurName"] = nameFilter
 	this.Data["CurITSystem"] = itSystemFilter
@@ -390,7 +398,7 @@ func (this *MainController) AdminMetricsUnifiedExport() {
 				// Аппаратные серверы: Zabbix в приоритете, SCOM - только для
 				// серверов без ZabbixHostId (models.ServerMetricHostFor).
 				if source, hostId, ok := models.ServerMetricHostFor(srv); ok {
-					rows = append(rows, buildServerMetricWideRows(o, srv, source, hostId, from, dateTo, detailed)...)
+					rows = append(rows, buildServerMetricWideRows(o, srv, source, hostId, from, dateTo, serverDetailed)...)
 				}
 			}
 		}
@@ -472,12 +480,12 @@ func (this *MainController) AdminMetricsUnifiedExport() {
 //     vm_record этой ВМ за период, затем vm_perf, "подвешенные" на их Id.
 //     Disk_read/Disk_write/Net_received/Net_transmitted в vm_perf уже
 //     сводные по всей ВМ (не по отдельным виртуальным дискам/сетевым
-//     картам) и хранятся в KBps (vSphere performance counters) - переводим
-//     в МБ/с делением на 1024; "максимум по дискам/интерфейсам" здесь не
-//     нужен - vSphere сама отдаёт для ВМ уже объединённое значение.
+//     картам) и хранятся в МБ/с (vSphere performance counters уже
+//     переведены в perf_metrics.go); "максимум по дискам/интерфейсам" здесь
+//     не нужен - vSphere сама отдаёт для ВМ уже объединённое значение.
 //   - detailed == false (период длиннее): источник - models.VMRecord
-//     напрямую. Disk_read_average/Disk_write_average также в KBps - та же
-//     конверсия. Раздельных Net_received/Net_transmitted в суточном
+//     напрямую. Disk_read_average/Disk_write_average также в МБ/с.
+//     Раздельных Net_received/Net_transmitted в суточном
 //     агрегате НЕТ (только объединённый Net_usage_average) - колонки "Сеть
 //     приём"/"Сеть передача" в этом режиме для ВМ остаются пустыми, чтобы не
 //     фабриковать разбивку, которой в источнике нет (см. комментарий к
@@ -496,8 +504,6 @@ func buildVMWideRows(o orm.Ormer, srv *models.ServerSprRecords, from, dateTo tim
 	if err != nil || len(recs) == 0 {
 		return nil
 	}
-
-	const kbpsToMBps = 1024.0 // KBps (vSphere) -> МБ/с
 
 	var cpuPoints, memPoints, diskReadPoints, diskWritePoints, netRecvPoints, netTransPoints []unifiedMetricPoint
 
@@ -519,10 +525,10 @@ func buildVMWideRows(o orm.Ormer, srv *models.ServerSprRecords, from, dateTo tim
 			}
 			cpuPoints = append(cpuPoints, unifiedMetricPoint{Timestamp: p.Start, Value: p.Cpu_usage})
 			memPoints = append(memPoints, unifiedMetricPoint{Timestamp: p.Start, Value: p.Mem_usage})
-			diskReadPoints = append(diskReadPoints, unifiedMetricPoint{Timestamp: p.Start, Value: p.Disk_read / kbpsToMBps})
-			diskWritePoints = append(diskWritePoints, unifiedMetricPoint{Timestamp: p.Start, Value: p.Disk_write / kbpsToMBps})
-			netRecvPoints = append(netRecvPoints, unifiedMetricPoint{Timestamp: p.Start, Value: p.Net_received / kbpsToMBps})
-			netTransPoints = append(netTransPoints, unifiedMetricPoint{Timestamp: p.Start, Value: p.Net_transmitted / kbpsToMBps})
+			diskReadPoints = append(diskReadPoints, unifiedMetricPoint{Timestamp: p.Start, Value: p.Disk_read})
+			diskWritePoints = append(diskWritePoints, unifiedMetricPoint{Timestamp: p.Start, Value: p.Disk_write})
+			netRecvPoints = append(netRecvPoints, unifiedMetricPoint{Timestamp: p.Start, Value: p.Net_received})
+			netTransPoints = append(netTransPoints, unifiedMetricPoint{Timestamp: p.Start, Value: p.Net_transmitted})
 		}
 		cpuPoints = resampleToMinuteGrid(cpuPoints, from, dateTo.Add(-time.Minute), 1)
 		memPoints = resampleToMinuteGrid(memPoints, from, dateTo.Add(-time.Minute), 1)
@@ -537,8 +543,8 @@ func buildVMWideRows(o orm.Ormer, srv *models.ServerSprRecords, from, dateTo tim
 			}
 			cpuPoints = append(cpuPoints, unifiedMetricPoint{Timestamp: r.Date, Value: r.Cpu_usage_average})
 			memPoints = append(memPoints, unifiedMetricPoint{Timestamp: r.Date, Value: r.Mem_usage_average})
-			diskReadPoints = append(diskReadPoints, unifiedMetricPoint{Timestamp: r.Date, Value: r.Disk_read_average / kbpsToMBps})
-			diskWritePoints = append(diskWritePoints, unifiedMetricPoint{Timestamp: r.Date, Value: r.Disk_write_average / kbpsToMBps})
+			diskReadPoints = append(diskReadPoints, unifiedMetricPoint{Timestamp: r.Date, Value: r.Disk_read_average})
+			diskWritePoints = append(diskWritePoints, unifiedMetricPoint{Timestamp: r.Date, Value: r.Disk_write_average})
 			// Net_received/Net_transmitted раздельно в vm_record не хранятся -
 			// оставляем netRecvPoints/netTransPoints пустыми (см. комментарий
 			// к функции выше).
