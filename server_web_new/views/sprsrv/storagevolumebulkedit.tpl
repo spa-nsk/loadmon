@@ -44,6 +44,21 @@
             <div class="col-6 col-lg-3">
                 <div class="d-flex align-items-end gap-2">
                     <div class="form-check mt-4">
+                        <input class="form-check-input" type="checkbox" id="apply_DiskSpeed" name="apply_DiskSpeed">
+                    </div>
+                    <div class="flex-grow-1">
+                        <label for="DiskSpeed" class="form-label text-nowrap">Скорость дисков</label>
+                        <select id="DiskSpeed" name="DiskSpeed" class="form-select">
+                            <option value="0" {{if eq .SV.DiskSpeed 0}}selected{{end}}>0 — не задано</option>
+                            <option value="1" {{if eq .SV.DiskSpeed 1}}selected{{end}}>1 — Быстрый (SSD, NVMe)</option>
+                            <option value="2" {{if eq .SV.DiskSpeed 2}}selected{{end}}>2 — Медленный (NLSAS, Capacity Flash SAS, HDD)</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+            <div class="col-6 col-lg-3">
+                <div class="d-flex align-items-end gap-2">
+                    <div class="form-check mt-4">
                         <input class="form-check-input" type="checkbox" id="apply_DiskType" name="apply_DiskType">
                     </div>
                     <div class="flex-grow-1">

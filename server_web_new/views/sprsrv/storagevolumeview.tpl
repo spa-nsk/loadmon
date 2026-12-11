@@ -52,6 +52,10 @@
                     <div>{{if .ST.DiskType}}{{.ST.DiskType}}{{else}}&mdash;{{end}}</div>
                 </div>
                 <div class="col-6">
+                    <div class="form-label mb-0 text-muted small">Скорость дисков (DiskSpeed)</div>
+                    <div>{{if eq .ST.DiskSpeed 1}}Быстрый (SSD, NVMe){{else if eq .ST.DiskSpeed 2}}Медленный (NLSAS, Capacity Flash SAS, HDD){{else}}&mdash;{{end}}</div>
+                </div>
+                <div class="col-6">
                     <div class="form-label mb-0 text-muted small">Мнемоническое имя СХД (ShortName)</div>
                     <div>{{if .ST.ShortName}}{{.ST.ShortName}}{{else}}&mdash;{{end}}</div>
                 </div>
