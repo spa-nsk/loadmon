@@ -65,7 +65,7 @@
 
     var state = { mode: '3d', metric: 'cpu', site: '', data: null, series: [], timeIndex: 0, timer: null, fitCamera: true };
     var scene, camera, renderer, root, raycaster, pointer = new THREE.Vector2(), objects = [];
-    var selected = null;
+    var selected = null, downPos = null, moved = false;
 
     // Цветовой уровень утилизации: голубой — простой, зелёный — норма,
     // оранжевый — предупреждение, красный — критично. Границы совпадают с
@@ -136,10 +136,11 @@
         camera.position.z = orbit.target.z + Math.cos(orbit.theta) * Math.cos(orbit.phi) * orbit.r;
         camera.lookAt(orbit.target);
     }
-    function onDown(e) { state.fitCamera = false; orbit.down = true; orbit.x = e.clientX; orbit.y = e.clientY; }
+    function onDown(e) { state.fitCamera = false; orbit.down = true; orbit.x = e.clientX; orbit.y = e.clientY; downPos = { x: e.clientX, y: e.clientY }; moved = false; }
     function onMove(e) {
         if (orbit.down) {
             var dx = e.clientX - orbit.x, dy = e.clientY - orbit.y;
+            if (Math.abs(e.clientX - downPos.x) + Math.abs(e.clientY - downPos.y) > 4) moved = true;
             orbit.theta -= dx * 0.008;
             orbit.phi = Math.max(0.12, Math.min(1.42, orbit.phi + dy * 0.006));
             orbit.x = e.clientX; orbit.y = e.clientY;
@@ -162,8 +163,44 @@
             tip.style.display = 'none';
         }
     }
-    window.addEventListener('pointerup', function () { orbit.down = false; });
+    window.addEventListener('pointerup', function (e) { orbit.down = false; if (!moved) pickObject(e); });
     window.addEventListener('mousemove', function (e) { if (orbit.down) onMove(e); });
+
+    function pickObject(e) {
+        if (!renderer) return;
+        if (e.target && e.target !== renderer.domElement) return;
+        var rect = renderer.domElement.getBoundingClientRect();
+        if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom) return;
+        pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(pointer, camera);
+        var hit = raycaster.intersectObjects(objects, false)[0];
+        if (!hit || !hit.object.userData || !hit.object.userData.info) {
+            selectObject(null);
+            return;
+        }
+        selectObject(hit.object);
+    }
+
+    function selectObject(obj) {
+        if (selected && selected.material && selected.material.emissive) {
+            selected.material.emissive.setHex(0x000000);
+        }
+        selected = obj;
+        var panel = document.getElementById('u3dPanel');
+        var toggle = document.getElementById('u3dPanelToggle');
+        if (!obj) {
+            if (panel) panel.hidden = true;
+            if (toggle) toggle.textContent = 'Показать панель';
+            return;
+        }
+        if (obj.material && obj.material.emissive) obj.material.emissive.setHex(0x334155);
+        if (panel) {
+            panel.hidden = false;
+            panel.innerHTML = obj.userData.info.html;
+        }
+        if (toggle) toggle.textContent = 'Скрыть панель';
+    }
 
     function clearRoot() {
         while (root.children.length) {
@@ -172,6 +209,7 @@
             if (c.material) c.material.dispose();
         }
         objects = [];
+        selected = null;
     }
 
     function addBox(w, h, d, x, y, z, color, opacity) {
@@ -253,9 +291,15 @@
             addTriplet(cl.name, cx, cz - 2.35, 0.35, 0.75, 3.6, 0.55,
                 [cl.cpuPct, cl.memPct, cl.diskPct],
                 'ядра ' + cl.cores + ' · RAM ' + fmt(cl.ramGb, 0) + ' ГБ · диск ' + fmt(cl.diskGb, 0) + ' ГБ');
-            var cLabel = makeLabel(cl.name, 6.4, 0.72);
-            cLabel.position.set(cx, 4.65, cz - 0.9);
+            var cLabel = makeLabel(cl.name + ' · ' + cl.cores + 'C/' + fmt(cl.ramGb, 0) + 'G', 6.8, 0.76);
+            cLabel.position.set(cx, 4.75, cz - 0.9);
             root.add(cLabel);
+            // Подписи трёх колонн кластера.
+            ['CPU', 'RAM', 'ДИСК'].forEach(function (t, ti) {
+                var a = makeLabel(t, 1.0, 0.24);
+                a.position.set(cx + (ti - 1) * 1.13, 4.05, cz - 2.35);
+                root.add(a);
+            });
 
             var hosts = cl.hosts || [];
             var hostCols = 3;
@@ -325,6 +369,7 @@
     }
 
     function renderPanel(site) {
+        if (selected) return;
         var el = document.getElementById('u3dPanel');
         var html = '<b>' + site.name + '</b>';
         var clusters = site.clusters || [];
@@ -435,11 +480,12 @@
             b.classList.add('active');
             state.mode = b.dataset.mode;
             state.site = '';
+            selected = null;
             state.fitCamera = true;
             load();
         });
     });
-    document.getElementById('u3dSite').addEventListener('change', function (e) { state.site = e.target.value; state.fitCamera = true; buildScene(); });
+    document.getElementById('u3dSite').addEventListener('change', function (e) { state.site = e.target.value; selected = null; state.fitCamera = true; buildScene(); });
     document.getElementById('u3dTime').addEventListener('input', function (e) { state.timeIndex = Number(e.target.value); showTimelineValue(); applyTimeline(); });
     document.getElementById('u3dRefresh').addEventListener('click', load);
     document.getElementById('u3dFit').addEventListener('click', function () { state.fitCamera = true; buildScene(); });
