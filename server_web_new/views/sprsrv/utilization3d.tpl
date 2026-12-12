@@ -34,6 +34,8 @@
     <label class="small text-muted mb-0" for="u3dTime">Таймлайн</label>
     <input type="range" class="form-range" id="u3dTime" min="0" max="0" value="0" step="1">
     <span class="small text-muted" id="u3dTimeLabel">—</span>
+    <label class="form-check form-check-inline small text-muted mb-0"><input class="form-check-input" type="checkbox" id="u3dProblems"> только проблемные</label>
+    <label class="form-check form-check-inline small text-muted mb-0"><input class="form-check-input" type="checkbox" id="u3dVmLabels"> подписи VM</label>
     <button class="btn btn-sm btn-outline-secondary" id="u3dRefresh" type="button">Обновить</button>
     <button class="btn btn-sm btn-outline-secondary" id="u3dFit" type="button">Вписать</button>
     <span class="small text-muted" id="u3dStatus">загрузка…</span>
@@ -63,7 +65,7 @@
     if (!stage || !window.THREE) { stage.innerHTML = '<div class="p-4 text-muted">three.js не загружен</div>'; return; }
     var THREE = window.THREE;
 
-    var state = { mode: '3d', metric: 'cpu', site: '', data: null, series: [], timeIndex: 0, timer: null, fitCamera: true };
+    var state = { mode: '3d', metric: 'cpu', site: '', data: null, series: [], timeIndex: 0, timer: null, fitCamera: true, onlyProblems: false, vmLabels: false };
     var scene, camera, renderer, root, raycaster, pointer = new THREE.Vector2(), objects = [];
     var selected = null, downPos = null, moved = false;
 
@@ -228,6 +230,8 @@
 
     // Три смежные колонны одного объекта: CPU, RAM, диск.
     function addTriplet(label, x, z, baseY, barW, barH, barD, values, extraInfo) {
+        var maxPct = Math.max(pctOf(values[0]), pctOf(values[1]), pctOf(values[2]));
+        if (state.onlyProblems && maxPct < 75) return;
         var gap = barW * 0.38;
         var keys = ['CPU', 'RAM', 'диск'];
         for (var i = 0; i < 3; i++) {
@@ -330,6 +334,11 @@
                         [vm.cpuPct, vm.memPct, vm.diskPct],
                         'vCPU ' + vm.vcpu + ' · RAM ' + fmt(vm.ramGb, 0) + ' ГБ · диск ' + fmt(vm.diskGb, 0) + ' ГБ' +
                         '<br>ready ' + fmt(vm.cpuReadyMs) + ' мс · balloon ' + fmt(vm.balloonMb) + ' МБ · swap ' + fmt(vm.swapMb) + ' МБ');
+                    if (state.vmLabels) {
+                        var vl = makeLabel(vmLabel, 1.9, 0.24);
+                        vl.position.set(vx, 1.9, vz);
+                        root.add(vl);
+                    }
                 });
             });
         });
@@ -489,6 +498,16 @@
     document.getElementById('u3dTime').addEventListener('input', function (e) { state.timeIndex = Number(e.target.value); showTimelineValue(); applyTimeline(); });
     document.getElementById('u3dRefresh').addEventListener('click', load);
     document.getElementById('u3dFit').addEventListener('click', function () { state.fitCamera = true; buildScene(); });
+    document.getElementById('u3dProblems').addEventListener('change', function (e) {
+        state.onlyProblems = e.target.checked;
+        state.fitCamera = false;
+        buildScene();
+    });
+    document.getElementById('u3dVmLabels').addEventListener('change', function (e) {
+        state.vmLabels = e.target.checked;
+        state.fitCamera = false;
+        buildScene();
+    });
     document.getElementById('u3dPanelToggle').addEventListener('click', function () {
         var p = document.getElementById('u3dPanel');
         p.hidden = !p.hidden;
