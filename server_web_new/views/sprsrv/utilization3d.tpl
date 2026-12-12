@@ -375,7 +375,7 @@
             addLabel(cl.name + ' · ' + cl.cores + 'C/' + fmt(cl.ramGb, 0) + 'G', cx, 4.95, cz - 0.9, 'cluster');
             addLabel('CPU ' + fmt(clVals[0]) + '%  ·  RAM ' + fmt(clVals[1]) + '%  ·  ДИСК ' + fmt(clVals[2]) + '%', cx, 4.45, cz - 0.9, 'value');
             ['CPU', 'RAM', 'ДИСК'].forEach(function (t, ti) {
-                addLabel(t, cx + (ti - 1) * 1.13, 0.42, cz - 1.55, 'host');
+                addLabel(t, cx + (ti - 1) * 1.035, 0.3, cz - 2.35, 'host');
             });
 
             var hosts = cl.hosts || [];
@@ -475,7 +475,7 @@
                     var p = state.clusterPos[cl.id];
                     if (!p) return;
                     orbit.target.set(p.x, 1.8, p.z);
-                    orbit.r = 14;
+                    orbit.r = 22;
                     state.fitCamera = false;
                     updateCamera();
                 });
