@@ -12,6 +12,11 @@
     .u3d-panel-toggle { position:absolute; left:10px; top:10px; z-index:4; }
     .u3d-panel b { color:#fff; }
     .u3d-panel .u3d-row { margin:.2rem 0; }
+    .u3d-labels { position:absolute; inset:0; pointer-events:none; z-index:2; overflow:hidden; }
+    .u3d-label { position:absolute; transform:translate(-50%,-50%); color:#eaf2ff; background:rgba(8,12,18,.78); border:1px solid rgba(255,255,255,.14); border-radius:.25rem; padding:1px 5px; font-size:10px; line-height:1.25; white-space:nowrap; }
+    .u3d-label.cluster { font-size:12px; font-weight:600; background:rgba(15,23,42,.9); }
+    .u3d-label.host { font-size:9px; color:#cbd5e1; background:rgba(8,12,18,.55); }
+    .u3d-label.value { font-size:9px; padding:0 3px; background:rgba(8,12,18,.65); }
     .u3d-tip { position:absolute; pointer-events:none; background:rgba(8,12,18,.94); color:#eaf0f8; border:1px solid rgba(255,255,255,.16); border-radius:.4rem; padding:.35rem .5rem; font-size:.78rem; display:none; z-index:5; white-space:nowrap; }
     .u3d-stats { display:flex; gap:.4rem; flex-wrap:wrap; font-size:.78rem; color:var(--bs-secondary-color); }
     .u3d-stats span { background:var(--bs-tertiary-bg); border:1px solid var(--bs-border-color); border-radius:1rem; padding:.15rem .55rem; }
@@ -66,6 +71,7 @@
 
 <div class="u3d-wrap">
     <div class="u3d-stage" id="u3dStage"></div>
+    <div class="u3d-labels" id="u3dLabels"></div>
     <button type="button" class="btn btn-sm btn-outline-light u3d-panel-toggle" id="u3dPanelToggle">Показать панель</button>
     <div class="u3d-panel" id="u3dPanel" hidden>Выберите кластер/хост/VM.</div>
     <div class="u3d-tip" id="u3dTip"></div>
@@ -82,7 +88,7 @@
 
     var state = { mode: '3d', metric: 'cpu', site: '', data: null, series: [], timeIndex: 0, timer: null, fitCamera: true, onlyProblems: false, vmLabels: false, thresholds: { low: 5, warn: 75, crit: 95 }, clusterPos: {} };
     var scene, camera, renderer, root, raycaster, pointer = new THREE.Vector2(), objects = [];
-    var selected = null, downPos = null, moved = false;
+    var selected = null, downPos = null, moved = false, labels = [];
 
     // Цветовой уровень утилизации: голубой — простой, зелёный — норма,
     // оранжевый — предупреждение, красный — критично. Границы совпадают с
@@ -107,7 +113,10 @@
 
     function animate() {
         requestAnimationFrame(animate);
-        if (renderer && scene && camera) renderer.render(scene, camera);
+        if (renderer && scene && camera) {
+            updateLabels();
+            renderer.render(scene, camera);
+        }
     }
 
     function init() {
@@ -238,6 +247,34 @@
         if (toggle) toggle.textContent = 'Скрыть панель';
     }
 
+    function addLabel(text, x, y, z, cls) {
+        var host = document.getElementById('u3dLabels');
+        if (!host) return null;
+        var el = document.createElement('div');
+        el.className = 'u3d-label' + (cls ? ' ' + cls : '');
+        el.textContent = text;
+        host.appendChild(el);
+        var rec = { el: el, pos: new THREE.Vector3(x, y, z) };
+        labels.push(rec);
+        return rec;
+    }
+
+    function updateLabels() {
+        if (!renderer || !camera) return;
+        var w = renderer.domElement.clientWidth || stage.clientWidth || 1;
+        var h = renderer.domElement.clientHeight || stage.clientHeight || 1;
+        labels.forEach(function (l) {
+            var v = l.pos.clone().project(camera);
+            if (v.z < -1 || v.z > 1 || v.x < -1.1 || v.x > 1.1 || v.y < -1.1 || v.y > 1.1) {
+                l.el.style.display = 'none';
+                return;
+            }
+            l.el.style.display = 'block';
+            l.el.style.left = ((v.x * 0.5 + 0.5) * w) + 'px';
+            l.el.style.top = ((-v.y * 0.5 + 0.5) * h) + 'px';
+        });
+    }
+
     function clearRoot() {
         while (root.children.length) {
             var c = root.children.pop();
@@ -245,6 +282,9 @@
             if (c.material) c.material.dispose();
         }
         objects = [];
+        labels = [];
+        var lh = document.getElementById('u3dLabels');
+        if (lh) lh.innerHTML = '';
         selected = null;
     }
 
@@ -332,14 +372,10 @@
             addTriplet(cl.name, cx, cz - 2.35, 0.35, 0.75, 3.6, 0.55,
                 clVals,
                 'ядра ' + cl.cores + ' · RAM ' + fmt(cl.ramGb, 0) + ' ГБ · диск ' + fmt(cl.diskGb, 0) + ' ГБ');
-            var cLabel = makeLabel(cl.name + ' · ' + cl.cores + 'C/' + fmt(cl.ramGb, 0) + 'G', 7.8, 0.92);
-            cLabel.position.set(cx, 4.75, cz - 0.9);
-            root.add(cLabel);
-            // Подписи трёх колонн кластера с их процентами.
+            addLabel(cl.name + ' · ' + cl.cores + 'C/' + fmt(cl.ramGb, 0) + 'G', cx, 4.95, cz - 0.9, 'cluster');
+            addLabel('CPU ' + fmt(clVals[0]) + '%  ·  RAM ' + fmt(clVals[1]) + '%  ·  ДИСК ' + fmt(clVals[2]) + '%', cx, 4.45, cz - 0.9, 'value');
             ['CPU', 'RAM', 'ДИСК'].forEach(function (t, ti) {
-                var a = makeLabel(t + ' ' + fmt(clVals[ti]) + '%', 2.25, 0.4);
-                a.position.set(cx + (ti - 1) * 1.13, 4.08, cz - 2.35);
-                root.add(a);
+                addLabel(t, cx + (ti - 1) * 1.13, 0.42, cz - 1.55, 'host');
             });
 
             var hosts = cl.hosts || [];
@@ -357,16 +393,7 @@
                     [h.cpuPct, h.memPct, cl.diskPct],
                     'ready ' + fmt(h.cpuReadyMs) + ' мс · balloon ' + fmt(h.balloonMb) + ' МБ · swap ' + fmt(h.swapMb) + ' МБ' +
                     '<br>диск — кластерный показатель');
-                // Компактные значения над колоннами хоста.
-                [h.cpuPct, h.memPct, cl.diskPct].forEach(function (v, vi) {
-                    var hv = makeLabel(fmt(v) + '%', 1.45, 0.28);
-                    hv.position.set(hx + (vi - 1) * 0.41, 2.48, hz);
-                    root.add(hv);
-                });
 
-                var hLabel = makeLabel(h.name.replace(/^.*?-(?=esx-)/, ''), 2.9, 0.38);
-                hLabel.position.set(hx, 2.85, hz);
-                root.add(hLabel);
 
                 // VM: три мини-колонны над/перед хостом.
                 (h.vms || []).slice(0, 6).forEach(function (vm, vi) {
@@ -378,9 +405,7 @@
                         'vCPU ' + vm.vcpu + ' · RAM ' + fmt(vm.ramGb, 0) + ' ГБ · диск ' + fmt(vm.diskGb, 0) + ' ГБ' +
                         '<br>ready ' + fmt(vm.cpuReadyMs) + ' мс · balloon ' + fmt(vm.balloonMb) + ' МБ · swap ' + fmt(vm.swapMb) + ' МБ');
                     if (state.vmLabels) {
-                        var vl = makeLabel(vmLabel, 2.3, 0.3);
-                        vl.position.set(vx, 1.9, vz);
-                        root.add(vl);
+                        addLabel(vmLabel, vx, 1.9, vz, 'host');
                     }
                 });
             });
@@ -393,7 +418,7 @@
                 var center = box.getCenter(new THREE.Vector3());
                 var size = box.getSize(new THREE.Vector3());
                 orbit.target.set(center.x, Math.max(1.5, center.y * 0.5), center.z);
-                orbit.r = Math.max(8, Math.max(size.x, size.z, size.y) * 1.05);
+                orbit.r = Math.max(10, Math.max(size.x, size.z, size.y) * 1.42);
             }
             state.fitCamera = false;
         }
@@ -450,7 +475,7 @@
                     var p = state.clusterPos[cl.id];
                     if (!p) return;
                     orbit.target.set(p.x, 1.8, p.z);
-                    orbit.r = 9;
+                    orbit.r = 14;
                     state.fitCamera = false;
                     updateCamera();
                 });
