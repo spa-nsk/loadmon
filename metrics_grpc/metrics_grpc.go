@@ -269,7 +269,7 @@ func main() {
 		// Снимок ClusterPerf для 3D-таймлайна: ночная SaveMetricData пишет
 		// детальные метрики только в 23:59, а странице /sprsrv/utilization3d
 		// нужен онлайн-таймлайн за 3 суток.
-		newPeriodicJob("util3d-cluster-snapshot", 5*time.Minute, 30*time.Second, false, func(context.Context) {
+		newPeriodicJob("util3d-cluster-snapshot", time.Minute, 10*time.Second, true, func(context.Context) {
 			cmdb.SaveUtil3DClusterSnapshot()
 		}),
 	}
