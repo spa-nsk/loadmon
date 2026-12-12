@@ -76,6 +76,11 @@
     }
     function fmt(v, d) { return (Number.isFinite(Number(v)) ? Number(v).toFixed(d == null ? 1 : d) : '—'); }
 
+    function animate() {
+        requestAnimationFrame(animate);
+        if (renderer && scene && camera) renderer.render(scene, camera);
+    }
+
     function init() {
         scene = new THREE.Scene();
         camera = new THREE.PerspectiveCamera(45, 1, 0.1, 5000);
@@ -107,12 +112,12 @@
         renderer.setSize(w, h, false);
     }
 
-    var orbit = { down: false, x: 0, y: 0, sx: 0, sy: 0, theta: 0.72, phi: 0.62, r: 48 };
+    var orbit = { down: false, x: 0, y: 0, theta: 0.72, phi: 0.62, r: 48, target: new THREE.Vector3(0, 2, 0) };
     function updateCamera() {
-        camera.position.x = Math.sin(orbit.theta) * Math.cos(orbit.phi) * orbit.r;
-        camera.position.y = Math.sin(orbit.phi) * orbit.r;
-        camera.position.z = Math.cos(orbit.theta) * Math.cos(orbit.phi) * orbit.r;
-        camera.lookAt(0, 0, 0);
+        camera.position.x = orbit.target.x + Math.sin(orbit.theta) * Math.cos(orbit.phi) * orbit.r;
+        camera.position.y = orbit.target.y + Math.sin(orbit.phi) * orbit.r;
+        camera.position.z = orbit.target.z + Math.cos(orbit.theta) * Math.cos(orbit.phi) * orbit.r;
+        camera.lookAt(orbit.target);
     }
     function onDown(e) { orbit.down = true; orbit.x = e.clientX; orbit.y = e.clientY; }
     function onMove(e) {
@@ -231,6 +236,20 @@
                 });
             });
         });
+
+        // Автоматически вписываем логическую сцену в кадр: иначе при
+        // сохранённых координатах площадки объекты могут оказаться за
+        // пределами камеры (и страница выглядит пустой).
+        if (root.children.length) {
+            var box = new THREE.Box3().setFromObject(root);
+            if (!box.isEmpty()) {
+                var center = box.getCenter(new THREE.Vector3());
+                var size = box.getSize(new THREE.Vector3());
+                orbit.target.set(center.x, Math.max(1.5, center.y * 0.55), center.z);
+                orbit.r = Math.max(8, Math.max(size.x, size.z, size.y) * 1.45);
+            }
+        }
+        updateCamera();
 
         // Пол и сетка.
         var gw = Math.max(30, cols * 4.5);
