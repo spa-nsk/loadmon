@@ -8,11 +8,11 @@
 BEGIN;
 
 DELETE FROM host_record
-WHERE date = date_trunc('day', now())
+WHERE date >= date_trunc('day', now()) - interval '2 days'
   AND server_id >= 900000;
 
 DELETE FROM cluster_record
-WHERE date = date_trunc('day', now())
+WHERE date >= date_trunc('day', now()) - interval '2 days'
   AND cluster_id IN (SELECT id FROM cluster_spr_records WHERE stat = 1);
 
 INSERT INTO cluster_record (

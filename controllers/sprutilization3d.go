@@ -217,7 +217,6 @@ func buildUtil3DData(o orm.Ormer, mode string, from, to, now time.Time) (*util3D
 		return nil, err
 	}
 	latestVMs := latestByGroup(vms, func(r models.VMRecord) int64 { return r.VMSprId }, func(r models.VMRecord) time.Time { return r.Date })
-
 	// Цепочка размещения HostRecord.ServerId -> ServerSprRecords.HWSprId ->
 	// ServerHardware.RackCabinetId -> RackCabinet.DatacenterSiteId.
 	hostSite := map[int64]int64{}

@@ -125,7 +125,7 @@ COMMIT;
 -- (VMRecord.ClusterId ссылается на ClusterRecord.Id.)
 BEGIN;
 DELETE FROM vm_record
-WHERE date = date_trunc('day', now())
+WHERE date >= date_trunc('day', now()) - interval '2 days'
   AND v_m_spr_id IN (
       SELECT id FROM vm_spr_record
       WHERE vcenter = '127.0.0.1:8989'
