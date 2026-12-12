@@ -56,6 +56,12 @@
         <button type="button" class="btn btn-outline-primary active" data-view="3d">3D</button>
         <button type="button" class="btn btn-outline-primary" data-view="cards">Карточки</button>
     </div>
+    <select id="u3dCardSort" class="form-select form-select-sm" style="display:none;max-width:170px">
+        <option value="name">по имени</option>
+        <option value="cpu">по CPU, сначала проблемные</option>
+        <option value="mem">по RAM, сначала проблемные</option>
+        <option value="disk">по диску, сначала проблемные</option>
+    </select>
     <select id="u3dSite" class="form-select form-select-sm"></select>
     <select id="u3dCluster" class="form-select form-select-sm"></select>
     <label class="small text-muted mb-0" for="u3dTime">Таймлайн</label>
@@ -103,7 +109,7 @@
     if (!stage || !window.THREE) { stage.innerHTML = '<div class="p-4 text-muted">three.js не загружен</div>'; return; }
     var THREE = window.THREE;
 
-    var state = { mode: '3d', metric: 'cpu', site: '', data: null, series: [], timeIndex: 0, timer: null, fitCamera: true, onlyProblems: false, vmLabels: false, thresholds: { low: 5, warn: 75, crit: 95 }, clusterPos: {}, clusterId: '', view: '3d' };
+    var state = { mode: '3d', metric: 'cpu', site: '', data: null, series: [], timeIndex: 0, timer: null, fitCamera: true, onlyProblems: false, vmLabels: false, thresholds: { low: 5, warn: 75, crit: 95 }, clusterPos: {}, clusterId: '', view: '3d', cardSort: 'name' };
     var scene, camera, renderer, root, raycaster, pointer = new THREE.Vector2(), objects = [];
     var selected = null, downPos = null, moved = false, labels = [];
 
@@ -734,23 +740,39 @@
         var host = document.getElementById('u3dCards');
         if (!host) return;
         host.innerHTML = '';
-        (site.clusters || []).forEach(function (cl) {
+        var clusters = (site.clusters || []).slice();
+        if (state.cardSort === 'cpu') clusters.sort(function (a, b) { return (b.cpuPct || 0) - (a.cpuPct || 0); });
+        else if (state.cardSort === 'mem') clusters.sort(function (a, b) { return (b.memPct || 0) - (a.memPct || 0); });
+        else if (state.cardSort === 'disk') clusters.sort(function (a, b) { return (b.diskPct || 0) - (a.diskPct || 0); });
+        else clusters.sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); });
+
+        clusters.forEach(function (cl) {
             var card = document.createElement('div');
             card.className = 'u3d-card2';
             var hosts = cl.hosts || [];
-            var vms = hosts.reduce(function (a, h) { return a + (h.vms || []).length; }, 0);
-            var html = '<h6>' + cl.name + '</h6>' +
-                '<div class="sub">ядра <b>' + cl.cores + '</b> · RAM <b>' + fmt(cl.ramGb, 0) + '</b> ГБ · диск <b>' + fmt(cl.diskGb, 0) + '</b> ГБ · хостов ' + hosts.length + ' · VM ' + vms + '</div>';
+            var vms = [];
+            hosts.forEach(function (h) { (h.vms || []).forEach(function (v) { vms.push(v); }); });
+            var maxPct = Math.max(pctOf(cl.cpuPct), pctOf(cl.memPct), pctOf(cl.diskPct));
+            card.style.borderLeft = '4px solid ' + cssHex(tierColor(maxPct));
+            var html = '<h6>' + cl.name + ' <span class="badge text-bg-secondary">' + tierName(maxPct) + '</span></h6>' +
+                '<div class="sub">ядра <b>' + cl.cores + '</b> · RAM <b>' + fmt(cl.ramGb, 0) + '</b> ГБ · диск <b>' + fmt(cl.diskGb, 0) + '</b> ГБ · хостов ' + hosts.length + ' · VM ' + vms.length + '</div>';
             [['CPU', cl.cpuPct], ['RAM', cl.memPct], ['диск', cl.diskPct]].forEach(function (m) {
                 var pct = pctOf(m[1]);
                 var color = cssHex(tierColor(pct));
                 html += '<div class="u3d-meter-row"><span>' + m[0] + '</span><span class="u3d-meter"><i style="width:' + pct + '%;background:' + color + '"></i></span><span>' + fmt(pct) + '%</span></div>';
             });
-            html += '<details><summary>хосты</summary><table><tr><th>хост</th><th>CPU</th><th>RAM</th></tr>';
+            html += '<details><summary>хосты (' + hosts.length + ')</summary><table><tr><th>хост</th><th>CPU</th><th>RAM</th><th>ready</th></tr>';
             hosts.forEach(function (h) {
-                html += '<tr><td>' + h.name + '</td><td>' + fmt(h.cpuPct) + '%</td><td>' + fmt(h.memPct) + '%</td></tr>';
+                html += '<tr><td>' + h.name + '</td><td>' + fmt(h.cpuPct) + '%</td><td>' + fmt(h.memPct) + '%</td><td>' + fmt(h.cpuReadyMs) + ' мс</td></tr>';
             });
             html += '</table></details>';
+            if (vms.length) {
+                html += '<details><summary>VM (' + vms.length + ')</summary><table><tr><th>VM</th><th>vCPU</th><th>RAM</th><th>CPU</th><th>RAM</th><th>диск</th></tr>';
+                vms.forEach(function (v) {
+                    html += '<tr><td>' + (v.name || v.id) + '</td><td>' + v.vcpu + '</td><td>' + fmt(v.ramGb, 0) + ' ГБ</td><td>' + fmt(v.cpuPct) + '%</td><td>' + fmt(v.memPct) + '%</td><td>' + fmt(v.diskPct) + '%</td></tr>';
+                });
+                html += '</table></details>';
+            }
             card.innerHTML = html;
             host.appendChild(card);
         });
@@ -764,15 +786,29 @@
         if (cards) cards.hidden = !isCards;
         if (wrap) wrap.hidden = isCards;
         if (list) list.hidden = isCards;
+        var sortSel = document.getElementById('u3dCardSort');
+        if (sortSel) sortSel.style.display = isCards ? '' : 'none';
         document.querySelectorAll('#u3dView button').forEach(function (b) {
             b.classList.toggle('active', b.dataset.view === state.view);
         });
+        try { localStorage.setItem('u3dView', state.view); } catch (e) {}
         if (isCards && state.data) {
             var site = state.data.sites.filter(function (s) { return s.name === state.site; })[0] || state.data.sites[0];
             if (site) renderCards(site);
         } else {
             buildScene();
         }
+    }
+
+    function loadViewPrefs() {
+        try {
+            var v = localStorage.getItem('u3dView');
+            if (v === 'cards' || v === '3d') state.view = v;
+            var s = localStorage.getItem('u3dCardSort');
+            if (s) state.cardSort = s;
+        } catch (e) {}
+        var sortSel = document.getElementById('u3dCardSort');
+        if (sortSel) sortSel.value = state.cardSort;
     }
 
     function load() {
@@ -794,6 +830,7 @@
                 buildTimeline();
                 buildScene();
                 status.textContent = 'обновлено ' + new Date().toLocaleTimeString() + ' · ' + (state.mode === '3d' ? '3 суток' : 'суточные');
+                applyView();
             })
             .catch(function (e) { status.textContent = 'ошибка: ' + e.message; });
     }
@@ -824,6 +861,14 @@
             applyView();
         });
     });
+    document.getElementById('u3dCardSort').addEventListener('change', function (e) {
+        state.cardSort = e.target.value;
+        try { localStorage.setItem('u3dCardSort', state.cardSort); } catch (e2) {}
+        if (state.view === 'cards' && state.data) {
+            var site = state.data.sites.filter(function (s) { return s.name === state.site; })[0] || state.data.sites[0];
+            if (site) renderCards(site);
+        }
+    });
     document.getElementById('u3dLow').addEventListener('change', applyThresholds);
     document.getElementById('u3dWarn').addEventListener('change', applyThresholds);
     document.getElementById('u3dCrit').addEventListener('change', applyThresholds);
@@ -851,6 +896,7 @@
         this.textContent = p.hidden ? 'Показать панель' : 'Панель';
         resize();
     });
+    loadViewPrefs();
     loadThresholds();
     load();
     state.timer = setInterval(load, 15000);
