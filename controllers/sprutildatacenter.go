@@ -173,11 +173,11 @@ func (this *MainController) SprUtilizationDatacenter() {
 		RamUsedGb   float64
 	}
 	type hostAccum struct {
-		n                                                 int
+		n                                                int
 		cpuTotalSum, cpuUsedSum, ramTotalSum, ramUsedSum float64
-		capSet                                            bool
-		clusterId                                         int64
-		cluster, vcenter                                  string
+		capSet                                           bool
+		clusterId                                        int64
+		cluster, vcenter                                 string
 	}
 	hostAccumByServer := map[int64]*hostAccum{}
 	for _, r := range hostRecs {
@@ -187,9 +187,9 @@ func (this *MainController) SprUtilizationDatacenter() {
 			hostAccumByServer[r.ServerId] = a
 		}
 		cpuTotal := float64(r.CpuMhz) * float64(r.NumCpuCores)
-		cpuUsed := cpuTotal * r.Cpu_usage_average / 100
+		cpuUsed := cpuTotal * utilDcPct(r.Cpu_usage_average) / 100
 		ramTotal := r.MemorySizeGB
-		ramUsed := ramTotal * r.Mem_usage_average / 100
+		ramUsed := ramTotal * utilDcPct(r.Mem_usage_average) / 100
 		a.n++
 		a.cpuTotalSum += cpuTotal
 		a.cpuUsedSum += cpuUsed
@@ -224,7 +224,13 @@ func (this *MainController) SprUtilizationDatacenter() {
 	// напрямую из хостов, см. комментарий у SprUtilizationDatacenter). ---
 	var clusterRecs []models.ClusterRecord
 	o.QueryTable(new(models.ClusterRecord)).Filter("Date__gte", from).Filter("Date__lt", toExclusive).OrderBy("ClusterId", "-Date").All(&clusterRecs)
-	latestClusterByKey := latestByGroup(clusterRecs, func(r models.ClusterRecord) int64 { return r.ClusterId }, func(r models.ClusterRecord) time.Time { return r.Date })
+	// ВАЖНО: HostRecord.ClusterId ссылается на ClusterRecord.Id (его вернул
+	// SaveClusterRecord для SaveHostRecord/SaveVMRecord), а не на
+	// ClusterRecord.ClusterId (Id справочника cluster_spr_records). Раньше
+	// ключом здесь был ClusterId, из-за чего имена кластеров подменялись
+	// чужими записями с совпавшим Id (например, DC2_C* на площадке ЦОД
+	// «Север»).
+	latestClusterByKey := latestByGroup(clusterRecs, func(r models.ClusterRecord) int64 { return r.Id }, func(r models.ClusterRecord) time.Time { return r.Date })
 
 	// --- ВМ: последняя суточная запись VMRecord - для подсчёта VMCount по
 	// кластеру/площадке (см. vmCountByCluster ниже). ---
@@ -471,7 +477,7 @@ func (this *MainController) SprUtilizationDatacenter() {
 					if !ok || s.Status == 6 { // демонтированное оборудование - не учитываем, тот же фильтр, что на /sprsrv/utilization
 						continue
 					}
-					used := s.TotalSizeRAW * s.UsedPercent / 100
+					used := s.TotalSizeRAW * utilDcPct(s.UsedPercent) / 100
 					sum.StorageSystemCount++
 					sum.StorageTotalGb += s.TotalSizeRAW
 					sum.StorageUsedGb += used
@@ -512,9 +518,29 @@ func (this *MainController) SprUtilizationDatacenter() {
 
 // pctOf - used/total*100 с защитой от деления на 0 (когда у площадки/
 // кластера почему-то нулевая суммарная ёмкость ресурса).
-func pctOf(used, total float64) float64 {
-	if total <= 0 {
+// utilDcPct ограничивает проценты отчёта по площадкам диапазоном 0..100:
+// в исторических daily-записях могли остаться значения >100 после сбоев
+// сбора/миграций.
+func utilDcPct(v float64) float64 {
+	if v < 0 {
 		return 0
 	}
-	return used / total * 100
+	if v > 100 {
+		return 100
+	}
+	return v
+}
+
+func pctOf(used, total float64) float64 {
+	if total <= 0 || used <= 0 {
+		return 0
+	}
+	p := used / total * 100
+	if p > 100 {
+		return 100
+	}
+	if p < 0 {
+		return 0
+	}
+	return p
 }
