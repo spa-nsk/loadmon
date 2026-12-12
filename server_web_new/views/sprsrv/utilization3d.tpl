@@ -7,12 +7,17 @@
     .u3d-toolbar .form-range { min-width: 180px; }
     .u3d-legend { display:flex; gap:.65rem; flex-wrap:wrap; font-size:.8rem; color:var(--bs-secondary-color); }
     .u3d-legend i { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:.25rem; }
-    .u3d-panel { position:absolute; right:10px; top:10px; width:270px; max-height:60%; overflow:auto; background:rgba(10,14,20,.82); color:#dbe3ef; border:1px solid rgba(255,255,255,.12); border-radius:.5rem; padding:.6rem .7rem; font-size:.8rem; pointer-events:none; }
+    .u3d-panel { position:absolute; right:10px; top:10px; width:270px; max-height:60%; overflow:auto; background:rgba(10,14,20,.82); color:#dbe3ef; border:1px solid rgba(255,255,255,.12); border-radius:.5rem; padding:.6rem .7rem; font-size:.8rem; pointer-events:auto; z-index:3; }
+    .u3d-panel[hidden] { display:none; }
+    .u3d-panel-toggle { position:absolute; left:10px; top:10px; z-index:4; }
     .u3d-panel b { color:#fff; }
     .u3d-panel .u3d-row { margin:.2rem 0; }
     .u3d-tip { position:absolute; pointer-events:none; background:rgba(8,12,18,.94); color:#eaf0f8; border:1px solid rgba(255,255,255,.16); border-radius:.4rem; padding:.35rem .5rem; font-size:.78rem; display:none; z-index:5; white-space:nowrap; }
     .u3d-stats { display:flex; gap:.4rem; flex-wrap:wrap; font-size:.78rem; color:var(--bs-secondary-color); }
     .u3d-stats span { background:var(--bs-tertiary-bg); border:1px solid var(--bs-border-color); border-radius:1rem; padding:.15rem .55rem; }
+    .u3d-clusters { display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:.5rem; margin-top:.6rem; }
+    .u3d-cluster-card { background:var(--bs-tertiary-bg); border:1px solid var(--bs-border-color); border-radius:.45rem; padding:.45rem .6rem; font-size:.8rem; }
+    .u3d-cluster-card b { color:var(--bs-emphasis-color); }
 </style>
 
 <div class="hero-text mb-2">
@@ -47,9 +52,11 @@
 
 <div class="u3d-wrap">
     <div class="u3d-stage" id="u3dStage"></div>
+    <button type="button" class="btn btn-sm btn-outline-light u3d-panel-toggle" id="u3dPanelToggle">Панель</button>
     <div class="u3d-panel" id="u3dPanel">Выберите кластер/хост/VM.</div>
     <div class="u3d-tip" id="u3dTip"></div>
 </div>
+<div class="u3d-clusters" id="u3dClusterList"></div>
 
 <script src="/static/js/three.min.js?v={{.StaticVer}}"></script>
 <script>
@@ -283,6 +290,20 @@
                 'хостов: ' + (cl.hosts || []).length + ' · VM: ' + (cl.hosts || []).reduce(function (a, h) { return a + (h.vms || []).length; }, 0) + '</div>';
         });
         el.innerHTML = html || 'Нет кластеров.';
+
+        var list = document.getElementById('u3dClusterList');
+        if (list) {
+            list.innerHTML = '';
+            clusters.forEach(function (cl) {
+                var card = document.createElement('div');
+                card.className = 'u3d-cluster-card';
+                card.innerHTML = '<b>' + cl.name + '</b> · хостов ' + (cl.hosts || []).length +
+                    ' · VM ' + (cl.hosts || []).reduce(function (a, h) { return a + (h.vms || []).length; }, 0) +
+                    '<br>ядра <b>' + cl.cores + '</b> · RAM <b>' + fmt(cl.ramGb, 0) + '</b> ГБ · диск <b>' + fmt(cl.diskGb, 0) + '</b> ГБ' +
+                    '<br>CPU ' + fmt(cl.cpuPct) + '% · RAM ' + fmt(cl.memPct) + '% · диск ' + fmt(cl.diskPct) + '%';
+                list.appendChild(card);
+            });
+        }
     }
 
     function updateStats(site) {
@@ -376,6 +397,12 @@
     document.getElementById('u3dMetric').addEventListener('change', function (e) { state.metric = e.target.value; buildScene(); });
     document.getElementById('u3dTime').addEventListener('input', function (e) { state.timeIndex = Number(e.target.value); showTimelineValue(); applyTimeline(); });
     document.getElementById('u3dRefresh').addEventListener('click', load);
+    document.getElementById('u3dPanelToggle').addEventListener('click', function () {
+        var p = document.getElementById('u3dPanel');
+        p.hidden = !p.hidden;
+        this.textContent = p.hidden ? 'Показать панель' : 'Панель';
+        resize();
+    });
     load();
     state.timer = setInterval(load, 15000);
 })();
