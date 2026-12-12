@@ -41,6 +41,14 @@ func (infra *VMInfrastructure) UpdateClusterInfo(ctx context.Context, vc VCenter
 		cl.ClusterID = clusterID
 	}
 	cl.Storage = make([]*Datastore, 0)
+	// Суммы по хранилищам пересобираются с нуля: cl.Storage сбрасывается
+	// выше, и без обнуления AllCapacityGb/AllFreeSpaceGb/StorageCount
+	// каждый цикл инвентаризации добавлял ёмкость датасторов ПОВЕРХ уже
+	// накопленной (на /sprsrv/listclusterview значение росло до миллионов GB).
+	cl.AllCapacityGb = 0
+	cl.AllFreeSpaceGb = 0
+	cl.AllPercentUsed = 0
+	cl.StorageCount = 0
 	dsList := make([]mo.Datastore, 0)
 	err := pc.Retrieve(ctx, pComputeResource.Datastore, nil, &dsList)
 
