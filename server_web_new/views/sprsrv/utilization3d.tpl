@@ -321,11 +321,15 @@
         var c = document.createElement('canvas');
         c.width = 128; c.height = 512;
         var x = c.getContext('2d');
-        x.fillStyle = '#0b1220'; x.fillRect(0, 0, c.width, c.height);
-        x.strokeStyle = cssHex(color); x.lineWidth = 12; x.strokeRect(6, 6, c.width - 12, c.height - 12);
+        // Вся боковая грань окрашена по уровню утилизации; тёмная плашка —
+        // только под текстом, чтобы колонны не выглядели серыми.
+        x.fillStyle = cssHex(color); x.fillRect(0, 0, c.width, c.height);
+        x.strokeStyle = 'rgba(255,255,255,.35)'; x.lineWidth = 8; x.strokeRect(4, 4, c.width - 8, c.height - 8);
         x.save();
         x.translate(c.width / 2, c.height / 2);
         x.rotate(-Math.PI / 2);
+        x.fillStyle = 'rgba(3,7,18,.68)';
+        x.fillRect(-150, -30, 300, 60);
         x.fillStyle = '#f8fbff';
         x.font = 'bold 52px sans-serif';
         x.textAlign = 'center';
