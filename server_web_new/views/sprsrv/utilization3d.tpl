@@ -270,8 +270,15 @@
                 return;
             }
             l.el.style.display = 'block';
-            l.el.style.left = ((v.x * 0.5 + 0.5) * w) + 'px';
-            l.el.style.top = ((-v.y * 0.5 + 0.5) * h) + 'px';
+            var px = (v.x * 0.5 + 0.5) * w;
+            var py = (-v.y * 0.5 + 0.5) * h;
+            // Не даём подписи уйти за край сцены (иначе имя кластера
+            // обрезается на узких экранах).
+            var half = (l.el.offsetWidth || 80) / 2 + 2;
+            px = Math.max(half, Math.min(w - half, px));
+            py = Math.max(10, Math.min(h - 10, py));
+            l.el.style.left = px + 'px';
+            l.el.style.top = py + 'px';
         });
     }
 
@@ -352,7 +359,7 @@
         state.clusterPos = {};
         var clusters = site.clusters || [];
         var clusterCols = clusters.length <= 2 ? Math.max(1, clusters.length) : 2;
-        var colGap = 13, rowGap = 14;
+        var colGap = 15, rowGap = 16;
         clusters.forEach(function (cl, ci) {
             var cx = (ci % clusterCols - (clusterCols - 1) / 2) * colGap;
             var cz = Math.floor(ci / clusterCols) * rowGap;
@@ -372,8 +379,8 @@
             addTriplet(cl.name, cx, cz - 2.35, 0.35, 0.75, 3.6, 0.55,
                 clVals,
                 'ядра ' + cl.cores + ' · RAM ' + fmt(cl.ramGb, 0) + ' ГБ · диск ' + fmt(cl.diskGb, 0) + ' ГБ');
-            addLabel(cl.name + ' · ' + cl.cores + 'C/' + fmt(cl.ramGb, 0) + 'G', cx, 4.95, cz - 0.9, 'cluster');
-            addLabel('CPU ' + fmt(clVals[0]) + '%  ·  RAM ' + fmt(clVals[1]) + '%  ·  ДИСК ' + fmt(clVals[2]) + '%', cx, 4.45, cz - 0.9, 'value');
+            // Одна компактная подпись: имя и проценты в порядке колонн.
+            addLabel(cl.name + ' · ' + fmt(clVals[0]) + '/' + fmt(clVals[1]) + '/' + fmt(clVals[2]) + '%', cx, 4.75, cz - 0.9, 'cluster');
             ['CPU', 'RAM', 'ДИСК'].forEach(function (t, ti) {
                 addLabel(t, cx + (ti - 1) * 1.035, 0.3, cz - 2.35, 'host');
             });
