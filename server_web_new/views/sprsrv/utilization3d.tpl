@@ -109,7 +109,7 @@
     if (!stage || !window.THREE) { stage.innerHTML = '<div class="p-4 text-muted">three.js не загружен</div>'; return; }
     var THREE = window.THREE;
 
-    var state = { mode: '3d', metric: 'cpu', site: '', data: null, series: [], timeIndex: 0, timer: null, fitCamera: true, onlyProblems: false, vmLabels: false, thresholds: { low: 5, warn: 75, crit: 95 }, clusterPos: {}, clusterId: '', view: '3d', cardSort: 'name' };
+    var state = { mode: '3d', metric: 'cpu', site: '', data: null, series: [], timeIndex: 0, timer: null, fitCamera: true, onlyProblems: false, vmLabels: false, thresholds: { low: 5, warn: 75, crit: 95 }, clusterPos: {}, clusterId: '', view: '3d', cardSort: 'name', openDetails: {} };
     var scene, camera, renderer, root, raycaster, pointer = new THREE.Vector2(), objects = [];
     var selected = null, downPos = null, moved = false, labels = [];
 
@@ -747,6 +747,13 @@
     function renderCards(site) {
         var host = document.getElementById('u3dCards');
         if (!host) return;
+        // Запоминаем раскрытые блоки «хосты»/«VM» до перерисовки, иначе
+        // автообновление каждый раз сворачивает их.
+        host.querySelectorAll('details[data-key]').forEach(function (d) {
+            var k = site.name + '|' + d.dataset.cluster + '|' + d.dataset.key;
+            if (d.open) state.openDetails[k] = true;
+            else delete state.openDetails[k];
+        });
         host.innerHTML = '';
         var clusters = (site.clusters || []).slice();
         if (state.cardSort === 'cpu') clusters.sort(function (a, b) { return (b.cpuPct || 0) - (a.cpuPct || 0); });
@@ -771,13 +778,17 @@
             });
             html += '<div class="sub" style="margin-top:.35rem">диск: чтение ' + fmt(cl.diskReadMb) + ' МБ/с · запись ' + fmt(cl.diskWriteMb) + ' МБ/с · ' + fmt((cl.diskReadIops || 0) + (cl.diskWriteIops || 0), 0) + ' IOPS</div>' +
                 '<div class="sub">сеть: ' + fmt(cl.netMb) + ' МБ/с</div>';
-            html += '<details><summary>хосты (' + hosts.length + ')</summary><table><tr><th>хост</th><th>CPU</th><th>RAM</th><th>ready</th></tr>';
+            var hkey = site.name + '|' + cl.name + '|hosts';
+            var hopen = state.openDetails[hkey] ? ' open' : '';
+            html += '<details data-key="hosts" data-cluster="' + cl.name + '"' + hopen + '><summary>хосты (' + hosts.length + ')</summary><table><tr><th>хост</th><th>CPU</th><th>RAM</th><th>ready</th></tr>';
             hosts.forEach(function (h) {
                 html += '<tr><td>' + h.name + '</td><td>' + fmt(h.cpuPct) + '%</td><td>' + fmt(h.memPct) + '%</td><td>' + fmt(h.cpuReadyMs) + ' мс</td></tr>';
             });
             html += '</table></details>';
             if (vms.length) {
-                html += '<details><summary>VM (' + vms.length + ')</summary><table><tr><th>VM</th><th>vCPU</th><th>RAM</th><th>CPU</th><th>RAM</th><th>диск %</th><th>IOPS</th><th>сеть МБ/с</th></tr>';
+                var vkey = site.name + '|' + cl.name + '|vm';
+                var vopen = state.openDetails[vkey] ? ' open' : '';
+                html += '<details data-key="vm" data-cluster="' + cl.name + '"' + vopen + '><summary>VM (' + vms.length + ')</summary><table><tr><th>VM</th><th>vCPU</th><th>RAM</th><th>CPU</th><th>RAM</th><th>диск %</th><th>IOPS</th><th>сеть МБ/с</th></tr>';
                 vms.forEach(function (v) {
                     html += '<tr><td>' + (v.name || v.id) + '</td><td>' + v.vcpu + '</td><td>' + fmt(v.ramGb, 0) + ' ГБ</td><td>' + fmt(v.cpuPct) + '%</td><td>' + fmt(v.memPct) + '%</td><td>' + fmt(v.diskPct) + '%</td><td>' + fmt((v.diskReadIops || 0) + (v.diskWriteIops || 0), 0) + '</td><td>' + fmt(v.netMb) + '</td></tr>';
                 });
