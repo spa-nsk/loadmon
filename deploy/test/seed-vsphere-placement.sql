@@ -111,3 +111,45 @@ BEGIN
 END $$;
 
 COMMIT;
+
+-- Тестовые суточные записи ВМ для отчёта по площадкам: по 3 ВМ на кластер.
+-- (VMRecord.ClusterId ссылается на ClusterRecord.Id.)
+BEGIN;
+DELETE FROM vm_record
+WHERE date = date_trunc('day', now())
+  AND v_m_spr_id IN (
+      SELECT id FROM vm_spr_record
+      WHERE vcenter = '127.0.0.1:8989'
+        AND cluster ~ '^DC[0-9]+_C[0-9]+$'
+  );
+
+INSERT INTO vm_record (
+    server_id, v_m_spr_id, cluster_id, date,
+    vm__num_c_p_u, vm__num_cores, vm__memory_size_g_b,
+    vm__ip_address, vm__network, vm__num_ethernet_cards, vm__num_virtual_disks,
+    vm__disk_committed_g_b, vm__disk_uncommitted_g_b,
+    vm__capacity_gb, vm__free_space_gb, vm__percent_used,
+    cpu_usage_maximum, cpu_usage_average, cpu_usage_minimum,
+    mem_usage_maximum, mem_usage_average, mem_usage_minimum,
+    disk_usage_maximum, disk_usage_average, disk_usage_minimum
+)
+SELECT
+    0, v.id, c.id, date_trunc('day', now()),
+    2, 4, 8,
+    '10.20.' || (v.id % 250) || '.' || (v.id % 200 + 1), 'VLAN-100', 1, 2,
+    100, 0, 200, 80, 60,
+    70 + (v.id % 20), 40 + (v.id % 30), 10 + (v.id % 10),
+    75 + (v.id % 20), 45 + (v.id % 30), 20 + (v.id % 10),
+    80 + (v.id % 100), 30 + (v.id % 60), 10 + (v.id % 30)
+FROM (
+    SELECT id, cluster,
+           row_number() OVER (PARTITION BY cluster ORDER BY id) AS rn
+    FROM vm_spr_record
+    WHERE vcenter = '127.0.0.1:8989'
+      AND cluster ~ '^DC[0-9]+_C[0-9]+$'
+) v
+JOIN cluster_record c
+  ON c.name = v.cluster
+ AND c.date = date_trunc('day', now())
+WHERE v.rn <= 3;
+COMMIT;
