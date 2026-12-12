@@ -18,6 +18,12 @@
     .u3d-clusters { display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:.5rem; margin-top:.6rem; }
     .u3d-cluster-card { background:var(--bs-tertiary-bg); border:1px solid var(--bs-border-color); border-radius:.45rem; padding:.45rem .6rem; font-size:.8rem; }
     .u3d-cluster-card b { color:var(--bs-emphasis-color); }
+    .u3d-sites { display:grid; grid-template-columns:repeat(auto-fill,minmax(190px,1fr)); gap:.45rem; margin-bottom:.55rem; }
+    .u3d-site-card { background:var(--bs-tertiary-bg); border:1px solid var(--bs-border-color); border-radius:.45rem; padding:.35rem .55rem; font-size:.76rem; cursor:pointer; }
+    .u3d-site-card.active { border-color:#38bdf8; box-shadow:0 0 0 1px #38bdf8 inset; }
+    .u3d-site-card b { color:var(--bs-emphasis-color); }
+    .u3d-thresholds { display:flex; gap:.6rem; flex-wrap:wrap; align-items:center; font-size:.76rem; color:var(--bs-secondary-color); margin-bottom:.45rem; }
+    .u3d-thresholds input { width:58px; display:inline-block; padding:.1rem .25rem; font-size:.76rem; }
 </style>
 
 <div class="hero-text mb-2">
@@ -41,12 +47,20 @@
     <span class="small text-muted" id="u3dStatus">загрузка…</span>
 </div>
 <div class="u3d-legend mb-2">
-    <span><i style="background:#38bdf8"></i>&lt; 5% — недостаточная</span>
-    <span><i style="background:#2fb344"></i>5–74% — норма</span>
-    <span><i style="background:#f59f00"></i>75–94% — предупреждение</span>
-    <span><i style="background:#e64980"></i>≥ 95% — критично</span>
+    <span><i style="background:#38bdf8"></i><span id="u3dLegendLow">&lt; 5% — недостаточная</span></span>
+    <span><i style="background:#2fb344"></i><span id="u3dLegendNormal">5–74% — норма</span></span>
+    <span><i style="background:#f59f00"></i><span id="u3dLegendWarn">75–94% — предупреждение</span></span>
+    <span><i style="background:#e64980"></i><span id="u3dLegendCrit">≥ 95% — критично</span></span>
     <span>У каждого кластера/хоста/VM три смежные колонны: CPU · RAM · диск.</span>
 </div>
+<div class="u3d-thresholds">
+    <span>Пороги:</span>
+    <label>недостаточная &lt; <input class="form-control form-control-sm" type="number" min="0" max="99" step="1" id="u3dLow"> %</label>
+    <label>внимание от <input class="form-control form-control-sm" type="number" min="1" max="100" step="1" id="u3dWarn"> %</label>
+    <label>критично от <input class="form-control form-control-sm" type="number" min="1" max="100" step="1" id="u3dCrit"> %</label>
+    <button class="btn btn-sm btn-outline-secondary py-0" type="button" id="u3dThresholdReset">сбросить</button>
+</div>
+<div class="u3d-sites" id="u3dSiteSummary"></div>
 <div class="u3d-stats mb-2" id="u3dStats"></div>
 
 <div class="u3d-wrap">
@@ -65,7 +79,7 @@
     if (!stage || !window.THREE) { stage.innerHTML = '<div class="p-4 text-muted">three.js не загружен</div>'; return; }
     var THREE = window.THREE;
 
-    var state = { mode: '3d', metric: 'cpu', site: '', data: null, series: [], timeIndex: 0, timer: null, fitCamera: true, onlyProblems: false, vmLabels: false };
+    var state = { mode: '3d', metric: 'cpu', site: '', data: null, series: [], timeIndex: 0, timer: null, fitCamera: true, onlyProblems: false, vmLabels: false, thresholds: { low: 5, warn: 75, crit: 95 } };
     var scene, camera, renderer, root, raycaster, pointer = new THREE.Vector2(), objects = [];
     var selected = null, downPos = null, moved = false;
 
@@ -74,16 +88,18 @@
     // отчётом /sprsrv/utildatacenter (utilDcPct/уровни ЦОД).
     function tierColor(pct) {
         pct = Number(pct) || 0;
-        if (pct < 5) return 0x38bdf8;
-        if (pct < 75) return 0x2fb344;
-        if (pct < 95) return 0xf59f00;
+        var t = state.thresholds;
+        if (pct < t.low) return 0x38bdf8;
+        if (pct < t.warn) return 0x2fb344;
+        if (pct < t.crit) return 0xf59f00;
         return 0xe64980;
     }
     function tierName(pct) {
         pct = Number(pct) || 0;
-        if (pct < 5) return 'недостаточная';
-        if (pct < 75) return 'норма';
-        if (pct < 95) return 'предупреждение';
+        var t = state.thresholds;
+        if (pct < t.low) return 'недостаточная';
+        if (pct < t.warn) return 'норма';
+        if (pct < t.crit) return 'предупреждение';
         return 'критично';
     }
     function fmt(v, d) { return (Number.isFinite(Number(v)) ? Number(v).toFixed(d == null ? 1 : d) : '—'); }
@@ -231,7 +247,7 @@
     // Три смежные колонны одного объекта: CPU, RAM, диск.
     function addTriplet(label, x, z, baseY, barW, barH, barD, values, extraInfo) {
         var maxPct = Math.max(pctOf(values[0]), pctOf(values[1]), pctOf(values[2]));
-        if (state.onlyProblems && maxPct < 75) return;
+        if (state.onlyProblems && maxPct < state.thresholds.warn) return;
         var gap = barW * 0.38;
         var keys = ['CPU', 'RAM', 'диск'];
         for (var i = 0; i < 3; i++) {
@@ -365,6 +381,7 @@
         updateCamera();
         renderPanel(site);
         updateStats(site);
+        renderSiteSummary();
     }
 
     function makeLabel(text, sx, sy) {
@@ -459,6 +476,93 @@
         buildScene();
     }
 
+    function clampInt(v, min, max, def) {
+        v = parseInt(v, 10);
+        if (!Number.isFinite(v)) return def;
+        return Math.max(min, Math.min(max, v));
+    }
+
+    function loadThresholds() {
+        try {
+            var t = JSON.parse(localStorage.getItem('u3dThresholds') || 'null');
+            if (t && Number.isFinite(Number(t.low)) && Number.isFinite(Number(t.warn)) && Number.isFinite(Number(t.crit))) {
+                state.thresholds.low = clampInt(t.low, 0, 99, 5);
+                state.thresholds.warn = clampInt(t.warn, 1, 100, 75);
+                state.thresholds.crit = clampInt(t.crit, 1, 100, 95);
+            }
+        } catch (e) { /* localStorage может быть недоступен */ }
+        syncThresholdInputs();
+        updateLegend();
+    }
+
+    function syncThresholdInputs() {
+        var t = state.thresholds;
+        var low = document.getElementById('u3dLow');
+        var warn = document.getElementById('u3dWarn');
+        var crit = document.getElementById('u3dCrit');
+        if (low) low.value = t.low;
+        if (warn) warn.value = t.warn;
+        if (crit) crit.value = t.crit;
+    }
+
+    function updateLegend() {
+        var t = state.thresholds;
+        var el = document.getElementById('u3dLegendLow');
+        if (el) el.textContent = '< ' + t.low + '% — недостаточная';
+        el = document.getElementById('u3dLegendNormal');
+        if (el) el.textContent = t.low + '–' + (t.warn - 1) + '% — норма';
+        el = document.getElementById('u3dLegendWarn');
+        if (el) el.textContent = t.warn + '–' + (t.crit - 1) + '% — предупреждение';
+        el = document.getElementById('u3dLegendCrit');
+        if (el) el.textContent = '≥ ' + t.crit + '% — критично';
+    }
+
+    function applyThresholds() {
+        var low = clampInt(document.getElementById('u3dLow').value, 0, 98, 5);
+        var warn = clampInt(document.getElementById('u3dWarn').value, low + 1, 99, 75);
+        var crit = clampInt(document.getElementById('u3dCrit').value, warn + 1, 100, 95);
+        state.thresholds = { low: low, warn: warn, crit: crit };
+        syncThresholdInputs();
+        updateLegend();
+        try { localStorage.setItem('u3dThresholds', JSON.stringify(state.thresholds)); } catch (e) {}
+        state.fitCamera = false;
+        buildScene();
+    }
+
+    function renderSiteSummary() {
+        var host = document.getElementById('u3dSiteSummary');
+        if (!host || !state.data) return;
+        host.innerHTML = '';
+        (state.data.sites || []).forEach(function (site) {
+            var clusters = site.clusters || [];
+            var hosts = 0, vms = 0, cores = 0, ram = 0, disk = 0, cpu = 0, mem = 0, dsk = 0;
+            clusters.forEach(function (cl) {
+                hosts += (cl.hosts || []).length;
+                vms += (cl.hosts || []).reduce(function (a, h) { return a + (h.vms || []).length; }, 0);
+                cores += cl.cores || 0;
+                ram += cl.ramGb || 0;
+                disk += cl.diskGb || 0;
+                cpu += cl.cpuPct || 0;
+                mem += cl.memPct || 0;
+                dsk += cl.diskPct || 0;
+            });
+            var n = Math.max(1, clusters.length);
+            var card = document.createElement('div');
+            card.className = 'u3d-site-card' + (site.name === state.site ? ' active' : '');
+            card.innerHTML = '<b>' + site.name + '</b> · кластеров ' + clusters.length +
+                '<br>хостов ' + hosts + ' · VM ' + vms +
+                '<br>ядра ' + cores + ' · RAM ' + fmt(ram, 0) + ' ГБ · диск ' + fmt(disk, 0) + ' ГБ' +
+                '<br>CPU ' + fmt(cpu / n) + '% · RAM ' + fmt(mem / n) + '% · диск ' + fmt(dsk / n) + '%';
+            card.addEventListener('click', function () {
+                state.site = site.name;
+                selected = null;
+                state.fitCamera = true;
+                buildScene();
+            });
+            host.appendChild(card);
+        });
+    }
+
     function load() {
         var status = document.getElementById('u3dStatus');
         status.textContent = 'загрузка…';
@@ -498,6 +602,17 @@
     document.getElementById('u3dTime').addEventListener('input', function (e) { state.timeIndex = Number(e.target.value); showTimelineValue(); applyTimeline(); });
     document.getElementById('u3dRefresh').addEventListener('click', load);
     document.getElementById('u3dFit').addEventListener('click', function () { state.fitCamera = true; buildScene(); });
+    document.getElementById('u3dLow').addEventListener('change', applyThresholds);
+    document.getElementById('u3dWarn').addEventListener('change', applyThresholds);
+    document.getElementById('u3dCrit').addEventListener('change', applyThresholds);
+    document.getElementById('u3dThresholdReset').addEventListener('click', function () {
+        state.thresholds = { low: 5, warn: 75, crit: 95 };
+        syncThresholdInputs();
+        updateLegend();
+        try { localStorage.removeItem('u3dThresholds'); } catch (e) {}
+        state.fitCamera = false;
+        buildScene();
+    });
     document.getElementById('u3dProblems').addEventListener('change', function (e) {
         state.onlyProblems = e.target.checked;
         state.fitCamera = false;
@@ -514,6 +629,7 @@
         this.textContent = p.hidden ? 'Показать панель' : 'Панель';
         resize();
     });
+    loadThresholds();
     load();
     state.timer = setInterval(load, 15000);
 })();
