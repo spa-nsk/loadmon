@@ -42,6 +42,7 @@
         <button type="button" class="btn btn-outline-primary" data-mode="daily">Суточный</button>
     </div>
     <select id="u3dSite" class="form-select form-select-sm"></select>
+    <select id="u3dCluster" class="form-select form-select-sm"></select>
     <label class="small text-muted mb-0" for="u3dTime">Таймлайн</label>
     <input type="range" class="form-range" id="u3dTime" min="0" max="0" value="0" step="1">
     <span class="small text-muted" id="u3dTimeLabel">—</span>
@@ -86,7 +87,7 @@
     if (!stage || !window.THREE) { stage.innerHTML = '<div class="p-4 text-muted">three.js не загружен</div>'; return; }
     var THREE = window.THREE;
 
-    var state = { mode: '3d', metric: 'cpu', site: '', data: null, series: [], timeIndex: 0, timer: null, fitCamera: true, onlyProblems: false, vmLabels: false, thresholds: { low: 5, warn: 75, crit: 95 }, clusterPos: {} };
+    var state = { mode: '3d', metric: 'cpu', site: '', data: null, series: [], timeIndex: 0, timer: null, fitCamera: true, onlyProblems: false, vmLabels: false, thresholds: { low: 5, warn: 75, crit: 95 }, clusterPos: {}, clusterId: '' };
     var scene, camera, renderer, root, raycaster, pointer = new THREE.Vector2(), objects = [];
     var selected = null, downPos = null, moved = false, labels = [];
 
@@ -390,6 +391,7 @@
         state.site = site.name;
         var siteSel = document.getElementById('u3dSite');
         if (siteSel.value !== site.name) siteSel.value = site.name;
+        populateClusterSelect(site);
 
         // Физический слой: шкафы вынесены назад, чтобы не смешиваться с
         // логическими кластерами. Это гибрид, а не замена физики.
@@ -528,12 +530,9 @@
                 card.style.cursor = 'pointer';
                 card.title = 'Клик — приблизить кластер';
                 card.addEventListener('click', function () {
-                    var p = state.clusterPos[cl.id];
-                    if (!p) return;
-                    orbit.target.set(p.x, 1.8, p.z);
-                    orbit.r = 18;
-                    state.fitCamera = false;
-                    updateCamera();
+                    focusCluster(cl.id);
+                    var cs = document.getElementById('u3dCluster');
+                    if (cs) cs.value = String(cl.id);
                 });
                 list.appendChild(card);
             });
@@ -673,12 +672,45 @@
                 '<br>CPU ' + fmt(cpu / n) + '% · RAM ' + fmt(mem / n) + '% · диск ' + fmt(dsk / n) + '%';
             card.addEventListener('click', function () {
                 state.site = site.name;
+                state.clusterId = '';
                 selected = null;
                 state.fitCamera = true;
                 buildScene();
             });
             host.appendChild(card);
         });
+    }
+
+    function populateClusterSelect(site) {
+        var sel = document.getElementById('u3dCluster');
+        if (!sel) return;
+        sel.innerHTML = '<option value="">Все кластеры</option>';
+        var clusters = (site && site.clusters) || [];
+        clusters.slice().sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); }).forEach(function (cl) {
+            var o = document.createElement('option');
+            o.value = String(cl.id);
+            o.textContent = cl.name;
+            sel.appendChild(o);
+        });
+        if (state.clusterId && !clusters.some(function (c) { return String(c.id) === String(state.clusterId); })) {
+            state.clusterId = '';
+        }
+        sel.value = state.clusterId || '';
+    }
+
+    function focusCluster(id) {
+        state.clusterId = id ? String(id) : '';
+        var p = state.clusterPos[state.clusterId];
+        if (!state.clusterId || !p) {
+            state.fitCamera = true;
+            buildScene();
+            return;
+        }
+        orbit.target.set(p.x, 1.8, p.z);
+        orbit.r = 18;
+        state.fitCamera = false;
+        updateCamera();
+        selected = null;
     }
 
     function load() {
@@ -711,15 +743,19 @@
             b.classList.add('active');
             state.mode = b.dataset.mode;
             state.site = '';
+            state.clusterId = '';
             selected = null;
             state.fitCamera = true;
             load();
         });
     });
-    document.getElementById('u3dSite').addEventListener('change', function (e) { state.site = e.target.value; selected = null; state.fitCamera = true; buildScene(); });
+    document.getElementById('u3dSite').addEventListener('change', function (e) { state.site = e.target.value; state.clusterId = ''; selected = null; state.fitCamera = true; buildScene(); });
     document.getElementById('u3dTime').addEventListener('input', function (e) { state.timeIndex = Number(e.target.value); showTimelineValue(); applyTimeline(); });
     document.getElementById('u3dRefresh').addEventListener('click', load);
     document.getElementById('u3dFit').addEventListener('click', function () { state.fitCamera = true; buildScene(); });
+    document.getElementById('u3dCluster').addEventListener('change', function (e) {
+        focusCluster(e.target.value);
+    });
     document.getElementById('u3dLow').addEventListener('change', applyThresholds);
     document.getElementById('u3dWarn').addEventListener('change', applyThresholds);
     document.getElementById('u3dCrit').addEventListener('change', applyThresholds);
