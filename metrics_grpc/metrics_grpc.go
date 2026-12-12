@@ -266,6 +266,12 @@ func main() {
 		newPeriodicJob("network-ip-sync", 24*time.Hour, 10*time.Minute, true, func(context.Context) {
 			cmdb.SyncNetworkAndIPDirectories()
 		}),
+		// Снимок ClusterPerf для 3D-таймлайна: ночная SaveMetricData пишет
+		// детальные метрики только в 23:59, а странице /sprsrv/utilization3d
+		// нужен онлайн-таймлайн за 3 суток.
+		newPeriodicJob("util3d-cluster-snapshot", time.Minute, 10*time.Second, true, func(context.Context) {
+			cmdb.SaveUtil3DClusterSnapshot()
+		}),
 	}
 	for _, j := range periodicJobs {
 		j.start(ctx)
@@ -406,7 +412,7 @@ func runOneViewInventory(_ context.Context, reloadConfig bool) {
 		config.ConfigData.LoadConfigData()
 		config.ConfigData.InitParams()
 		applyStorageMetricSettings()
-	applyZabbixSettings()
+		applyZabbixSettings()
 		log.Println(workStart.Format("2006-01-02 15:04:05"), "Обновление данных конфигурации завершено")
 	}
 	ov := oneview.GetGlobalOVInfrastructure()

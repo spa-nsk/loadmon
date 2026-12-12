@@ -1,0 +1,925 @@
+<style>
+    .u3d-wrap { position: relative; }
+    .u3d-stage { width: 100%; height: 72vh; min-height: 480px; border: 1px solid var(--bs-border-color); border-radius: .6rem; overflow: hidden; background: radial-gradient(ellipse at 50% 20%, #26303f 0%, #10141b 65%, #080a0e 100%); }
+    .u3d-stage canvas { display:block; width:100%; height:100%; }
+    .u3d-toolbar { display:flex; flex-wrap:wrap; gap:.4rem; align-items:center; margin-bottom:.5rem; }
+    .u3d-toolbar .form-select, .u3d-toolbar .form-range { max-width: 260px; }
+    .u3d-toolbar .form-range { min-width: 180px; }
+    .u3d-legend { display:flex; gap:.65rem; flex-wrap:wrap; font-size:.8rem; color:var(--bs-secondary-color); }
+    .u3d-legend i { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:.25rem; }
+    .u3d-panel { position:absolute; right:10px; top:10px; width:270px; max-height:60%; overflow:auto; background:rgba(10,14,20,.82); color:#dbe3ef; border:1px solid rgba(255,255,255,.12); border-radius:.5rem; padding:.6rem .7rem; font-size:.8rem; pointer-events:auto; z-index:3; }
+    .u3d-panel[hidden] { display:none; }
+    .u3d-panel-toggle { position:absolute; left:10px; top:10px; z-index:4; }
+    .u3d-panel b { color:#fff; }
+    .u3d-panel .u3d-row { margin:.2rem 0; }
+    .u3d-labels { position:absolute; inset:0; pointer-events:none; z-index:2; overflow:hidden; }
+    .u3d-label { position:absolute; transform:translate(-50%,-50%); color:#eaf2ff; background:rgba(8,12,18,.78); border:1px solid rgba(255,255,255,.14); border-radius:.25rem; padding:1px 5px; font-size:10px; line-height:1.25; white-space:nowrap; }
+    .u3d-label.cluster { font-size:12px; font-weight:600; background:rgba(15,23,42,.9); }
+    .u3d-label.host { font-size:9px; color:#cbd5e1; background:rgba(8,12,18,.55); }
+    .u3d-label.value { font-size:9px; padding:0 3px; background:rgba(8,12,18,.65); }
+    .u3d-tip { position:absolute; pointer-events:none; background:rgba(8,12,18,.94); color:#eaf0f8; border:1px solid rgba(255,255,255,.16); border-radius:.4rem; padding:.35rem .5rem; font-size:.78rem; display:none; z-index:5; white-space:nowrap; }
+    .u3d-stats { display:flex; gap:.4rem; flex-wrap:wrap; font-size:.78rem; color:var(--bs-secondary-color); }
+    .u3d-stats span { background:var(--bs-tertiary-bg); border:1px solid var(--bs-border-color); border-radius:1rem; padding:.15rem .55rem; }
+    .u3d-clusters { display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:.5rem; margin-top:.6rem; }
+    .u3d-cluster-card { background:var(--bs-tertiary-bg); border:1px solid var(--bs-border-color); border-radius:.45rem; padding:.45rem .6rem; font-size:.8rem; }
+    .u3d-cluster-card b { color:var(--bs-emphasis-color); }
+    .u3d-sites { display:grid; grid-template-columns:repeat(auto-fill,minmax(190px,1fr)); gap:.45rem; margin-bottom:.55rem; }
+    .u3d-site-card { background:var(--bs-tertiary-bg); border:1px solid var(--bs-border-color); border-radius:.45rem; padding:.35rem .55rem; font-size:.76rem; cursor:pointer; }
+    .u3d-site-card.active { border-color:#38bdf8; box-shadow:0 0 0 1px #38bdf8 inset; }
+    .u3d-site-card b { color:var(--bs-emphasis-color); }
+    .u3d-thresholds { display:flex; gap:.6rem; flex-wrap:wrap; align-items:center; font-size:.76rem; color:var(--bs-secondary-color); margin-bottom:.45rem; }
+    .u3d-thresholds input { width:58px; display:inline-block; padding:.1rem .25rem; font-size:.76rem; }
+    .u3d-cards-view { display:grid; grid-template-columns:repeat(auto-fill,minmax(340px,1fr)); gap:.7rem; }
+    .u3d-cards-view[hidden] { display:none; }
+    .u3d-card2 { background:var(--bs-tertiary-bg); border:1px solid var(--bs-border-color); border-radius:.55rem; padding:.6rem .7rem; }
+    .u3d-card2 h6 { margin:0 0 .25rem; font-size:.95rem; }
+    .u3d-card2 .sub { color:var(--bs-secondary-color); font-size:.76rem; margin-bottom:.45rem; }
+    .u3d-meter-row { display:grid; grid-template-columns:52px 1fr 52px; gap:.4rem; align-items:center; font-size:.78rem; margin:.25rem 0; }
+    .u3d-meter { height:12px; background:var(--bs-secondary-bg); border-radius:6px; overflow:hidden; }
+    .u3d-meter i { display:block; height:100%; border-radius:6px; }
+    .u3d-card2 details { margin-top:.4rem; font-size:.75rem; color:var(--bs-secondary-color); }
+    .u3d-card2 details table { width:100%; border-collapse:collapse; margin-top:.25rem; }
+    .u3d-card2 details td, .u3d-card2 details th { padding:.1rem .2rem; border-bottom:1px solid var(--bs-border-color); text-align:left; }
+</style>
+
+<div class="hero-text mb-2">
+    <h2>3D-утилизация виртуальной инфраструктуры</h2>
+    <div class="text-muted">Гибрид физических шкафов площадки и логического уровня «кластер → ESXi-хост → VM». Режимы: детальные данные за 3 суток и суточные агрегаты.</div>
+</div>
+
+<div class="u3d-toolbar">
+    <div class="btn-group btn-group-sm" role="group" id="u3dMode">
+        <button type="button" class="btn btn-outline-primary active" data-mode="3d">3 суток</button>
+        <button type="button" class="btn btn-outline-primary" data-mode="daily">Суточный</button>
+    </div>
+    <div class="btn-group btn-group-sm" role="group" id="u3dView">
+        <button type="button" class="btn btn-outline-primary active" data-view="3d">3D</button>
+        <button type="button" class="btn btn-outline-primary" data-view="cards">Карточки</button>
+    </div>
+    <select id="u3dCardSort" class="form-select form-select-sm" style="display:none;max-width:170px">
+        <option value="name">по имени</option>
+        <option value="cpu">по CPU, сначала проблемные</option>
+        <option value="mem">по RAM, сначала проблемные</option>
+        <option value="disk">по диску, сначала проблемные</option>
+    </select>
+    <select id="u3dSite" class="form-select form-select-sm"></select>
+    <select id="u3dCluster" class="form-select form-select-sm"></select>
+    <label class="small text-muted mb-0" for="u3dTime">Таймлайн</label>
+    <input type="range" class="form-range" id="u3dTime" min="0" max="0" value="0" step="1">
+    <span class="small text-muted" id="u3dTimeLabel">—</span>
+    <label class="form-check form-check-inline small text-muted mb-0"><input class="form-check-input" type="checkbox" id="u3dProblems"> только проблемные</label>
+    <label class="form-check form-check-inline small text-muted mb-0"><input class="form-check-input" type="checkbox" id="u3dVmLabels"> подписи VM</label>
+    <button class="btn btn-sm btn-outline-secondary" id="u3dRefresh" type="button">Обновить</button>
+    <button class="btn btn-sm btn-outline-secondary" id="u3dFit" type="button">Вписать</button>
+    <span class="small text-muted" id="u3dStatus">загрузка…</span>
+</div>
+<div class="u3d-legend mb-2">
+    <span><i style="background:#38bdf8"></i><span id="u3dLegendLow">&lt; 5% — недостаточная</span></span>
+    <span><i style="background:#2fb344"></i><span id="u3dLegendNormal">5–74% — норма</span></span>
+    <span><i style="background:#f59f00"></i><span id="u3dLegendWarn">75–94% — предупреждение</span></span>
+    <span><i style="background:#e64980"></i><span id="u3dLegendCrit">≥ 95% — критично</span></span>
+    <span>Порядок колонн слева направо: <b>CPU · RAM · диск</b>.</span>
+    <span>ЛКМ — вращение · Shift+ЛКМ/ПКМ — панорама · колесо — масштаб.</span>
+</div>
+<div class="u3d-thresholds">
+    <span>Пороги:</span>
+    <label>недостаточная &lt; <input class="form-control form-control-sm" type="number" min="0" max="99" step="1" id="u3dLow"> %</label>
+    <label>внимание от <input class="form-control form-control-sm" type="number" min="1" max="100" step="1" id="u3dWarn"> %</label>
+    <label>критично от <input class="form-control form-control-sm" type="number" min="1" max="100" step="1" id="u3dCrit"> %</label>
+    <button class="btn btn-sm btn-outline-secondary py-0" type="button" id="u3dThresholdReset">сбросить</button>
+</div>
+<div class="u3d-sites" id="u3dSiteSummary"></div>
+<div class="u3d-stats mb-2" id="u3dStats"></div>
+
+<div class="u3d-wrap">
+    <div class="u3d-stage" id="u3dStage"></div>
+    <div class="u3d-labels" id="u3dLabels"></div>
+    <button type="button" class="btn btn-sm btn-outline-light u3d-panel-toggle" id="u3dPanelToggle">Показать панель</button>
+    <div class="u3d-panel" id="u3dPanel" hidden>Выберите кластер/хост/VM.</div>
+    <div class="u3d-tip" id="u3dTip"></div>
+</div>
+<div class="u3d-clusters" id="u3dClusterList"></div>
+<div class="u3d-cards-view" id="u3dCards" hidden></div>
+
+<script src="/static/js/three.min.js?v={{.StaticVer}}"></script>
+<script>
+(function () {
+    'use strict';
+    var stage = document.getElementById('u3dStage');
+    if (!stage || !window.THREE) { stage.innerHTML = '<div class="p-4 text-muted">three.js не загружен</div>'; return; }
+    var THREE = window.THREE;
+
+    var state = { mode: '3d', metric: 'cpu', site: '', data: null, series: [], timeIndex: 0, timer: null, fitCamera: true, onlyProblems: false, vmLabels: false, thresholds: { low: 5, warn: 75, crit: 95 }, clusterPos: {}, clusterId: '', view: '3d', cardSort: 'name', openDetails: {} };
+    var scene, camera, renderer, root, raycaster, pointer = new THREE.Vector2(), objects = [];
+    var selected = null, downPos = null, moved = false, labels = [];
+
+    // Цветовой уровень утилизации: голубой — простой, зелёный — норма,
+    // оранжевый — предупреждение, красный — критично. Границы совпадают с
+    // отчётом /sprsrv/utildatacenter (utilDcPct/уровни ЦОД).
+    function tierColor(pct) {
+        pct = Number(pct) || 0;
+        var t = state.thresholds;
+        if (pct < t.low) return 0x38bdf8;
+        if (pct < t.warn) return 0x2fb344;
+        if (pct < t.crit) return 0xf59f00;
+        return 0xe64980;
+    }
+    function tierName(pct) {
+        pct = Number(pct) || 0;
+        var t = state.thresholds;
+        if (pct < t.low) return 'недостаточная';
+        if (pct < t.warn) return 'норма';
+        if (pct < t.crit) return 'предупреждение';
+        return 'критично';
+    }
+    function fmt(v, d) { return (Number.isFinite(Number(v)) ? Number(v).toFixed(d == null ? 1 : d) : '—'); }
+
+    function animate() {
+        requestAnimationFrame(animate);
+        if (renderer && scene && camera) {
+            updateLabels();
+            renderer.render(scene, camera);
+        }
+    }
+
+    function init() {
+        scene = new THREE.Scene();
+        camera = new THREE.PerspectiveCamera(45, 1, 0.1, 5000);
+        camera.position.set(28, 26, 34);
+        renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        stage.appendChild(renderer.domElement);
+        scene.add(new THREE.AmbientLight(0xffffff, 0.55));
+        var d1 = new THREE.DirectionalLight(0xffffff, 0.8); d1.position.set(20, 40, 25); scene.add(d1);
+        var d2 = new THREE.DirectionalLight(0x6ea8ff, 0.35); d2.position.set(-30, 15, -20); scene.add(d2);
+        raycaster = new THREE.Raycaster();
+        root = new THREE.Group(); scene.add(root);
+        window.addEventListener('resize', resize);
+        renderer.domElement.addEventListener('pointermove', onMove);
+        renderer.domElement.addEventListener('pointerdown', onDown);
+        renderer.domElement.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+        renderer.domElement.addEventListener('wheel', function (e) {
+            e.preventDefault();
+            state.fitCamera = false;
+            var f = e.deltaY > 0 ? 1.08 : 0.925;
+            // Масштабируем относительно точки взгляда, а не мирового нуля:
+            // иначе после приближения сцена «уезжает».
+            var dx = camera.position.x - orbit.target.x;
+            var dy = camera.position.y - orbit.target.y;
+            var dz = camera.position.z - orbit.target.z;
+            camera.position.set(orbit.target.x + dx * f, orbit.target.y + dy * f, orbit.target.z + dz * f);
+            orbit.r = Math.max(1, orbit.r * f);
+        }, { passive: false });
+        resize();
+        animate();
+    }
+
+    function resize() {
+        if (!renderer) return;
+        var w = stage.clientWidth || 800, h = stage.clientHeight || 480;
+        camera.aspect = w / h; camera.updateProjectionMatrix();
+        renderer.setSize(w, h, false);
+    }
+
+    var orbit = { down: false, x: 0, y: 0, theta: 0.72, phi: 0.62, r: 48, target: new THREE.Vector3(0, 2, 0) };
+    function updateCamera() {
+        camera.position.x = orbit.target.x + Math.sin(orbit.theta) * Math.cos(orbit.phi) * orbit.r;
+        camera.position.y = orbit.target.y + Math.sin(orbit.phi) * orbit.r;
+        camera.position.z = orbit.target.z + Math.cos(orbit.theta) * Math.cos(orbit.phi) * orbit.r;
+        camera.lookAt(orbit.target);
+    }
+    var panMode = false;
+    function onDown(e) {
+        state.fitCamera = false;
+        orbit.down = true;
+        orbit.x = e.clientX; orbit.y = e.clientY;
+        downPos = { x: e.clientX, y: e.clientY };
+        moved = false;
+        panMode = e.button === 2 || e.shiftKey;
+    }
+    function onMove(e) {
+        if (orbit.down) {
+            var dx = e.clientX - orbit.x, dy = e.clientY - orbit.y;
+            if (Math.abs(e.clientX - downPos.x) + Math.abs(e.clientY - downPos.y) > 4) moved = true;
+            if (panMode) {
+                var right = new THREE.Vector3().setFromMatrixColumn(camera.matrix, 0);
+                var up = new THREE.Vector3().setFromMatrixColumn(camera.matrix, 1);
+                var k = orbit.r * 0.0018;
+                orbit.target.addScaledVector(right, -dx * k);
+                orbit.target.addScaledVector(up, dy * k);
+            } else {
+                orbit.theta -= dx * 0.008;
+                orbit.phi = Math.max(0.12, Math.min(1.42, orbit.phi + dy * 0.006));
+            }
+            orbit.x = e.clientX; orbit.y = e.clientY;
+            updateCamera();
+            return;
+        }
+        var rect = renderer.domElement.getBoundingClientRect();
+        pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(pointer, camera);
+        var hit = raycaster.intersectObjects(objects, false)[0];
+        var tip = document.getElementById('u3dTip');
+        if (hit && hit.object.userData && hit.object.userData.info) {
+            var d = hit.object.userData.info;
+            tip.style.display = 'block';
+            tip.style.left = (e.clientX - rect.left + 12) + 'px';
+            tip.style.top = (e.clientY - rect.top + 12) + 'px';
+            tip.innerHTML = d.html;
+        } else {
+            tip.style.display = 'none';
+        }
+    }
+    window.addEventListener('pointerup', function (e) { orbit.down = false; if (!moved && !panMode) pickObject(e); panMode = false; });
+    window.addEventListener('mousemove', function (e) { if (orbit.down) onMove(e); });
+
+    function pickObject(e) {
+        if (!renderer) return;
+        if (e.target && e.target !== renderer.domElement) return;
+        var rect = renderer.domElement.getBoundingClientRect();
+        if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom) return;
+        pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(pointer, camera);
+        var hit = raycaster.intersectObjects(objects, false)[0];
+        if (!hit || !hit.object.userData || !hit.object.userData.info) {
+            selectObject(null);
+            return;
+        }
+        selectObject(hit.object);
+    }
+
+    function selectObject(obj) {
+        setObjectEmissive(selected, 0x000000);
+        selected = obj;
+        var panel = document.getElementById('u3dPanel');
+        var toggle = document.getElementById('u3dPanelToggle');
+        if (!obj) {
+            if (panel) panel.hidden = true;
+            if (toggle) toggle.textContent = 'Показать панель';
+            return;
+        }
+        setObjectEmissive(obj, 0x334155);
+        if (panel) {
+            panel.hidden = false;
+            panel.innerHTML = obj.userData.info.html;
+        }
+        if (toggle) toggle.textContent = 'Скрыть панель';
+    }
+
+    function addLabel(text, x, y, z, cls) {
+        var host = document.getElementById('u3dLabels');
+        if (!host) return null;
+        var el = document.createElement('div');
+        el.className = 'u3d-label' + (cls ? ' ' + cls : '');
+        el.textContent = text;
+        host.appendChild(el);
+        var rec = { el: el, pos: new THREE.Vector3(x, y, z) };
+        labels.push(rec);
+        return rec;
+    }
+
+    function updateLabels() {
+        if (!renderer || !camera) return;
+        var w = renderer.domElement.clientWidth || stage.clientWidth || 1;
+        var h = renderer.domElement.clientHeight || stage.clientHeight || 1;
+        labels.forEach(function (l) {
+            var v = l.pos.clone().project(camera);
+            if (v.z < -1 || v.z > 1 || v.x < -1.1 || v.x > 1.1 || v.y < -1.1 || v.y > 1.1) {
+                l.el.style.display = 'none';
+                return;
+            }
+            l.el.style.display = 'block';
+            var px = (v.x * 0.5 + 0.5) * w;
+            var py = (-v.y * 0.5 + 0.5) * h;
+            // Не даём подписи уйти за край сцены (иначе имя кластера
+            // обрезается на узких экранах).
+            var half = (l.el.offsetWidth || 80) / 2 + 2;
+            px = Math.max(half, Math.min(w - half, px));
+            py = Math.max(10, Math.min(h - 10, py));
+            l.el.style.left = px + 'px';
+            l.el.style.top = py + 'px';
+        });
+    }
+
+    function clearRoot() {
+        while (root.children.length) {
+            var c = root.children.pop();
+            if (c.geometry) c.geometry.dispose();
+            if (Array.isArray(c.material)) {
+                c.material.forEach(function (m) { if (m.map) m.map.dispose(); if (m.dispose) m.dispose(); });
+            } else if (c.material) {
+                if (c.material.map) c.material.map.dispose();
+                c.material.dispose();
+            }
+        }
+        objects = [];
+        labels = [];
+        var lh = document.getElementById('u3dLabels');
+        if (lh) lh.innerHTML = '';
+        selected = null;
+    }
+
+    function addBox(w, h, d, x, y, z, color, opacity) {
+        var mat = new THREE.MeshStandardMaterial({ color: color, roughness: 0.55, metalness: 0.15, transparent: opacity != null && opacity < 1, opacity: opacity == null ? 1 : opacity });
+        var mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+        mesh.position.set(x, y, z);
+        root.add(mesh);
+        return mesh;
+    }
+
+    function pctOf(v) {
+        v = Number(v);
+        if (!Number.isFinite(v)) return 0;
+        return Math.max(0, Math.min(100, v));
+    }
+
+    function cssHex(hex) {
+        return '#' + ('000000' + (hex >>> 0).toString(16)).slice(-6);
+    }
+
+    // Текстура вертикальной подписи на боковых гранях колонны.
+    function barLabelTexture(text, color) {
+        var c = document.createElement('canvas');
+        c.width = 128; c.height = 512;
+        var x = c.getContext('2d');
+        // Вся боковая грань окрашена по уровню утилизации; тёмная плашка —
+        // только под текстом, чтобы колонны не выглядели серыми.
+        x.fillStyle = cssHex(color); x.fillRect(0, 0, c.width, c.height);
+        x.strokeStyle = 'rgba(255,255,255,.35)'; x.lineWidth = 8; x.strokeRect(4, 4, c.width - 8, c.height - 8);
+        x.save();
+        x.translate(c.width / 2, c.height / 2);
+        x.rotate(-Math.PI / 2);
+        x.fillStyle = 'rgba(3,7,18,.68)';
+        x.fillRect(-150, -30, 300, 60);
+        x.fillStyle = '#f8fbff';
+        x.font = 'bold 52px sans-serif';
+        x.textAlign = 'center';
+        x.textBaseline = 'middle';
+        x.fillText(text, 0, 2);
+        x.restore();
+        var tex = new THREE.CanvasTexture(c);
+        tex.anisotropy = 4;
+        return tex;
+    }
+
+    function makeBarMaterials(text, color) {
+        var tex = barLabelTexture(text, color);
+        var side = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6, metalness: 0.1 });
+        var top = new THREE.MeshStandardMaterial({ color: color, roughness: 0.55, metalness: 0.15 });
+        // BoxGeometry: +X, -X, +Y, -Y, +Z, -Z. Подпись на всех четырёх
+        // боковых гранях — видна с любого ракурса.
+        return [side, side, top, top, side, side];
+    }
+
+    function setObjectEmissive(obj, hex) {
+        if (!obj) return;
+        var mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        mats.forEach(function (m) { if (m && m.emissive) m.emissive.setHex(hex); });
+    }
+
+    // Три смежные колонны одного объекта: CPU, RAM, диск.
+    function addTriplet(label, x, z, baseY, barW, barH, barD, values, extraInfo) {
+        var maxPct = Math.max(pctOf(values[0]), pctOf(values[1]), pctOf(values[2]));
+        if (state.onlyProblems && maxPct < state.thresholds.warn) return;
+        var gap = barW * 0.38;
+        var keys = ['CPU', 'RAM', 'диск'];
+        for (var i = 0; i < 3; i++) {
+            var v = pctOf(values[i]);
+            var h = Math.max(0.12, barH * (0.12 + 0.88 * v / 100));
+            var bx = x + (i - 1) * (barW + gap);
+            var bar = addBox(barW, h, barD, bx, baseY + h / 2, z, tierColor(v), 1);
+            if (bar.material) bar.material.dispose();
+            bar.material = makeBarMaterials(keys[i] + ' ' + fmt(values[i], 0) + '%', tierColor(v));
+            bar.userData.info = {
+                html: '<b>' + label + ' — ' + keys[i] + ' ' + fmt(values[i]) + '%</b><br>' +
+                    'CPU ' + fmt(values[0]) + '% · RAM ' + fmt(values[1]) + '% · диск ' + fmt(values[2]) + '%' +
+                    (extraInfo ? '<br>' + extraInfo : '')
+            };
+            objects.push(bar);
+        }
+    }
+
+    function buildScene() {
+        clearRoot();
+        var data = state.data;
+        if (!data || !data.sites || !data.sites.length) {
+            document.getElementById('u3dPanel').textContent = 'Нет данных за выбранный период.';
+            document.getElementById('u3dClusterList').innerHTML = '';
+            return;
+        }
+        var site = data.sites.filter(function (s) { return s.name === state.site; })[0] || data.sites[0];
+        state.site = site.name;
+        var siteSel = document.getElementById('u3dSite');
+        if (siteSel.value !== site.name) siteSel.value = site.name;
+        populateClusterSelect(site);
+
+        // Физический слой: шкафы вынесены назад, чтобы не смешиваться с
+        // логическими кластерами. Это гибрид, а не замена физики.
+        var racks = site.racks || [];
+        var rackRowZ = -9.5;
+        racks.forEach(function (r, i) {
+            var n = Math.max(1, racks.length);
+            var x = (i - (n - 1) / 2) * 2.6;
+            var h = Math.max(2.0, (r.uHeight || 42) / 10);
+            var m = addBox(1.6, h, 1.5, x, h / 2, rackRowZ, 0x475569, 0.48);
+            m.userData.info = { html: '<b>Шкаф ' + r.name + '</b><br>юнитов: ' + (r.uHeight || '—') + '<br>физический слой' };
+            objects.push(m);
+        });
+
+        // Логический слой: кластеры в сетке 2×N, внутри — хосты и VM.
+        state.clusterPos = {};
+        var clusters = site.clusters || [];
+        var clusterCols = clusters.length <= 2 ? Math.max(1, clusters.length) : 2;
+        var colGap = 15, rowGap = 16;
+        clusters.forEach(function (cl, ci) {
+            var cx = (ci % clusterCols - (clusterCols - 1) / 2) * colGap;
+            var cz = Math.floor(ci / clusterCols) * rowGap;
+            state.clusterPos[cl.id] = { x: cx, z: cz };
+
+            // Платформа кластера.
+            var plat = addBox(10.5, 0.3, 7.2, cx, 0.18, cz, 0x1e293b, 0.92);
+            plat.userData.info = {
+                html: '<b>' + cl.name + '</b><br>ядра: ' + cl.cores + ' · RAM: ' + fmt(cl.ramGb, 0) +
+                    ' ГБ · диск: ' + fmt(cl.diskGb, 0) + ' ГБ<br>хостов: ' + (cl.hosts || []).length +
+                    ' · VM: ' + (cl.hosts || []).reduce(function (a, h) { return a + (h.vms || []).length; }, 0)
+            };
+            objects.push(plat);
+
+            // Кластерные три колонны — сзади платформы.
+            var clVals = [cl.cpuPct, cl.memPct, cl.diskPct];
+            addTriplet(cl.name, cx, cz - 2.35, 0.35, 0.75, 3.6, 0.55,
+                clVals,
+                'ядра ' + cl.cores + ' · RAM ' + fmt(cl.ramGb, 0) + ' ГБ · диск ' + fmt(cl.diskGb, 0) + ' ГБ' +
+                '<br>диск: чтение ' + fmt(cl.diskReadMb) + ' МБ/с · запись ' + fmt(cl.diskWriteMb) + ' МБ/с · ' +
+                fmt((cl.diskReadIops || 0) + (cl.diskWriteIops || 0), 0) + ' IOPS' +
+                '<br>сеть: ' + fmt(cl.netMb) + ' МБ/с');
+            // Одна компактная подпись: имя и проценты в порядке колонн.
+            addLabel(cl.name + ' · ' + fmt(clVals[0]) + '/' + fmt(clVals[1]) + '/' + fmt(clVals[2]) + '%', cx, 4.75, cz - 0.9, 'cluster');
+            ['CPU', 'RAM', 'ДИСК'].forEach(function (t, ti) {
+                addLabel(t, cx + (ti - 1) * 1.035, 0.3, cz - 2.35, 'host');
+            });
+
+            var hosts = cl.hosts || [];
+            var hostCols = 3;
+            var hostRows = Math.max(1, Math.ceil(hosts.length / hostCols));
+            hosts.forEach(function (h, hi) {
+                var col = hi % hostCols;
+                var row = Math.floor(hi / hostCols);
+                var hx = cx + (col - (hostCols - 1) / 2) * 2.8;
+                var hz = cz - 0.8 + row * 2.5;
+
+                // Хост: CPU + RAM; третья колонна — диск кластера (по хостам
+                // заполненность диска не собирается, см. постановку).
+                addTriplet(h.name, hx, hz, 0.35, 0.3, 2.1, 0.3,
+                    [h.cpuPct, h.memPct, cl.diskPct],
+                    'ready ' + fmt(h.cpuReadyMs) + ' мс · balloon ' + fmt(h.balloonMb) + ' МБ · swap ' + fmt(h.swapMb) + ' МБ' +
+                    '<br>диск: чтение ' + fmt(h.diskReadMb) + ' МБ/с · запись ' + fmt(h.diskWriteMb) + ' МБ/с · ' +
+                    fmt((h.diskReadIops || 0) + (h.diskWriteIops || 0), 0) + ' IOPS' +
+                    '<br>сеть: ' + fmt(h.netMb) + ' МБ/с · диск % — кластерный');
+
+
+                // VM: три мини-колонны над/перед хостом.
+                (h.vms || []).slice(0, 6).forEach(function (vm, vi) {
+                    var vx = hx + (vi - Math.min(5, (h.vms || []).length - 1) / 2) * 0.55;
+                    var vz = hz + 1.15;
+                    var vmLabel = 'VM ' + (vm.name || vm.id);
+                    addTriplet(vmLabel, vx, vz, 0.32, 0.11, 0.8, 0.11,
+                        [vm.cpuPct, vm.memPct, vm.diskPct],
+                        'vCPU ' + vm.vcpu + ' · RAM ' + fmt(vm.ramGb, 0) + ' ГБ · диск ' + fmt(vm.diskGb, 0) + ' ГБ' +
+                        '<br>ready ' + fmt(vm.cpuReadyMs) + ' мс · balloon ' + fmt(vm.balloonMb) + ' МБ · swap ' + fmt(vm.swapMb) + ' МБ' +
+                        '<br>диск: чтение ' + fmt(vm.diskReadMb) + ' МБ/с · запись ' + fmt(vm.diskWriteMb) + ' МБ/с · ' +
+                        fmt((vm.diskReadIops || 0) + (vm.diskWriteIops || 0), 0) + ' IOPS' +
+                        '<br>сеть: ' + fmt(vm.netMb) + ' МБ/с');
+                    if (state.vmLabels) {
+                        addLabel(vmLabel, vx, 1.9, vz, 'host');
+                    }
+                });
+            });
+        });
+
+        // Автоматически вписываем сцену в кадр.
+        if (state.fitCamera && root.children.length) {
+            var box = new THREE.Box3().setFromObject(root);
+            if (!box.isEmpty()) {
+                var center = box.getCenter(new THREE.Vector3());
+                var size = box.getSize(new THREE.Vector3());
+                orbit.target.set(center.x, Math.max(1.5, center.y * 0.5), center.z);
+                orbit.r = Math.max(10, Math.max(size.x, size.z, size.y) * 1.42);
+            }
+            state.fitCamera = false;
+        }
+        updateCamera();
+
+        // Пол и сетка.
+        var gw = Math.max(34, (clusterCols + 1) * colGap);
+        var floor = new THREE.Mesh(new THREE.PlaneGeometry(gw, gw), new THREE.MeshStandardMaterial({ color: 0x0f1722, roughness: 1 }));
+        floor.rotation.x = -Math.PI / 2; floor.position.y = -0.02; root.add(floor);
+        var grid = new THREE.GridHelper(gw, Math.round(gw / 2), 0x2e4057, 0x1b2636);
+        grid.position.y = 0.01; root.add(grid);
+        updateCamera();
+        renderPanel(site);
+        updateStats(site);
+        renderSiteSummary();
+        if (state.view === 'cards') renderCards(site);
+    }
+
+    function makeLabel(text, sx, sy) {
+        var c = document.createElement('canvas'); c.width = 640; c.height = 80;
+        var x = c.getContext('2d'); x.fillStyle = 'rgba(8,12,18,.82)'; x.fillRect(0, 0, c.width, c.height);
+        x.font = 'bold 30px sans-serif'; x.fillStyle = '#f8fbff'; x.textAlign = 'center'; x.fillText(text, 320, 52);
+        var tex = new THREE.CanvasTexture(c);
+        var sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true }));
+        sp.scale.set(sx || 4.2, sy || 0.52, 1);
+        return sp;
+    }
+
+    function renderPanel(site) {
+        if (selected) return;
+        var el = document.getElementById('u3dPanel');
+        var html = '<b>' + site.name + '</b>';
+        var clusters = site.clusters || [];
+        clusters.forEach(function (cl) {
+            html += '<div class="u3d-row" style="margin-top:.45rem"><b>' + cl.name + '</b><br>' +
+                'ядра <b>' + cl.cores + '</b> · RAM <b>' + fmt(cl.ramGb, 0) + '</b> ГБ · диск <b>' + fmt(cl.diskGb, 0) + '</b> ГБ<br>' +
+                'CPU ' + fmt(cl.cpuPct) + '% · RAM ' + fmt(cl.memPct) + '% · диск ' + fmt(cl.diskPct) + '%<br>' +
+                'хостов: ' + (cl.hosts || []).length + ' · VM: ' + (cl.hosts || []).reduce(function (a, h) { return a + (h.vms || []).length; }, 0) + '</div>';
+        });
+        el.innerHTML = html || 'Нет кластеров.';
+
+        var list = document.getElementById('u3dClusterList');
+        if (list) {
+            list.innerHTML = '';
+            clusters.forEach(function (cl) {
+                var card = document.createElement('div');
+                card.className = 'u3d-cluster-card';
+                card.innerHTML = '<b>' + cl.name + '</b> · хостов ' + (cl.hosts || []).length +
+                    ' · VM ' + (cl.hosts || []).reduce(function (a, h) { return a + (h.vms || []).length; }, 0) +
+                    '<br>ядра <b>' + cl.cores + '</b> · RAM <b>' + fmt(cl.ramGb, 0) + '</b> ГБ · диск <b>' + fmt(cl.diskGb, 0) + '</b> ГБ' +
+                    '<br>CPU ' + fmt(cl.cpuPct) + '% · RAM ' + fmt(cl.memPct) + '% · диск ' + fmt(cl.diskPct) + '%';
+                card.style.cursor = 'pointer';
+                card.title = 'Клик — приблизить кластер';
+                card.addEventListener('click', function () {
+                    focusCluster(cl.id);
+                    var cs = document.getElementById('u3dCluster');
+                    if (cs) cs.value = String(cl.id);
+                });
+                list.appendChild(card);
+            });
+        }
+    }
+
+    function updateStats(site) {
+        var clusters = site.clusters || [];
+        var hosts = clusters.reduce(function (a, c) { return a + (c.hosts || []).length; }, 0);
+        var vms = clusters.reduce(function (a, c) { return a + (c.hosts || []).reduce(function (b, h) { return b + (h.vms || []).length; }, 0); }, 0);
+        var cores = clusters.reduce(function (a, c) { return a + (c.cores || 0); }, 0);
+        var ram = clusters.reduce(function (a, c) { return a + (c.ramGb || 0); }, 0);
+        document.getElementById('u3dStats').innerHTML =
+            '<span>Кластеров: <b>' + clusters.length + '</b></span>' +
+            '<span>Хостов: <b>' + hosts + '</b></span>' +
+            '<span>VM: <b>' + vms + '</b></span>' +
+            '<span>Ядер: <b>' + cores + '</b></span>' +
+            '<span>RAM: <b>' + fmt(ram, 0) + '</b> ГБ</span>';
+    }
+
+    function buildTimeline() {
+        var all = {};
+        (state.data.series || []).forEach(function (s) {
+            (s.points || []).forEach(function (p) { all[p.t] = 1; });
+        });
+        var ts = Object.keys(all).map(Number).sort(function (a, b) { return a - b; });
+        state.times = ts;
+        var inp = document.getElementById('u3dTime');
+        inp.max = Math.max(0, ts.length - 1);
+        inp.value = Math.max(0, ts.length - 1);
+        state.timeIndex = Number(inp.value);
+        showTimelineValue();
+    }
+
+    function showTimelineValue() {
+        var ts = state.times || [];
+        var el = document.getElementById('u3dTimeLabel');
+        if (!ts.length) { el.textContent = '—'; return; }
+        var t = ts[Math.min(state.timeIndex, ts.length - 1)] * 1000;
+        el.textContent = new Date(t).toLocaleString();
+    }
+
+    function applyTimeline() {
+        var ts = state.times || [];
+        if (!ts.length) return;
+        var t = ts[Math.min(state.timeIndex, ts.length - 1)];
+        (state.data.series || []).forEach(function (s) {
+            var p = (s.points || []).filter(function (x) { return x.t <= t; }).pop();
+            if (!p) return;
+            (state.data.sites || []).forEach(function (site) {
+                (site.clusters || []).forEach(function (cl) {
+                    if (Number(cl.id) === Number(s.clusterId)) {
+                        cl.cpuPct = p.cpu; cl.memPct = p.mem;
+                    }
+                });
+            });
+        });
+        buildScene();
+    }
+
+    function clampInt(v, min, max, def) {
+        v = parseInt(v, 10);
+        if (!Number.isFinite(v)) return def;
+        return Math.max(min, Math.min(max, v));
+    }
+
+    function loadThresholds() {
+        try {
+            var t = JSON.parse(localStorage.getItem('u3dThresholds') || 'null');
+            if (t && Number.isFinite(Number(t.low)) && Number.isFinite(Number(t.warn)) && Number.isFinite(Number(t.crit))) {
+                state.thresholds.low = clampInt(t.low, 0, 99, 5);
+                state.thresholds.warn = clampInt(t.warn, 1, 100, 75);
+                state.thresholds.crit = clampInt(t.crit, 1, 100, 95);
+            }
+        } catch (e) { /* localStorage может быть недоступен */ }
+        syncThresholdInputs();
+        updateLegend();
+    }
+
+    function syncThresholdInputs() {
+        var t = state.thresholds;
+        var low = document.getElementById('u3dLow');
+        var warn = document.getElementById('u3dWarn');
+        var crit = document.getElementById('u3dCrit');
+        if (low) low.value = t.low;
+        if (warn) warn.value = t.warn;
+        if (crit) crit.value = t.crit;
+    }
+
+    function updateLegend() {
+        var t = state.thresholds;
+        var el = document.getElementById('u3dLegendLow');
+        if (el) el.textContent = '< ' + t.low + '% — недостаточная';
+        el = document.getElementById('u3dLegendNormal');
+        if (el) el.textContent = t.low + '–' + (t.warn - 1) + '% — норма';
+        el = document.getElementById('u3dLegendWarn');
+        if (el) el.textContent = t.warn + '–' + (t.crit - 1) + '% — предупреждение';
+        el = document.getElementById('u3dLegendCrit');
+        if (el) el.textContent = '≥ ' + t.crit + '% — критично';
+    }
+
+    function applyThresholds() {
+        var low = clampInt(document.getElementById('u3dLow').value, 0, 98, 5);
+        var warn = clampInt(document.getElementById('u3dWarn').value, low + 1, 99, 75);
+        var crit = clampInt(document.getElementById('u3dCrit').value, warn + 1, 100, 95);
+        state.thresholds = { low: low, warn: warn, crit: crit };
+        syncThresholdInputs();
+        updateLegend();
+        try { localStorage.setItem('u3dThresholds', JSON.stringify(state.thresholds)); } catch (e) {}
+        state.fitCamera = false;
+        buildScene();
+    }
+
+    function renderSiteSummary() {
+        var host = document.getElementById('u3dSiteSummary');
+        if (!host || !state.data) return;
+        host.innerHTML = '';
+        (state.data.sites || []).forEach(function (site) {
+            var clusters = site.clusters || [];
+            var hosts = 0, vms = 0, cores = 0, ram = 0, disk = 0, cpu = 0, mem = 0, dsk = 0;
+            clusters.forEach(function (cl) {
+                hosts += (cl.hosts || []).length;
+                vms += (cl.hosts || []).reduce(function (a, h) { return a + (h.vms || []).length; }, 0);
+                cores += cl.cores || 0;
+                ram += cl.ramGb || 0;
+                disk += cl.diskGb || 0;
+                cpu += cl.cpuPct || 0;
+                mem += cl.memPct || 0;
+                dsk += cl.diskPct || 0;
+            });
+            var n = Math.max(1, clusters.length);
+            var card = document.createElement('div');
+            card.className = 'u3d-site-card' + (site.name === state.site ? ' active' : '');
+            card.innerHTML = '<b>' + site.name + '</b> · кластеров ' + clusters.length +
+                '<br>хостов ' + hosts + ' · VM ' + vms +
+                '<br>ядра ' + cores + ' · RAM ' + fmt(ram, 0) + ' ГБ · диск ' + fmt(disk, 0) + ' ГБ' +
+                '<br>CPU ' + fmt(cpu / n) + '% · RAM ' + fmt(mem / n) + '% · диск ' + fmt(dsk / n) + '%';
+            card.addEventListener('click', function () {
+                state.site = site.name;
+                state.clusterId = '';
+                selected = null;
+                state.fitCamera = true;
+                buildScene();
+            });
+            host.appendChild(card);
+        });
+    }
+
+    function populateClusterSelect(site) {
+        var sel = document.getElementById('u3dCluster');
+        if (!sel) return;
+        sel.innerHTML = '<option value="">Все кластеры</option>';
+        var clusters = (site && site.clusters) || [];
+        clusters.slice().sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); }).forEach(function (cl) {
+            var o = document.createElement('option');
+            o.value = String(cl.id);
+            o.textContent = cl.name;
+            sel.appendChild(o);
+        });
+        if (state.clusterId && !clusters.some(function (c) { return String(c.id) === String(state.clusterId); })) {
+            state.clusterId = '';
+        }
+        sel.value = state.clusterId || '';
+    }
+
+    function focusCluster(id) {
+        state.clusterId = id ? String(id) : '';
+        var p = state.clusterPos[state.clusterId];
+        if (!state.clusterId || !p) {
+            state.fitCamera = true;
+            buildScene();
+            return;
+        }
+        orbit.target.set(p.x, 1.8, p.z);
+        orbit.r = 18;
+        state.fitCamera = false;
+        updateCamera();
+        selected = null;
+    }
+
+    function renderCards(site) {
+        var host = document.getElementById('u3dCards');
+        if (!host) return;
+        // Запоминаем раскрытые блоки «хосты»/«VM» до перерисовки, иначе
+        // автообновление каждый раз сворачивает их.
+        host.querySelectorAll('details[data-key]').forEach(function (d) {
+            var k = site.name + '|' + d.dataset.cluster + '|' + d.dataset.key;
+            if (d.open) state.openDetails[k] = true;
+            else delete state.openDetails[k];
+        });
+        host.innerHTML = '';
+        var clusters = (site.clusters || []).slice();
+        if (state.cardSort === 'cpu') clusters.sort(function (a, b) { return (b.cpuPct || 0) - (a.cpuPct || 0); });
+        else if (state.cardSort === 'mem') clusters.sort(function (a, b) { return (b.memPct || 0) - (a.memPct || 0); });
+        else if (state.cardSort === 'disk') clusters.sort(function (a, b) { return (b.diskPct || 0) - (a.diskPct || 0); });
+        else clusters.sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); });
+
+        clusters.forEach(function (cl) {
+            var card = document.createElement('div');
+            card.className = 'u3d-card2';
+            var hosts = cl.hosts || [];
+            var vms = [];
+            hosts.forEach(function (h) { (h.vms || []).forEach(function (v) { vms.push(v); }); });
+            var maxPct = Math.max(pctOf(cl.cpuPct), pctOf(cl.memPct), pctOf(cl.diskPct));
+            card.style.borderLeft = '4px solid ' + cssHex(tierColor(maxPct));
+            var html = '<h6>' + cl.name + ' <span class="badge text-bg-secondary">' + tierName(maxPct) + '</span></h6>' +
+                '<div class="sub">ядра <b>' + cl.cores + '</b> · RAM <b>' + fmt(cl.ramGb, 0) + '</b> ГБ · диск <b>' + fmt(cl.diskGb, 0) + '</b> ГБ · хостов ' + hosts.length + ' · VM ' + vms.length + '</div>';
+            [['CPU', cl.cpuPct], ['RAM', cl.memPct], ['диск', cl.diskPct]].forEach(function (m) {
+                var pct = pctOf(m[1]);
+                var color = cssHex(tierColor(pct));
+                html += '<div class="u3d-meter-row"><span>' + m[0] + '</span><span class="u3d-meter"><i style="width:' + pct + '%;background:' + color + '"></i></span><span>' + fmt(pct) + '%</span></div>';
+            });
+            html += '<div class="sub" style="margin-top:.35rem">диск: чтение ' + fmt(cl.diskReadMb) + ' МБ/с · запись ' + fmt(cl.diskWriteMb) + ' МБ/с · ' + fmt((cl.diskReadIops || 0) + (cl.diskWriteIops || 0), 0) + ' IOPS</div>' +
+                '<div class="sub">сеть: ' + fmt(cl.netMb) + ' МБ/с</div>';
+            var hkey = site.name + '|' + cl.name + '|hosts';
+            var hopen = state.openDetails[hkey] ? ' open' : '';
+            html += '<details data-key="hosts" data-cluster="' + cl.name + '"' + hopen + '><summary>хосты (' + hosts.length + ')</summary><table><tr><th>хост</th><th>CPU</th><th>RAM</th><th>ready</th></tr>';
+            hosts.forEach(function (h) {
+                html += '<tr><td>' + h.name + '</td><td>' + fmt(h.cpuPct) + '%</td><td>' + fmt(h.memPct) + '%</td><td>' + fmt(h.cpuReadyMs) + ' мс</td></tr>';
+            });
+            html += '</table></details>';
+            if (vms.length) {
+                var vkey = site.name + '|' + cl.name + '|vm';
+                var vopen = state.openDetails[vkey] ? ' open' : '';
+                html += '<details data-key="vm" data-cluster="' + cl.name + '"' + vopen + '><summary>VM (' + vms.length + ')</summary><table><tr><th>VM</th><th>vCPU</th><th>RAM</th><th>CPU</th><th>RAM</th><th>диск %</th><th>IOPS</th><th>сеть МБ/с</th></tr>';
+                vms.forEach(function (v) {
+                    html += '<tr><td>' + (v.name || v.id) + '</td><td>' + v.vcpu + '</td><td>' + fmt(v.ramGb, 0) + ' ГБ</td><td>' + fmt(v.cpuPct) + '%</td><td>' + fmt(v.memPct) + '%</td><td>' + fmt(v.diskPct) + '%</td><td>' + fmt((v.diskReadIops || 0) + (v.diskWriteIops || 0), 0) + '</td><td>' + fmt(v.netMb) + '</td></tr>';
+                });
+                html += '</table></details>';
+            }
+            card.innerHTML = html;
+            host.appendChild(card);
+        });
+    }
+
+    function applyView() {
+        var cards = document.getElementById('u3dCards');
+        var wrap = document.querySelector('.u3d-wrap');
+        var list = document.getElementById('u3dClusterList');
+        var isCards = state.view === 'cards';
+        if (cards) cards.hidden = !isCards;
+        if (wrap) wrap.hidden = isCards;
+        if (list) list.hidden = isCards;
+        var sortSel = document.getElementById('u3dCardSort');
+        if (sortSel) sortSel.style.display = isCards ? '' : 'none';
+        document.querySelectorAll('#u3dView button').forEach(function (b) {
+            b.classList.toggle('active', b.dataset.view === state.view);
+        });
+        try { localStorage.setItem('u3dView', state.view); } catch (e) {}
+        if (isCards && state.data) {
+            var site = state.data.sites.filter(function (s) { return s.name === state.site; })[0] || state.data.sites[0];
+            if (site) renderCards(site);
+        } else {
+            buildScene();
+        }
+    }
+
+    function loadViewPrefs() {
+        try {
+            var v = localStorage.getItem('u3dView');
+            if (v === 'cards' || v === '3d') state.view = v;
+            var s = localStorage.getItem('u3dCardSort');
+            if (s) state.cardSort = s;
+        } catch (e) {}
+        var sortSel = document.getElementById('u3dCardSort');
+        if (sortSel) sortSel.value = state.cardSort;
+    }
+
+    function load() {
+        var status = document.getElementById('u3dStatus');
+        status.textContent = 'загрузка…';
+        var q = '?mode=' + encodeURIComponent(state.mode);
+        fetch('/sprsrv/utilization3d/data' + q, { credentials: 'same-origin' })
+            .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+            .then(function (data) {
+                state.data = data;
+                var sel = document.getElementById('u3dSite');
+                sel.innerHTML = '';
+                (data.sites || []).forEach(function (s) {
+                    var o = document.createElement('option'); o.value = s.name; o.textContent = s.name; sel.appendChild(o);
+                });
+                if (!data.sites || !data.sites.length) { status.textContent = 'нет данных'; return; }
+                if (!state.site || !data.sites.some(function (s) { return s.name === state.site; })) state.site = data.sites[0].name;
+                sel.value = state.site;
+                buildTimeline();
+                buildScene();
+                status.textContent = 'обновлено ' + new Date().toLocaleTimeString() + ' · ' + (state.mode === '3d' ? '3 суток' : 'суточные');
+                applyView();
+            })
+            .catch(function (e) { status.textContent = 'ошибка: ' + e.message; });
+    }
+
+    init();
+    document.querySelectorAll('#u3dMode button').forEach(function (b) {
+        b.addEventListener('click', function () {
+            document.querySelectorAll('#u3dMode button').forEach(function (x) { x.classList.remove('active'); });
+            b.classList.add('active');
+            state.mode = b.dataset.mode;
+            state.site = '';
+            state.clusterId = '';
+            selected = null;
+            state.fitCamera = true;
+            load();
+        });
+    });
+    document.getElementById('u3dSite').addEventListener('change', function (e) { state.site = e.target.value; state.clusterId = ''; selected = null; state.fitCamera = true; buildScene(); });
+    document.getElementById('u3dTime').addEventListener('input', function (e) { state.timeIndex = Number(e.target.value); showTimelineValue(); applyTimeline(); });
+    document.getElementById('u3dRefresh').addEventListener('click', load);
+    document.getElementById('u3dFit').addEventListener('click', function () { state.fitCamera = true; buildScene(); });
+    document.getElementById('u3dCluster').addEventListener('change', function (e) {
+        focusCluster(e.target.value);
+    });
+    document.querySelectorAll('#u3dView button').forEach(function (b) {
+        b.addEventListener('click', function () {
+            state.view = b.dataset.view;
+            applyView();
+        });
+    });
+    document.getElementById('u3dCardSort').addEventListener('change', function (e) {
+        state.cardSort = e.target.value;
+        try { localStorage.setItem('u3dCardSort', state.cardSort); } catch (e2) {}
+        if (state.view === 'cards' && state.data) {
+            var site = state.data.sites.filter(function (s) { return s.name === state.site; })[0] || state.data.sites[0];
+            if (site) renderCards(site);
+        }
+    });
+    document.getElementById('u3dLow').addEventListener('change', applyThresholds);
+    document.getElementById('u3dWarn').addEventListener('change', applyThresholds);
+    document.getElementById('u3dCrit').addEventListener('change', applyThresholds);
+    document.getElementById('u3dThresholdReset').addEventListener('click', function () {
+        state.thresholds = { low: 5, warn: 75, crit: 95 };
+        syncThresholdInputs();
+        updateLegend();
+        try { localStorage.removeItem('u3dThresholds'); } catch (e) {}
+        state.fitCamera = false;
+        buildScene();
+    });
+    document.getElementById('u3dProblems').addEventListener('change', function (e) {
+        state.onlyProblems = e.target.checked;
+        state.fitCamera = false;
+        buildScene();
+    });
+    document.getElementById('u3dVmLabels').addEventListener('change', function (e) {
+        state.vmLabels = e.target.checked;
+        state.fitCamera = false;
+        buildScene();
+    });
+    document.getElementById('u3dPanelToggle').addEventListener('click', function () {
+        var p = document.getElementById('u3dPanel');
+        p.hidden = !p.hidden;
+        this.textContent = p.hidden ? 'Показать панель' : 'Панель';
+        resize();
+    });
+    loadViewPrefs();
+    loadThresholds();
+    load();
+    state.timer = setInterval(load, 15000);
+})();
+</script>

@@ -8,11 +8,11 @@
 BEGIN;
 
 DELETE FROM host_record
-WHERE date = date_trunc('day', now())
+WHERE date >= date_trunc('day', now()) - interval '2 days'
   AND server_id >= 900000;
 
 DELETE FROM cluster_record
-WHERE date = date_trunc('day', now())
+WHERE date >= date_trunc('day', now()) - interval '2 days'
   AND cluster_id IN (SELECT id FROM cluster_spr_records WHERE stat = 1);
 
 INSERT INTO cluster_record (
@@ -22,6 +22,7 @@ INSERT INTO cluster_record (
     cpu_usage_maximum, cpu_usage_average, cpu_usage_minimum,
     mem_usage_maximum, mem_usage_average, mem_usage_minimum,
     disk_usage_maximum, disk_usage_average, disk_usage_minimum,
+    disk_read_average, disk_write_average, net_usage_average,
     host_count, v_m_count, storage_count
 )
 SELECT
@@ -31,6 +32,7 @@ SELECT
     55 + (id * 7) % 35, 25 + (id * 13) % 45, 5 + (id * 3) % 15,
     70 + (id * 5) % 25, 45 + (id * 17) % 40, 20 + (id * 3) % 20,
     150 + (id * 9) % 250, 80 + (id * 7) % 120, 20 + (id * 5) % 50,
+    40 + (id * 3) % 80, 25 + (id * 5) % 60, 15 + (id * 2) % 40,
     6, 30, 4
 FROM cluster_spr_records
 WHERE stat = 1;
@@ -42,7 +44,8 @@ INSERT INTO host_record (
     host_max_virtual_disk_capacity,
     cpu_usage_maximum, cpu_usage_average, cpu_usage_minimum,
     mem_usage_maximum, mem_usage_average, mem_usage_minimum,
-    disk_usage_maximum, disk_usage_average, disk_usage_minimum
+    disk_usage_maximum, disk_usage_average, disk_usage_minimum,
+    disk_read_average, disk_write_average, net_usage_average
 )
 SELECT
     900000 + row_number() OVER (ORDER BY c.id, g),
@@ -52,7 +55,8 @@ SELECT
     '10.0.' || (c.id % 250) || '.' || (10 + g), 2, 512, 100000,
     55 + (c.id * 7 + g * 3) % 35, 25 + (c.id * 13 + g * 5) % 45, 5 + (g * 2) % 15,
     70 + (c.id * 5 + g) % 25, 45 + (c.id * 17 + g * 3) % 40, 20 + (g * 3) % 20,
-    80 + (c.id * 9 + g * 7) % 120, 40 + (c.id * 11 + g * 5) % 80, 10 + (g * 3) % 30
+    80 + (c.id * 9 + g * 7) % 120, 40 + (c.id * 11 + g * 5) % 80, 10 + (g * 3) % 30,
+    20 + (c.id * 2 + g * 3) % 60, 15 + (c.id * 3 + g * 2) % 40, 8 + (c.id + g * 2) % 25
 FROM cluster_record c
 CROSS JOIN generate_series(1, 6) AS g
 WHERE c.date = date_trunc('day', now())

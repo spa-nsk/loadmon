@@ -27,10 +27,15 @@ import (
 
 var vmPerfCounters = []string{
 	"cpu.usage.average",
+	"cpu.ready.summation",
 	"mem.usage.average",
+	"mem.vmmemctl.average",
+	"mem.swapped.average",
 	"virtualDisk.totalReadLatency.average",
 	"virtualDisk.totalWriteLatency.average",
 	"virtualDisk.write.average",
+	"virtualDisk.numberReadAveraged.average",
+	"virtualDisk.numberWriteAveraged.average",
 	"virtualDisk.read.average",
 	"net.usage.average",
 	"disk.usage.average",
@@ -53,21 +58,21 @@ var hostPerfCounters = []string{
 }
 
 var loadmonAggregateCounters = map[string]struct{}{
-	"cpu.usage.average":                      {},
-	"cpu.utilization.average":                {},
-	"mem.usage.average":                      {},
-	"disk.usage.average":                     {},
-	"net.usage.average":                      {},
-	"net.transmitted.average":                {},
-	"net.received.average":                   {},
-	"virtualDisk.totalReadLatency.average":   {},
-	"virtualDisk.totalWriteLatency.average":  {},
-	"virtualDisk.write.average":              {},
-	"virtualDisk.read.average":               {},
-	"disk.deviceReadLatency.average":         {},
-	"disk.deviceWriteLatency.average":        {},
-	"disk.write.average":                     {},
-	"disk.read.average":                      {},
+	"cpu.usage.average":                     {},
+	"cpu.utilization.average":               {},
+	"mem.usage.average":                     {},
+	"disk.usage.average":                    {},
+	"net.usage.average":                     {},
+	"net.transmitted.average":               {},
+	"net.received.average":                  {},
+	"virtualDisk.totalReadLatency.average":  {},
+	"virtualDisk.totalWriteLatency.average": {},
+	"virtualDisk.write.average":             {},
+	"virtualDisk.read.average":              {},
+	"disk.deviceReadLatency.average":        {},
+	"disk.deviceWriteLatency.average":       {},
+	"disk.write.average":                    {},
+	"disk.read.average":                     {},
 }
 
 func applyModel(cfg VcsimConfig) *simulator.Model {
@@ -206,6 +211,8 @@ func main() {
 	count := model.Count()
 	log.Printf("инвентарь создан за %s: VM=%d Host=%d Cluster=%d Datacenter=%d",
 		time.Since(start).Round(time.Second), count.Machine, count.Host, count.Cluster, count.Datacenter)
+
+	renameInventory(model)
 
 	patchPerformanceManager(model)
 

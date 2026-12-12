@@ -200,16 +200,19 @@ type ReportServerRecord struct {
 
 // VMRecord описывает запись/справочник БД loadmon, соответствующую сущности VMRecord.
 type VMRecord struct {
-	Id                                  int64     `form:"Id" csv:"-"`
-	ServerId                            int64     `form:"ServerId" csv:"-"`                         //новая ссылка на справочник серверов. Добавить запись значений.
-	VMSprId                             int64     `orm:"column(v_m_spr_id)" form:"VMSprId" csv:"-"` //ссылка на справочник VM (vm_spr_record.Id)
-	ClusterId                           int64     `form:"ClusterId" csv:"-"`
-	Date                                time.Time `form:"Date" csv:"Дата"`
-	Vm_NumCPU                           int32     `form:"Vm_NumCPU" csv:"VM CPU Count"`
-	Vm_NumCores                         int32     `form:"Vm_NumCores" csv:"VM CPU Cores"`
-	Vm_MemorySizeGB                     float64   `form:"Vm_MemorySizeGB" csv:"VM Memory (GB)"`
-	Vm_IpAddress                        string    `form:"Vm_IpAddress" csv:"VM IP Address"`
-	Vm_Network                          string    `form:"Vm_Network" csv:"VM Network"`
+	Id              int64     `form:"Id" csv:"-"`
+	ServerId        int64     `form:"ServerId" csv:"-"`                         //новая ссылка на справочник серверов. Добавить запись значений.
+	VMSprId         int64     `orm:"column(v_m_spr_id)" form:"VMSprId" csv:"-"` //ссылка на справочник VM (vm_spr_record.Id)
+	ClusterId       int64     `form:"ClusterId" csv:"-"`
+	Date            time.Time `form:"Date" csv:"Дата"`
+	Vm_NumCPU       int32     `form:"Vm_NumCPU" csv:"VM CPU Count"`
+	Vm_NumCores     int32     `form:"Vm_NumCores" csv:"VM CPU Cores"`
+	Vm_MemorySizeGB float64   `form:"Vm_MemorySizeGB" csv:"VM Memory (GB)"`
+	Vm_IpAddress    string    `form:"Vm_IpAddress" csv:"VM IP Address"`
+	Vm_Network      string    `form:"Vm_Network" csv:"VM Network"`
+	// Vm_EsxHost - физический ESXi-хост VM на момент суточной записи.
+	Vm_EsxHost                          string    `form:"Vm_EsxHost" csv:"VM ESXi Host"`
+	VmName                              string    `orm:"column(vm_name)" form:"VmName" csv:"VM Name"`
 	Vm_NumEthernetCards                 int32     `form:"Vm_NumEthernetCards" csv:"VM Ethernet Cards"`
 	Vm_NumVirtualDisks                  int32     `form:"Vm_NumVirtualDisks" csv:"VM Virtual Disks"`
 	Vm_DiskCommittedGB                  float64   `form:"Vm_DiskCommittedGB" csv:"VM Disk Committed (GB)"`
@@ -252,11 +255,21 @@ type VMRecord struct {
 	Disk_read_average                   float64   `form:"Disk_read_average" csv:"VM DISK Read avg (MB/s)"`
 	Disk_read_minimum                   float64   `form:"Disk_read_minimum" csv:"VM DISK Read min (MB/s)"`
 	Disk_read_minimum_time              time.Time `orm:"null" form:"Disk_read_minimum_time" csv:"VM DISK Read min time"`
+	Disk_read_iops_average              float64   `form:"Disk_read_iops_average" csv:"VM DISK Read IOPS avg"`
+	Disk_read_iops_maximum              float64   `form:"Disk_read_iops_maximum" csv:"VM DISK Read IOPS max"`
+	Disk_write_iops_average             float64   `form:"Disk_write_iops_average" csv:"VM DISK Write IOPS avg"`
+	Disk_write_iops_maximum             float64   `form:"Disk_write_iops_maximum" csv:"VM DISK Write IOPS max"`
 	Net_usage_maximum                   float64   `form:"Net_usage_maximum" csv:"VM NET Usage max (MB/s)"`
 	Net_usage_maximum_time              time.Time `orm:"null" form:"Net_usage_maximum_time" csv:"VM NET Usage max time"`
 	Net_usage_average                   float64   `form:"Net_usage_average" csv:"VM NET Usage avg (MB/s)"`
 	Net_usage_minimum                   float64   `form:"Net_usage_minimum" csv:"VM NET Usage min (MB/s)"`
 	Net_usage_minimum_time              time.Time `orm:"null" form:"Net_usage_minimum_time" csv:"VM NET Usage min time"`
+	Cpu_ready_average                   float64   `form:"Cpu_ready_average" csv:"VM CPU ready avg (ms)"`
+	Cpu_ready_maximum                   float64   `form:"Cpu_ready_maximum" csv:"VM CPU ready max (ms)"`
+	Mem_balloon_average_mb              float64   `form:"Mem_balloon_average_mb" csv:"VM MEM balloon avg (MB)"`
+	Mem_balloon_maximum_mb              float64   `form:"Mem_balloon_maximum_mb" csv:"VM MEM balloon max (MB)"`
+	Mem_swap_average_mb                 float64   `form:"Mem_swap_average_mb" csv:"VM MEM swap avg (MB)"`
+	Mem_swap_maximum_mb                 float64   `form:"Mem_swap_maximum_mb" csv:"VM MEM swap max (MB)"`
 	CpuBilling                          float64   `form:"CpuBilling" csv:"VM CPU Billing (MHz*h)"`  // в мегагерц часах
 	MemBilling                          float64   `form:"MemBilling" csv:"VM MEM Billing (MB*h)"`   // в мегабайт часах
 	DiskBilling                         float64   `form:"DiskBilling" csv:"VM DISK Billing (GB*h)"` // по занимаемому месту в гигабайт часах
@@ -591,15 +604,15 @@ type VMSprRecord struct {
 	// комментарий у EsxHost в protocol/vm.proto: Vm_HostName выше долгое
 	// время ошибочно использовался как "хост размещения" в фильтре
 	// /sprsrv/view2, хотя на деле это гостевое имя самой VM).
-	Vm_EsxHost           string  `form:"Vm_EsxHost"`
-	Vm_DomainName        string  `form:"Vm_DomainName"`        //
-	Vm_ToolsStatus       string  `form:"Vm_ToolsStatus"`       // статус установки vmware tools
-	Vm_GuestFullName     string  `form:"Vm_GuestFullName"`     //
-	Vm_GuestDetailedData string  `form:"Vm_GuestDetailedData"` //подробности по гостевой система
-	Vm_PathName          string  `form:"Vm_PathName"`
-	Vm_PowerState        bool    `form:"Vm_PowerState"` //true - VM включена
-	KeyName              string  `form:"KeyName"`       // формат Vcenter/Datacenter/Cluster/Vm_Name
-	Vm_Uuid              string  `form:"Vm_Uuid"`
+	Vm_EsxHost           string `form:"Vm_EsxHost"`
+	Vm_DomainName        string `form:"Vm_DomainName"`        //
+	Vm_ToolsStatus       string `form:"Vm_ToolsStatus"`       // статус установки vmware tools
+	Vm_GuestFullName     string `form:"Vm_GuestFullName"`     //
+	Vm_GuestDetailedData string `form:"Vm_GuestDetailedData"` //подробности по гостевой система
+	Vm_PathName          string `form:"Vm_PathName"`
+	Vm_PowerState        bool   `form:"Vm_PowerState"` //true - VM включена
+	KeyName              string `form:"KeyName"`       // формат Vcenter/Datacenter/Cluster/Vm_Name
+	Vm_Uuid              string `form:"Vm_Uuid"`
 	// Vm_InstanceUuid - VC-specific instance UUID (vSphere Config.InstanceUuid).
 	// Добавлено аддитивно 2026-12-11 для перехода на instance UUID; Vm_Uuid
 	// остаётся BIOS/SMBIOS UUID и пока используется для сопоставления.
@@ -738,6 +751,7 @@ func (a *HostPerf) TableName() string {
 type VMPerfRecord struct {
 	Id                     int64     `form:"Id"`
 	VMId                   int64     `form:"VMId"`
+	Vm_EsxHost             string    `form:"Vm_EsxHost"` // ESXi-хост на момент замера
 	Start                  time.Time `form:"Start"`
 	Cpu_usage              float64   `form:"Cpu_usage"`
 	Mem_usage              float64   `form:"Mem_usage"`
@@ -746,9 +760,14 @@ type VMPerfRecord struct {
 	Disk_totalWriteLatency float64   `form:"Disk_totalWriteLatency"` //Среднее время записи на виртуальный диск
 	Disk_write             float64   `form:"Disk_write"`             //Скорость записи данных на виртуальный диск MB/s
 	Disk_read              float64   `form:"Disk_read"`              //Скорость чтения данных с виртуального диска MB/s
+	Disk_read_iops         float64   `form:"Disk_read_iops"`         //Среднее число операций чтения в секунду
+	Disk_write_iops        float64   `form:"Disk_write_iops"`        //Среднее число операций записи в секунду
 	Net_usage              float64   `form:"Net_usage"`              //Использование сети (комбинированные скорости передачи и скорости приема) в течение интервала MB/s
 	Net_received           float64   `form:"Net_received"`           //Использование сети (скорость приема) в течение интервала MB/s
 	Net_transmitted        float64   `form:"Net_transmitted"`        //Использование сети (скорость передачи) в течение интервала MB/s
+	Cpu_ready_ms           float64   `form:"Cpu_ready_ms"`           //CPU ready, миллисекунды
+	Mem_balloon_kb         float64   `form:"Mem_balloon_kb"`         //Memory balloon, КБ
+	Mem_swap_kb            float64   `form:"Mem_swap_kb"`            //Memory swapped, КБ
 }
 
 // TableIndex возвращает список индексов для регистрации таблицы модели VMPerfRecord в beego ORM.
@@ -1480,20 +1499,20 @@ type StorageVolumes struct {
 	StorageSystemsId int64 `form:"StorageSystemsId"` //ID из StorageSystems
 	Status           int   `form:"Status"`           //0 - том выведен из работы или удален 1 том в виртуализации 2 все остальные случаи
 	// HostId         int64   `form:"HostId"`           //если том не в виртуализации, то сервер к которому он подключен
-	UID         string    `form:"UID"`         //уникальный идентификатор тома (!!! для RDM дисков может возникнуть проблема будут записи с одинаковыми UID но разными VirtualName)
-	Vcenter     string    `form:"Vcenter"`     //
-	Datacenter  string    `form:"Datacenter"`  //
-	Cluster     string    `form:"Cluster"`     //
-	Server      string    `form:"Server"`      //Имя сервера к которому подключено хранилище (если их несколько то проблема будет один из них)
-	VirtualName string    `form:"VirtualName"` //Имя хранилища в vmware
-	ShortName   string    `form:"ShortName"`   //мнемоническое имя для систем
-	DiskType    string    `form:"DiskType"`    //историческое поле (тип датастора vSphere/токен имени)
-	MediaType   string    `orm:"size(32)" form:"MediaType" csv:"Тип дисков"`                        //SSD/SAS/NL-SAS/HDD/NVMe (2026-12-10)
-	MediaComposition string `orm:"size(64)" form:"MediaComposition" csv:"Состав"`                   //состав по тирам, напр. "SSD 70% / SAS 30%" (Unity)
+	UID              string `form:"UID"`                                          //уникальный идентификатор тома (!!! для RDM дисков может возникнуть проблема будут записи с одинаковыми UID но разными VirtualName)
+	Vcenter          string `form:"Vcenter"`                                      //
+	Datacenter       string `form:"Datacenter"`                                   //
+	Cluster          string `form:"Cluster"`                                      //
+	Server           string `form:"Server"`                                       //Имя сервера к которому подключено хранилище (если их несколько то проблема будет один из них)
+	VirtualName      string `form:"VirtualName"`                                  //Имя хранилища в vmware
+	ShortName        string `form:"ShortName"`                                    //мнемоническое имя для систем
+	DiskType         string `form:"DiskType"`                                     //историческое поле (тип датастора vSphere/токен имени)
+	MediaType        string `orm:"size(32)" form:"MediaType" csv:"Тип дисков"`    //SSD/SAS/NL-SAS/HDD/NVMe (2026-12-10)
+	MediaComposition string `orm:"size(64)" form:"MediaComposition" csv:"Состав"` //состав по тирам, напр. "SSD 70% / SAS 30%" (Unity)
 	// DiskSpeed - скорость дисков тома (2026-12-11): 1 - быстрый (SSD/NVMe),
 	// 2 - медленный (NLSAS/Capacity Flash SAS/HDD); 0 - не задано. Правится
 	// вручную в карточке/групповом редактировании.
-	DiskSpeed int `orm:"default(0)" form:"DiskSpeed" csv:"Скорость дисков"`
+	DiskSpeed   int       `orm:"default(0)" form:"DiskSpeed" csv:"Скорость дисков"`
 	StorageName string    `form:"StorageName"` //краткое наименование СХД
 	CapacityGb  float64   `form:"CapacityGb"`  //емкость
 	FreeSpaceGb float64   `form:"FreeSpaceGb"` //свободно
