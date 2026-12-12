@@ -14,16 +14,19 @@ WHERE NOT EXISTS (SELECT 1 FROM cmdb_datacenter_site WHERE alt_name = 'DC-SOUTH'
 -- По три шкафа на площадку.
 INSERT INTO cmdb_rack_cabinet (datacenter_site_id, name, alt_name, model, u_height)
 SELECT s.id, v.name, v.alt_name, 'APC NetShelter SX', 42
-FROM cmdb_datacenter_site s
-CROSS JOIN (VALUES
-    ('R01-03', 'A-03'), ('R02-02', 'B-02'), ('R02-03', 'B-03'),
-    ('R03-01', 'C-01'), ('R03-02', 'C-02'), ('R03-03', 'C-03')
-) AS v(name, alt_name)
-WHERE s.alt_name IN ('DC-NORTH', 'DC-EAST', 'DC-SOUTH')
-  AND NOT EXISTS (
-      SELECT 1 FROM cmdb_rack_cabinet rc
-      WHERE rc.datacenter_site_id = s.id AND rc.name = v.name
-  );
+FROM (VALUES
+    ('DC-NORTH', 'R01-03', 'A-03'),
+    ('DC-EAST',  'R02-02', 'B-02'),
+    ('DC-EAST',  'R02-03', 'B-03'),
+    ('DC-SOUTH', 'R03-01', 'C-01'),
+    ('DC-SOUTH', 'R03-02', 'C-02'),
+    ('DC-SOUTH', 'R03-03', 'C-03')
+) AS v(site_alt, name, alt_name)
+JOIN cmdb_datacenter_site s ON s.alt_name = v.site_alt
+WHERE NOT EXISTS (
+    SELECT 1 FROM cmdb_rack_cabinet rc
+    WHERE rc.datacenter_site_id = s.id AND rc.name = v.name
+);
 
 -- Пересоздаём только синтетические записи vcsim.
 DELETE FROM server_spr_records
@@ -152,4 +155,25 @@ JOIN cluster_record c
   ON c.name = v.cluster
  AND c.date = date_trunc('day', now())
 WHERE v.rn <= 3;
+COMMIT;
+
+-- Тестовое размещение СХД по площадкам (для колонок Storage* в /sprsrv/utildatacenter).
+BEGIN;
+DELETE FROM storage_system_placement
+WHERE annotation = 'vcsim placement seed';
+
+INSERT INTO storage_system_placement (
+    storage_systems_id, rack_cabinet_id, datacenter_site_id,
+    start_unit_pos, end_unit_pos, size_unit, is_primary, annotation, time__mfy
+)
+SELECT s.id, rc.id, rc.datacenter_site_id,
+       30, 31, 2, true, 'vcsim placement seed', now()
+FROM (VALUES
+    ('DORADO-01', 'R01-01', 'DC-NORTH'),
+    ('UNITY-01',  'R02-01', 'DC-EAST'),
+    ('DE4000-01', 'R03-01', 'DC-SOUTH')
+) AS v(short_name, rack_name, site_alt)
+JOIN storage_systems s ON s.short_name = v.short_name
+JOIN cmdb_datacenter_site site ON site.alt_name = v.site_alt
+JOIN cmdb_rack_cabinet rc ON rc.name = v.rack_name AND rc.datacenter_site_id = site.id;
 COMMIT;
