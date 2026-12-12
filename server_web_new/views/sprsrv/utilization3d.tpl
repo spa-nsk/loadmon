@@ -228,9 +228,7 @@
     }
 
     function selectObject(obj) {
-        if (selected && selected.material && selected.material.emissive) {
-            selected.material.emissive.setHex(0x000000);
-        }
+        setObjectEmissive(selected, 0x000000);
         selected = obj;
         var panel = document.getElementById('u3dPanel');
         var toggle = document.getElementById('u3dPanelToggle');
@@ -239,7 +237,7 @@
             if (toggle) toggle.textContent = 'Показать панель';
             return;
         }
-        if (obj.material && obj.material.emissive) obj.material.emissive.setHex(0x334155);
+        setObjectEmissive(obj, 0x334155);
         if (panel) {
             panel.hidden = false;
             panel.innerHTML = obj.userData.info.html;
@@ -286,7 +284,12 @@
         while (root.children.length) {
             var c = root.children.pop();
             if (c.geometry) c.geometry.dispose();
-            if (c.material) c.material.dispose();
+            if (Array.isArray(c.material)) {
+                c.material.forEach(function (m) { if (m.map) m.map.dispose(); if (m.dispose) m.dispose(); });
+            } else if (c.material) {
+                if (c.material.map) c.material.map.dispose();
+                c.material.dispose();
+            }
         }
         objects = [];
         labels = [];
@@ -309,6 +312,46 @@
         return Math.max(0, Math.min(100, v));
     }
 
+    function cssHex(hex) {
+        return '#' + ('000000' + (hex >>> 0).toString(16)).slice(-6);
+    }
+
+    // Текстура вертикальной подписи на боковых гранях колонны.
+    function barLabelTexture(text, color) {
+        var c = document.createElement('canvas');
+        c.width = 128; c.height = 512;
+        var x = c.getContext('2d');
+        x.fillStyle = '#0b1220'; x.fillRect(0, 0, c.width, c.height);
+        x.strokeStyle = cssHex(color); x.lineWidth = 12; x.strokeRect(6, 6, c.width - 12, c.height - 12);
+        x.save();
+        x.translate(c.width / 2, c.height / 2);
+        x.rotate(-Math.PI / 2);
+        x.fillStyle = '#f8fbff';
+        x.font = 'bold 52px sans-serif';
+        x.textAlign = 'center';
+        x.textBaseline = 'middle';
+        x.fillText(text, 0, 2);
+        x.restore();
+        var tex = new THREE.CanvasTexture(c);
+        tex.anisotropy = 4;
+        return tex;
+    }
+
+    function makeBarMaterials(text, color) {
+        var tex = barLabelTexture(text, color);
+        var side = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6, metalness: 0.1 });
+        var top = new THREE.MeshStandardMaterial({ color: color, roughness: 0.55, metalness: 0.15 });
+        // BoxGeometry: +X, -X, +Y, -Y, +Z, -Z. Подпись на всех четырёх
+        // боковых гранях — видна с любого ракурса.
+        return [side, side, top, top, side, side];
+    }
+
+    function setObjectEmissive(obj, hex) {
+        if (!obj) return;
+        var mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        mats.forEach(function (m) { if (m && m.emissive) m.emissive.setHex(hex); });
+    }
+
     // Три смежные колонны одного объекта: CPU, RAM, диск.
     function addTriplet(label, x, z, baseY, barW, barH, barD, values, extraInfo) {
         var maxPct = Math.max(pctOf(values[0]), pctOf(values[1]), pctOf(values[2]));
@@ -320,6 +363,8 @@
             var h = Math.max(0.12, barH * (0.12 + 0.88 * v / 100));
             var bx = x + (i - 1) * (barW + gap);
             var bar = addBox(barW, h, barD, bx, baseY + h / 2, z, tierColor(v), 1);
+            if (bar.material) bar.material.dispose();
+            bar.material = makeBarMaterials(keys[i] + ' ' + fmt(values[i], 0) + '%', tierColor(v));
             bar.userData.info = {
                 html: '<b>' + label + ' — ' + keys[i] + ' ' + fmt(values[i]) + '%</b><br>' +
                     'CPU ' + fmt(values[0]) + '% · RAM ' + fmt(values[1]) + '% · диск ' + fmt(values[2]) + '%' +
@@ -482,7 +527,7 @@
                     var p = state.clusterPos[cl.id];
                     if (!p) return;
                     orbit.target.set(p.x, 1.8, p.z);
-                    orbit.r = 22;
+                    orbit.r = 18;
                     state.fitCamera = false;
                     updateCamera();
                 });
