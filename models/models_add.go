@@ -212,6 +212,7 @@ type VMRecord struct {
 	Vm_Network      string    `form:"Vm_Network" csv:"VM Network"`
 	// Vm_EsxHost - физический ESXi-хост VM на момент суточной записи.
 	Vm_EsxHost                          string    `form:"Vm_EsxHost" csv:"VM ESXi Host"`
+	VmName                              string    `form:"VmName" csv:"VM Name"`
 	Vm_NumEthernetCards                 int32     `form:"Vm_NumEthernetCards" csv:"VM Ethernet Cards"`
 	Vm_NumVirtualDisks                  int32     `form:"Vm_NumVirtualDisks" csv:"VM Virtual Disks"`
 	Vm_DiskCommittedGB                  float64   `form:"Vm_DiskCommittedGB" csv:"VM Disk Committed (GB)"`

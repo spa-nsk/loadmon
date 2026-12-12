@@ -165,6 +165,16 @@ func (this *MainController) SprUtilization3DData() {
 	this.ServeJSON()
 }
 
+func vmDisplayName(v models.VMRecord) string {
+	if v.VmName != "" {
+		return v.VmName
+	}
+	if v.Vm_IpAddress != "" {
+		return v.Vm_IpAddress
+	}
+	return fmt.Sprintf("vm-%d", v.VMSprId)
+}
+
 func buildUtil3DData(o orm.Ormer, mode string, from, to, now time.Time) (*util3DPayload, error) {
 	var sites []models.DatacenterSite
 	if _, err := o.QueryTable(new(models.DatacenterSite)).OrderBy("Name").All(&sites); err != nil {
@@ -317,7 +327,7 @@ func buildUtil3DData(o orm.Ormer, mode string, from, to, now time.Time) (*util3D
 			vcpu = int(v.Vm_NumCPU)
 		}
 		host.VMs = append(host.VMs, util3DVM{
-			Id: v.VMSprId, Name: v.Vm_IpAddress, VCpu: vcpu,
+			Id: v.VMSprId, Name: vmDisplayName(v), VCpu: vcpu,
 			RamGb: v.Vm_MemorySizeGB, DiskGb: v.Vm_CapacityGb,
 			DiskReadMb: v.Disk_read_average, DiskWriteMb: v.Disk_write_average,
 			DiskReadIops: v.Disk_read_iops_average, DiskWriteIops: v.Disk_write_iops_average,

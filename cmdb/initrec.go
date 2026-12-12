@@ -661,6 +661,7 @@ func importVMRecord(from *vsphere.VMPoint, to *models.VMRecord) {
 	to.Net_usage_minimum_time = from.NetUsageMinimumTime
 
 	to.Vm_EsxHost = from.EsxHost
+	to.VmName = from.Name
 	to.Disk_read_iops_average = from.DiskReadIOPSAverage
 	to.Disk_read_iops_maximum = from.DiskReadIOPSMaximum
 	to.Disk_write_iops_average = from.DiskWriteIOPSAverage

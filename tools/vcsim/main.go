@@ -212,6 +212,8 @@ func main() {
 	log.Printf("инвентарь создан за %s: VM=%d Host=%d Cluster=%d Datacenter=%d",
 		time.Since(start).Round(time.Second), count.Machine, count.Host, count.Cluster, count.Datacenter)
 
+	renameInventory(model)
+
 	patchPerformanceManager(model)
 
 	if cfg.TLS {

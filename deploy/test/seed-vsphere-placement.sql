@@ -31,7 +31,7 @@ WHERE NOT EXISTS (
 -- Пересоздаём только синтетические записи vcsim.
 DELETE FROM server_spr_records
 WHERE serial_number LIKE 'VCSIM-%'
-  AND name ~ '^DC[0-9]+_C[0-9]+-esx-[0-9]+$';
+  AND name ~ '.*-esx-[0-9]+$';
 
 DELETE FROM server_hardware WHERE serial_num LIKE 'VCSIM-%';
 
@@ -52,13 +52,16 @@ BEGIN
                row_number() OVER (PARTITION BY hr.datacenter ORDER BY hr.cluster, hr.name) AS rn
         FROM host_record hr
         WHERE hr.date = date_trunc('day', now())
-          AND hr.name ~ '^DC[0-9]+_C[0-9]+-esx-[0-9]+$'
+          AND hr.name ~ '.*-esx-[0-9]+$'
         ORDER BY hr.datacenter, hr.cluster, hr.name
     LOOP
         prefix := CASE r.datacenter
             WHEN 'DC0' THEN 'R01'
+            WHEN 'MSK-DC01' THEN 'R01'
             WHEN 'DC1' THEN 'R02'
+            WHEN 'NSK-DC01' THEN 'R02'
             WHEN 'DC2' THEN 'R03'
+            WHEN 'EKB-DC01' THEN 'R03'
             ELSE NULL
         END;
         IF prefix IS NULL THEN
@@ -67,8 +70,11 @@ BEGIN
 
         site_id := CASE r.datacenter
             WHEN 'DC0' THEN (SELECT id FROM cmdb_datacenter_site WHERE alt_name = 'DC-NORTH')
+            WHEN 'MSK-DC01' THEN (SELECT id FROM cmdb_datacenter_site WHERE alt_name = 'DC-NORTH')
             WHEN 'DC1' THEN (SELECT id FROM cmdb_datacenter_site WHERE alt_name = 'DC-EAST')
+            WHEN 'NSK-DC01' THEN (SELECT id FROM cmdb_datacenter_site WHERE alt_name = 'DC-EAST')
             WHEN 'DC2' THEN (SELECT id FROM cmdb_datacenter_site WHERE alt_name = 'DC-SOUTH')
+            WHEN 'EKB-DC01' THEN (SELECT id FROM cmdb_datacenter_site WHERE alt_name = 'DC-SOUTH')
         END;
 
         rack_no := ((r.rn - 1) / 8) + 1;
@@ -115,7 +121,7 @@ END $$;
 
 COMMIT;
 
--- Тестовые суточные записи ВМ для отчёта по площадкам: по 3 ВМ на кластер.
+-- Тестовые суточные записи ВМ для отчёта по площадкам: по 10 ВМ на кластер.
 -- (VMRecord.ClusterId ссылается на ClusterRecord.Id.)
 BEGIN;
 DELETE FROM vm_record
@@ -123,13 +129,13 @@ WHERE date = date_trunc('day', now())
   AND v_m_spr_id IN (
       SELECT id FROM vm_spr_record
       WHERE vcenter = '127.0.0.1:8989'
-        AND cluster ~ '^DC[0-9]+_C[0-9]+$'
+        AND cluster ~ '^(DC[0-9]+_C[0-9]+|(MSK|NSK|EKB)-[A-Z0-9-]+)$'
   );
 
 INSERT INTO vm_record (
     server_id, v_m_spr_id, cluster_id, date,
     vm__num_c_p_u, vm__num_cores, vm__memory_size_g_b,
-    vm__esx_host, vm__ip_address, vm__network, vm__num_ethernet_cards, vm__num_virtual_disks,
+    vm__esx_host, vm_name, vm__ip_address, vm__network, vm__num_ethernet_cards, vm__num_virtual_disks,
     vm__disk_committed_g_b, vm__disk_uncommitted_g_b,
     vm__capacity_gb, vm__free_space_gb, vm__percent_used,
     disk_read_average, disk_write_average, net_usage_average,
@@ -141,7 +147,8 @@ INSERT INTO vm_record (
 SELECT
     0, v.id, c.id, date_trunc('day', now()),
     2, 4, 8,
-    h.name, '10.20.' || (v.id % 250) || '.' || (v.id % 200 + 1), 'VLAN-100', 1, 2,
+    h.name, 'vm-' || lower(v.cluster) || '-' || lpad(v.rn::text, 2, '0'),
+    '10.20.' || (v.id % 250) || '.' || (v.id % 200 + 1), 'VLAN-100', 1, 2,
     100, 0, 200, 80, 60,
     10 + (v.id % 30), 5 + (v.id % 20), 2 + (v.id % 12),
     80 + (v.id % 80), 40 + (v.id % 40),
@@ -153,7 +160,7 @@ FROM (
            row_number() OVER (PARTITION BY cluster ORDER BY id) AS rn
     FROM vm_spr_record
     WHERE vcenter = '127.0.0.1:8989'
-      AND cluster ~ '^DC[0-9]+_C[0-9]+$'
+      AND cluster ~ '^(DC[0-9]+_C[0-9]+|(MSK|NSK|EKB)-[A-Z0-9-]+)$'
 ) v
 JOIN cluster_record c
   ON c.name = v.cluster
@@ -167,7 +174,7 @@ JOIN LATERAL (
     OFFSET ((v.rn - 1) % 6)
     LIMIT 1
 ) h ON true
-WHERE v.rn <= 3;
+WHERE v.rn <= 10;
 COMMIT;
 
 -- Тестовое размещение СХД по площадкам (для колонок Storage* в /sprsrv/utildatacenter).
