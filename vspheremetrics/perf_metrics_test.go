@@ -10,8 +10,8 @@ import (
 func TestSetVMPerfMetricsUnits(t *testing.T) {
 	var perf VMPerf
 	metric := performance.EntityMetric{Value: []performance.MetricSeries{
-		{Name: "cpu.usage.average", Value: []int64{42}},
-		{Name: "mem.usage.average", Value: []int64{37}},
+		{Name: "cpu.usage.average", Value: []int64{4200}},
+		{Name: "mem.usage.average", Value: []int64{3700}},
 		{Name: "virtualDisk.read.average", Value: []int64{20480}},
 		{Name: "virtualDisk.write.average", Value: []int64{10240}},
 		{Name: "net.usage.average", Value: []int64{1024}},
@@ -20,10 +20,10 @@ func TestSetVMPerfMetricsUnits(t *testing.T) {
 	SetVMPerfMetrics(&perf, metric)
 
 	if perf.CPUUsage != 42 {
-		t.Errorf("CPUUsage=%v, want 42 (percent 0..100)", perf.CPUUsage)
+		t.Errorf("CPUUsage=%v, want 42 (percent 0..100; raw hundredths/100)", perf.CPUUsage)
 	}
 	if perf.MemUsage != 37 {
-		t.Errorf("MemUsage=%v, want 37 (percent 0..100)", perf.MemUsage)
+		t.Errorf("MemUsage=%v, want 37 (percent 0..100; raw hundredths/100)", perf.MemUsage)
 	}
 	if math.Abs(perf.DiskRead-20.48) > 1e-9 || math.Abs(perf.DiskWrite-10.24) > 1e-9 {
 		t.Errorf("disk read/write=%v/%v, want 20.48/10.24 MB/s", perf.DiskRead, perf.DiskWrite)

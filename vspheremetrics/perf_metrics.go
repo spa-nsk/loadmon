@@ -67,17 +67,17 @@ func SetHostPerfMetrics(perf *HSPerf, metric performance.EntityMetric) {
 				//perf.NetReceivedMap = append(perf.NetReceivedMap, Metric{v.Instance, float64(maxValue(v.Value)) / 1000.0}) //unit:"MBps"
 			case "cpu.usage.average":
 				if v.Instance == "" {
-					perf.CPUUsage = float64(maxValue(v.Value))
+					perf.CPUUsage = float64(maxValue(v.Value)) / 100.0
 				} else {
 					//perf.CPUUsageMap = append(perf.CPUUsageMap, Metric{v.Instance, float64(maxValue(v.Value)) / 100.0})
 				}
 			case "cpu.utilization.average":
 				if v.Instance == "" {
-					perf.CPUUtilization = float64(maxValue(v.Value))
+					perf.CPUUtilization = float64(maxValue(v.Value)) / 100.0
 				}
 			case "mem.usage.average":
 				if v.Instance == "" {
-					perf.MemUsage = float64(maxValue(v.Value))
+					perf.MemUsage = float64(maxValue(v.Value)) / 100.0
 				}
 			case "disk.usage.average":
 				if v.Instance == "" {
@@ -244,13 +244,13 @@ func SetVMPerfMetrics(perf *VMPerf, metric performance.EntityMetric) {
 				}
 			case "cpu.usage.average":
 				if v.Instance == "" {
-					perf.CPUUsage = float64(maxValue(v.Value)) //unit:"percent"
+					perf.CPUUsage = float64(maxValue(v.Value)) / 100.0 //unit:"percent"
 				} else {
 					//perf.CPUUsageMap = append(perf.CPUUsageMap, Metric{v.Instance, float64(maxValue(v.Value)) / 100.0}) //unit:"percent"
 				}
 			case "mem.usage.average":
 				if v.Instance == "" {
-					perf.MemUsage = float64(maxValue(v.Value)) //unit:"percent"
+					perf.MemUsage = float64(maxValue(v.Value)) / 100.0 //unit:"percent"
 				}
 			case "disk.usage.average":
 				if v.Instance == "" {

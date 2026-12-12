@@ -34,37 +34,39 @@ var dataMigrations = []dataMigration{
 		name: "2026-10-02-serverspr-stat6666-to-666",
 		sql:  "UPDATE server_spr_records SET stat = 666 WHERE stat = 6666",
 	},
-	// 2026-12-11: vSphere CPU/MEM раньше хранились долями 0..1, теперь
-	// канонические проценты 0..100 (perf_metrics.go больше не делит на 100).
-	// Условие <= 1 защищает уже пересчитанные строки при повторном запуске;
-	// каждое значение обновляется не более одного раза за один UPDATE.
+	// 2026-12-12: vSphere performance counters cpu/mem отдают СОТЫЕ доли
+	// процента (0..10000), поэтому в perf_metrics.go они делятся на 100
+	// (0..100). Ошибочные миграции 2026-12-11-vsphere-percent-* умножали уже
+	// готовые проценты на 100; для баз, где они успели примениться, значения
+	// >100 делим обратно на 100. Новые базы эти ошибочные шаги больше не
+	// выполняют (они удалены из списка ниже).
 	{
-		name: "2026-12-11-vsphere-percent-vm-perf",
-		sql:  "UPDATE vm_perf SET cpu_usage = cpu_usage * 100, mem_usage = mem_usage * 100 WHERE cpu_usage <= 1 OR mem_usage <= 1",
+		name: "2026-12-12-vsphere-percent-repair-vm-perf",
+		sql:  "UPDATE vm_perf SET cpu_usage = CASE WHEN cpu_usage > 100 THEN cpu_usage / 100 ELSE cpu_usage END, mem_usage = CASE WHEN mem_usage > 100 THEN mem_usage / 100 ELSE mem_usage END",
 	},
 	{
-		name: "2026-12-11-vsphere-percent-host-perf",
-		sql:  "UPDATE host_perf SET cpu_usage = cpu_usage * 100, mem_usage = mem_usage * 100 WHERE cpu_usage <= 1 OR mem_usage <= 1",
+		name: "2026-12-12-vsphere-percent-repair-host-perf",
+		sql:  "UPDATE host_perf SET cpu_usage = CASE WHEN cpu_usage > 100 THEN cpu_usage / 100 ELSE cpu_usage END, mem_usage = CASE WHEN mem_usage > 100 THEN mem_usage / 100 ELSE mem_usage END",
 	},
 	{
-		name: "2026-12-11-vsphere-percent-cluster-perf",
-		sql:  "UPDATE cluster_perf SET cpu_usage = cpu_usage * 100, mem_usage = mem_usage * 100 WHERE cpu_usage <= 1 OR mem_usage <= 1",
+		name: "2026-12-12-vsphere-percent-repair-cluster-perf",
+		sql:  "UPDATE cluster_perf SET cpu_usage = CASE WHEN cpu_usage > 100 THEN cpu_usage / 100 ELSE cpu_usage END, mem_usage = CASE WHEN mem_usage > 100 THEN mem_usage / 100 ELSE mem_usage END",
 	},
 	{
-		name: "2026-12-11-vsphere-percent-vm-record",
-		sql:  "UPDATE vm_record SET cpu_usage_maximum = cpu_usage_maximum * 100, cpu_usage_average = cpu_usage_average * 100, cpu_usage_minimum = cpu_usage_minimum * 100, mem_usage_maximum = mem_usage_maximum * 100, mem_usage_average = mem_usage_average * 100, mem_usage_minimum = mem_usage_minimum * 100 WHERE cpu_usage_maximum <= 1 OR cpu_usage_average <= 1 OR cpu_usage_minimum <= 1 OR mem_usage_maximum <= 1 OR mem_usage_average <= 1 OR mem_usage_minimum <= 1",
+		name: "2026-12-12-vsphere-percent-repair-vm-record",
+		sql:  "UPDATE vm_record SET cpu_usage_maximum = CASE WHEN cpu_usage_maximum > 100 THEN cpu_usage_maximum / 100 ELSE cpu_usage_maximum END, cpu_usage_average = CASE WHEN cpu_usage_average > 100 THEN cpu_usage_average / 100 ELSE cpu_usage_average END, cpu_usage_minimum = CASE WHEN cpu_usage_minimum > 100 THEN cpu_usage_minimum / 100 ELSE cpu_usage_minimum END, mem_usage_maximum = CASE WHEN mem_usage_maximum > 100 THEN mem_usage_maximum / 100 ELSE mem_usage_maximum END, mem_usage_average = CASE WHEN mem_usage_average > 100 THEN mem_usage_average / 100 ELSE mem_usage_average END, mem_usage_minimum = CASE WHEN mem_usage_minimum > 100 THEN mem_usage_minimum / 100 ELSE mem_usage_minimum END",
 	},
 	{
-		name: "2026-12-11-vsphere-percent-host-record",
-		sql:  "UPDATE host_record SET cpu_usage_maximum = cpu_usage_maximum * 100, cpu_usage_average = cpu_usage_average * 100, cpu_usage_minimum = cpu_usage_minimum * 100, mem_usage_maximum = mem_usage_maximum * 100, mem_usage_average = mem_usage_average * 100, mem_usage_minimum = mem_usage_minimum * 100 WHERE cpu_usage_maximum <= 1 OR cpu_usage_average <= 1 OR cpu_usage_minimum <= 1 OR mem_usage_maximum <= 1 OR mem_usage_average <= 1 OR mem_usage_minimum <= 1",
+		name: "2026-12-12-vsphere-percent-repair-host-record",
+		sql:  "UPDATE host_record SET cpu_usage_maximum = CASE WHEN cpu_usage_maximum > 100 THEN cpu_usage_maximum / 100 ELSE cpu_usage_maximum END, cpu_usage_average = CASE WHEN cpu_usage_average > 100 THEN cpu_usage_average / 100 ELSE cpu_usage_average END, cpu_usage_minimum = CASE WHEN cpu_usage_minimum > 100 THEN cpu_usage_minimum / 100 ELSE cpu_usage_minimum END, mem_usage_maximum = CASE WHEN mem_usage_maximum > 100 THEN mem_usage_maximum / 100 ELSE mem_usage_maximum END, mem_usage_average = CASE WHEN mem_usage_average > 100 THEN mem_usage_average / 100 ELSE mem_usage_average END, mem_usage_minimum = CASE WHEN mem_usage_minimum > 100 THEN mem_usage_minimum / 100 ELSE mem_usage_minimum END",
 	},
 	{
-		name: "2026-12-11-vsphere-percent-cluster-record",
-		sql:  "UPDATE cluster_record SET cpu_usage_maximum = cpu_usage_maximum * 100, cpu_usage_average = cpu_usage_average * 100, cpu_usage_minimum = cpu_usage_minimum * 100, mem_usage_maximum = mem_usage_maximum * 100, mem_usage_average = mem_usage_average * 100, mem_usage_minimum = mem_usage_minimum * 100 WHERE cpu_usage_maximum <= 1 OR cpu_usage_average <= 1 OR cpu_usage_minimum <= 1 OR mem_usage_maximum <= 1 OR mem_usage_average <= 1 OR mem_usage_minimum <= 1",
+		name: "2026-12-12-vsphere-percent-repair-cluster-record",
+		sql:  "UPDATE cluster_record SET cpu_usage_maximum = CASE WHEN cpu_usage_maximum > 100 THEN cpu_usage_maximum / 100 ELSE cpu_usage_maximum END, cpu_usage_average = CASE WHEN cpu_usage_average > 100 THEN cpu_usage_average / 100 ELSE cpu_usage_average END, cpu_usage_minimum = CASE WHEN cpu_usage_minimum > 100 THEN cpu_usage_minimum / 100 ELSE cpu_usage_minimum END, mem_usage_maximum = CASE WHEN mem_usage_maximum > 100 THEN mem_usage_maximum / 100 ELSE mem_usage_maximum END, mem_usage_average = CASE WHEN mem_usage_average > 100 THEN mem_usage_average / 100 ELSE mem_usage_average END, mem_usage_minimum = CASE WHEN mem_usage_minimum > 100 THEN mem_usage_minimum / 100 ELSE mem_usage_minimum END",
 	},
 	{
-		name: "2026-12-11-vsphere-percent-insight-vm-perf",
-		sql:  "UPDATE insight_vm_perf SET cpu_usage = cpu_usage * 100, mem_usage = mem_usage * 100 WHERE cpu_usage <= 1 OR mem_usage <= 1",
+		name: "2026-12-12-vsphere-percent-repair-insight-vm-perf",
+		sql:  "UPDATE insight_vm_perf SET cpu_usage = CASE WHEN cpu_usage > 100 THEN cpu_usage / 100 ELSE cpu_usage END, mem_usage = CASE WHEN mem_usage > 100 THEN mem_usage / 100 ELSE mem_usage END",
 	},
 	// 2026-12-11: DiskBilling раньше считался в MB*h, но подписывался GB*h;
 	// формула исправлена на GB*h, старые значения приводим делением на 1024.
