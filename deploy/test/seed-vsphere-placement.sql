@@ -129,7 +129,7 @@ WHERE date = date_trunc('day', now())
 INSERT INTO vm_record (
     server_id, v_m_spr_id, cluster_id, date,
     vm__num_c_p_u, vm__num_cores, vm__memory_size_g_b,
-    vm__ip_address, vm__network, vm__num_ethernet_cards, vm__num_virtual_disks,
+    vm__esx_host, vm__ip_address, vm__network, vm__num_ethernet_cards, vm__num_virtual_disks,
     vm__disk_committed_g_b, vm__disk_uncommitted_g_b,
     vm__capacity_gb, vm__free_space_gb, vm__percent_used,
     cpu_usage_maximum, cpu_usage_average, cpu_usage_minimum,
@@ -139,13 +139,13 @@ INSERT INTO vm_record (
 SELECT
     0, v.id, c.id, date_trunc('day', now()),
     2, 4, 8,
-    '10.20.' || (v.id % 250) || '.' || (v.id % 200 + 1), 'VLAN-100', 1, 2,
+    h.name, '10.20.' || (v.id % 250) || '.' || (v.id % 200 + 1), 'VLAN-100', 1, 2,
     100, 0, 200, 80, 60,
     70 + (v.id % 20), 40 + (v.id % 30), 10 + (v.id % 10),
     75 + (v.id % 20), 45 + (v.id % 30), 20 + (v.id % 10),
     80 + (v.id % 100), 30 + (v.id % 60), 10 + (v.id % 30)
 FROM (
-    SELECT id, cluster,
+    SELECT id, cluster, vm__esx_host,
            row_number() OVER (PARTITION BY cluster ORDER BY id) AS rn
     FROM vm_spr_record
     WHERE vcenter = '127.0.0.1:8989'
@@ -154,6 +154,15 @@ FROM (
 JOIN cluster_record c
   ON c.name = v.cluster
  AND c.date = date_trunc('day', now())
+JOIN LATERAL (
+    SELECT hr.name
+    FROM host_record hr
+    WHERE hr.date = date_trunc('day', now())
+      AND hr.cluster = v.cluster
+    ORDER BY hr.name
+    OFFSET ((v.rn - 1) % 6)
+    LIMIT 1
+) h ON true
 WHERE v.rn <= 3;
 COMMIT;
 

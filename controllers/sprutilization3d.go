@@ -1,0 +1,421 @@
+package controllers
+
+import (
+	"fmt"
+	"net/http"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/beego/beego/v2/client/orm"
+
+	"loadmon/models"
+)
+
+// 3D-визуализация утилизации: гибрид физических шкафов площадки и
+// логической иерархии «кластер -> ESXi-хост -> VM». Данные страницы
+// строятся из суточных записей (режим daily) или из детальных cluster_perf
+// (режим 3d, таймлайн за последние 72 часа).
+
+type util3DRack struct {
+	Id       int64   `json:"id"`
+	Name     string  `json:"name"`
+	MapX     float64 `json:"mapX"`
+	MapY     float64 `json:"mapY"`
+	MapRot   int     `json:"mapRot"`
+	UHeight  int     `json:"uHeight"`
+	SiteId   int64   `json:"siteId"`
+	SiteName string  `json:"siteName"`
+}
+
+type util3DVM struct {
+	Id         int64   `json:"id"`
+	Name       string  `json:"name"`
+	VCpu       int     `json:"vcpu"`
+	RamGb      float64 `json:"ramGb"`
+	DiskGb     float64 `json:"diskGb"`
+	CpuPct     float64 `json:"cpuPct"`
+	MemPct     float64 `json:"memPct"`
+	DiskPct    float64 `json:"diskPct"`
+	CpuReadyMs float64 `json:"cpuReadyMs"`
+	BalloonMb  float64 `json:"balloonMb"`
+	SwapMb     float64 `json:"swapMb"`
+}
+
+type util3DHost struct {
+	Id     int64      `json:"id"`
+	Name   string     `json:"name"`
+	RackId int64      `json:"rackId"`
+	Unit   int        `json:"unit"`
+	Cores  int        `json:"cores"`
+	RamGb  float64    `json:"ramGb"`
+	CpuPct float64    `json:"cpuPct"`
+	MemPct float64    `json:"memPct"`
+	VMs    []util3DVM `json:"vms"`
+}
+
+type util3DCluster struct {
+	Id      int64        `json:"id"`
+	Name    string       `json:"name"`
+	Vcenter string       `json:"vcenter"`
+	SiteId  int64        `json:"siteId"`
+	Cores   int          `json:"cores"`
+	RamGb   float64      `json:"ramGb"`
+	DiskGb  float64      `json:"diskGb"`
+	CpuPct  float64      `json:"cpuPct"`
+	MemPct  float64      `json:"memPct"`
+	DiskPct float64      `json:"diskPct"`
+	Hosts   []util3DHost `json:"hosts"`
+}
+
+type util3DSite struct {
+	Id        int64           `json:"id"`
+	Name      string          `json:"name"`
+	MapWidth  float64         `json:"mapWidth"`
+	MapHeight float64         `json:"mapHeight"`
+	Racks     []util3DRack    `json:"racks"`
+	Clusters  []util3DCluster `json:"clusters"`
+}
+
+type util3DPoint struct {
+	T   int64   `json:"t"`
+	Cpu float64 `json:"cpu"`
+	Mem float64 `json:"mem"`
+}
+
+type util3DSeries struct {
+	ClusterId int64         `json:"clusterId"`
+	Name      string        `json:"name"`
+	SiteId    int64         `json:"siteId"`
+	Points    []util3DPoint `json:"points"`
+}
+
+type util3DPayload struct {
+	Mode      string         `json:"mode"`
+	From      string         `json:"from"`
+	To        string         `json:"to"`
+	Generated string         `json:"generated"`
+	Sites     []util3DSite   `json:"sites"`
+	Series    []util3DSeries `json:"series"`
+}
+
+// SprUtilization3D отдаёт страницу 3D-визуализации.
+func (this *MainController) SprUtilization3D() {
+	RegisterRequest(this, LogTypeViewLoadTable)
+	this.activeContent("sprsrv/utilization3d")
+	this.Data["Title"] = "3D-утилизация виртуальной инфраструктуры"
+	this.TplName = "sprsrv/utilization3d.tpl"
+}
+
+// SprUtilization3DData отдаёт JSON для 3D-сцены.
+// Параметры: mode=3d|daily, from/to (YYYY-MM-DD), ts (unix, необязательно).
+func (this *MainController) SprUtilization3DData() {
+	mode := strings.ToLower(this.GetString("mode"))
+	if mode != "3d" {
+		mode = "daily"
+	}
+	now := time.Now()
+	from := now.AddDate(0, 0, -7)
+	to := now.Add(24 * time.Hour)
+	if mode == "3d" {
+		from = now.Add(-72 * time.Hour)
+		to = now.Add(time.Minute)
+	}
+	if v := this.GetString("from"); v != "" {
+		if t, err := time.ParseInLocation("2006-01-02", v, now.Location()); err == nil {
+			from = t
+		}
+	}
+	if v := this.GetString("to"); v != "" {
+		if t, err := time.ParseInLocation("2006-01-02", v, now.Location()); err == nil {
+			to = t.Add(24 * time.Hour)
+		}
+	}
+	if !to.After(from) {
+		to = from.Add(24 * time.Hour)
+	}
+
+	o := orm.NewOrm()
+	payload, err := buildUtil3DData(o, mode, from, to, now)
+	if err != nil {
+		this.Ctx.Output.SetStatus(http.StatusInternalServerError)
+		this.Data["json"] = map[string]string{"error": err.Error()}
+		this.ServeJSON()
+		return
+	}
+	this.Data["json"] = payload
+	this.ServeJSON()
+}
+
+func buildUtil3DData(o orm.Ormer, mode string, from, to, now time.Time) (*util3DPayload, error) {
+	var sites []models.DatacenterSite
+	if _, err := o.QueryTable(new(models.DatacenterSite)).OrderBy("Name").All(&sites); err != nil {
+		return nil, err
+	}
+	var racks []models.RackCabinet
+	if _, err := o.QueryTable(new(models.RackCabinet)).OrderBy("Name").All(&racks); err != nil {
+		return nil, err
+	}
+
+	siteById := map[int64]models.DatacenterSite{}
+	for _, s := range sites {
+		siteById[s.Id] = s
+	}
+	rackById := map[int64]models.RackCabinet{}
+	rackSite := map[int64]int64{}
+	for _, r := range racks {
+		rackById[r.Id] = r
+		rackSite[r.Id] = r.DatacenterSiteId
+	}
+
+	// Суточные записи за диапазон; для 3d диапазон — последние 72 часа.
+	var hosts []models.HostRecord
+	if _, err := o.QueryTable(new(models.HostRecord)).
+		Filter("Date__gte", from).Filter("Date__lt", to).All(&hosts); err != nil {
+		return nil, err
+	}
+	latestHosts := latestByGroup(hosts, func(r models.HostRecord) int64 { return r.ServerId }, func(r models.HostRecord) time.Time { return r.Date })
+
+	var clusters []models.ClusterRecord
+	if _, err := o.QueryTable(new(models.ClusterRecord)).
+		Filter("Date__gte", from).Filter("Date__lt", to).All(&clusters); err != nil {
+		return nil, err
+	}
+	latestClusters := latestByGroup(clusters, func(r models.ClusterRecord) int64 { return r.Id }, func(r models.ClusterRecord) time.Time { return r.Date })
+
+	var vms []models.VMRecord
+	if _, err := o.QueryTable(new(models.VMRecord)).
+		Filter("Date__gte", from).Filter("Date__lt", to).All(&vms); err != nil {
+		return nil, err
+	}
+	latestVMs := latestByGroup(vms, func(r models.VMRecord) int64 { return r.VMSprId }, func(r models.VMRecord) time.Time { return r.Date })
+
+	// Цепочка размещения HostRecord.ServerId -> ServerSprRecords.HWSprId ->
+	// ServerHardware.RackCabinetId -> RackCabinet.DatacenterSiteId.
+	hostSite := map[int64]int64{}
+	hostRack := map[int64]int64{}
+	hostUnit := map[int64]int{}
+	serverIds := make([]int64, 0, len(latestHosts))
+	for id := range latestHosts {
+		serverIds = append(serverIds, id)
+	}
+	if len(serverIds) > 0 {
+		var sprs []models.ServerSprRecords
+		if _, err := o.QueryTable(new(models.ServerSprRecords)).Filter("Id__in", serverIds).All(&sprs, "Id", "HWSprId"); err == nil {
+			hwSpr := map[int64]int64{}
+			hwIds := make([]int64, 0, len(sprs))
+			for _, s := range sprs {
+				if s.HWSprId > 0 {
+					hwSpr[s.Id] = s.HWSprId
+					hwIds = append(hwIds, s.HWSprId)
+				}
+			}
+			if len(hwIds) > 0 {
+				var hws []models.ServerHardware
+				if _, err := o.QueryTable(new(models.ServerHardware)).Filter("Id__in", hwIds).All(&hws, "Id", "RackCabinetId", "StartUnitPos"); err == nil {
+					hwRack := map[int64]int64{}
+					hwUnit := map[int64]int{}
+					for _, h := range hws {
+						hwRack[h.Id] = h.RackCabinetId
+						hwUnit[h.Id] = h.StartUnitPos
+					}
+					for serverId, hwId := range hwSpr {
+						hostRack[serverId] = hwRack[hwId]
+						hostUnit[serverId] = hwUnit[hwId]
+						if sid, ok := rackSite[hwRack[hwId]]; ok {
+							hostSite[serverId] = sid
+						}
+					}
+				}
+			}
+		}
+	}
+
+	// Собираем кластеры по площадкам.
+	siteOut := map[int64]*util3DSite{}
+	clusterIndex := map[int64]*util3DCluster{}
+	hostIndex := map[string]int{}
+
+	for _, h := range latestHosts {
+		cr, ok := latestClusters[h.ClusterId]
+		if !ok {
+			continue
+		}
+		siteId := hostSite[h.ServerId]
+		if siteId == 0 {
+			continue
+		}
+		site, ok := siteOut[siteId]
+		if !ok {
+			ds := siteById[siteId]
+			site = &util3DSite{Id: siteId, Name: ds.Name, MapWidth: float64(ds.MapWidth), MapHeight: float64(ds.MapHeight)}
+			siteOut[siteId] = site
+		}
+		cl, ok := clusterIndex[cr.Id]
+		if !ok {
+			cl = &util3DCluster{
+				Id: cr.Id, Name: cr.Name, Vcenter: cr.Vcenter, SiteId: siteId,
+				Cores: int(cr.AllNumCpuCores), RamGb: cr.AllMemorySizeGB,
+				DiskGb: cr.AllCapacityGb, CpuPct: utilDcPct(cr.Cpu_usage_average),
+				MemPct: utilDcPct(cr.Mem_usage_average), DiskPct: utilDcPct(cr.AllPercentUsed),
+			}
+			clusterIndex[cr.Id] = cl
+			site.Clusters = append(site.Clusters, *cl)
+			// ВАЖНО: append копирует структуру; дальше работаем с указателем
+			// из clusterIndex, а slice site.Clusters обновим в конце.
+		}
+		host := &util3DHost{
+			Id: h.ServerId, Name: h.Name, RackId: hostRack[h.ServerId], Unit: hostUnit[h.ServerId],
+			Cores: int(h.NumCpuCores), RamGb: h.MemorySizeGB,
+			CpuPct: utilDcPct(h.Cpu_usage_average), MemPct: utilDcPct(h.Mem_usage_average),
+		}
+		hostIndex[fmt.Sprintf("%d/%s", cr.Id, h.Name)] = len(cl.Hosts)
+		cl.Hosts = append(cl.Hosts, *host)
+	}
+
+	// VM по хостам: Vm_EsxHost + ClusterId.
+	for _, v := range latestVMs {
+		cr, ok := latestClusters[v.ClusterId]
+		if !ok {
+			continue
+		}
+		cl, ok := clusterIndex[cr.Id]
+		if !ok {
+			continue
+		}
+		key := fmt.Sprintf("%d/%s", cr.Id, v.Vm_EsxHost)
+		hidx, ok := hostIndex[key]
+		if !ok || hidx < 0 || hidx >= len(cl.Hosts) {
+			continue
+		}
+		host := &cl.Hosts[hidx]
+		vcpu := int(v.Vm_NumCores)
+		if vcpu <= 0 {
+			vcpu = int(v.Vm_NumCPU)
+		}
+		host.VMs = append(host.VMs, util3DVM{
+			Id: v.VMSprId, Name: v.Vm_IpAddress, VCpu: vcpu,
+			RamGb: v.Vm_MemorySizeGB, DiskGb: v.Vm_CapacityGb,
+			CpuPct: utilDcPct(v.Cpu_usage_average), MemPct: utilDcPct(v.Mem_usage_average),
+			DiskPct:    utilDcPct(v.Vm_PercentUsed),
+			CpuReadyMs: v.Cpu_ready_average, BalloonMb: v.Mem_balloon_average_mb, SwapMb: v.Mem_swap_average_mb,
+		})
+	}
+
+	// Физический слой: все шкафы площадок, попавших в результат.
+	payload := &util3DPayload{
+		Mode: mode, From: from.Format(time.RFC3339), To: to.Format(time.RFC3339),
+		Generated: now.Format(time.RFC3339),
+	}
+	for siteId, site := range siteOut {
+		for _, r := range racks {
+			if r.DatacenterSiteId != siteId {
+				continue
+			}
+			site.Racks = append(site.Racks, util3DRack{
+				Id: r.Id, Name: r.Name, MapX: r.MapX, MapY: r.MapY, MapRot: r.MapRot,
+				UHeight: int(r.UHeight), SiteId: siteId, SiteName: site.Name,
+			})
+		}
+		// Обновляем кластеры из map (в них уже хосты/VM).
+		clustersOut := make([]util3DCluster, 0, len(clusterIndex))
+		for _, cl := range clusterIndex {
+			if cl.SiteId == siteId {
+				clustersOut = append(clustersOut, *cl)
+			}
+		}
+		sort.Slice(clustersOut, func(i, j int) bool { return clustersOut[i].Name < clustersOut[j].Name })
+		site.Clusters = clustersOut
+		payload.Sites = append(payload.Sites, *site)
+	}
+	sort.Slice(payload.Sites, func(i, j int) bool { return payload.Sites[i].Name < payload.Sites[j].Name })
+
+	payload.Series = buildUtil3DSeries(o, mode, from, to)
+	return payload, nil
+}
+
+func buildUtil3DSeries(o orm.Ormer, mode string, from, to time.Time) []util3DSeries {
+	if mode == "daily" {
+		var recs []models.ClusterRecord
+		if _, err := o.QueryTable(new(models.ClusterRecord)).
+			Filter("Date__gte", from).Filter("Date__lt", to).All(&recs); err != nil {
+			return nil
+		}
+		byCluster := map[int64]*util3DSeries{}
+		for _, r := range recs {
+			s, ok := byCluster[r.Id]
+			if !ok {
+				s = &util3DSeries{ClusterId: r.Id, Name: r.Name}
+				byCluster[r.Id] = s
+			}
+			s.Points = append(s.Points, util3DPoint{T: r.Date.Unix(), Cpu: utilDcPct(r.Cpu_usage_average), Mem: utilDcPct(r.Mem_usage_average)})
+		}
+		out := make([]util3DSeries, 0, len(byCluster))
+		for _, s := range byCluster {
+			sort.Slice(s.Points, func(i, j int) bool { return s.Points[i].T < s.Points[j].T })
+			out = append(out, *s)
+		}
+		sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+		return out
+	}
+
+	// 3d: cluster_perf, агрегируем по 15-минутным корзинам.
+	var perf []models.ClusterPerf
+	if _, err := o.QueryTable(new(models.ClusterPerf)).
+		Filter("Start__gte", from).Filter("Start__lt", to).All(&perf); err != nil {
+		return nil
+	}
+	if len(perf) == 0 {
+		// Пока ночная SaveMetricData не перенесла детальные cluster_perf,
+		// показываем суточный таймлайн вместо пустой сцены.
+		return buildUtil3DSeries(o, "daily", from, to)
+	}
+	const bucketSec = 900
+	type agg struct {
+		n        int
+		cpu, mem float64
+	}
+	byCluster := map[int64]map[int64]*agg{}
+	for _, p := range perf {
+		t := p.Start.Unix()
+		b := t - t%bucketSec
+		m, ok := byCluster[p.ClusterId]
+		if !ok {
+			m = map[int64]*agg{}
+			byCluster[p.ClusterId] = m
+		}
+		a, ok := m[b]
+		if !ok {
+			a = &agg{}
+			m[b] = a
+		}
+		a.n++
+		a.cpu += p.Cpu_usage
+		a.mem += p.Mem_usage
+	}
+	out := make([]util3DSeries, 0, len(byCluster))
+	for cid, buckets := range byCluster {
+		s := util3DSeries{ClusterId: cid}
+		if cr, ok := clusterRecordName(o, cid); ok {
+			s.Name = cr
+		}
+		for t, a := range buckets {
+			if a.n == 0 {
+				continue
+			}
+			s.Points = append(s.Points, util3DPoint{T: t, Cpu: utilDcPct(a.cpu / float64(a.n)), Mem: utilDcPct(a.mem / float64(a.n))})
+		}
+		sort.Slice(s.Points, func(i, j int) bool { return s.Points[i].T < s.Points[j].T })
+		out = append(out, s)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+	return out
+}
+
+func clusterRecordName(o orm.Ormer, id int64) (string, bool) {
+	var r models.ClusterRecord
+	if err := o.QueryTable(new(models.ClusterRecord)).Filter("Id", id).One(&r, "Name"); err != nil {
+		return "", false
+	}
+	return r.Name, true
+}

@@ -190,25 +190,32 @@ func counterName(counterID int32) string {
 }
 
 var perfCounterSpecs = map[int32]string{
-	2:   "cpu.usage.average",
-	6:   "cpu.usage.average",
-	12:  "cpu.usage.average",
-	14:  "mem.usage.average",
-	24:  "cpu.utilization.average",
-	130: "disk.read.average",
-	131: "disk.read.average",
-	173: "virtualDisk.read.average",
-	174: "virtualDisk.write.average",
-	175: "virtualDisk.totalReadLatency.average",
-	176: "virtualDisk.totalWriteLatency.average",
-	447: "disk.deviceReadLatency.average",
-	448: "disk.deviceWriteLatency.average",
+	2:     "cpu.usage.average",
+	11:    "cpu.ready.summation",
+	6:     "cpu.usage.average",
+	12:    "cpu.usage.average",
+	14:    "mem.usage.average",
+	24:    "cpu.utilization.average",
+	130:   "disk.read.average",
+	131:   "disk.read.average",
+	173:   "virtualDisk.read.average",
+	174:   "virtualDisk.write.average",
+	175:   "virtualDisk.totalReadLatency.average",
+	176:   "virtualDisk.totalWriteLatency.average",
+	447:   "disk.deviceReadLatency.average",
+	448:   "disk.deviceWriteLatency.average",
+	65581: "mem.vmmemctl.average",
+	65590: "mem.swapped.average",
 }
 
 func valueRange(name, entityType string) (base, spread int64) {
 	switch {
 	case strings.HasPrefix(name, "cpu.usage"), strings.HasPrefix(name, "cpu.utilization"):
 		return 1500, 5500
+	case name == "cpu.ready.summation":
+		return 20, 180
+	case name == "mem.vmmemctl.average", name == "mem.swapped.average":
+		return 32, 256
 	case strings.HasPrefix(name, "mem.usage"):
 		if entityType == "HostSystem" {
 			return 5000, 9000
