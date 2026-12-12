@@ -31,11 +31,6 @@
         <button type="button" class="btn btn-outline-primary" data-mode="daily">Суточный</button>
     </div>
     <select id="u3dSite" class="form-select form-select-sm"></select>
-    <select id="u3dMetric" class="form-select form-select-sm">
-        <option value="cpu">CPU</option>
-        <option value="mem">RAM</option>
-        <option value="disk">Диск</option>
-    </select>
     <label class="small text-muted mb-0" for="u3dTime">Таймлайн</label>
     <input type="range" class="form-range" id="u3dTime" min="0" max="0" value="0" step="1">
     <span class="small text-muted" id="u3dTimeLabel">—</span>
@@ -43,17 +38,18 @@
     <span class="small text-muted" id="u3dStatus">загрузка…</span>
 </div>
 <div class="u3d-legend mb-2">
-    <span><i style="background:#2fb344"></i>&lt; 60%</span>
-    <span><i style="background:#f59f00"></i>60–85%</span>
-    <span><i style="background:#e64980"></i>&gt; 85%</span>
-    <span>Колонна хоста — высота по выбранной метрике; кубы VM — vCPU/RAM/диск.</span>
+    <span><i style="background:#38bdf8"></i>&lt; 5% — недостаточная</span>
+    <span><i style="background:#2fb344"></i>5–74% — норма</span>
+    <span><i style="background:#f59f00"></i>75–94% — предупреждение</span>
+    <span><i style="background:#e64980"></i>≥ 95% — критично</span>
+    <span>У каждого кластера/хоста/VM три смежные колонны: CPU · RAM · диск.</span>
 </div>
 <div class="u3d-stats mb-2" id="u3dStats"></div>
 
 <div class="u3d-wrap">
     <div class="u3d-stage" id="u3dStage"></div>
-    <button type="button" class="btn btn-sm btn-outline-light u3d-panel-toggle" id="u3dPanelToggle">Панель</button>
-    <div class="u3d-panel" id="u3dPanel">Выберите кластер/хост/VM.</div>
+    <button type="button" class="btn btn-sm btn-outline-light u3d-panel-toggle" id="u3dPanelToggle">Показать панель</button>
+    <div class="u3d-panel" id="u3dPanel" hidden>Выберите кластер/хост/VM.</div>
     <div class="u3d-tip" id="u3dTip"></div>
 </div>
 <div class="u3d-clusters" id="u3dClusterList"></div>
@@ -70,16 +66,22 @@
     var scene, camera, renderer, root, raycaster, pointer = new THREE.Vector2(), objects = [];
     var selected = null;
 
-    function metricOf(o) {
-        if (!o) return 0;
-        if (state.metric === 'mem') return Number(o.memPct || 0);
-        if (state.metric === 'disk') return Number(o.diskPct || 0);
-        return Number(o.cpuPct || 0);
+    // Цветовой уровень утилизации: голубой — простой, зелёный — норма,
+    // оранжевый — предупреждение, красный — критично. Границы совпадают с
+    // отчётом /sprsrv/utildatacenter (utilDcPct/уровни ЦОД).
+    function tierColor(pct) {
+        pct = Number(pct) || 0;
+        if (pct < 5) return 0x38bdf8;
+        if (pct < 75) return 0x2fb344;
+        if (pct < 95) return 0xf59f00;
+        return 0xe64980;
     }
-    function colorFor(pct) {
-        if (pct >= 85) return 0xe64980;
-        if (pct >= 60) return 0xf59f00;
-        return 0x2fb344;
+    function tierName(pct) {
+        pct = Number(pct) || 0;
+        if (pct < 5) return 'недостаточная';
+        if (pct < 75) return 'норма';
+        if (pct < 95) return 'предупреждение';
+        return 'критично';
     }
     function fmt(v, d) { return (Number.isFinite(Number(v)) ? Number(v).toFixed(d == null ? 1 : d) : '—'); }
 
@@ -172,11 +174,36 @@
         return mesh;
     }
 
+    function pctOf(v) {
+        v = Number(v);
+        if (!Number.isFinite(v)) return 0;
+        return Math.max(0, Math.min(100, v));
+    }
+
+    // Три смежные колонны одного объекта: CPU, RAM, диск.
+    function addTriplet(label, x, z, baseY, barW, barH, barD, values, extraInfo) {
+        var gap = barW * 0.38;
+        var keys = ['CPU', 'RAM', 'диск'];
+        for (var i = 0; i < 3; i++) {
+            var v = pctOf(values[i]);
+            var h = Math.max(0.12, barH * (0.12 + 0.88 * v / 100));
+            var bx = x + (i - 1) * (barW + gap);
+            var bar = addBox(barW, h, barD, bx, baseY + h / 2, z, tierColor(v), 1);
+            bar.userData.info = {
+                html: '<b>' + label + '</b><br>' +
+                    'CPU ' + fmt(values[0]) + '% · RAM ' + fmt(values[1]) + '% · диск ' + fmt(values[2]) + '%' +
+                    (extraInfo ? '<br>' + extraInfo : '')
+            };
+            objects.push(bar);
+        }
+    }
+
     function buildScene() {
         clearRoot();
         var data = state.data;
         if (!data || !data.sites || !data.sites.length) {
             document.getElementById('u3dPanel').textContent = 'Нет данных за выбранный период.';
+            document.getElementById('u3dClusterList').innerHTML = '';
             return;
         }
         var site = data.sites.filter(function (s) { return s.name === state.site; })[0] || data.sites[0];
@@ -184,98 +211,107 @@
         var siteSel = document.getElementById('u3dSite');
         if (siteSel.value !== site.name) siteSel.value = site.name;
 
-        // Физический слой: шкафы. Если координаты не заданы — сетка.
+        // Физический слой: шкафы вынесены назад, чтобы не смешиваться с
+        // логическими кластерами. Это гибрид, а не замена физики.
         var racks = site.racks || [];
-        var needed = Math.max(1, racks.length);
-        var cols = Math.max(1, Math.ceil(Math.sqrt(needed)));
-        var rackPos = {};
+        var rackRowZ = -9.5;
         racks.forEach(function (r, i) {
-            var x = (r.mapX >= 0 && r.mapY >= 0) ? r.mapX * 1.6 : (i % cols) * 3.2 - cols * 1.6;
-            var z = (r.mapX >= 0 && r.mapY >= 0) ? r.mapY * 1.6 : Math.floor(i / cols) * 2.4 - Math.ceil(needed / cols) * 1.2;
-            rackPos[r.id] = { x: x, z: z };
-            var h = Math.max(2, (r.uHeight || 42) / 10);
-            var m = addBox(1.7, h, 1.7, x, h / 2, z, 0x4b5563, 0.55);
-            m.userData.info = { html: '<b>Шкаф ' + r.name + '</b><br>юнитов: ' + (r.uHeight || '—') };
+            var n = Math.max(1, racks.length);
+            var x = (i - (n - 1) / 2) * 2.6;
+            var h = Math.max(2.0, (r.uHeight || 42) / 10);
+            var m = addBox(1.6, h, 1.5, x, h / 2, rackRowZ, 0x475569, 0.48);
+            m.userData.info = { html: '<b>Шкаф ' + r.name + '</b><br>юнитов: ' + (r.uHeight || '—') + '<br>физический слой' };
             objects.push(m);
         });
 
-        // Логический слой: кластеры, хосты, VM.
+        // Логический слой: кластеры в сетке 2×N, внутри — хосты и VM.
         var clusters = site.clusters || [];
+        var clusterCols = clusters.length <= 2 ? Math.max(1, clusters.length) : 2;
+        var colGap = 13, rowGap = 14;
         clusters.forEach(function (cl, ci) {
-            var anchor = { x: 0, z: 0 };
-            var hp = (cl.hosts || []).map(function (h) { return rackPos[h.rackId]; }).filter(Boolean);
-            if (hp.length) {
-                anchor.x = hp.reduce(function (a, p) { return a + p.x; }, 0) / hp.length;
-                anchor.z = hp.reduce(function (a, p) { return a + p.z; }, 0) / hp.length;
-            } else {
-                anchor.x = (ci - (clusters.length - 1) / 2) * 7;
-                anchor.z = -7;
-            }
+            var cx = (ci % clusterCols - (clusterCols - 1) / 2) * colGap;
+            var cz = Math.floor(ci / clusterCols) * rowGap;
+
             // Платформа кластера.
-            var plat = addBox(5.4, 0.35, 4.2, anchor.x, 3.3, anchor.z, 0x233047, 0.9);
-            plat.userData.info = { html: '<b>' + cl.name + '</b><br>ядра: ' + cl.cores + ' · RAM: ' + fmt(cl.ramGb, 0) + ' ГБ · диск: ' + fmt(cl.diskGb, 0) + ' ГБ<br>CPU ' + fmt(cl.cpuPct) + '% · RAM ' + fmt(cl.memPct) + '% · диск ' + fmt(cl.diskPct) + '%' };
+            var plat = addBox(10.5, 0.3, 7.2, cx, 0.18, cz, 0x1e293b, 0.92);
+            plat.userData.info = {
+                html: '<b>' + cl.name + '</b><br>ядра: ' + cl.cores + ' · RAM: ' + fmt(cl.ramGb, 0) +
+                    ' ГБ · диск: ' + fmt(cl.diskGb, 0) + ' ГБ<br>хостов: ' + (cl.hosts || []).length +
+                    ' · VM: ' + (cl.hosts || []).reduce(function (a, h) { return a + (h.vms || []).length; }, 0)
+            };
             objects.push(plat);
-            var cLabel = makeLabel(cl.name + ' · ' + cl.cores + 'C / ' + fmt(cl.ramGb, 0) + 'G');
-            cLabel.position.set(anchor.x, 4.2, anchor.z);
+
+            // Кластерные три колонны — сзади платформы.
+            addTriplet(cl.name, cx, cz - 2.35, 0.35, 0.75, 3.6, 0.55,
+                [cl.cpuPct, cl.memPct, cl.diskPct],
+                'ядра ' + cl.cores + ' · RAM ' + fmt(cl.ramGb, 0) + ' ГБ · диск ' + fmt(cl.diskGb, 0) + ' ГБ');
+            var cLabel = makeLabel(cl.name, 6.4, 0.72);
+            cLabel.position.set(cx, 4.65, cz - 0.9);
             root.add(cLabel);
 
-            (cl.hosts || []).forEach(function (h, hi) {
-                var n = Math.max(1, (cl.hosts || []).length);
-                var hx = anchor.x + ((hi - (n - 1) / 2) * 1.05);
-                var hz = anchor.z + 1.1;
-                var pct = metricOf(h);
-                var hh = 1.2 + Math.min(1, Math.max(0, pct / 100)) * 4.2;
-                var col = addBox(0.55, hh, 0.55, hx, 3.5 + hh / 2, hz, colorFor(pct), 1);
-                col.userData.info = { html: '<b>' + h.name + '</b><br>ядра: ' + h.cores + ' · RAM: ' + fmt(h.ramGb, 0) + ' ГБ<br>CPU ' + fmt(h.cpuPct) + '% · RAM ' + fmt(h.memPct) + '%<br>CPU ready: ' + fmt(h.cpuReadyMs) + ' мс · balloon: ' + fmt(h.balloonMb) + ' МБ · swap: ' + fmt(h.swapMb) + ' МБ' };
-                objects.push(col);
+            var hosts = cl.hosts || [];
+            var hostCols = 3;
+            var hostRows = Math.max(1, Math.ceil(hosts.length / hostCols));
+            hosts.forEach(function (h, hi) {
+                var col = hi % hostCols;
+                var row = Math.floor(hi / hostCols);
+                var hx = cx + (col - (hostCols - 1) / 2) * 2.8;
+                var hz = cz - 0.8 + row * 2.5;
 
-                (h.vms || []).forEach(function (vm, vi) {
-                    var nv = Math.max(1, (h.vms || []).length);
-                    var ang = (vi / nv) * Math.PI * 2;
-                    var rad = 0.7 + (vi % 3) * 0.32;
-                    var vx = hx + Math.cos(ang) * rad;
-                    var vz = hz + Math.sin(ang) * rad;
-                    var vp = metricOf(vm);
-                    var sz = 0.1 + Math.min(0.42, (vm.vcpu || 1) * 0.035 + (vm.ramGb || 0) / 220);
-                    var cube = addBox(sz, sz, sz, vx, 3.7 + sz / 2, vz, colorFor(vp), 0.95);
-                    cube.userData.info = { html: '<b>VM ' + (vm.name || vm.id) + '</b><br>vCPU: ' + vm.vcpu + ' · RAM: ' + fmt(vm.ramGb, 0) + ' ГБ · диск: ' + fmt(vm.diskGb, 0) + ' ГБ<br>CPU ' + fmt(vm.cpuPct) + '% · RAM ' + fmt(vm.memPct) + '% · диск ' + fmt(vm.diskPct) + '%<br>ready ' + fmt(vm.cpuReadyMs) + ' мс · balloon ' + fmt(vm.balloonMb) + ' МБ · swap ' + fmt(vm.swapMb) + ' МБ' };
-                    objects.push(cube);
+                // Хост: CPU + RAM; третья колонна — диск кластера (по хостам
+                // заполненность диска не собирается, см. постановку).
+                addTriplet(h.name, hx, hz, 0.35, 0.3, 2.1, 0.3,
+                    [h.cpuPct, h.memPct, cl.diskPct],
+                    'ready ' + fmt(h.cpuReadyMs) + ' мс · balloon ' + fmt(h.balloonMb) + ' МБ · swap ' + fmt(h.swapMb) + ' МБ' +
+                    '<br>диск — кластерный показатель');
+
+                var hLabel = makeLabel(h.name.replace(/^.*?-(?=esx-)/, ''), 2.4, 0.3);
+                hLabel.position.set(hx, 2.85, hz);
+                root.add(hLabel);
+
+                // VM: три мини-колонны над/перед хостом.
+                (h.vms || []).slice(0, 6).forEach(function (vm, vi) {
+                    var vx = hx + (vi - Math.min(5, (h.vms || []).length - 1) / 2) * 0.55;
+                    var vz = hz + 1.15;
+                    var vmLabel = 'VM ' + (vm.name || vm.id);
+                    addTriplet(vmLabel, vx, vz, 0.32, 0.11, 0.8, 0.11,
+                        [vm.cpuPct, vm.memPct, vm.diskPct],
+                        'vCPU ' + vm.vcpu + ' · RAM ' + fmt(vm.ramGb, 0) + ' ГБ · диск ' + fmt(vm.diskGb, 0) + ' ГБ' +
+                        '<br>ready ' + fmt(vm.cpuReadyMs) + ' мс · balloon ' + fmt(vm.balloonMb) + ' МБ · swap ' + fmt(vm.swapMb) + ' МБ');
                 });
             });
         });
 
-        // Автоматически вписываем логическую сцену в кадр: иначе при
-        // сохранённых координатах площадки объекты могут оказаться за
-        // пределами камеры (и страница выглядит пустой).
+        // Автоматически вписываем сцену в кадр.
         if (root.children.length) {
             var box = new THREE.Box3().setFromObject(root);
             if (!box.isEmpty()) {
                 var center = box.getCenter(new THREE.Vector3());
                 var size = box.getSize(new THREE.Vector3());
-                orbit.target.set(center.x, Math.max(1.5, center.y * 0.55), center.z);
-                orbit.r = Math.max(8, Math.max(size.x, size.z, size.y) * 1.45);
+                orbit.target.set(center.x, Math.max(1.5, center.y * 0.5), center.z);
+                orbit.r = Math.max(8, Math.max(size.x, size.z, size.y) * 1.05);
             }
         }
         updateCamera();
 
         // Пол и сетка.
-        var gw = Math.max(30, cols * 4.5);
-        var floor = new THREE.Mesh(new THREE.PlaneGeometry(gw, gw), new THREE.MeshStandardMaterial({ color: 0x111821, roughness: 1 }));
+        var gw = Math.max(34, (clusterCols + 1) * colGap);
+        var floor = new THREE.Mesh(new THREE.PlaneGeometry(gw, gw), new THREE.MeshStandardMaterial({ color: 0x0f1722, roughness: 1 }));
         floor.rotation.x = -Math.PI / 2; floor.position.y = -0.02; root.add(floor);
-        var grid = new THREE.GridHelper(gw, Math.round(gw / 2), 0x2e4057, 0x1c2838);
+        var grid = new THREE.GridHelper(gw, Math.round(gw / 2), 0x2e4057, 0x1b2636);
         grid.position.y = 0.01; root.add(grid);
         updateCamera();
         renderPanel(site);
         updateStats(site);
     }
 
-    function makeLabel(text) {
+    function makeLabel(text, sx, sy) {
         var c = document.createElement('canvas'); c.width = 512; c.height = 64;
         var x = c.getContext('2d'); x.fillStyle = 'rgba(8,12,18,.72)'; x.fillRect(0, 0, c.width, c.height);
         x.font = 'bold 24px sans-serif'; x.fillStyle = '#eaf2ff'; x.textAlign = 'center'; x.fillText(text, 256, 40);
         var tex = new THREE.CanvasTexture(c);
         var sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true }));
-        sp.scale.set(4.2, 0.52, 1);
+        sp.scale.set(sx || 4.2, sy || 0.52, 1);
         return sp;
     }
 
@@ -394,7 +430,6 @@
         });
     });
     document.getElementById('u3dSite').addEventListener('change', function (e) { state.site = e.target.value; buildScene(); });
-    document.getElementById('u3dMetric').addEventListener('change', function (e) { state.metric = e.target.value; buildScene(); });
     document.getElementById('u3dTime').addEventListener('input', function (e) { state.timeIndex = Number(e.target.value); showTimelineValue(); applyTimeline(); });
     document.getElementById('u3dRefresh').addEventListener('click', load);
     document.getElementById('u3dPanelToggle').addEventListener('click', function () {
