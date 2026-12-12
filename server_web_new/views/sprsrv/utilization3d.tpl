@@ -29,6 +29,17 @@
     .u3d-site-card b { color:var(--bs-emphasis-color); }
     .u3d-thresholds { display:flex; gap:.6rem; flex-wrap:wrap; align-items:center; font-size:.76rem; color:var(--bs-secondary-color); margin-bottom:.45rem; }
     .u3d-thresholds input { width:58px; display:inline-block; padding:.1rem .25rem; font-size:.76rem; }
+    .u3d-cards-view { display:grid; grid-template-columns:repeat(auto-fill,minmax(340px,1fr)); gap:.7rem; }
+    .u3d-cards-view[hidden] { display:none; }
+    .u3d-card2 { background:var(--bs-tertiary-bg); border:1px solid var(--bs-border-color); border-radius:.55rem; padding:.6rem .7rem; }
+    .u3d-card2 h6 { margin:0 0 .25rem; font-size:.95rem; }
+    .u3d-card2 .sub { color:var(--bs-secondary-color); font-size:.76rem; margin-bottom:.45rem; }
+    .u3d-meter-row { display:grid; grid-template-columns:52px 1fr 52px; gap:.4rem; align-items:center; font-size:.78rem; margin:.25rem 0; }
+    .u3d-meter { height:12px; background:var(--bs-secondary-bg); border-radius:6px; overflow:hidden; }
+    .u3d-meter i { display:block; height:100%; border-radius:6px; }
+    .u3d-card2 details { margin-top:.4rem; font-size:.75rem; color:var(--bs-secondary-color); }
+    .u3d-card2 details table { width:100%; border-collapse:collapse; margin-top:.25rem; }
+    .u3d-card2 details td, .u3d-card2 details th { padding:.1rem .2rem; border-bottom:1px solid var(--bs-border-color); text-align:left; }
 </style>
 
 <div class="hero-text mb-2">
@@ -40,6 +51,10 @@
     <div class="btn-group btn-group-sm" role="group" id="u3dMode">
         <button type="button" class="btn btn-outline-primary active" data-mode="3d">3 суток</button>
         <button type="button" class="btn btn-outline-primary" data-mode="daily">Суточный</button>
+    </div>
+    <div class="btn-group btn-group-sm" role="group" id="u3dView">
+        <button type="button" class="btn btn-outline-primary active" data-view="3d">3D</button>
+        <button type="button" class="btn btn-outline-primary" data-view="cards">Карточки</button>
     </div>
     <select id="u3dSite" class="form-select form-select-sm"></select>
     <select id="u3dCluster" class="form-select form-select-sm"></select>
@@ -78,6 +93,7 @@
     <div class="u3d-tip" id="u3dTip"></div>
 </div>
 <div class="u3d-clusters" id="u3dClusterList"></div>
+<div class="u3d-cards-view" id="u3dCards" hidden></div>
 
 <script src="/static/js/three.min.js?v={{.StaticVer}}"></script>
 <script>
@@ -87,7 +103,7 @@
     if (!stage || !window.THREE) { stage.innerHTML = '<div class="p-4 text-muted">three.js не загружен</div>'; return; }
     var THREE = window.THREE;
 
-    var state = { mode: '3d', metric: 'cpu', site: '', data: null, series: [], timeIndex: 0, timer: null, fitCamera: true, onlyProblems: false, vmLabels: false, thresholds: { low: 5, warn: 75, crit: 95 }, clusterPos: {}, clusterId: '' };
+    var state = { mode: '3d', metric: 'cpu', site: '', data: null, series: [], timeIndex: 0, timer: null, fitCamera: true, onlyProblems: false, vmLabels: false, thresholds: { low: 5, warn: 75, crit: 95 }, clusterPos: {}, clusterId: '', view: '3d' };
     var scene, camera, renderer, root, raycaster, pointer = new THREE.Vector2(), objects = [];
     var selected = null, downPos = null, moved = false, labels = [];
 
@@ -492,6 +508,7 @@
         renderPanel(site);
         updateStats(site);
         renderSiteSummary();
+        if (state.view === 'cards') renderCards(site);
     }
 
     function makeLabel(text, sx, sy) {
@@ -713,6 +730,51 @@
         selected = null;
     }
 
+    function renderCards(site) {
+        var host = document.getElementById('u3dCards');
+        if (!host) return;
+        host.innerHTML = '';
+        (site.clusters || []).forEach(function (cl) {
+            var card = document.createElement('div');
+            card.className = 'u3d-card2';
+            var hosts = cl.hosts || [];
+            var vms = hosts.reduce(function (a, h) { return a + (h.vms || []).length; }, 0);
+            var html = '<h6>' + cl.name + '</h6>' +
+                '<div class="sub">ядра <b>' + cl.cores + '</b> · RAM <b>' + fmt(cl.ramGb, 0) + '</b> ГБ · диск <b>' + fmt(cl.diskGb, 0) + '</b> ГБ · хостов ' + hosts.length + ' · VM ' + vms + '</div>';
+            [['CPU', cl.cpuPct], ['RAM', cl.memPct], ['диск', cl.diskPct]].forEach(function (m) {
+                var pct = pctOf(m[1]);
+                var color = cssHex(tierColor(pct));
+                html += '<div class="u3d-meter-row"><span>' + m[0] + '</span><span class="u3d-meter"><i style="width:' + pct + '%;background:' + color + '"></i></span><span>' + fmt(pct) + '%</span></div>';
+            });
+            html += '<details><summary>хосты</summary><table><tr><th>хост</th><th>CPU</th><th>RAM</th></tr>';
+            hosts.forEach(function (h) {
+                html += '<tr><td>' + h.name + '</td><td>' + fmt(h.cpuPct) + '%</td><td>' + fmt(h.memPct) + '%</td></tr>';
+            });
+            html += '</table></details>';
+            card.innerHTML = html;
+            host.appendChild(card);
+        });
+    }
+
+    function applyView() {
+        var cards = document.getElementById('u3dCards');
+        var wrap = document.querySelector('.u3d-wrap');
+        var list = document.getElementById('u3dClusterList');
+        var isCards = state.view === 'cards';
+        if (cards) cards.hidden = !isCards;
+        if (wrap) wrap.hidden = isCards;
+        if (list) list.hidden = isCards;
+        document.querySelectorAll('#u3dView button').forEach(function (b) {
+            b.classList.toggle('active', b.dataset.view === state.view);
+        });
+        if (isCards && state.data) {
+            var site = state.data.sites.filter(function (s) { return s.name === state.site; })[0] || state.data.sites[0];
+            if (site) renderCards(site);
+        } else {
+            buildScene();
+        }
+    }
+
     function load() {
         var status = document.getElementById('u3dStatus');
         status.textContent = 'загрузка…';
@@ -755,6 +817,12 @@
     document.getElementById('u3dFit').addEventListener('click', function () { state.fitCamera = true; buildScene(); });
     document.getElementById('u3dCluster').addEventListener('change', function (e) {
         focusCluster(e.target.value);
+    });
+    document.querySelectorAll('#u3dView button').forEach(function (b) {
+        b.addEventListener('click', function () {
+            state.view = b.dataset.view;
+            applyView();
+        });
     });
     document.getElementById('u3dLow').addEventListener('change', applyThresholds);
     document.getElementById('u3dWarn').addEventListener('change', applyThresholds);
