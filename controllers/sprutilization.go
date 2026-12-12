@@ -16,37 +16,37 @@ import (
 // разумные умолчания по общепринятой практике мониторинга виртуальной
 // инфраструктуры (vSphere/СХД). Если потребуется - вынести в конфигурацию.
 const (
-	utilOverloadCpu      = 80.0 // % - кластер/хост считается перегруженным по CPU
-	utilOverloadMem      = 85.0 // % - кластер/хост считается перегруженным по памяти
-	utilUnderloadCpu     = 15.0 // % - кластер/хост считается недоиспользуемым по CPU
-	utilUnderloadMem     = 20.0 // % - кластер/хост считается недоиспользуемым по памяти
-	utilVMOverloadCpu    = 85.0 // % - VM считается перегруженной по CPU (средняя загрузка)
-	utilVMIdleCpuMax     = 5.0  // % - VM считается "простаивающей" если максимум CPU за сутки ниже этого значения
-	utilStorageOverload  = 90.0 // % - СХД/LUN считается перегруженной по занятому месту
-	utilStorageUnderload = 10.0 // % - СХД/LUN считается недоиспользуемой по занятому месту
+	utilOverloadCpu      = 80.0  // % - кластер/хост считается перегруженным по CPU
+	utilOverloadMem      = 85.0  // % - кластер/хост считается перегруженным по памяти
+	utilUnderloadCpu     = 15.0  // % - кластер/хост считается недоиспользуемым по CPU
+	utilUnderloadMem     = 20.0  // % - кластер/хост считается недоиспользуемым по памяти
+	utilVMOverloadCpu    = 85.0  // % - VM считается перегруженной по CPU (средняя загрузка)
+	utilVMIdleCpuMax     = 5.0   // % - VM считается "простаивающей" если максимум CPU за сутки ниже этого значения
+	utilStorageOverload  = 90.0  // % - СХД/LUN считается перегруженной по занятому месту
+	utilStorageUnderload = 10.0  // % - СХД/LUN считается недоиспользуемой по занятому месту
 	utilStorageMinGbSize = 100.0 // Gb - минимальный объём, чтобы недоиспользование СХД/LUN считалось значимым
-	utilLookbackDays     = 7    // сколько дней в прошлое просматривать в поиске "последней" суточной записи по сущности
+	utilLookbackDays     = 7     // сколько дней в прошлое просматривать в поиске "последней" суточной записи по сущности
 )
 
 // utilKPI - блок обобщённых показателей утилизации (карточки в верхней части страницы).
 type utilKPI struct {
-	ClusterCount        int
-	HostCount           int
-	VMCount             int
-	StorageSystemCount  int
-	LUNCount            int
-	AvgClusterCpu       float64
-	AvgClusterMem       float64
-	AvgHostCpu          float64
-	AvgHostMem          float64
-	AvgVMCpu            float64
-	AvgVMMem            float64
-	AvgStorageUsedPct   float64
-	OverloadedCount     int
-	UnderusedCount      int
-	TotalCpuMhz         float64
-	TotalMemGB          float64
-	TotalStorageRawTB   float64
+	ClusterCount       int
+	HostCount          int
+	VMCount            int
+	StorageSystemCount int
+	LUNCount           int
+	AvgClusterCpu      float64
+	AvgClusterMem      float64
+	AvgHostCpu         float64
+	AvgHostMem         float64
+	AvgVMCpu           float64
+	AvgVMMem           float64
+	AvgStorageUsedPct  float64
+	OverloadedCount    int
+	UnderusedCount     int
+	TotalCpuMhz        float64
+	TotalMemGB         float64
+	TotalStorageRawTB  float64
 }
 
 // utilEntity - строка таблицы/точка диаграммы по одной сущности (кластер/хост/VM/СХД/LUN).
@@ -180,17 +180,18 @@ func (this *MainController) SprUtilization() {
 	{
 		var cpuSum, memSum float64
 		for _, r := range latestClusterByKey {
-			status := classify(r.Cpu_usage_average, r.Mem_usage_average, utilOverloadCpu, utilOverloadMem, utilUnderloadCpu, utilUnderloadMem)
+			cpu, mem := utilPct(r.Cpu_usage_average), utilPct(r.Mem_usage_average)
+			status := classify(cpu, mem, utilOverloadCpu, utilOverloadMem, utilUnderloadCpu, utilUnderloadMem)
 			clusterEntities = append(clusterEntities, utilEntity{
 				Name: r.Name, Parent: r.Vcenter,
-				CpuPct: r.Cpu_usage_average, MemPct: r.Mem_usage_average, DiskPct: r.AllPercentUsed,
+				CpuPct: cpu, MemPct: mem, DiskPct: utilPct(r.AllPercentUsed),
 				SizeGb: r.AllCapacityGb, Status: status,
 			})
-			cpuSum += r.Cpu_usage_average
-			memSum += r.Mem_usage_average
+			cpuSum += cpu
+			memSum += mem
 			kpi.TotalCpuMhz += float64(r.CpuMhzAvg)
 			kpi.TotalMemGB += r.AllMemorySizeGB
-			addRisk(&risks, "Кластер", r.Name, r.Cpu_usage_average, r.Mem_usage_average, status,
+			addRisk(&risks, "Кластер", r.Name, cpu, mem, status,
 				"Перераспределить VM на менее загруженные кластеры или добавить вычислительные ресурсы (CPU/RAM)",
 				"Кластер недоиспользуется - рассмотреть консолидацию нагрузки с других кластеров или сокращение выделенных ресурсов")
 		}
@@ -204,15 +205,32 @@ func (this *MainController) SprUtilization() {
 	{
 		var cpuSum, memSum float64
 		for _, r := range latestHostByServer {
-			status := classify(r.Cpu_usage_average, r.Mem_usage_average, utilOverloadCpu, utilOverloadMem, utilUnderloadCpu, utilUnderloadMem)
+			cpu, mem := utilPct(r.Cpu_usage_average), utilPct(r.Mem_usage_average)
+			status := classify(cpu, mem, utilOverloadCpu, utilOverloadMem, utilUnderloadCpu, utilUnderloadMem)
+			// Disk_usage_average у хоста - это пропускная способность (MB/s),
+			// а не процент заполнения. Для хоста показываем заполненность
+			// его кластера (AllPercentUsed); если кластер не найден - 0.
+			disk := 0.0
+			if cr, ok := latestClusterByKey[r.ClusterId]; ok {
+				disk = utilPct(cr.AllPercentUsed)
+			} else {
+				// ClusterId в старых HostRecord мог быть 0/не совпадать -
+				// ищем кластер по естественному ключу.
+				for _, cr := range latestClusterByKey {
+					if cr.Vcenter == r.Vcenter && cr.Datacenter == r.Datacenter && cr.Name == r.Cluster {
+						disk = utilPct(cr.AllPercentUsed)
+						break
+					}
+				}
+			}
 			hostEntities = append(hostEntities, utilEntity{
 				Name: r.Name, Parent: r.Cluster,
-				CpuPct: r.Cpu_usage_average, MemPct: r.Mem_usage_average, DiskPct: r.Disk_usage_average,
+				CpuPct: cpu, MemPct: mem, DiskPct: disk,
 				SizeGb: r.MemorySizeGB, Status: status,
 			})
-			cpuSum += r.Cpu_usage_average
-			memSum += r.Mem_usage_average
-			addRisk(&risks, "Хост", r.Name, r.Cpu_usage_average, r.Mem_usage_average, status,
+			cpuSum += cpu
+			memSum += mem
+			addRisk(&risks, "Хост", r.Name, cpu, mem, status,
 				"Перенести часть VM на другой хост (vMotion) или добавить ресурсы хосту",
 				"Хост недоиспользуется - кандидат на консолидацию VM с других хостов или вывод в резерв")
 		}
@@ -230,24 +248,25 @@ func (this *MainController) SprUtilization() {
 			if name == "" {
 				name = r.Vm_IpAddress
 			}
+			cpu, mem := utilPct(r.Cpu_usage_average), utilPct(r.Mem_usage_average)
 			status := ""
-			if r.Cpu_usage_average >= utilVMOverloadCpu {
+			if cpu >= utilVMOverloadCpu {
 				status = "overload"
-			} else if r.Cpu_usage_maximum < utilVMIdleCpuMax && (r.Vm_NumCores >= 2 || r.Vm_MemorySizeGB >= 4) {
+			} else if utilPct(r.Cpu_usage_maximum) < utilVMIdleCpuMax && (r.Vm_NumCores >= 2 || r.Vm_MemorySizeGB >= 4) {
 				status = "underused"
 			}
 			vmEntities = append(vmEntities, utilEntity{
 				Name: name, Parent: clusterNameByClusterId[r.ClusterId],
-				CpuPct: r.Cpu_usage_average, MemPct: r.Mem_usage_average, DiskPct: r.Vm_PercentUsed,
+				CpuPct: cpu, MemPct: mem, DiskPct: utilPct(r.Vm_PercentUsed),
 				SizeGb: r.Vm_CapacityGb, Status: status,
 			})
-			cpuSum += r.Cpu_usage_average
-			memSum += r.Mem_usage_average
+			cpuSum += cpu
+			memSum += mem
 			if status == "overload" {
-				risks = append(risks, utilRisk{Category: "VM", Object: name, Metric: "CPU avg %", Value: r.Cpu_usage_average, Severity: "danger",
+				risks = append(risks, utilRisk{Category: "VM", Object: name, Metric: "CPU avg %", Value: cpu, Severity: "danger",
 					Recommendation: "Увеличить vCPU/ресурсы VM либо оптимизировать нагружающее приложение"})
 			} else if status == "underused" {
-				risks = append(risks, utilRisk{Category: "VM", Object: name, Metric: "CPU max %", Value: r.Cpu_usage_maximum, Severity: "warning",
+				risks = append(risks, utilRisk{Category: "VM", Object: name, Metric: "CPU max %", Value: utilPct(r.Cpu_usage_maximum), Severity: "warning",
 					Recommendation: "VM практически простаивает (CPU max < 5% при " + itoaCores(r.Vm_NumCores) + " vCPU / " + ftoa(r.Vm_MemorySizeGB) + " ГБ RAM) - кандидат на уменьшение ресурсов (right-sizing) или отключение"})
 			}
 		}
@@ -261,23 +280,24 @@ func (this *MainController) SprUtilization() {
 	{
 		var usedSum float64
 		for _, s := range storages {
+			used := utilPct(s.UsedPercent)
 			status := ""
-			if s.UsedPercent >= utilStorageOverload {
+			if used >= utilStorageOverload {
 				status = "overload"
-			} else if s.UsedPercent <= utilStorageUnderload && s.TotalSizeRAW >= utilStorageMinGbSize {
+			} else if used <= utilStorageUnderload && s.TotalSizeRAW >= utilStorageMinGbSize {
 				status = "underused"
 			}
 			storageEntities = append(storageEntities, utilEntity{
 				Name: s.ShortName, Parent: s.Vendor,
-				DiskPct: s.UsedPercent, SizeGb: s.TotalSizeRAW, Status: status,
+				DiskPct: used, SizeGb: s.TotalSizeRAW, Status: status,
 			})
-			usedSum += s.UsedPercent
+			usedSum += used
 			kpi.TotalStorageRawTB += s.TotalSizeRAW / 1024.0
 			if status == "overload" {
-				risks = append(risks, utilRisk{Category: "СХД", Object: s.ShortName, Metric: "Занято %", Value: s.UsedPercent, Severity: "danger",
+				risks = append(risks, utilRisk{Category: "СХД", Object: s.ShortName, Metric: "Занято %", Value: used, Severity: "danger",
 					Recommendation: "СХД близка к заполнению - высвободить место (удалить неиспользуемые LUN/снапшоты) или расширить объём"})
 			} else if status == "underused" {
-				risks = append(risks, utilRisk{Category: "СХД", Object: s.ShortName, Metric: "Занято %", Value: s.UsedPercent, Severity: "warning",
+				risks = append(risks, utilRisk{Category: "СХД", Object: s.ShortName, Metric: "Занято %", Value: used, Severity: "warning",
 					Recommendation: "СХД используется менее чем на 10% - рассмотреть консолидацию LUN на другую систему хранения"})
 			}
 		}
@@ -288,21 +308,22 @@ func (this *MainController) SprUtilization() {
 
 	// LUN
 	for _, v := range volumes {
+		used := utilPct(v.PercentUsed)
 		status := ""
-		if v.PercentUsed >= utilStorageOverload {
+		if used >= utilStorageOverload {
 			status = "overload"
-		} else if v.PercentUsed <= utilStorageUnderload && v.CapacityGb >= utilStorageMinGbSize {
+		} else if used <= utilStorageUnderload && v.CapacityGb >= utilStorageMinGbSize {
 			status = "underused"
 		}
 		lunEntities = append(lunEntities, utilEntity{
 			Name: v.ShortName, Parent: v.StorageName,
-			DiskPct: v.PercentUsed, SizeGb: v.CapacityGb, Status: status,
+			DiskPct: used, SizeGb: v.CapacityGb, Status: status,
 		})
 		if status == "overload" {
-			risks = append(risks, utilRisk{Category: "LUN", Object: v.ShortName, Metric: "Занято %", Value: v.PercentUsed, Severity: "danger",
+			risks = append(risks, utilRisk{Category: "LUN", Object: v.ShortName, Metric: "Занято %", Value: used, Severity: "danger",
 				Recommendation: "LUN близок к заполнению - расширить том или очистить неиспользуемые данные"})
 		} else if status == "underused" {
-			risks = append(risks, utilRisk{Category: "LUN", Object: v.ShortName, Metric: "Занято %", Value: v.PercentUsed, Severity: "warning",
+			risks = append(risks, utilRisk{Category: "LUN", Object: v.ShortName, Metric: "Занято %", Value: used, Severity: "warning",
 				Recommendation: "LUN используется менее чем на 10% при объёме " + ftoa(v.CapacityGb) + " ГБ - кандидат на сокращение или переиспользование"})
 		}
 	}
@@ -381,7 +402,21 @@ func (this *MainController) SprUtilization() {
 }
 
 // classify возвращает "overload"/"underused"/"normal" по паре cpu/mem % и порогам.
+// utilPct ограничивает процентные значения диапазоном 0..100: в исторических
+// данных после ошибочных миграций/сбора могли остаться значения >100, а
+// отчёт утилизации не должен показывать "несколько тысяч процентов".
+func utilPct(v float64) float64 {
+	if v < 0 {
+		return 0
+	}
+	if v > 100 {
+		return 100
+	}
+	return v
+}
+
 func classify(cpu, mem, overloadCpu, overloadMem, underloadCpu, underloadMem float64) string {
+	cpu, mem = utilPct(cpu), utilPct(mem)
 	if cpu >= overloadCpu || mem >= overloadMem {
 		return "overload"
 	}

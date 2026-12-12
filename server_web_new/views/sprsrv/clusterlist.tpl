@@ -61,7 +61,7 @@
                 <th>vCenter / Датацентр / Кластер</th>
                 <th class="text-center">Хосты</th>
                 <th class="text-center">Процессоры / ядра / потоки</th>
-                <th class="text-center">Память, ГБ</th>
+                <th class="text-center">Память, ГБ (ср. %)</th>
                 <th class="text-center">Хранилище, ГБ</th>
                 <th class="text-center">Виртуальные машины</th>
                 <th>Тип среды</th>
@@ -91,12 +91,12 @@
                 <td class="text-center table-danger">{{$cl.AllNumCPUPkgs}} / {{$cl.AllNumCPUCores}} / {{$cl.AllNumCPUThreads}} ({{printf "%.0f" $cl.CPUUsageMaximum}}%)</td>
                 {{end}}
 
-                {{if le $cl.MemUsageMaximum 75.0}}
-                <td class="text-center">{{printf "%.0f" $cl.AllMemorySizeGB}} ({{printf "%.0f" $cl.MemUsageMaximum}}%)</td>
-                {{else if le $cl.MemUsageMaximum 90.0}}
-                <td class="text-center table-warning">{{printf "%.0f" $cl.AllMemorySizeGB}} ({{printf "%.0f" $cl.MemUsageMaximum}}%)</td>
+                {{if le $cl.MemUsageAverage 75.0}}
+                <td class="text-center" title="Среднее: {{printf "%.1f" $cl.MemUsageAverage}}%, максимум: {{printf "%.1f" $cl.MemUsageMaximum}}%">{{printf "%.0f" $cl.AllMemorySizeGB}} ({{printf "%.0f" $cl.MemUsageAverage}}%)</td>
+                {{else if le $cl.MemUsageAverage 90.0}}
+                <td class="text-center table-warning" title="Среднее: {{printf "%.1f" $cl.MemUsageAverage}}%, максимум: {{printf "%.1f" $cl.MemUsageMaximum}}%">{{printf "%.0f" $cl.AllMemorySizeGB}} ({{printf "%.0f" $cl.MemUsageAverage}}%)</td>
                 {{else}}
-                <td class="text-center table-danger">{{printf "%.0f" $cl.AllMemorySizeGB}} ({{printf "%.0f" $cl.MemUsageMaximum}}%)</td>
+                <td class="text-center table-danger" title="Среднее: {{printf "%.1f" $cl.MemUsageAverage}}%, максимум: {{printf "%.1f" $cl.MemUsageMaximum}}%">{{printf "%.0f" $cl.AllMemorySizeGB}} ({{printf "%.0f" $cl.MemUsageAverage}}%)</td>
                 {{end}}
 
                 {{if gt $cl.AllCapacityGb 0.001}}
