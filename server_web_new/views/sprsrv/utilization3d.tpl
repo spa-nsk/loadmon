@@ -52,6 +52,7 @@
     <span><i style="background:#f59f00"></i><span id="u3dLegendWarn">75–94% — предупреждение</span></span>
     <span><i style="background:#e64980"></i><span id="u3dLegendCrit">≥ 95% — критично</span></span>
     <span>У каждого кластера/хоста/VM три смежные колонны: CPU · RAM · диск.</span>
+    <span>ЛКМ — вращение · Shift+ЛКМ/ПКМ — панорама · колесо — масштаб.</span>
 </div>
 <div class="u3d-thresholds">
     <span>Пороги:</span>
@@ -79,7 +80,7 @@
     if (!stage || !window.THREE) { stage.innerHTML = '<div class="p-4 text-muted">three.js не загружен</div>'; return; }
     var THREE = window.THREE;
 
-    var state = { mode: '3d', metric: 'cpu', site: '', data: null, series: [], timeIndex: 0, timer: null, fitCamera: true, onlyProblems: false, vmLabels: false, thresholds: { low: 5, warn: 75, crit: 95 } };
+    var state = { mode: '3d', metric: 'cpu', site: '', data: null, series: [], timeIndex: 0, timer: null, fitCamera: true, onlyProblems: false, vmLabels: false, thresholds: { low: 5, warn: 75, crit: 95 }, clusterPos: {} };
     var scene, camera, renderer, root, raycaster, pointer = new THREE.Vector2(), objects = [];
     var selected = null, downPos = null, moved = false;
 
@@ -124,6 +125,7 @@
         window.addEventListener('resize', resize);
         renderer.domElement.addEventListener('pointermove', onMove);
         renderer.domElement.addEventListener('pointerdown', onDown);
+        renderer.domElement.addEventListener('contextmenu', function (e) { e.preventDefault(); });
         renderer.domElement.addEventListener('wheel', function (e) {
             e.preventDefault();
             state.fitCamera = false;
@@ -154,13 +156,29 @@
         camera.position.z = orbit.target.z + Math.cos(orbit.theta) * Math.cos(orbit.phi) * orbit.r;
         camera.lookAt(orbit.target);
     }
-    function onDown(e) { state.fitCamera = false; orbit.down = true; orbit.x = e.clientX; orbit.y = e.clientY; downPos = { x: e.clientX, y: e.clientY }; moved = false; }
+    var panMode = false;
+    function onDown(e) {
+        state.fitCamera = false;
+        orbit.down = true;
+        orbit.x = e.clientX; orbit.y = e.clientY;
+        downPos = { x: e.clientX, y: e.clientY };
+        moved = false;
+        panMode = e.button === 2 || e.shiftKey;
+    }
     function onMove(e) {
         if (orbit.down) {
             var dx = e.clientX - orbit.x, dy = e.clientY - orbit.y;
             if (Math.abs(e.clientX - downPos.x) + Math.abs(e.clientY - downPos.y) > 4) moved = true;
-            orbit.theta -= dx * 0.008;
-            orbit.phi = Math.max(0.12, Math.min(1.42, orbit.phi + dy * 0.006));
+            if (panMode) {
+                var right = new THREE.Vector3().setFromMatrixColumn(camera.matrix, 0);
+                var up = new THREE.Vector3().setFromMatrixColumn(camera.matrix, 1);
+                var k = orbit.r * 0.0018;
+                orbit.target.addScaledVector(right, -dx * k);
+                orbit.target.addScaledVector(up, dy * k);
+            } else {
+                orbit.theta -= dx * 0.008;
+                orbit.phi = Math.max(0.12, Math.min(1.42, orbit.phi + dy * 0.006));
+            }
             orbit.x = e.clientX; orbit.y = e.clientY;
             updateCamera();
             return;
@@ -181,7 +199,7 @@
             tip.style.display = 'none';
         }
     }
-    window.addEventListener('pointerup', function (e) { orbit.down = false; if (!moved) pickObject(e); });
+    window.addEventListener('pointerup', function (e) { orbit.down = false; if (!moved && !panMode) pickObject(e); panMode = false; });
     window.addEventListener('mousemove', function (e) { if (orbit.down) onMove(e); });
 
     function pickObject(e) {
@@ -291,12 +309,14 @@
         });
 
         // Логический слой: кластеры в сетке 2×N, внутри — хосты и VM.
+        state.clusterPos = {};
         var clusters = site.clusters || [];
         var clusterCols = clusters.length <= 2 ? Math.max(1, clusters.length) : 2;
         var colGap = 13, rowGap = 14;
         clusters.forEach(function (cl, ci) {
             var cx = (ci % clusterCols - (clusterCols - 1) / 2) * colGap;
             var cz = Math.floor(ci / clusterCols) * rowGap;
+            state.clusterPos[cl.id] = { x: cx, z: cz };
 
             // Платформа кластера.
             var plat = addBox(10.5, 0.3, 7.2, cx, 0.18, cz, 0x1e293b, 0.92);
@@ -417,6 +437,16 @@
                     ' · VM ' + (cl.hosts || []).reduce(function (a, h) { return a + (h.vms || []).length; }, 0) +
                     '<br>ядра <b>' + cl.cores + '</b> · RAM <b>' + fmt(cl.ramGb, 0) + '</b> ГБ · диск <b>' + fmt(cl.diskGb, 0) + '</b> ГБ' +
                     '<br>CPU ' + fmt(cl.cpuPct) + '% · RAM ' + fmt(cl.memPct) + '% · диск ' + fmt(cl.diskPct) + '%';
+                card.style.cursor = 'pointer';
+                card.title = 'Клик — приблизить кластер';
+                card.addEventListener('click', function () {
+                    var p = state.clusterPos[cl.id];
+                    if (!p) return;
+                    orbit.target.set(p.x, 1.8, p.z);
+                    orbit.r = 9;
+                    state.fitCamera = false;
+                    updateCamera();
+                });
                 list.appendChild(card);
             });
         }
