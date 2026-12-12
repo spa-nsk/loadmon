@@ -51,7 +51,7 @@
     <span><i style="background:#2fb344"></i><span id="u3dLegendNormal">5–74% — норма</span></span>
     <span><i style="background:#f59f00"></i><span id="u3dLegendWarn">75–94% — предупреждение</span></span>
     <span><i style="background:#e64980"></i><span id="u3dLegendCrit">≥ 95% — критично</span></span>
-    <span>У каждого кластера/хоста/VM три смежные колонны: CPU · RAM · диск.</span>
+    <span>Порядок колонн слева направо: <b>CPU · RAM · диск</b>.</span>
     <span>ЛКМ — вращение · Shift+ЛКМ/ПКМ — панорама · колесо — масштаб.</span>
 </div>
 <div class="u3d-thresholds">
@@ -274,7 +274,7 @@
             var bx = x + (i - 1) * (barW + gap);
             var bar = addBox(barW, h, barD, bx, baseY + h / 2, z, tierColor(v), 1);
             bar.userData.info = {
-                html: '<b>' + label + '</b><br>' +
+                html: '<b>' + label + ' — ' + keys[i] + ' ' + fmt(values[i]) + '%</b><br>' +
                     'CPU ' + fmt(values[0]) + '% · RAM ' + fmt(values[1]) + '% · диск ' + fmt(values[2]) + '%' +
                     (extraInfo ? '<br>' + extraInfo : '')
             };
@@ -328,16 +328,17 @@
             objects.push(plat);
 
             // Кластерные три колонны — сзади платформы.
+            var clVals = [cl.cpuPct, cl.memPct, cl.diskPct];
             addTriplet(cl.name, cx, cz - 2.35, 0.35, 0.75, 3.6, 0.55,
-                [cl.cpuPct, cl.memPct, cl.diskPct],
+                clVals,
                 'ядра ' + cl.cores + ' · RAM ' + fmt(cl.ramGb, 0) + ' ГБ · диск ' + fmt(cl.diskGb, 0) + ' ГБ');
-            var cLabel = makeLabel(cl.name + ' · ' + cl.cores + 'C/' + fmt(cl.ramGb, 0) + 'G', 6.8, 0.76);
+            var cLabel = makeLabel(cl.name + ' · ' + cl.cores + 'C/' + fmt(cl.ramGb, 0) + 'G', 7.8, 0.92);
             cLabel.position.set(cx, 4.75, cz - 0.9);
             root.add(cLabel);
-            // Подписи трёх колонн кластера.
+            // Подписи трёх колонн кластера с их процентами.
             ['CPU', 'RAM', 'ДИСК'].forEach(function (t, ti) {
-                var a = makeLabel(t, 1.0, 0.24);
-                a.position.set(cx + (ti - 1) * 1.13, 4.05, cz - 2.35);
+                var a = makeLabel(t + ' ' + fmt(clVals[ti]) + '%', 2.25, 0.4);
+                a.position.set(cx + (ti - 1) * 1.13, 4.08, cz - 2.35);
                 root.add(a);
             });
 
@@ -356,8 +357,14 @@
                     [h.cpuPct, h.memPct, cl.diskPct],
                     'ready ' + fmt(h.cpuReadyMs) + ' мс · balloon ' + fmt(h.balloonMb) + ' МБ · swap ' + fmt(h.swapMb) + ' МБ' +
                     '<br>диск — кластерный показатель');
+                // Компактные значения над колоннами хоста.
+                [h.cpuPct, h.memPct, cl.diskPct].forEach(function (v, vi) {
+                    var hv = makeLabel(fmt(v) + '%', 1.45, 0.28);
+                    hv.position.set(hx + (vi - 1) * 0.41, 2.48, hz);
+                    root.add(hv);
+                });
 
-                var hLabel = makeLabel(h.name.replace(/^.*?-(?=esx-)/, ''), 2.4, 0.3);
+                var hLabel = makeLabel(h.name.replace(/^.*?-(?=esx-)/, ''), 2.9, 0.38);
                 hLabel.position.set(hx, 2.85, hz);
                 root.add(hLabel);
 
@@ -371,7 +378,7 @@
                         'vCPU ' + vm.vcpu + ' · RAM ' + fmt(vm.ramGb, 0) + ' ГБ · диск ' + fmt(vm.diskGb, 0) + ' ГБ' +
                         '<br>ready ' + fmt(vm.cpuReadyMs) + ' мс · balloon ' + fmt(vm.balloonMb) + ' МБ · swap ' + fmt(vm.swapMb) + ' МБ');
                     if (state.vmLabels) {
-                        var vl = makeLabel(vmLabel, 1.9, 0.24);
+                        var vl = makeLabel(vmLabel, 2.3, 0.3);
                         vl.position.set(vx, 1.9, vz);
                         root.add(vl);
                     }
@@ -405,9 +412,9 @@
     }
 
     function makeLabel(text, sx, sy) {
-        var c = document.createElement('canvas'); c.width = 512; c.height = 64;
-        var x = c.getContext('2d'); x.fillStyle = 'rgba(8,12,18,.72)'; x.fillRect(0, 0, c.width, c.height);
-        x.font = 'bold 24px sans-serif'; x.fillStyle = '#eaf2ff'; x.textAlign = 'center'; x.fillText(text, 256, 40);
+        var c = document.createElement('canvas'); c.width = 640; c.height = 80;
+        var x = c.getContext('2d'); x.fillStyle = 'rgba(8,12,18,.82)'; x.fillRect(0, 0, c.width, c.height);
+        x.font = 'bold 30px sans-serif'; x.fillStyle = '#f8fbff'; x.textAlign = 'center'; x.fillText(text, 320, 52);
         var tex = new THREE.CanvasTexture(c);
         var sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true }));
         sp.scale.set(sx || 4.2, sy || 0.52, 1);
