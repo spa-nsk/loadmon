@@ -99,6 +99,19 @@ func ReCalcVMPerfomance(vmP *VMPoint, perf VMPerf) {
 		vmP.DiskTotalWriteLatencyMinimumTime = perf.Start
 	}
 	vmP.DiskTotalWriteLatencyAverage = vmP.DiskTotalWriteLatencyAverage + perf.DiskTotalWriteLatency
+
+	if vmP.CPUReadyMaximum < perf.CPUReadyMs {
+		vmP.CPUReadyMaximum = perf.CPUReadyMs
+	}
+	vmP.CPUReadyAverage = vmP.CPUReadyAverage + perf.CPUReadyMs
+	if vmP.MemBalloonMaximum < perf.MemBalloonKB {
+		vmP.MemBalloonMaximum = perf.MemBalloonKB
+	}
+	vmP.MemBalloonAverage = vmP.MemBalloonAverage + perf.MemBalloonKB
+	if vmP.MemSwapMaximum < perf.MemSwapKB {
+		vmP.MemSwapMaximum = perf.MemSwapKB
+	}
+	vmP.MemSwapAverage = vmP.MemSwapAverage + perf.MemSwapKB
 }
 
 // CalcVMAveragePerfomance пересчитывает средние значения метрик виртуальной
@@ -128,6 +141,9 @@ func CalcVMAveragePerfomance(vmP *VMPoint) {
 	vmP.DiskTotalReadLatencyAverage = vmP.DiskTotalReadLatencyAverage / float64(count)
 
 	vmP.DiskTotalWriteLatencyAverage = vmP.DiskTotalWriteLatencyAverage / float64(count)
+	vmP.CPUReadyAverage = vmP.CPUReadyAverage / float64(count)
+	vmP.MemBalloonAverage = vmP.MemBalloonAverage / float64(count)
+	vmP.MemSwapAverage = vmP.MemSwapAverage / float64(count)
 }
 
 // ImportData заполняет поля VMPoint данными, полученными из govmomi (mo.VirtualMachine):

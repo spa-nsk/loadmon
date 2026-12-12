@@ -181,6 +181,9 @@ type VMPerf struct {
 	NetUsage              float64 `form:"NetUsage" csv:"Net usage (MB/s)" format:"%f"`                     //Использование сети (комбинированные скорости передачи и скорости приема) в течение интервала kbps
 	NetReceived           float64 `form:"NetReceived" csv:"Net received (MB/s)" format:"%f"`               //Использование сети (скорость приема) в течение интервала kbps
 	NetTransmitted        float64 `form:"NetTransmitted" csv:"Net transmitted (MB/s)" format:"%f"`         //Использование сети (скорость передачи) в течение интервала kbps
+	CPUReadyMs            float64 `form:"CPUReadyMs" csv:"CPU ready (ms)" format:"%.2f"`                   //CPU ready, миллисекунды за интервал
+	MemBalloonKB          float64 `form:"MemBalloonKB" csv:"Memory balloon (KB)" format:"%.2f"`            //Memory balloon, КБ
+	MemSwapKB             float64 `form:"MemSwapKB" csv:"Memory swapped (KB)" format:"%.2f"`               //Memory swapped, КБ
 	//NetUsageMap          []Metric  `form:"NetUsageMap"`
 	//NetReceivedMap       []Metric  `form:"NetReceivedMap"`     //приём по сети kbps
 	//NetTransmittedMap    []Metric  `form:"NetTransmittedMap"` //передача по сети kbps
@@ -340,49 +343,49 @@ type VMFile struct {
 // агрегированные метрики производительности (min/max/avg) и историю Perf.
 type VMPoint struct {
 	LockFlag
-	ID                               int64                `form:"ID"`
-	Vcenter                          string               `form:"Vcenter"`
-	Datacenter                       string               `form:"Datacenter"`
-	Cluster                          string               `form:"Cluster"`
-	ClusterID                        string               `form:"ClusterID"` //ClusterId = s-msk-vc-01.global.bcs:domain-c2638
-	KeyName                          string               `form:"KeyName"`
-	WorkStation                      bool                 `form:"WorkStation"` //true если это рабочая станция windows
-	Template                         bool                 `form:"Template"`    //шаблон виртуальной машины
-	TypeWork                         int                  `form:"TypeWork"`
-	Name                             string               `form:"Name"`
-	HostName                         string               `form:"HostName"` //имя ГОСТЕВОЙ ОС (из VMware Tools) - НЕ путать с EsxHost ниже
+	ID          int64  `form:"ID"`
+	Vcenter     string `form:"Vcenter"`
+	Datacenter  string `form:"Datacenter"`
+	Cluster     string `form:"Cluster"`
+	ClusterID   string `form:"ClusterID"` //ClusterId = s-msk-vc-01.global.bcs:domain-c2638
+	KeyName     string `form:"KeyName"`
+	WorkStation bool   `form:"WorkStation"` //true если это рабочая станция windows
+	Template    bool   `form:"Template"`    //шаблон виртуальной машины
+	TypeWork    int    `form:"TypeWork"`
+	Name        string `form:"Name"`
+	HostName    string `form:"HostName"` //имя ГОСТЕВОЙ ОС (из VMware Tools) - НЕ путать с EsxHost ниже
 	// EsxHost - имя физического хоста ESXi (HostInfo.Name), на котором
 	// реально запущена эта VM (2026-09-15, по факту найденной пользователем
 	// ошибки - см. комментарий у EsxHost в protocol/vm.proto). Заполняется
 	// при импорте в loadvmmetrics.go/addfunction.go из уже резолвимого там
 	// vm.Summary.Runtime.Host -> HostInfo, который раньше не сохранялся.
-	EsxHost                          string               `form:"EsxHost"`
-	DomainName                       string               `form:"DomainName"`
-	ToolsStatus                      string               `form:"ToolsStatus"`       // статус установки vmware tools
-	GuestFullName                    string               `form:"GuestFullName"`     //гостевая операционная система
-	GuestDetailedData                string               `form:"GuestDetailedData"` //подробности по гостевой система
-	PathName                         string               `form:"PathName"`
-	PowerState                       bool                 `form:"PowerState"` //true - VM включена
-	UUID                             string               `form:"UUID"`
+	EsxHost           string `form:"EsxHost"`
+	DomainName        string `form:"DomainName"`
+	ToolsStatus       string `form:"ToolsStatus"`       // статус установки vmware tools
+	GuestFullName     string `form:"GuestFullName"`     //гостевая операционная система
+	GuestDetailedData string `form:"GuestDetailedData"` //подробности по гостевой система
+	PathName          string `form:"PathName"`
+	PowerState        bool   `form:"PowerState"` //true - VM включена
+	UUID              string `form:"UUID"`
 	// InstanceUUID - VC-specific instance UUID (vm.Config.InstanceUuid).
 	// Добавлено аддитивно 2026-12-11; UUID остаётся BIOS/SMBIOS.
-	InstanceUUID                     string               `form:"InstanceUUID"`
-	GuestID                          string               `form:"GuestID"`
-	Annotation                       string               `form:"Annotation"`
-	CPUMhz                           float64              `form:"CPUMhz"`
-	NumCPU                           int32                `form:"NumCPU"`
-	NumCores                         int32                `form:"NumCores"`
-	MemorySizeGB                     float64              `form:"MemorySizeGB"`
-	Network                          string               `form:"Network"`
-	IPAddress                        string               `form:"IPAddress"`
-	MacAddress                       string               `form:"MacAddress"`
+	InstanceUUID string  `form:"InstanceUUID"`
+	GuestID      string  `form:"GuestID"`
+	Annotation   string  `form:"Annotation"`
+	CPUMhz       float64 `form:"CPUMhz"`
+	NumCPU       int32   `form:"NumCPU"`
+	NumCores     int32   `form:"NumCores"`
+	MemorySizeGB float64 `form:"MemorySizeGB"`
+	Network      string  `form:"Network"`
+	IPAddress    string  `form:"IPAddress"`
+	MacAddress   string  `form:"MacAddress"`
 	// Interfaces — структурированное (не ";"-склеенное) представление того
 	// же самого перебора vm.Guest.Net, из которого выше строятся
 	// IPAddress/MacAddress/Network. Добавлено аддитивно (Stage 1 доработки
 	// хранения сетевых интерфейсов, см. CHANGELOG.md) - существующие поля
 	// выше и код, их заполняющий, не менялись. Одна запись здесь = одна
 	// пара (MAC, IP) одного NIC гостевой ОС.
-	Interfaces                       []NetInterfacePoint `form:"Interfaces"`
+	Interfaces                       []NetInterfacePoint  `form:"Interfaces"`
 	NumEthernetCards                 int32                `form:"NumEthernetCards"`
 	NumVirtualDisks                  int32                `form:"NumVirtualDisks"`
 	DiskCommittedGB                  float64              `form:"DiskCommittedGB"`
@@ -402,6 +405,12 @@ type VMPoint struct {
 	MemUsageAverage                  float64              `form:"MemUsageAverage"`
 	MemUsageMinimum                  float64              `form:"MemUsageMinimum"`
 	MemUsageMinimumTime              time.Time            `form:"MemUsageMinimumTime"`
+	CPUReadyAverage                  float64              `form:"CPUReadyAverage"`   //мс
+	CPUReadyMaximum                  float64              `form:"CPUReadyMaximum"`   //мс
+	MemBalloonAverage                float64              `form:"MemBalloonAverage"` //КБ
+	MemBalloonMaximum                float64              `form:"MemBalloonMaximum"` //КБ
+	MemSwapAverage                   float64              `form:"MemSwapAverage"`    //КБ
+	MemSwapMaximum                   float64              `form:"MemSwapMaximum"`    //КБ
 	DiskUsageMaximum                 float64              `form:"DiskUsageMaximum"`
 	DiskUsageMaximumTime             time.Time            `form:"DiskUsageMaximumTime"`
 	DiskUsageAverage                 float64              `form:"DiskUsageAverage"`
@@ -571,31 +580,31 @@ type NetInterfacePoint struct {
 // агрегированные метрики производительности (min/max/avg).
 type HostInfo struct {
 	LockFlag
-	ID                               int64           `form:"ID"`
-	Vcenter                          string          `form:"Vcenter"`
-	Datacenter                       string          `form:"Datacenter"`
-	Cluster                          string          `form:"Cluster"`
-	ClusterID                        string          `form:"ClusterID"` //ClusterId = s-msk-vc-01.global.bcs:domain-c2638
-	Name                             string          `form:"Name"`
-	KeyName                          string          `form:"KeyName"`
-	Vendor                           string          `form:"Vendor"` //HostSystemInfo
-	Model                            string          `form:"Model"`
-	SerialNumber                     string          `form:"SerialNumber"`
-	VirtualSerialNumber              string          `form:"VirtualSerialNumber"`
-	EnclosureSerialNumber            string          `form:"EnclosureSerialNumber"`
-	Product                          types.AboutInfo `form:"Product"`         //подробная информация о esxi
-	ProductFullName                  string          `form:"ProductFullName"` //строка с наименование esxi с версией и редакцией
-	UUID                             string          `form:"UUID"`
-	PowerState                       bool            `form:"PowerState"` //true host включен
-	InMaintenanceMode                bool            `form:"InMaintenanceMode"`
-	CPUModel                         string          `form:"CPUModel"`
-	CPUMhz                           int32           `form:"CPUMhz"`
-	NumCPUPkgs                       int16           `form:"NumCPUPkgs"`
-	NumCPUCores                      int16           `form:"NumCPUCores"`
-	NumCPUThreads                    int16           `form:"NumCPUThreads"`
-	NumNics                          int32           `form:"NumNics"`
-	IPAddress                        string          `form:"IPAddress"`  //IP v4 адреса через разделитель ;
-	MacAddress                       string          `form:"MacAddress"` //Mac адреса через разделитель ;
+	ID                    int64           `form:"ID"`
+	Vcenter               string          `form:"Vcenter"`
+	Datacenter            string          `form:"Datacenter"`
+	Cluster               string          `form:"Cluster"`
+	ClusterID             string          `form:"ClusterID"` //ClusterId = s-msk-vc-01.global.bcs:domain-c2638
+	Name                  string          `form:"Name"`
+	KeyName               string          `form:"KeyName"`
+	Vendor                string          `form:"Vendor"` //HostSystemInfo
+	Model                 string          `form:"Model"`
+	SerialNumber          string          `form:"SerialNumber"`
+	VirtualSerialNumber   string          `form:"VirtualSerialNumber"`
+	EnclosureSerialNumber string          `form:"EnclosureSerialNumber"`
+	Product               types.AboutInfo `form:"Product"`         //подробная информация о esxi
+	ProductFullName       string          `form:"ProductFullName"` //строка с наименование esxi с версией и редакцией
+	UUID                  string          `form:"UUID"`
+	PowerState            bool            `form:"PowerState"` //true host включен
+	InMaintenanceMode     bool            `form:"InMaintenanceMode"`
+	CPUModel              string          `form:"CPUModel"`
+	CPUMhz                int32           `form:"CPUMhz"`
+	NumCPUPkgs            int16           `form:"NumCPUPkgs"`
+	NumCPUCores           int16           `form:"NumCPUCores"`
+	NumCPUThreads         int16           `form:"NumCPUThreads"`
+	NumNics               int32           `form:"NumNics"`
+	IPAddress             string          `form:"IPAddress"`  //IP v4 адреса через разделитель ;
+	MacAddress            string          `form:"MacAddress"` //Mac адреса через разделитель ;
 	// Interfaces — структурированное (не ";"-склеенное) представление
 	// перебора hi.Config.Network.Vnic, из которого выше строятся
 	// IPAddress/MacAddress. Добавлено аддитивно (Stage 1 доработки
@@ -604,57 +613,57 @@ type HostInfo struct {
 	// vnic.Spec.Ip.SubnetMask (то же поле HostIpConfig, что и уже
 	// используемый в проекте vnic.Spec.Ip.IpAddress).
 	Interfaces                       []NetInterfacePoint `form:"Interfaces"`
-	NumHBAs                          int32           `form:"NumHBAs"`
-	MemorySizeGB                     float64         `form:"MemorySizeGB"`
-	HostMaxVirtualDiskCapacity       float64         `form:"HostMaxVirtualDiskCapacity"`
-	TagName                          string          `form:"TagName"`        //Имя 1 тэга для хоста (Код для справочника)
-	TagDescription                   string          `form:"TagDescription"` //Описание 1 тэга для хоста
-	CPUUsageMaximum                  float64         `form:"CPUUsageMaximum"`
-	CPUUsageMaximumTime              time.Time       `form:"CPUUsageMaximumTime"`
-	CPUUsageAverage                  float64         `form:"CPUUsageAverage"`
-	CPUUsageMinimum                  float64         `form:"CPUUsageMinimum"`
-	CPUUsageMinimumTime              time.Time       `form:"CPUUsageMinimumTime"`
-	MemUsageMaximum                  float64         `form:"MemUsageMaximum"`
-	MemUsageMaximumTime              time.Time       `form:"MemUsageMaximumTime"`
-	MemUsageAverage                  float64         `form:"MemUsageAverage"`
-	MemUsageMinimum                  float64         `form:"MemUsageMinimum"`
-	MemUsageMinimumTime              time.Time       `form:"MemUsageMinimumTime"`
-	DiskUsageMaximum                 float64         `form:"DiskUsageMaximum"`
-	DiskUsageMaximumTime             time.Time       `form:"DiskUsageMaximumTime"`
-	DiskUsageAverage                 float64         `form:"DiskUsageAverage"`
-	DiskUsageMinimum                 float64         `form:"DiskUsageMinimum"`
-	DiskUsageMinimumTime             time.Time       `form:"DiskUsageMinimumTime"`
-	DiskTotalReadLatencyMaximum      float64         `form:"DiskTotalReadLatencyMaximum"`
-	DiskTotalReadLatencyMaximumTime  time.Time       `form:"DiskTotalReadLatencyMaximumTime"`
-	DiskTotalReadLatencyAverage      float64         `form:"DiskTotalReadLatencyAverage"`
-	DiskTotalReadLatencyMinimum      float64         `form:"DiskTotalReadLatencyMinimum"`
-	DiskTotalReadLatencyMinimumTime  time.Time       `form:"DiskTotalReadLatencyMinimumTime"`
-	DiskTotalWriteLatencyMaximum     float64         `form:"DiskTotalWriteLatencyMaximum"`
-	DiskTotalWriteLatencyMaximumTime time.Time       `form:"DiskTotalWriteLatencyMaximumTime"`
-	DiskTotalWriteLatencyAverage     float64         `form:"DiskTotalWriteLatencyAverage"`
-	DiskTotalWriteLatencyMinimum     float64         `form:"DiskTotalWriteLatencyMinimum"`
-	DiskTotalWriteLatencyMinimumTime time.Time       `form:"DiskTotalWriteLatencyMinimumTime"`
-	DiskWriteMaximum                 float64         `form:"DiskWriteMaximum"`
-	DiskWriteMaximumTime             time.Time       `form:"DiskWriteMaximumTime"`
-	DiskWriteAverage                 float64         `form:"DiskWriteAverage"`
-	DiskWriteMinimum                 float64         `form:"DiskWriteMinimum"`
-	DiskWriteMinimumTime             time.Time       `form:"DiskWriteMinimumTime"`
-	DiskReadMaximum                  float64         `form:"DiskReadMaximum"`
-	DiskReadMaximumTime              time.Time       `form:"DiskReadMaximumTime"`
-	DiskReadAverage                  float64         `form:"DiskReadAverage"`
-	DiskReadMinimum                  float64         `form:"DiskReadMinimum"`
-	DiskReadMinimumTime              time.Time       `form:"DiskReadMinimumTime"`
-	NetUsageMaximum                  float64         `form:"NetUsageMaximum"`
-	NetUsageMaximumTime              time.Time       `form:"NetUsageMaximumTime"`
-	NetUsageAverage                  float64         `form:"NetUsageAverage"`
-	NetUsageMinimum                  float64         `form:"NetUsageMinimum"`
-	NetUsageMinimumTime              time.Time       `form:"NetUsageMinimumTime"`
-	CPUBilling                       float64         `form:"CPUBilling"`  // в мегагерц часах
-	MemBilling                       float64         `form:"MemBilling"`  // в мегабайт часах
-	DiskBilling                      float64         `form:"DiskBilling"` // по занимаемому месту в гигабайт часах
-	NetBilling                       float64         `form:"NetBilling"`  // в мегабайт часах
-	Perf                             []*HSPerf       `form:"Perf"`        //14.08.2024
-	PerfCount                        int64           `form:"PerfCount"`
+	NumHBAs                          int32               `form:"NumHBAs"`
+	MemorySizeGB                     float64             `form:"MemorySizeGB"`
+	HostMaxVirtualDiskCapacity       float64             `form:"HostMaxVirtualDiskCapacity"`
+	TagName                          string              `form:"TagName"`        //Имя 1 тэга для хоста (Код для справочника)
+	TagDescription                   string              `form:"TagDescription"` //Описание 1 тэга для хоста
+	CPUUsageMaximum                  float64             `form:"CPUUsageMaximum"`
+	CPUUsageMaximumTime              time.Time           `form:"CPUUsageMaximumTime"`
+	CPUUsageAverage                  float64             `form:"CPUUsageAverage"`
+	CPUUsageMinimum                  float64             `form:"CPUUsageMinimum"`
+	CPUUsageMinimumTime              time.Time           `form:"CPUUsageMinimumTime"`
+	MemUsageMaximum                  float64             `form:"MemUsageMaximum"`
+	MemUsageMaximumTime              time.Time           `form:"MemUsageMaximumTime"`
+	MemUsageAverage                  float64             `form:"MemUsageAverage"`
+	MemUsageMinimum                  float64             `form:"MemUsageMinimum"`
+	MemUsageMinimumTime              time.Time           `form:"MemUsageMinimumTime"`
+	DiskUsageMaximum                 float64             `form:"DiskUsageMaximum"`
+	DiskUsageMaximumTime             time.Time           `form:"DiskUsageMaximumTime"`
+	DiskUsageAverage                 float64             `form:"DiskUsageAverage"`
+	DiskUsageMinimum                 float64             `form:"DiskUsageMinimum"`
+	DiskUsageMinimumTime             time.Time           `form:"DiskUsageMinimumTime"`
+	DiskTotalReadLatencyMaximum      float64             `form:"DiskTotalReadLatencyMaximum"`
+	DiskTotalReadLatencyMaximumTime  time.Time           `form:"DiskTotalReadLatencyMaximumTime"`
+	DiskTotalReadLatencyAverage      float64             `form:"DiskTotalReadLatencyAverage"`
+	DiskTotalReadLatencyMinimum      float64             `form:"DiskTotalReadLatencyMinimum"`
+	DiskTotalReadLatencyMinimumTime  time.Time           `form:"DiskTotalReadLatencyMinimumTime"`
+	DiskTotalWriteLatencyMaximum     float64             `form:"DiskTotalWriteLatencyMaximum"`
+	DiskTotalWriteLatencyMaximumTime time.Time           `form:"DiskTotalWriteLatencyMaximumTime"`
+	DiskTotalWriteLatencyAverage     float64             `form:"DiskTotalWriteLatencyAverage"`
+	DiskTotalWriteLatencyMinimum     float64             `form:"DiskTotalWriteLatencyMinimum"`
+	DiskTotalWriteLatencyMinimumTime time.Time           `form:"DiskTotalWriteLatencyMinimumTime"`
+	DiskWriteMaximum                 float64             `form:"DiskWriteMaximum"`
+	DiskWriteMaximumTime             time.Time           `form:"DiskWriteMaximumTime"`
+	DiskWriteAverage                 float64             `form:"DiskWriteAverage"`
+	DiskWriteMinimum                 float64             `form:"DiskWriteMinimum"`
+	DiskWriteMinimumTime             time.Time           `form:"DiskWriteMinimumTime"`
+	DiskReadMaximum                  float64             `form:"DiskReadMaximum"`
+	DiskReadMaximumTime              time.Time           `form:"DiskReadMaximumTime"`
+	DiskReadAverage                  float64             `form:"DiskReadAverage"`
+	DiskReadMinimum                  float64             `form:"DiskReadMinimum"`
+	DiskReadMinimumTime              time.Time           `form:"DiskReadMinimumTime"`
+	NetUsageMaximum                  float64             `form:"NetUsageMaximum"`
+	NetUsageMaximumTime              time.Time           `form:"NetUsageMaximumTime"`
+	NetUsageAverage                  float64             `form:"NetUsageAverage"`
+	NetUsageMinimum                  float64             `form:"NetUsageMinimum"`
+	NetUsageMinimumTime              time.Time           `form:"NetUsageMinimumTime"`
+	CPUBilling                       float64             `form:"CPUBilling"`  // в мегагерц часах
+	MemBilling                       float64             `form:"MemBilling"`  // в мегабайт часах
+	DiskBilling                      float64             `form:"DiskBilling"` // по занимаемому месту в гигабайт часах
+	NetBilling                       float64             `form:"NetBilling"`  // в мегабайт часах
+	Perf                             []*HSPerf           `form:"Perf"`        //14.08.2024
+	PerfCount                        int64               `form:"PerfCount"`
 }
 
 // для сортировки

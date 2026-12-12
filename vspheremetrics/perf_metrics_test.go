@@ -16,6 +16,9 @@ func TestSetVMPerfMetricsUnits(t *testing.T) {
 		{Name: "virtualDisk.write.average", Value: []int64{10240}},
 		{Name: "net.usage.average", Value: []int64{1024}},
 		{Name: "virtualDisk.totalReadLatency.average", Value: []int64{7}},
+		{Name: "cpu.ready.summation", Value: []int64{1250}},
+		{Name: "mem.vmmemctl.average", Value: []int64{2048}},
+		{Name: "mem.swapped.average", Value: []int64{1024}},
 	}}
 	SetVMPerfMetrics(&perf, metric)
 
@@ -33,6 +36,9 @@ func TestSetVMPerfMetricsUnits(t *testing.T) {
 	}
 	if perf.DiskTotalReadLatency != 7 {
 		t.Errorf("latency=%v, want 7 ms", perf.DiskTotalReadLatency)
+	}
+	if perf.CPUReadyMs != 1250 || perf.MemBalloonKB != 2048 || perf.MemSwapKB != 1024 {
+		t.Errorf("ready/balloon/swap=%v/%v/%v, want 1250/2048/1024", perf.CPUReadyMs, perf.MemBalloonKB, perf.MemSwapKB)
 	}
 }
 

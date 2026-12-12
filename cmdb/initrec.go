@@ -517,6 +517,9 @@ func ImportVMPerf(to *models.VMPerfRecord, from *vsphere.VMPerf) {
 	to.Net_usage = from.NetUsage
 	to.Net_received = from.NetReceived
 	to.Net_transmitted = from.NetTransmitted
+	to.Cpu_ready_ms = from.CPUReadyMs
+	to.Mem_balloon_kb = from.MemBalloonKB
+	to.Mem_swap_kb = from.MemSwapKB
 }
 
 // блок для Игоря Титова
@@ -654,6 +657,14 @@ func importVMRecord(from *vsphere.VMPoint, to *models.VMRecord) {
 	to.Net_usage_average = from.NetUsageAverage
 	to.Net_usage_minimum = from.NetUsageMinimum
 	to.Net_usage_minimum_time = from.NetUsageMinimumTime
+
+	to.Vm_EsxHost = from.EsxHost
+	to.Cpu_ready_average = from.CPUReadyAverage
+	to.Cpu_ready_maximum = from.CPUReadyMaximum
+	to.Mem_balloon_average_mb = from.MemBalloonAverage / 1024.0
+	to.Mem_balloon_maximum_mb = from.MemBalloonMaximum / 1024.0
+	to.Mem_swap_average_mb = from.MemSwapAverage / 1024.0
+	to.Mem_swap_maximum_mb = from.MemSwapMaximum / 1024.0
 	to.CpuBilling = from.CPUBilling
 	to.MemBilling = from.MemBilling
 	to.DiskBilling = from.DiskBilling

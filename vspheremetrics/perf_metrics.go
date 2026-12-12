@@ -274,6 +274,12 @@ func SetVMPerfMetrics(perf *VMPerf, metric performance.EntityMetric) {
 				perf.DiskWrite = float64(maxValue(v.Value)) / 1000.0 //unit:"MBps"
 			case "virtualDisk.read.average":
 				perf.DiskRead = float64(maxValue(v.Value)) / 1000.0 //unit:"MBps"
+			case "cpu.ready.summation":
+				perf.CPUReadyMs = float64(maxValue(v.Value)) //unit:"millisecond"
+			case "mem.vmmemctl.average":
+				perf.MemBalloonKB = float64(maxValue(v.Value)) //unit:"kiloBytes"
+			case "mem.swapped.average":
+				perf.MemSwapKB = float64(maxValue(v.Value)) //unit:"kiloBytes"
 			}
 		}
 	}
@@ -418,6 +424,19 @@ func SetVMMetric(vmP *VMPoint, perf VMPerf, cpuMhz float64) {
 		vmP.DiskTotalWriteLatencyMinimumTime = perf.Start
 	}
 	vmP.DiskTotalWriteLatencyAverage = vmP.DiskTotalWriteLatencyAverage + perf.DiskTotalWriteLatency
+
+	if vmP.CPUReadyMaximum < perf.CPUReadyMs {
+		vmP.CPUReadyMaximum = perf.CPUReadyMs
+	}
+	vmP.CPUReadyAverage = vmP.CPUReadyAverage + perf.CPUReadyMs
+	if vmP.MemBalloonMaximum < perf.MemBalloonKB {
+		vmP.MemBalloonMaximum = perf.MemBalloonKB
+	}
+	vmP.MemBalloonAverage = vmP.MemBalloonAverage + perf.MemBalloonKB
+	if vmP.MemSwapMaximum < perf.MemSwapKB {
+		vmP.MemSwapMaximum = perf.MemSwapKB
+	}
+	vmP.MemSwapAverage = vmP.MemSwapAverage + perf.MemSwapKB
 }
 
 // VmfsStrLunToUID преобразует часть канонического имени LUN VMFS (NAA) в UID/WWN

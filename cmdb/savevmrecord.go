@@ -400,6 +400,7 @@ func SaveVMRecord(cl *vsphere.Cluster, clusterId int64, currentTime time.Time) {
 				vmperf := models.VMPerfRecord{}
 				ImportVMPerf(&vmperf, perf)
 				vmperf.VMId = vmRecordId
+				vmperf.Vm_EsxHost = vm.EsxHost
 				vmPerfRows = append(vmPerfRows, &vmperf)
 			}
 			if err := insertChunks(o, vmPerfRows, 500); err != nil {
