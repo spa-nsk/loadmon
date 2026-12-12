@@ -35,6 +35,7 @@
     <input type="range" class="form-range" id="u3dTime" min="0" max="0" value="0" step="1">
     <span class="small text-muted" id="u3dTimeLabel">—</span>
     <button class="btn btn-sm btn-outline-secondary" id="u3dRefresh" type="button">Обновить</button>
+    <button class="btn btn-sm btn-outline-secondary" id="u3dFit" type="button">Вписать</button>
     <span class="small text-muted" id="u3dStatus">загрузка…</span>
 </div>
 <div class="u3d-legend mb-2">
@@ -62,7 +63,7 @@
     if (!stage || !window.THREE) { stage.innerHTML = '<div class="p-4 text-muted">three.js не загружен</div>'; return; }
     var THREE = window.THREE;
 
-    var state = { mode: '3d', metric: 'cpu', site: '', data: null, series: [], timeIndex: 0, timer: null };
+    var state = { mode: '3d', metric: 'cpu', site: '', data: null, series: [], timeIndex: 0, timer: null, fitCamera: true };
     var scene, camera, renderer, root, raycaster, pointer = new THREE.Vector2(), objects = [];
     var selected = null;
 
@@ -107,8 +108,15 @@
         renderer.domElement.addEventListener('pointerdown', onDown);
         renderer.domElement.addEventListener('wheel', function (e) {
             e.preventDefault();
+            state.fitCamera = false;
             var f = e.deltaY > 0 ? 1.08 : 0.925;
-            camera.position.multiplyScalar(f);
+            // Масштабируем относительно точки взгляда, а не мирового нуля:
+            // иначе после приближения сцена «уезжает».
+            var dx = camera.position.x - orbit.target.x;
+            var dy = camera.position.y - orbit.target.y;
+            var dz = camera.position.z - orbit.target.z;
+            camera.position.set(orbit.target.x + dx * f, orbit.target.y + dy * f, orbit.target.z + dz * f);
+            orbit.r = Math.max(1, orbit.r * f);
         }, { passive: false });
         resize();
         animate();
@@ -128,7 +136,7 @@
         camera.position.z = orbit.target.z + Math.cos(orbit.theta) * Math.cos(orbit.phi) * orbit.r;
         camera.lookAt(orbit.target);
     }
-    function onDown(e) { orbit.down = true; orbit.x = e.clientX; orbit.y = e.clientY; }
+    function onDown(e) { state.fitCamera = false; orbit.down = true; orbit.x = e.clientX; orbit.y = e.clientY; }
     function onMove(e) {
         if (orbit.down) {
             var dx = e.clientX - orbit.x, dy = e.clientY - orbit.y;
@@ -283,7 +291,7 @@
         });
 
         // Автоматически вписываем сцену в кадр.
-        if (root.children.length) {
+        if (state.fitCamera && root.children.length) {
             var box = new THREE.Box3().setFromObject(root);
             if (!box.isEmpty()) {
                 var center = box.getCenter(new THREE.Vector3());
@@ -291,6 +299,7 @@
                 orbit.target.set(center.x, Math.max(1.5, center.y * 0.5), center.z);
                 orbit.r = Math.max(8, Math.max(size.x, size.z, size.y) * 1.05);
             }
+            state.fitCamera = false;
         }
         updateCamera();
 
@@ -426,12 +435,14 @@
             b.classList.add('active');
             state.mode = b.dataset.mode;
             state.site = '';
+            state.fitCamera = true;
             load();
         });
     });
-    document.getElementById('u3dSite').addEventListener('change', function (e) { state.site = e.target.value; buildScene(); });
+    document.getElementById('u3dSite').addEventListener('change', function (e) { state.site = e.target.value; state.fitCamera = true; buildScene(); });
     document.getElementById('u3dTime').addEventListener('input', function (e) { state.timeIndex = Number(e.target.value); showTimelineValue(); applyTimeline(); });
     document.getElementById('u3dRefresh').addEventListener('click', load);
+    document.getElementById('u3dFit').addEventListener('click', function () { state.fitCamera = true; buildScene(); });
     document.getElementById('u3dPanelToggle').addEventListener('click', function () {
         var p = document.getElementById('u3dPanel');
         p.hidden = !p.hidden;
