@@ -214,7 +214,7 @@
                 var pct = metricOf(h);
                 var hh = 1.2 + Math.min(1, Math.max(0, pct / 100)) * 4.2;
                 var col = addBox(0.55, hh, 0.55, hx, 3.5 + hh / 2, hz, colorFor(pct), 1);
-                col.userData.info = { html: '<b>' + h.name + '</b><br>ядра: ' + h.cores + ' · RAM: ' + fmt(h.ramGb, 0) + ' ГБ<br>CPU ' + fmt(h.cpuPct) + '% · RAM ' + fmt(h.memPct) + '%<br>CPU ready: ' + fmt(h.cpuReadyMs) + ' мс' };
+                col.userData.info = { html: '<b>' + h.name + '</b><br>ядра: ' + h.cores + ' · RAM: ' + fmt(h.ramGb, 0) + ' ГБ<br>CPU ' + fmt(h.cpuPct) + '% · RAM ' + fmt(h.memPct) + '%<br>CPU ready: ' + fmt(h.cpuReadyMs) + ' мс · balloon: ' + fmt(h.balloonMb) + ' МБ · swap: ' + fmt(h.swapMb) + ' МБ' };
                 objects.push(col);
 
                 (h.vms || []).forEach(function (vm, vi) {

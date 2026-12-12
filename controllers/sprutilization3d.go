@@ -43,15 +43,18 @@ type util3DVM struct {
 }
 
 type util3DHost struct {
-	Id     int64      `json:"id"`
-	Name   string     `json:"name"`
-	RackId int64      `json:"rackId"`
-	Unit   int        `json:"unit"`
-	Cores  int        `json:"cores"`
-	RamGb  float64    `json:"ramGb"`
-	CpuPct float64    `json:"cpuPct"`
-	MemPct float64    `json:"memPct"`
-	VMs    []util3DVM `json:"vms"`
+	Id         int64      `json:"id"`
+	Name       string     `json:"name"`
+	RackId     int64      `json:"rackId"`
+	Unit       int        `json:"unit"`
+	Cores      int        `json:"cores"`
+	RamGb      float64    `json:"ramGb"`
+	CpuPct     float64    `json:"cpuPct"`
+	MemPct     float64    `json:"memPct"`
+	CpuReadyMs float64    `json:"cpuReadyMs"`
+	BalloonMb  float64    `json:"balloonMb"`
+	SwapMb     float64    `json:"swapMb"`
+	VMs        []util3DVM `json:"vms"`
 }
 
 type util3DCluster struct {
@@ -300,6 +303,9 @@ func buildUtil3DData(o orm.Ormer, mode string, from, to, now time.Time) (*util3D
 			DiskPct:    utilDcPct(v.Vm_PercentUsed),
 			CpuReadyMs: v.Cpu_ready_average, BalloonMb: v.Mem_balloon_average_mb, SwapMb: v.Mem_swap_average_mb,
 		})
+		host.CpuReadyMs += v.Cpu_ready_average
+		host.BalloonMb += v.Mem_balloon_average_mb
+		host.SwapMb += v.Mem_swap_average_mb
 	}
 
 	// Физический слой: все шкафы площадок, попавших в результат.
