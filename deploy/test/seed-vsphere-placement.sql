@@ -99,6 +99,14 @@ BEGIN
         ) RETURNING id INTO spr_id;
 
         UPDATE server_hardware SET server_id = spr_id WHERE id = hw_id;
+
+        -- HostRecord.ServerId должен ссылаться на ServerSprRecords.Id, иначе
+        -- /sprsrv/utildatacenter не сможет пройти цепочку размещения
+        -- HostRecord -> ServerSprRecords.HWSprId -> ServerHardware.RackCabinetId.
+        UPDATE host_record
+        SET server_id = spr_id
+        WHERE name = r.name
+          AND date = date_trunc('day', now());
     END LOOP;
 END $$;
 

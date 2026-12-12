@@ -173,11 +173,11 @@ func (this *MainController) SprUtilizationDatacenter() {
 		RamUsedGb   float64
 	}
 	type hostAccum struct {
-		n                                                 int
+		n                                                int
 		cpuTotalSum, cpuUsedSum, ramTotalSum, ramUsedSum float64
-		capSet                                            bool
-		clusterId                                         int64
-		cluster, vcenter                                  string
+		capSet                                           bool
+		clusterId                                        int64
+		cluster, vcenter                                 string
 	}
 	hostAccumByServer := map[int64]*hostAccum{}
 	for _, r := range hostRecs {
@@ -224,7 +224,13 @@ func (this *MainController) SprUtilizationDatacenter() {
 	// напрямую из хостов, см. комментарий у SprUtilizationDatacenter). ---
 	var clusterRecs []models.ClusterRecord
 	o.QueryTable(new(models.ClusterRecord)).Filter("Date__gte", from).Filter("Date__lt", toExclusive).OrderBy("ClusterId", "-Date").All(&clusterRecs)
-	latestClusterByKey := latestByGroup(clusterRecs, func(r models.ClusterRecord) int64 { return r.ClusterId }, func(r models.ClusterRecord) time.Time { return r.Date })
+	// ВАЖНО: HostRecord.ClusterId ссылается на ClusterRecord.Id (его вернул
+	// SaveClusterRecord для SaveHostRecord/SaveVMRecord), а не на
+	// ClusterRecord.ClusterId (Id справочника cluster_spr_records). Раньше
+	// ключом здесь был ClusterId, из-за чего имена кластеров подменялись
+	// чужими записями с совпавшим Id (например, DC2_C* на площадке ЦОД
+	// «Север»).
+	latestClusterByKey := latestByGroup(clusterRecs, func(r models.ClusterRecord) int64 { return r.Id }, func(r models.ClusterRecord) time.Time { return r.Date })
 
 	// --- ВМ: последняя суточная запись VMRecord - для подсчёта VMCount по
 	// кластеру/площадке (см. vmCountByCluster ниже). ---
