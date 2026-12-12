@@ -5,14 +5,14 @@
 	"tls": true,
 	"autostart": true,
 	"inventory": {
-		"datacenter": 2,
-		"cluster": 5,
-		"clusterHost": 8,
+		"datacenter": 3,
+		"cluster": 4,
+		"clusterHost": 6,
 		"pool": 0,
 		"host": 0,
-		"machine": 50,
-		"datastore": 3,
-		"portgroup": 1,
+		"machine": 30,
+		"datastore": 4,
+		"portgroup": 2,
 		"app": 0
 	},
 	"perf": {

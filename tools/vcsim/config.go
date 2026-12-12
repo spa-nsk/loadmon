@@ -61,14 +61,14 @@ func defaultConfig() VcsimConfig {
 		TLS:        true,
 		Autostart:  true,
 		Inventory: InventoryConfig{
-			Datacenter:  2,
-			Cluster:     5,
-			ClusterHost: 8,
+			Datacenter:  3, // три площадки/ЦОД (DC0..DC2)
+			Cluster:     4, // по 4 кластера на площадку
+			ClusterHost: 6, // по 6 гипервизоров в кластере
 			Pool:        0,
 			Host:        0,
-			Machine:     1000,
-			Datastore:   3,
-			Portgroup:   1,
+			Machine:     30,
+			Datastore:   4,
+			Portgroup:   2,
 			App:         0,
 		},
 		Perf: PerfConfig{
