@@ -54,7 +54,7 @@ SELECT
     70 + (c.id * 5 + g) % 25, 45 + (c.id * 17 + g * 3) % 40, 20 + (g * 3) % 20,
     80 + (c.id * 9 + g * 7) % 120, 40 + (c.id * 11 + g * 5) % 80, 10 + (g * 3) % 30
 FROM cluster_record c
-CROSS JOIN generate_series(1, 3) AS g
+CROSS JOIN generate_series(1, 6) AS g
 WHERE c.date = date_trunc('day', now())
   AND c.cluster_id IN (SELECT id FROM cluster_spr_records WHERE stat = 1);
 
