@@ -517,6 +517,8 @@ func ImportVMPerf(to *models.VMPerfRecord, from *vsphere.VMPerf) {
 	to.Net_usage = from.NetUsage
 	to.Net_received = from.NetReceived
 	to.Net_transmitted = from.NetTransmitted
+	to.Disk_read_iops = from.DiskReadIOPS
+	to.Disk_write_iops = from.DiskWriteIOPS
 	to.Cpu_ready_ms = from.CPUReadyMs
 	to.Mem_balloon_kb = from.MemBalloonKB
 	to.Mem_swap_kb = from.MemSwapKB
@@ -659,6 +661,10 @@ func importVMRecord(from *vsphere.VMPoint, to *models.VMRecord) {
 	to.Net_usage_minimum_time = from.NetUsageMinimumTime
 
 	to.Vm_EsxHost = from.EsxHost
+	to.Disk_read_iops_average = from.DiskReadIOPSAverage
+	to.Disk_read_iops_maximum = from.DiskReadIOPSMaximum
+	to.Disk_write_iops_average = from.DiskWriteIOPSAverage
+	to.Disk_write_iops_maximum = from.DiskWriteIOPSMaximum
 	to.Cpu_ready_average = from.CPUReadyAverage
 	to.Cpu_ready_maximum = from.CPUReadyMaximum
 	to.Mem_balloon_average_mb = from.MemBalloonAverage / 1024.0

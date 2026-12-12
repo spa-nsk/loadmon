@@ -100,6 +100,14 @@ func ReCalcVMPerfomance(vmP *VMPoint, perf VMPerf) {
 	}
 	vmP.DiskTotalWriteLatencyAverage = vmP.DiskTotalWriteLatencyAverage + perf.DiskTotalWriteLatency
 
+	if vmP.DiskReadIOPSMaximum < perf.DiskReadIOPS {
+		vmP.DiskReadIOPSMaximum = perf.DiskReadIOPS
+	}
+	vmP.DiskReadIOPSAverage = vmP.DiskReadIOPSAverage + perf.DiskReadIOPS
+	if vmP.DiskWriteIOPSMaximum < perf.DiskWriteIOPS {
+		vmP.DiskWriteIOPSMaximum = perf.DiskWriteIOPS
+	}
+	vmP.DiskWriteIOPSAverage = vmP.DiskWriteIOPSAverage + perf.DiskWriteIOPS
 	if vmP.CPUReadyMaximum < perf.CPUReadyMs {
 		vmP.CPUReadyMaximum = perf.CPUReadyMs
 	}
@@ -141,6 +149,8 @@ func CalcVMAveragePerfomance(vmP *VMPoint) {
 	vmP.DiskTotalReadLatencyAverage = vmP.DiskTotalReadLatencyAverage / float64(count)
 
 	vmP.DiskTotalWriteLatencyAverage = vmP.DiskTotalWriteLatencyAverage / float64(count)
+	vmP.DiskReadIOPSAverage = vmP.DiskReadIOPSAverage / float64(count)
+	vmP.DiskWriteIOPSAverage = vmP.DiskWriteIOPSAverage / float64(count)
 	vmP.CPUReadyAverage = vmP.CPUReadyAverage / float64(count)
 	vmP.MemBalloonAverage = vmP.MemBalloonAverage / float64(count)
 	vmP.MemSwapAverage = vmP.MemSwapAverage / float64(count)

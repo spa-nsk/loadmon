@@ -254,6 +254,10 @@ type VMRecord struct {
 	Disk_read_average                   float64   `form:"Disk_read_average" csv:"VM DISK Read avg (MB/s)"`
 	Disk_read_minimum                   float64   `form:"Disk_read_minimum" csv:"VM DISK Read min (MB/s)"`
 	Disk_read_minimum_time              time.Time `orm:"null" form:"Disk_read_minimum_time" csv:"VM DISK Read min time"`
+	Disk_read_iops_average              float64   `form:"Disk_read_iops_average" csv:"VM DISK Read IOPS avg"`
+	Disk_read_iops_maximum              float64   `form:"Disk_read_iops_maximum" csv:"VM DISK Read IOPS max"`
+	Disk_write_iops_average             float64   `form:"Disk_write_iops_average" csv:"VM DISK Write IOPS avg"`
+	Disk_write_iops_maximum             float64   `form:"Disk_write_iops_maximum" csv:"VM DISK Write IOPS max"`
 	Net_usage_maximum                   float64   `form:"Net_usage_maximum" csv:"VM NET Usage max (MB/s)"`
 	Net_usage_maximum_time              time.Time `orm:"null" form:"Net_usage_maximum_time" csv:"VM NET Usage max time"`
 	Net_usage_average                   float64   `form:"Net_usage_average" csv:"VM NET Usage avg (MB/s)"`
@@ -755,6 +759,8 @@ type VMPerfRecord struct {
 	Disk_totalWriteLatency float64   `form:"Disk_totalWriteLatency"` //Среднее время записи на виртуальный диск
 	Disk_write             float64   `form:"Disk_write"`             //Скорость записи данных на виртуальный диск MB/s
 	Disk_read              float64   `form:"Disk_read"`              //Скорость чтения данных с виртуального диска MB/s
+	Disk_read_iops         float64   `form:"Disk_read_iops"`         //Среднее число операций чтения в секунду
+	Disk_write_iops        float64   `form:"Disk_write_iops"`        //Среднее число операций записи в секунду
 	Net_usage              float64   `form:"Net_usage"`              //Использование сети (комбинированные скорости передачи и скорости приема) в течение интервала MB/s
 	Net_received           float64   `form:"Net_received"`           //Использование сети (скорость приема) в течение интервала MB/s
 	Net_transmitted        float64   `form:"Net_transmitted"`        //Использование сети (скорость передачи) в течение интервала MB/s

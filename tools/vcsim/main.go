@@ -34,6 +34,8 @@ var vmPerfCounters = []string{
 	"virtualDisk.totalReadLatency.average",
 	"virtualDisk.totalWriteLatency.average",
 	"virtualDisk.write.average",
+	"virtualDisk.numberReadAveraged.average",
+	"virtualDisk.numberWriteAveraged.average",
 	"virtualDisk.read.average",
 	"net.usage.average",
 	"disk.usage.average",

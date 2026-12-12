@@ -132,6 +132,8 @@ INSERT INTO vm_record (
     vm__esx_host, vm__ip_address, vm__network, vm__num_ethernet_cards, vm__num_virtual_disks,
     vm__disk_committed_g_b, vm__disk_uncommitted_g_b,
     vm__capacity_gb, vm__free_space_gb, vm__percent_used,
+    disk_read_average, disk_write_average, net_usage_average,
+    disk_read_iops_average, disk_write_iops_average,
     cpu_usage_maximum, cpu_usage_average, cpu_usage_minimum,
     mem_usage_maximum, mem_usage_average, mem_usage_minimum,
     disk_usage_maximum, disk_usage_average, disk_usage_minimum
@@ -141,6 +143,8 @@ SELECT
     2, 4, 8,
     h.name, '10.20.' || (v.id % 250) || '.' || (v.id % 200 + 1), 'VLAN-100', 1, 2,
     100, 0, 200, 80, 60,
+    10 + (v.id % 30), 5 + (v.id % 20), 2 + (v.id % 12),
+    80 + (v.id % 80), 40 + (v.id % 40),
     70 + (v.id % 20), 40 + (v.id % 30), 10 + (v.id % 10),
     75 + (v.id % 20), 45 + (v.id % 30), 20 + (v.id % 10),
     80 + (v.id % 100), 30 + (v.id % 60), 10 + (v.id % 30)

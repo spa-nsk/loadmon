@@ -451,7 +451,10 @@
             var clVals = [cl.cpuPct, cl.memPct, cl.diskPct];
             addTriplet(cl.name, cx, cz - 2.35, 0.35, 0.75, 3.6, 0.55,
                 clVals,
-                'ядра ' + cl.cores + ' · RAM ' + fmt(cl.ramGb, 0) + ' ГБ · диск ' + fmt(cl.diskGb, 0) + ' ГБ');
+                'ядра ' + cl.cores + ' · RAM ' + fmt(cl.ramGb, 0) + ' ГБ · диск ' + fmt(cl.diskGb, 0) + ' ГБ' +
+                '<br>диск: чтение ' + fmt(cl.diskReadMb) + ' МБ/с · запись ' + fmt(cl.diskWriteMb) + ' МБ/с · ' +
+                fmt((cl.diskReadIops || 0) + (cl.diskWriteIops || 0), 0) + ' IOPS' +
+                '<br>сеть: ' + fmt(cl.netMb) + ' МБ/с');
             // Одна компактная подпись: имя и проценты в порядке колонн.
             addLabel(cl.name + ' · ' + fmt(clVals[0]) + '/' + fmt(clVals[1]) + '/' + fmt(clVals[2]) + '%', cx, 4.75, cz - 0.9, 'cluster');
             ['CPU', 'RAM', 'ДИСК'].forEach(function (t, ti) {
@@ -472,7 +475,9 @@
                 addTriplet(h.name, hx, hz, 0.35, 0.3, 2.1, 0.3,
                     [h.cpuPct, h.memPct, cl.diskPct],
                     'ready ' + fmt(h.cpuReadyMs) + ' мс · balloon ' + fmt(h.balloonMb) + ' МБ · swap ' + fmt(h.swapMb) + ' МБ' +
-                    '<br>диск — кластерный показатель');
+                    '<br>диск: чтение ' + fmt(h.diskReadMb) + ' МБ/с · запись ' + fmt(h.diskWriteMb) + ' МБ/с · ' +
+                    fmt((h.diskReadIops || 0) + (h.diskWriteIops || 0), 0) + ' IOPS' +
+                    '<br>сеть: ' + fmt(h.netMb) + ' МБ/с · диск % — кластерный');
 
 
                 // VM: три мини-колонны над/перед хостом.
@@ -483,7 +488,10 @@
                     addTriplet(vmLabel, vx, vz, 0.32, 0.11, 0.8, 0.11,
                         [vm.cpuPct, vm.memPct, vm.diskPct],
                         'vCPU ' + vm.vcpu + ' · RAM ' + fmt(vm.ramGb, 0) + ' ГБ · диск ' + fmt(vm.diskGb, 0) + ' ГБ' +
-                        '<br>ready ' + fmt(vm.cpuReadyMs) + ' мс · balloon ' + fmt(vm.balloonMb) + ' МБ · swap ' + fmt(vm.swapMb) + ' МБ');
+                        '<br>ready ' + fmt(vm.cpuReadyMs) + ' мс · balloon ' + fmt(vm.balloonMb) + ' МБ · swap ' + fmt(vm.swapMb) + ' МБ' +
+                        '<br>диск: чтение ' + fmt(vm.diskReadMb) + ' МБ/с · запись ' + fmt(vm.diskWriteMb) + ' МБ/с · ' +
+                        fmt((vm.diskReadIops || 0) + (vm.diskWriteIops || 0), 0) + ' IOPS' +
+                        '<br>сеть: ' + fmt(vm.netMb) + ' МБ/с');
                     if (state.vmLabels) {
                         addLabel(vmLabel, vx, 1.9, vz, 'host');
                     }
@@ -761,15 +769,17 @@
                 var color = cssHex(tierColor(pct));
                 html += '<div class="u3d-meter-row"><span>' + m[0] + '</span><span class="u3d-meter"><i style="width:' + pct + '%;background:' + color + '"></i></span><span>' + fmt(pct) + '%</span></div>';
             });
+            html += '<div class="sub" style="margin-top:.35rem">диск: чтение ' + fmt(cl.diskReadMb) + ' МБ/с · запись ' + fmt(cl.diskWriteMb) + ' МБ/с · ' + fmt((cl.diskReadIops || 0) + (cl.diskWriteIops || 0), 0) + ' IOPS</div>' +
+                '<div class="sub">сеть: ' + fmt(cl.netMb) + ' МБ/с</div>';
             html += '<details><summary>хосты (' + hosts.length + ')</summary><table><tr><th>хост</th><th>CPU</th><th>RAM</th><th>ready</th></tr>';
             hosts.forEach(function (h) {
                 html += '<tr><td>' + h.name + '</td><td>' + fmt(h.cpuPct) + '%</td><td>' + fmt(h.memPct) + '%</td><td>' + fmt(h.cpuReadyMs) + ' мс</td></tr>';
             });
             html += '</table></details>';
             if (vms.length) {
-                html += '<details><summary>VM (' + vms.length + ')</summary><table><tr><th>VM</th><th>vCPU</th><th>RAM</th><th>CPU</th><th>RAM</th><th>диск</th></tr>';
+                html += '<details><summary>VM (' + vms.length + ')</summary><table><tr><th>VM</th><th>vCPU</th><th>RAM</th><th>CPU</th><th>RAM</th><th>диск %</th><th>IOPS</th><th>сеть МБ/с</th></tr>';
                 vms.forEach(function (v) {
-                    html += '<tr><td>' + (v.name || v.id) + '</td><td>' + v.vcpu + '</td><td>' + fmt(v.ramGb, 0) + ' ГБ</td><td>' + fmt(v.cpuPct) + '%</td><td>' + fmt(v.memPct) + '%</td><td>' + fmt(v.diskPct) + '%</td></tr>';
+                    html += '<tr><td>' + (v.name || v.id) + '</td><td>' + v.vcpu + '</td><td>' + fmt(v.ramGb, 0) + ' ГБ</td><td>' + fmt(v.cpuPct) + '%</td><td>' + fmt(v.memPct) + '%</td><td>' + fmt(v.diskPct) + '%</td><td>' + fmt((v.diskReadIops || 0) + (v.diskWriteIops || 0), 0) + '</td><td>' + fmt(v.netMb) + '</td></tr>';
                 });
                 html += '</table></details>';
             }

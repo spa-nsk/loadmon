@@ -274,6 +274,10 @@ func SetVMPerfMetrics(perf *VMPerf, metric performance.EntityMetric) {
 				perf.DiskWrite = float64(maxValue(v.Value)) / 1000.0 //unit:"MBps"
 			case "virtualDisk.read.average":
 				perf.DiskRead = float64(maxValue(v.Value)) / 1000.0 //unit:"MBps"
+			case "virtualDisk.numberReadAveraged.average":
+				perf.DiskReadIOPS = float64(maxValue(v.Value)) //unit:"number"
+			case "virtualDisk.numberWriteAveraged.average":
+				perf.DiskWriteIOPS = float64(maxValue(v.Value)) //unit:"number"
 			case "cpu.ready.summation":
 				perf.CPUReadyMs = float64(maxValue(v.Value)) //unit:"millisecond"
 			case "mem.vmmemctl.average":
@@ -425,6 +429,14 @@ func SetVMMetric(vmP *VMPoint, perf VMPerf, cpuMhz float64) {
 	}
 	vmP.DiskTotalWriteLatencyAverage = vmP.DiskTotalWriteLatencyAverage + perf.DiskTotalWriteLatency
 
+	if vmP.DiskReadIOPSMaximum < perf.DiskReadIOPS {
+		vmP.DiskReadIOPSMaximum = perf.DiskReadIOPS
+	}
+	vmP.DiskReadIOPSAverage = vmP.DiskReadIOPSAverage + perf.DiskReadIOPS
+	if vmP.DiskWriteIOPSMaximum < perf.DiskWriteIOPS {
+		vmP.DiskWriteIOPSMaximum = perf.DiskWriteIOPS
+	}
+	vmP.DiskWriteIOPSAverage = vmP.DiskWriteIOPSAverage + perf.DiskWriteIOPS
 	if vmP.CPUReadyMaximum < perf.CPUReadyMs {
 		vmP.CPUReadyMaximum = perf.CPUReadyMs
 	}

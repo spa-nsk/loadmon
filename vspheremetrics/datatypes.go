@@ -178,6 +178,8 @@ type VMPerf struct {
 	DiskTotalWriteLatency float64 `form:"DiskTotalWriteLatency" csv:"Disk write latency (ms)" format:"%f"` //Среднее время записи на виртуальный диск ms
 	DiskWrite             float64 `form:"DiskWrite" csv:"Disk write (MB/s)" format:"%f"`                   //Скорость записи данных на виртуальный диск kbps
 	DiskRead              float64 `form:"DiskRead" csv:"Disk read (MB/s)" format:"%f"`                     //Скорость чтения данных с виртуального диска kbps
+	DiskReadIOPS          float64 `form:"DiskReadIOPS" csv:"Disk read IOPS" format:"%.2f"`                 //Среднее число операций чтения в секунду
+	DiskWriteIOPS         float64 `form:"DiskWriteIOPS" csv:"Disk write IOPS" format:"%.2f"`               //Среднее число операций записи в секунду
 	NetUsage              float64 `form:"NetUsage" csv:"Net usage (MB/s)" format:"%f"`                     //Использование сети (комбинированные скорости передачи и скорости приема) в течение интервала kbps
 	NetReceived           float64 `form:"NetReceived" csv:"Net received (MB/s)" format:"%f"`               //Использование сети (скорость приема) в течение интервала kbps
 	NetTransmitted        float64 `form:"NetTransmitted" csv:"Net transmitted (MB/s)" format:"%f"`         //Использование сети (скорость передачи) в течение интервала kbps
@@ -405,6 +407,10 @@ type VMPoint struct {
 	MemUsageAverage                  float64              `form:"MemUsageAverage"`
 	MemUsageMinimum                  float64              `form:"MemUsageMinimum"`
 	MemUsageMinimumTime              time.Time            `form:"MemUsageMinimumTime"`
+	DiskReadIOPSAverage              float64              `form:"DiskReadIOPSAverage"`
+	DiskReadIOPSMaximum              float64              `form:"DiskReadIOPSMaximum"`
+	DiskWriteIOPSAverage             float64              `form:"DiskWriteIOPSAverage"`
+	DiskWriteIOPSMaximum             float64              `form:"DiskWriteIOPSMaximum"`
 	CPUReadyAverage                  float64              `form:"CPUReadyAverage"`   //мс
 	CPUReadyMaximum                  float64              `form:"CPUReadyMaximum"`   //мс
 	MemBalloonAverage                float64              `form:"MemBalloonAverage"` //КБ

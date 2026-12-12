@@ -29,46 +29,61 @@ type util3DRack struct {
 }
 
 type util3DVM struct {
-	Id         int64   `json:"id"`
-	Name       string  `json:"name"`
-	VCpu       int     `json:"vcpu"`
-	RamGb      float64 `json:"ramGb"`
-	DiskGb     float64 `json:"diskGb"`
-	CpuPct     float64 `json:"cpuPct"`
-	MemPct     float64 `json:"memPct"`
-	DiskPct    float64 `json:"diskPct"`
-	CpuReadyMs float64 `json:"cpuReadyMs"`
-	BalloonMb  float64 `json:"balloonMb"`
-	SwapMb     float64 `json:"swapMb"`
+	Id            int64   `json:"id"`
+	Name          string  `json:"name"`
+	VCpu          int     `json:"vcpu"`
+	RamGb         float64 `json:"ramGb"`
+	DiskGb        float64 `json:"diskGb"`
+	DiskReadMb    float64 `json:"diskReadMb"`
+	DiskWriteMb   float64 `json:"diskWriteMb"`
+	DiskReadIops  float64 `json:"diskReadIops"`
+	DiskWriteIops float64 `json:"diskWriteIops"`
+	NetMb         float64 `json:"netMb"`
+	CpuPct        float64 `json:"cpuPct"`
+	MemPct        float64 `json:"memPct"`
+	DiskPct       float64 `json:"diskPct"`
+	CpuReadyMs    float64 `json:"cpuReadyMs"`
+	BalloonMb     float64 `json:"balloonMb"`
+	SwapMb        float64 `json:"swapMb"`
 }
 
 type util3DHost struct {
-	Id         int64      `json:"id"`
-	Name       string     `json:"name"`
-	RackId     int64      `json:"rackId"`
-	Unit       int        `json:"unit"`
-	Cores      int        `json:"cores"`
-	RamGb      float64    `json:"ramGb"`
-	CpuPct     float64    `json:"cpuPct"`
-	MemPct     float64    `json:"memPct"`
-	CpuReadyMs float64    `json:"cpuReadyMs"`
-	BalloonMb  float64    `json:"balloonMb"`
-	SwapMb     float64    `json:"swapMb"`
-	VMs        []util3DVM `json:"vms"`
+	Id            int64      `json:"id"`
+	Name          string     `json:"name"`
+	RackId        int64      `json:"rackId"`
+	Unit          int        `json:"unit"`
+	Cores         int        `json:"cores"`
+	RamGb         float64    `json:"ramGb"`
+	DiskReadMb    float64    `json:"diskReadMb"`
+	DiskWriteMb   float64    `json:"diskWriteMb"`
+	DiskReadIops  float64    `json:"diskReadIops"`
+	DiskWriteIops float64    `json:"diskWriteIops"`
+	NetMb         float64    `json:"netMb"`
+	CpuPct        float64    `json:"cpuPct"`
+	MemPct        float64    `json:"memPct"`
+	CpuReadyMs    float64    `json:"cpuReadyMs"`
+	BalloonMb     float64    `json:"balloonMb"`
+	SwapMb        float64    `json:"swapMb"`
+	VMs           []util3DVM `json:"vms"`
 }
 
 type util3DCluster struct {
-	Id      int64        `json:"id"`
-	Name    string       `json:"name"`
-	Vcenter string       `json:"vcenter"`
-	SiteId  int64        `json:"siteId"`
-	Cores   int          `json:"cores"`
-	RamGb   float64      `json:"ramGb"`
-	DiskGb  float64      `json:"diskGb"`
-	CpuPct  float64      `json:"cpuPct"`
-	MemPct  float64      `json:"memPct"`
-	DiskPct float64      `json:"diskPct"`
-	Hosts   []util3DHost `json:"hosts"`
+	Id            int64        `json:"id"`
+	Name          string       `json:"name"`
+	Vcenter       string       `json:"vcenter"`
+	SiteId        int64        `json:"siteId"`
+	Cores         int          `json:"cores"`
+	RamGb         float64      `json:"ramGb"`
+	DiskGb        float64      `json:"diskGb"`
+	DiskReadMb    float64      `json:"diskReadMb"`
+	DiskWriteMb   float64      `json:"diskWriteMb"`
+	DiskReadIops  float64      `json:"diskReadIops"`
+	DiskWriteIops float64      `json:"diskWriteIops"`
+	NetMb         float64      `json:"netMb"`
+	CpuPct        float64      `json:"cpuPct"`
+	MemPct        float64      `json:"memPct"`
+	DiskPct       float64      `json:"diskPct"`
+	Hosts         []util3DHost `json:"hosts"`
 }
 
 type util3DSite struct {
@@ -259,7 +274,10 @@ func buildUtil3DData(o orm.Ormer, mode string, from, to, now time.Time) (*util3D
 			cl = &util3DCluster{
 				Id: cr.Id, Name: cr.Name, Vcenter: cr.Vcenter, SiteId: siteId,
 				Cores: int(cr.AllNumCpuCores), RamGb: cr.AllMemorySizeGB,
-				DiskGb: cr.AllCapacityGb, CpuPct: utilDcPct(cr.Cpu_usage_average),
+				DiskGb:     cr.AllCapacityGb,
+				DiskReadMb: cr.Disk_read_average, DiskWriteMb: cr.Disk_write_average,
+				NetMb:  cr.Net_usage_average,
+				CpuPct: utilDcPct(cr.Cpu_usage_average),
 				MemPct: utilDcPct(cr.Mem_usage_average), DiskPct: utilDcPct(cr.AllPercentUsed),
 			}
 			clusterIndex[cr.Id] = cl
@@ -270,6 +288,8 @@ func buildUtil3DData(o orm.Ormer, mode string, from, to, now time.Time) (*util3D
 		host := &util3DHost{
 			Id: h.ServerId, Name: h.Name, RackId: hostRack[h.ServerId], Unit: hostUnit[h.ServerId],
 			Cores: int(h.NumCpuCores), RamGb: h.MemorySizeGB,
+			DiskReadMb: h.Disk_read_average, DiskWriteMb: h.Disk_write_average,
+			NetMb:  h.Net_usage_average,
 			CpuPct: utilDcPct(h.Cpu_usage_average), MemPct: utilDcPct(h.Mem_usage_average),
 		}
 		hostIndex[fmt.Sprintf("%d/%s", cr.Id, h.Name)] = len(cl.Hosts)
@@ -299,6 +319,9 @@ func buildUtil3DData(o orm.Ormer, mode string, from, to, now time.Time) (*util3D
 		host.VMs = append(host.VMs, util3DVM{
 			Id: v.VMSprId, Name: v.Vm_IpAddress, VCpu: vcpu,
 			RamGb: v.Vm_MemorySizeGB, DiskGb: v.Vm_CapacityGb,
+			DiskReadMb: v.Disk_read_average, DiskWriteMb: v.Disk_write_average,
+			DiskReadIops: v.Disk_read_iops_average, DiskWriteIops: v.Disk_write_iops_average,
+			NetMb:  v.Net_usage_average,
 			CpuPct: utilDcPct(v.Cpu_usage_average), MemPct: utilDcPct(v.Mem_usage_average),
 			DiskPct:    utilDcPct(v.Vm_PercentUsed),
 			CpuReadyMs: v.Cpu_ready_average, BalloonMb: v.Mem_balloon_average_mb, SwapMb: v.Mem_swap_average_mb,
@@ -306,6 +329,10 @@ func buildUtil3DData(o orm.Ormer, mode string, from, to, now time.Time) (*util3D
 		host.CpuReadyMs += v.Cpu_ready_average
 		host.BalloonMb += v.Mem_balloon_average_mb
 		host.SwapMb += v.Mem_swap_average_mb
+		host.DiskReadIops += v.Disk_read_iops_average
+		host.DiskWriteIops += v.Disk_write_iops_average
+		cl.DiskReadIops += v.Disk_read_iops_average
+		cl.DiskWriteIops += v.Disk_write_iops_average
 	}
 
 	// Физический слой: все шкафы площадок, попавших в результат.

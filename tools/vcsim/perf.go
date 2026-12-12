@@ -212,6 +212,8 @@ func valueRange(name, entityType string) (base, spread int64) {
 	switch {
 	case strings.HasPrefix(name, "cpu.usage"), strings.HasPrefix(name, "cpu.utilization"):
 		return 1500, 5500
+	case name == "virtualDisk.numberReadAveraged.average", name == "virtualDisk.numberWriteAveraged.average":
+		return 20, 180
 	case name == "cpu.ready.summation":
 		return 20, 180
 	case name == "mem.vmmemctl.average", name == "mem.swapped.average":
