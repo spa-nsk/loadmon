@@ -96,9 +96,10 @@ type util3DSite struct {
 }
 
 type util3DPoint struct {
-	T   int64   `json:"t"`
-	Cpu float64 `json:"cpu"`
-	Mem float64 `json:"mem"`
+	T    int64   `json:"t"`
+	Cpu  float64 `json:"cpu"`
+	Mem  float64 `json:"mem"`
+	Disk float64 `json:"disk"`
 }
 
 type util3DSeries struct {
@@ -403,7 +404,7 @@ func buildUtil3DSeries(o orm.Ormer, mode string, from, to time.Time) []util3DSer
 				s.ClusterId = r.Id
 				latestDate[key] = r.Date
 			}
-			s.Points = append(s.Points, util3DPoint{T: r.Date.Unix(), Cpu: utilDcPct(r.Cpu_usage_average), Mem: utilDcPct(r.Mem_usage_average)})
+			s.Points = append(s.Points, util3DPoint{T: r.Date.Unix(), Cpu: utilDcPct(r.Cpu_usage_average), Mem: utilDcPct(r.Mem_usage_average), Disk: utilDcPct(r.AllPercentUsed)})
 		}
 		out := make([]util3DSeries, 0, len(byCluster))
 		for _, s := range byCluster {
@@ -476,11 +477,12 @@ func buildUtil3DSeries(o orm.Ormer, mode string, from, to time.Time) []util3DSer
 	for key, buckets := range byCluster {
 		rec := latestRecord[key]
 		s := util3DSeries{ClusterId: rec.Id, Name: rec.Name}
+		disk := utilDcPct(rec.AllPercentUsed)
 		for t, a := range buckets {
 			if a.n == 0 {
 				continue
 			}
-			s.Points = append(s.Points, util3DPoint{T: t, Cpu: utilDcPct(a.cpu / float64(a.n)), Mem: utilDcPct(a.mem / float64(a.n))})
+			s.Points = append(s.Points, util3DPoint{T: t, Cpu: utilDcPct(a.cpu / float64(a.n)), Mem: utilDcPct(a.mem / float64(a.n)), Disk: disk})
 		}
 		sort.Slice(s.Points, func(i, j int) bool { return s.Points[i].T < s.Points[j].T })
 		out = append(out, s)
