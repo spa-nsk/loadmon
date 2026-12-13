@@ -97,8 +97,9 @@ const serverMetricRetention = time.Hour * 24 * 30
 // ClearOldMetric удаляет из таблиц vm_perf (детальные метрики ВМ, срок
 // хранения - vmPerfRetention, см. выше), server_metric (детальные метрики
 // аппаратных серверов из Zabbix, срок хранения - serverMetricRetention, см.
-// выше), cluster_perf и insight_vm_perf записи метрик производительности
-// старше срока хранения, порциями по 1000 строк.
+// выше), cluster_perf (тоже vmPerfRetention - таймлайн 3D-страницы
+// /sprsrv/utilization3d строится за 3 суток) и insight_vm_perf записи
+// метрик производительности старше срока хранения, порциями по 1000 строк.
 func ClearOldMetric() {
 
 	currentTime := time.Now().Local() //запоминаем текущее время
@@ -137,7 +138,7 @@ func ClearOldMetric() {
 	ClearOldStorageMetric()
 	count = int64(0)
 	for {
-		res, err := o.Raw("DELETE FROM cluster_perf WHERE id IN (SELECT id FROM cluster_perf WHERE start <=? LIMIT 1000)", currentTime.Add(-time.Hour*24)).Exec()
+		res, err := o.Raw("DELETE FROM cluster_perf WHERE id IN (SELECT id FROM cluster_perf WHERE start <=? LIMIT 1000)", currentTime.Add(-vmPerfRetention)).Exec()
 		if err != nil {
 			fmt.Println("Ошибка удаления старых записей из таблицы cluster_perf", err)
 			break
@@ -149,7 +150,7 @@ func ClearOldMetric() {
 			}
 		}
 	}
-	fmt.Println("Удалено :", count, "записей старее 1 дня из таблицы cluster_perf")
+	fmt.Println("Удалено :", count, "записей старее", vmPerfRetention.String(), "из таблицы cluster_perf")
 	count = int64(0)
 	for {
 		res, err := o.Raw("DELETE FROM insight_vm_perf WHERE id IN (SELECT id FROM insight_vm_perf WHERE time <=? LIMIT 1000)", currentTime.Add(-time.Hour*24)).Exec()
