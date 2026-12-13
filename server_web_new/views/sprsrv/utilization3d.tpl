@@ -66,6 +66,7 @@
         <option value="disk">по диску, сначала проблемные</option>
         <option value="iops">по IOPS, сначала нагруженные</option>
         <option value="net">по сети, сначала нагруженные</option>
+        <option value="problems">по числу проблемных VM</option>
     </select>
     <input id="u3dSearch" class="form-control form-control-sm" style="max-width:220px" placeholder="поиск кластера или VM">
     <select id="u3dSite" class="form-select form-select-sm"></select>
@@ -840,6 +841,17 @@
         });
     }
 
+    function problemCounts(cl) {
+        var vmP = 0, hostP = 0;
+        (cl.hosts || []).forEach(function (h) {
+            if (Math.max(pctOf(h.cpuPct), pctOf(h.memPct)) >= state.thresholds.warn) hostP++;
+            (h.vms || []).forEach(function (v) {
+                if (Math.max(pctOf(v.cpuPct), pctOf(v.memPct), pctOf(v.diskPct)) >= state.thresholds.warn) vmP++;
+            });
+        });
+        return { vms: vmP, hosts: hostP };
+    }
+
     function renderCards(site, append) {
         var host = document.getElementById('u3dCards');
         if (!host) return;
@@ -865,6 +877,7 @@
         else if (state.cardSort === 'disk') clusters.sort(function (a, b) { return (b.diskPct || 0) - (a.diskPct || 0); });
         else if (state.cardSort === 'iops') clusters.sort(function (a, b) { return ((b.diskReadIops || 0) + (b.diskWriteIops || 0)) - ((a.diskReadIops || 0) + (a.diskWriteIops || 0)); });
         else if (state.cardSort === 'net') clusters.sort(function (a, b) { return (b.netMb || 0) - (a.netMb || 0); });
+        else if (state.cardSort === 'problems') clusters.sort(function (a, b) { return problemCounts(b).vms - problemCounts(a).vms; });
         else clusters.sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); });
 
         var maxIops = 1, maxNet = 1;
@@ -895,8 +908,10 @@
             var vms = [];
             hosts.forEach(function (h) { (h.vms || []).forEach(function (v) { vms.push(v); }); });
             var maxPct = Math.max(pctOf(cl.cpuPct), pctOf(cl.memPct), pctOf(cl.diskPct));
+            var pc = problemCounts(cl);
             card.style.borderLeft = '4px solid ' + cssHex(tierColor(maxPct));
-            var html = '<h6>' + (state.site === '__all__' ? '<span class="text-muted" style="font-size:.75rem">' + site.name + '</span> · ' : '') + cl.name + ' <span class="badge text-bg-secondary">' + tierName(maxPct) + '</span></h6>' +
+            var html = '<h6>' + (state.site === '__all__' ? '<span class="text-muted" style="font-size:.75rem">' + site.name + '</span> · ' : '') + cl.name + ' <span class="badge text-bg-secondary">' + tierName(maxPct) + '</span>' +
+                (pc.vms ? ' <span class="badge text-bg-warning">проблемных VM: ' + pc.vms + '</span>' : '') + '</h6>' +
                 '<div class="sub">ядра <b>' + cl.cores + '</b> · RAM <b>' + fmt(cl.ramGb, 0) + '</b> ГБ · диск <b>' + fmt(cl.diskGb, 0) + '</b> ГБ · хостов ' + hosts.length + ' · VM ' + vms.length + '</div>';
             [['CPU', cl.cpuPct], ['RAM', cl.memPct], ['диск', cl.diskPct]].forEach(function (m) {
                 var pct = pctOf(m[1]);
