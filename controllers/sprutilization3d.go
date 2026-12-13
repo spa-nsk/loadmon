@@ -218,6 +218,21 @@ func buildUtil3DData(o orm.Ormer, mode string, from, to, now time.Time) (*util3D
 		return nil, err
 	}
 	latestVMs := latestByGroup(vms, func(r models.VMRecord) int64 { return r.VMSprId }, func(r models.VMRecord) time.Time { return r.Date })
+
+	hostPerfByID := map[int64]models.HostPerf{}
+	vmPerfByID := map[int64]models.VMPerfRecord{}
+	if mode == "3d" {
+		var hps []models.HostPerf
+		if _, err := o.QueryTable(new(models.HostPerf)).
+			Filter("Start__gte", now.Add(-20*time.Minute)).All(&hps); err == nil {
+			hostPerfByID = latestByGroup(hps, func(r models.HostPerf) int64 { return r.HostId }, func(r models.HostPerf) time.Time { return r.Start })
+		}
+		var vps []models.VMPerfRecord
+		if _, err := o.QueryTable(new(models.VMPerfRecord)).
+			Filter("Start__gte", now.Add(-20*time.Minute)).All(&vps); err == nil {
+			vmPerfByID = latestByGroup(vps, func(r models.VMPerfRecord) int64 { return r.VMId }, func(r models.VMPerfRecord) time.Time { return r.Start })
+		}
+	}
 	// Цепочка размещения HostRecord.ServerId -> ServerSprRecords.HWSprId ->
 	// ServerHardware.RackCabinetId -> RackCabinet.DatacenterSiteId.
 	hostSite := map[int64]int64{}
@@ -302,6 +317,13 @@ func buildUtil3DData(o orm.Ormer, mode string, from, to, now time.Time) (*util3D
 			NetMb:  h.Net_usage_average,
 			CpuPct: utilDcPct(h.Cpu_usage_average), MemPct: utilDcPct(h.Mem_usage_average),
 		}
+		if hp, ok := hostPerfByID[h.Id]; ok {
+			host.CpuPct = utilDcPct(hp.Cpu_usage)
+			host.MemPct = utilDcPct(hp.Mem_usage)
+			host.DiskReadMb = hp.Disk_read
+			host.DiskWriteMb = hp.Disk_write
+			host.NetMb = hp.Net_usage
+		}
 		hostIndex[fmt.Sprintf("%d/%s", cr.Id, h.Name)] = len(cl.Hosts)
 		cl.Hosts = append(cl.Hosts, *host)
 	}
@@ -326,7 +348,7 @@ func buildUtil3DData(o orm.Ormer, mode string, from, to, now time.Time) (*util3D
 		if vcpu <= 0 {
 			vcpu = int(v.Vm_NumCPU)
 		}
-		host.VMs = append(host.VMs, util3DVM{
+		vm := util3DVM{
 			Id: v.VMSprId, Name: vmDisplayName(v), VCpu: vcpu,
 			RamGb: v.Vm_MemorySizeGB, DiskGb: v.Vm_CapacityGb,
 			DiskReadMb: v.Disk_read_average, DiskWriteMb: v.Disk_write_average,
@@ -335,7 +357,20 @@ func buildUtil3DData(o orm.Ormer, mode string, from, to, now time.Time) (*util3D
 			CpuPct: utilDcPct(v.Cpu_usage_average), MemPct: utilDcPct(v.Mem_usage_average),
 			DiskPct:    utilDcPct(v.Vm_PercentUsed),
 			CpuReadyMs: v.Cpu_ready_average, BalloonMb: v.Mem_balloon_average_mb, SwapMb: v.Mem_swap_average_mb,
-		})
+		}
+		if vp, ok := vmPerfByID[v.Id]; ok {
+			vm.CpuPct = utilDcPct(vp.Cpu_usage)
+			vm.MemPct = utilDcPct(vp.Mem_usage)
+			vm.DiskReadMb = vp.Disk_read
+			vm.DiskWriteMb = vp.Disk_write
+			vm.DiskReadIops = vp.Disk_read_iops
+			vm.DiskWriteIops = vp.Disk_write_iops
+			vm.NetMb = vp.Net_usage
+			vm.CpuReadyMs = vp.Cpu_ready_ms
+			vm.BalloonMb = vp.Mem_balloon_kb / 1024.0
+			vm.SwapMb = vp.Mem_swap_kb / 1024.0
+		}
+		host.VMs = append(host.VMs, vm)
 		host.CpuReadyMs += v.Cpu_ready_average
 		host.BalloonMb += v.Mem_balloon_average_mb
 		host.SwapMb += v.Mem_swap_average_mb

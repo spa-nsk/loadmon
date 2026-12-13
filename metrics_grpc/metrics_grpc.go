@@ -272,6 +272,10 @@ func main() {
 		newPeriodicJob("util3d-cluster-snapshot", time.Minute, 10*time.Second, true, func(context.Context) {
 			cmdb.SaveUtil3DClusterSnapshot()
 		}),
+		// Снимки HostPerf/VMPerfRecord для 3D-дерева хостов/VM.
+		newPeriodicJob("util3d-object-snapshot", 5*time.Minute, 30*time.Second, false, func(context.Context) {
+			cmdb.SaveUtil3DObjectSnapshot()
+		}),
 	}
 	for _, j := range periodicJobs {
 		j.start(ctx)
