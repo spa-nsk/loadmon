@@ -84,6 +84,7 @@
     <button class="btn btn-sm btn-outline-secondary" id="u3dExportAll" type="button">CSV все</button>
     <button class="btn btn-sm btn-outline-secondary" id="u3dExportVM" type="button">CSV VM</button>
     <button class="btn btn-sm btn-outline-secondary" id="u3dExportHosts" type="button">CSV хосты</button>
+    <button class="btn btn-sm btn-outline-secondary" id="u3dExportTimeline" type="button">CSV динамика</button>
     <select id="u3dRefreshSec" class="form-select form-select-sm" style="max-width:110px" title="интервал автообновления">
         <option value="15">15 сек</option>
         <option value="30">30 сек</option>
@@ -1132,6 +1133,33 @@
         }
     }
 
+    function exportTimelineCSV(allSites) {
+        if (!state.data || !state.data.series) return;
+        var all = allSites || state.site === '__all__';
+        var byId = {};
+        (state.data.sites || []).forEach(function (site) {
+            (site.clusters || []).forEach(function (cl) {
+                byId[String(cl.id)] = { site: site.name, name: cl.name };
+            });
+        });
+        var rows = [['Время', 'Площадка', 'Кластер', 'CPU %', 'RAM %', 'Диск %']];
+        state.data.series.forEach(function (s) {
+            var meta = byId[String(s.clusterId)] || { site: '', name: s.name };
+            if (!all && meta.site !== state.site) return;
+            (s.points || []).forEach(function (p) {
+                var d = new Date(p.t * 1000);
+                rows.push([d.toLocaleString(), meta.site, meta.name, fmt(p.cpu), fmt(p.mem), fmt(p.disk)]);
+            });
+        });
+        var csv = rows.map(function (r) { return r.map(csvCell).join(';'); }).join('\r\n');
+        var blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' });
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'utilization-timeline-' + (all ? 'all-sites' : state.site.replace(/[^\wа-яА-Я-]+/g, '_')) + '.csv';
+        document.body.appendChild(a); a.click();
+        setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    }
+
     function load() {
         var status = document.getElementById('u3dStatus');
         status.textContent = 'загрузка…';
@@ -1187,6 +1215,7 @@
     document.getElementById('u3dExportAll').addEventListener('click', function () { exportCSV(true); });
     document.getElementById('u3dExportVM').addEventListener('click', function () { exportVMCSV(false); });
     document.getElementById('u3dExportHosts').addEventListener('click', function () { exportHostCSV(false); });
+    document.getElementById('u3dExportTimeline').addEventListener('click', function () { exportTimelineCSV(false); });
     document.getElementById('u3dExpandAll').addEventListener('click', function () {
         state.expandAll = !state.expandAll;
         state.openDetails = {};
