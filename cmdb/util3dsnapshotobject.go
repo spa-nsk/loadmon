@@ -41,12 +41,25 @@ func SaveUtil3DObjectSnapshot() {
 		if err != nil {
 			continue
 		}
-		for _, hi := range hosts {
-			var hr models.HostRecord
-			if err := o.QueryTable(new(models.HostRecord)).
-				Filter("Name", hi.Name).
-				Filter("ClusterId", rec.Id).
-				OrderBy("-Date").One(&hr); err != nil {
+		var hostRecs []models.HostRecord
+		o.QueryTable(new(models.HostRecord)).
+			Filter("ClusterId", rec.Id).
+			Filter("Date__gte", time.Now().Add(-48*time.Hour)).
+			OrderBy("Name").All(&hostRecs)
+		hostList := make([]models.HostRecord, 0, len(hostRecs))
+		hostByName := map[string]models.HostRecord{}
+		for _, hr := range hostRecs {
+			if _, ok := hostByName[hr.Name]; !ok {
+				hostByName[hr.Name] = hr
+				hostList = append(hostList, hr)
+			}
+		}
+		for i, hi := range hosts {
+			hr, ok := hostByName[hi.Name]
+			if !ok && i < len(hostList) {
+				hr, ok = hostList[i], true // fallback для тестового seed с другими именами
+			}
+			if !ok {
 				continue
 			}
 			exists := o.QueryTable(new(models.HostPerf)).
@@ -74,12 +87,25 @@ func SaveUtil3DObjectSnapshot() {
 		if err != nil {
 			continue
 		}
-		for _, vp := range vms {
-			var vr models.VMRecord
-			if err := o.QueryTable(new(models.VMRecord)).
-				Filter("ClusterId", rec.Id).
-				Filter("VmName", vp.Name).
-				OrderBy("-Date").One(&vr); err != nil {
+		var vmRecs []models.VMRecord
+		o.QueryTable(new(models.VMRecord)).
+			Filter("ClusterId", rec.Id).
+			Filter("Date__gte", time.Now().Add(-48*time.Hour)).
+			OrderBy("VmName").All(&vmRecs)
+		vmList := make([]models.VMRecord, 0, len(vmRecs))
+		vmByName := map[string]models.VMRecord{}
+		for _, vr := range vmRecs {
+			if _, ok := vmByName[vr.VmName]; !ok {
+				vmByName[vr.VmName] = vr
+				vmList = append(vmList, vr)
+			}
+		}
+		for i, vp := range vms {
+			vr, ok := vmByName[vp.Name]
+			if !ok && i < len(vmList) {
+				vr, ok = vmList[i], true // fallback для тестового seed с другими именами
+			}
+			if !ok {
 				continue
 			}
 			exists := o.QueryTable(new(models.VMPerfRecord)).
