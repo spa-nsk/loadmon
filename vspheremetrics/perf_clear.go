@@ -50,6 +50,20 @@ func (vm *VMPoint) VMClearPerfomance() {
 	vm.NetUsageAverage = 0.0
 	vm.NetUsageMinimum = math.MaxFloat64
 	vm.NetUsageMinimumTime = time.Time{}
+	// Поля, добавленные 2026-12-12 (IOPS, CPU ready, balloon, swap), тоже
+	// должны сбрасываться: иначе importVMRecord/ReCalcVMPerfomance повторно
+	// прибавляют их к уже накопленным значениям, и суточные vm_record
+	// получают завышенные average/maximum.
+	vm.DiskReadIOPSMaximum = 0.0
+	vm.DiskReadIOPSAverage = 0.0
+	vm.DiskWriteIOPSMaximum = 0.0
+	vm.DiskWriteIOPSAverage = 0.0
+	vm.CPUReadyMaximum = 0.0
+	vm.CPUReadyAverage = 0.0
+	vm.MemBalloonMaximum = 0.0
+	vm.MemBalloonAverage = 0.0
+	vm.MemSwapMaximum = 0.0
+	vm.MemSwapAverage = 0.0
 	vm.PerfCount = 0
 	vm.CPUBilling = 0
 	vm.MemBilling = 0

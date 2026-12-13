@@ -112,6 +112,17 @@ func (this *MainController) SprUtilization() {
 	for id, r := range latestClusterByKey {
 		clusterNameByClusterId[id] = r.Name
 	}
+	// HostRecord.ClusterId и VMRecord.ClusterId ссылаются на ClusterRecord.Id
+	// (его возвращает SaveClusterRecord), а не на ClusterRecord.ClusterId
+	// (Id справочника cluster_spr_records). Раньше карта ниже строилась
+	// только по ClusterId, поэтому у всех ВМ Parent оказывался пустым, а
+	// заполненность диска хоста приходилось искать перебором по имени.
+	clusterByRecordId := make(map[int64]models.ClusterRecord, len(clusterRecs))
+	clusterNameByRecordId := make(map[int64]string, len(clusterRecs))
+	for _, r := range clusterRecs {
+		clusterByRecordId[r.Id] = r
+		clusterNameByRecordId[r.Id] = r.Name
+	}
 
 	// --- Хосты: последняя суточная запись HostRecord ---
 	var hostRecs []models.HostRecord
@@ -211,7 +222,7 @@ func (this *MainController) SprUtilization() {
 			// а не процент заполнения. Для хоста показываем заполненность
 			// его кластера (AllPercentUsed); если кластер не найден - 0.
 			disk := 0.0
-			if cr, ok := latestClusterByKey[r.ClusterId]; ok {
+			if cr, ok := clusterByRecordId[r.ClusterId]; ok {
 				disk = utilPct(cr.AllPercentUsed)
 			} else {
 				// ClusterId в старых HostRecord мог быть 0/не совпадать -
@@ -255,8 +266,14 @@ func (this *MainController) SprUtilization() {
 			} else if utilPct(r.Cpu_usage_maximum) < utilVMIdleCpuMax && (r.Vm_NumCores >= 2 || r.Vm_MemorySizeGB >= 4) {
 				status = "underused"
 			}
+			parent := clusterNameByRecordId[r.ClusterId]
+			if parent == "" {
+				// Совместимость со старыми VMRecord, где ClusterId мог быть
+				// Id справочника, а не Id суточной записи.
+				parent = clusterNameByClusterId[r.ClusterId]
+			}
 			vmEntities = append(vmEntities, utilEntity{
-				Name: name, Parent: clusterNameByClusterId[r.ClusterId],
+				Name: name, Parent: parent,
 				CpuPct: cpu, MemPct: mem, DiskPct: utilPct(r.Vm_PercentUsed),
 				SizeGb: r.Vm_CapacityGb, Status: status,
 			})

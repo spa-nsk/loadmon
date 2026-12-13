@@ -383,12 +383,25 @@ func buildUtil3DSeries(o orm.Ormer, mode string, from, to time.Time) []util3DSer
 			Filter("Date__gte", from).Filter("Date__lt", to).All(&recs); err != nil {
 			return nil
 		}
-		byCluster := map[int64]*util3DSeries{}
+		// Группируем по ClusterRecord.ClusterId (Id справочника
+		// cluster_spr_records) - ровно так же, как /sprsrv/clusterperfperiod
+		// ищет историю кластера. ClusterRecord.Id уникален для каждой суточной
+		// записи, поэтому раньше каждый день превращался в отдельный ряд из
+		// одной точки и истории за период не получалось.
+		byCluster := map[string]*util3DSeries{}
+		latestDate := map[string]time.Time{}
 		for _, r := range recs {
-			s, ok := byCluster[r.Id]
+			key := clusterSeriesKey(r.Vcenter, r.Datacenter, r.Name, r.ClusterId)
+			s, ok := byCluster[key]
 			if !ok {
-				s = &util3DSeries{ClusterId: r.Id, Name: r.Name}
-				byCluster[r.Id] = s
+				s = &util3DSeries{Name: r.Name}
+				byCluster[key] = s
+			}
+			// ClusterId ряда - Id САМОЙ СВЕЖЕЙ суточной записи: по нему
+			// фронтенд сопоставляет ряд с текущим кластером в сцене.
+			if s.ClusterId == 0 || r.Date.After(latestDate[key]) {
+				s.ClusterId = r.Id
+				latestDate[key] = r.Date
 			}
 			s.Points = append(s.Points, util3DPoint{T: r.Date.Unix(), Cpu: utilDcPct(r.Cpu_usage_average), Mem: utilDcPct(r.Mem_usage_average)})
 		}
@@ -412,19 +425,40 @@ func buildUtil3DSeries(o orm.Ormer, mode string, from, to time.Time) []util3DSer
 		// показываем суточный таймлайн вместо пустой сцены.
 		return buildUtil3DSeries(o, "daily", from, to)
 	}
+	// cluster_perf.ClusterId ссылается на конкретную суточную запись
+	// ClusterRecord. За сутки/трое их несколько, поэтому для истории
+	// склеиваем точки по логическому кластеру, а в ClusterId ряда отдаём
+	// Id самой свежей записи (по нему фронтенд находит кластер).
+	var recordRecs []models.ClusterRecord
+	// Ошибку не считаем фатальной: для неизвестных записей ниже просто
+	// пропускаем точки.
+	_, _ = o.QueryTable(new(models.ClusterRecord)).
+		Filter("Date__gte", from.AddDate(0, 0, -2)).All(&recordRecs)
+	recordById := make(map[int64]models.ClusterRecord, len(recordRecs))
+	for _, r := range recordRecs {
+		recordById[r.Id] = r
+	}
 	const bucketSec = 900
 	type agg struct {
 		n        int
 		cpu, mem float64
 	}
-	byCluster := map[int64]map[int64]*agg{}
+	byCluster := map[string]map[int64]*agg{}
+	latestRecord := map[string]models.ClusterRecord{}
 	for _, p := range perf {
+		rec, ok := recordById[p.ClusterId]
+		if !ok {
+			// Осиротевшая запись cluster_perf (ClusterRecord удалён/пересоздан):
+			// имени и кластера для неё нет, в таймлайн она попасть не должна.
+			continue
+		}
+		key := clusterSeriesKey(rec.Vcenter, rec.Datacenter, rec.Name, rec.ClusterId)
 		t := p.Start.Unix()
 		b := t - t%bucketSec
-		m, ok := byCluster[p.ClusterId]
+		m, ok := byCluster[key]
 		if !ok {
 			m = map[int64]*agg{}
-			byCluster[p.ClusterId] = m
+			byCluster[key] = m
 		}
 		a, ok := m[b]
 		if !ok {
@@ -434,13 +468,14 @@ func buildUtil3DSeries(o orm.Ormer, mode string, from, to time.Time) []util3DSer
 		a.n++
 		a.cpu += p.Cpu_usage
 		a.mem += p.Mem_usage
+		if cur, ok := latestRecord[key]; !ok || rec.Date.After(cur.Date) {
+			latestRecord[key] = rec
+		}
 	}
 	out := make([]util3DSeries, 0, len(byCluster))
-	for cid, buckets := range byCluster {
-		s := util3DSeries{ClusterId: cid}
-		if cr, ok := clusterRecordName(o, cid); ok {
-			s.Name = cr
-		}
+	for key, buckets := range byCluster {
+		rec := latestRecord[key]
+		s := util3DSeries{ClusterId: rec.Id, Name: rec.Name}
 		for t, a := range buckets {
 			if a.n == 0 {
 				continue
@@ -454,10 +489,14 @@ func buildUtil3DSeries(o orm.Ormer, mode string, from, to time.Time) []util3DSer
 	return out
 }
 
-func clusterRecordName(o orm.Ormer, id int64) (string, bool) {
-	var r models.ClusterRecord
-	if err := o.QueryTable(new(models.ClusterRecord)).Filter("Id", id).One(&r, "Name"); err != nil {
-		return "", false
+// clusterSeriesKey возвращает ключ, по которому точки истории склеиваются в
+// один ряд. Основной ключ - ClusterRecord.ClusterId (Id справочника
+// cluster_spr_records): он стабилен между суточными записями и совпадает с
+// тем, как /sprsrv/clusterperfperiod выбирает историю кластера. Для старых
+// записей с ClusterId=0 остаётся естественный ключ vcenter/datacenter/имя.
+func clusterSeriesKey(vcenter, datacenter, name string, clusterCatalogId int64) string {
+	if clusterCatalogId != 0 {
+		return fmt.Sprintf("id:%d", clusterCatalogId)
 	}
-	return r.Name, true
+	return fmt.Sprintf("key:%s/%s/%s", vcenter, datacenter, name)
 }
