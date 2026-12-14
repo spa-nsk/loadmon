@@ -248,7 +248,8 @@ func valueRange(name, entityType string) (base, spread int64) {
 		return 32, 256
 	case strings.HasPrefix(name, "mem.usage"):
 		if entityType == "HostSystem" {
-			return 5000, 9000
+			// Как seed: 35–80 %, а не 100 % на каждом хосте.
+			return 3500, 4500
 		}
 		return 2500, 6500
 	case strings.Contains(name, "Latency"):
