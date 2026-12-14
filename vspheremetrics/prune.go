@@ -7,8 +7,8 @@ import (
 
 	"github.com/vmware/govmomi/find"
 	"github.com/vmware/govmomi/property"
-	"github.com/vmware/govmomi/vim25"
 	"github.com/vmware/govmomi/view"
+	"github.com/vmware/govmomi/vim25"
 	"github.com/vmware/govmomi/vim25/mo"
 
 	"golang.org/x/net/context"
@@ -162,7 +162,10 @@ func (infra *VMInfrastructure) PruneStaleObjects(ctx context.Context, vc VCenter
 		log.Println("PruneStaleObjects: удалена отсутствующая в VMware ВМ:", key)
 	}
 
-	// удаляем кластеры, отсутствующие в VMware
+	// Кластеры, отсутствующие в VMware, НЕ удаляем сразу: он мог существовать
+	// в течение записываемых суток, и его накопленный Perf ещё должен попасть
+	// в ночной cluster_record. Помечаем Stale и оставляем в ClusterMapList до
+	// успешного SaveMetricData (см. PruneStaleClustersNow).
 	for _, key := range infra.ClusterMapList.Keys() {
 		if !strings.HasPrefix(key, prefix) {
 			continue
@@ -170,13 +173,38 @@ func (infra *VMInfrastructure) PruneStaleObjects(ctx context.Context, vc VCenter
 		if _, ok := liveClusterKeys[key]; ok {
 			continue
 		}
-		infra.ClusterMapList.Remove(key)
-		log.Println("PruneStaleObjects: удалён отсутствующий в VMware кластер:", key)
+		cl, ok := infra.ClusterMapList.Get(key)
+		if ok && cl != nil {
+			cl.LockObject()
+			cl.Stale = true
+			cl.UnLockObject()
+		}
+		log.Println("PruneStaleObjects: кластер отсутствует в VMware, оставлен до ночного сохранения:", key)
 	}
 
 	// Пул по этому vCenter теперь достоверен - см. vspheremetrics/syncstate.go.
 	MarkVCenterSynced(vc.Hostname)
 	return nil
+}
+
+// PruneStaleClustersNow удаляет из ClusterMapList кластеры, помеченные
+// PruneStaleObjects как Stale. Вызывается только после успешного ночного
+// SaveMetricData: к этому моменту история кластера уже записана.
+func (infra *VMInfrastructure) PruneStaleClustersNow() {
+	if infra == nil {
+		return
+	}
+	for _, key := range infra.ClusterMapList.Keys() {
+		cl, ok := infra.ClusterMapList.Get(key)
+		if !ok || cl == nil {
+			continue
+		}
+		if !cl.Stale {
+			continue
+		}
+		infra.ClusterMapList.Remove(key)
+		log.Println("PruneStaleClustersNow: удалён кластер, отсутствующий в VMware, после ночного сохранения:", key)
+	}
 }
 
 // buildLiveClusterKeySet обходит все датацентры vc и возвращает набор

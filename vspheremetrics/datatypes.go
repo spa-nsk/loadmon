@@ -479,11 +479,16 @@ type Datastore struct {
 // и агрегированные метрики производительности (min/max/avg).
 type Cluster struct {
 	LockFlag
-	ID                               int64        `form:"ID"`
-	Date                             time.Time    `form:"Date"`
-	Vcenter                          string       `form:"Vcenter"`
-	Datacenter                       string       `form:"Datacenter"`
-	HostFlag                         bool         `form:"HostFlag"` //признак отдельного хоста true имитация структур кластера без внесения в справочник
+	ID         int64     `form:"ID"`
+	Date       time.Time `form:"Date"`
+	Vcenter    string    `form:"Vcenter"`
+	Datacenter string    `form:"Datacenter"`
+	HostFlag   bool      `form:"HostFlag"` //признак отдельного хоста true имитация структур кластера без внесения в справочник
+	// Stale - кластер уже отсутствует в vCenter, но оставлен в памяти до
+	// ближайшего ночного сохранения: он существовал в течение записываемых
+	// суток, и его накопленный Perf/история ещё должны попасть в cluster_record.
+	// Удаляется из ClusterMapList только после успешного SaveMetricData.
+	Stale                            bool         `form:"Stale"`
 	TypeWork                         int          `form:"TypeWork"` //0 - не указано 1 - продуктовая среда 2- внутренний тест 3 - внешний тест
 	Name                             string       `form:"Name"`
 	ClusterID                        string       `form:"ClusterID"` //ClusterId = s-msk-vc-01.global.bcs:domain-c2638

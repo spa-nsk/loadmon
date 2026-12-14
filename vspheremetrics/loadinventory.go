@@ -39,6 +39,7 @@ func (infra *VMInfrastructure) UpdateClusterInfo(ctx context.Context, vc VCenter
 		cl.LockObject()
 		cl.TypeWork = typeWork
 		cl.ClusterID = clusterID
+		cl.Stale = false // кластер снова найден в vCenter
 	}
 	cl.Storage = make([]*Datastore, 0)
 	// Суммы по хранилищам пересобираются с нуля: cl.Storage сбрасывается
