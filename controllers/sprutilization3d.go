@@ -45,6 +45,7 @@ type util3DVM struct {
 	CpuReadyMs    float64 `json:"cpuReadyMs"`
 	BalloonMb     float64 `json:"balloonMb"`
 	SwapMb        float64 `json:"swapMb"`
+	Source        string  `json:"source,omitempty"`
 }
 
 type util3DHost struct {
@@ -64,6 +65,7 @@ type util3DHost struct {
 	CpuReadyMs    float64    `json:"cpuReadyMs"`
 	BalloonMb     float64    `json:"balloonMb"`
 	SwapMb        float64    `json:"swapMb"`
+	Source        string     `json:"source,omitempty"`
 	VMs           []util3DVM `json:"vms"`
 }
 
@@ -316,6 +318,7 @@ func buildUtil3DData(o orm.Ormer, mode string, from, to, now time.Time) (*util3D
 			DiskReadMb: h.Disk_read_average, DiskWriteMb: h.Disk_write_average,
 			NetMb:  h.Net_usage_average,
 			CpuPct: utilDcPct(h.Cpu_usage_average), MemPct: utilDcPct(h.Mem_usage_average),
+			Source: "daily",
 		}
 		if hp, ok := hostPerfByID[h.Id]; ok {
 			host.CpuPct = utilDcPct(hp.Cpu_usage)
@@ -323,6 +326,7 @@ func buildUtil3DData(o orm.Ormer, mode string, from, to, now time.Time) (*util3D
 			host.DiskReadMb = hp.Disk_read
 			host.DiskWriteMb = hp.Disk_write
 			host.NetMb = hp.Net_usage
+			host.Source = "3d"
 		}
 		hostIndex[fmt.Sprintf("%d/%s", cr.Id, h.Name)] = len(cl.Hosts)
 		cl.Hosts = append(cl.Hosts, *host)
@@ -357,6 +361,7 @@ func buildUtil3DData(o orm.Ormer, mode string, from, to, now time.Time) (*util3D
 			CpuPct: utilDcPct(v.Cpu_usage_average), MemPct: utilDcPct(v.Mem_usage_average),
 			DiskPct:    utilDcPct(v.Vm_PercentUsed),
 			CpuReadyMs: v.Cpu_ready_average, BalloonMb: v.Mem_balloon_average_mb, SwapMb: v.Mem_swap_average_mb,
+			Source: "daily",
 		}
 		if vp, ok := vmPerfByID[v.Id]; ok {
 			vm.CpuPct = utilDcPct(vp.Cpu_usage)
@@ -369,6 +374,7 @@ func buildUtil3DData(o orm.Ormer, mode string, from, to, now time.Time) (*util3D
 			vm.CpuReadyMs = vp.Cpu_ready_ms
 			vm.BalloonMb = vp.Mem_balloon_kb / 1024.0
 			vm.SwapMb = vp.Mem_swap_kb / 1024.0
+			vm.Source = "3d"
 		}
 		host.VMs = append(host.VMs, vm)
 		host.CpuReadyMs += v.Cpu_ready_average
