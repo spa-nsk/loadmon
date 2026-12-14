@@ -75,6 +75,13 @@ func renameInventory(model *simulator.Model) int {
 				ci, _ := strconv.Atoi(m[2])
 				vi, _ := strconv.Atoi(m[3])
 				o.Name = "vm-" + siteCode(m[1]) + "-" + clusterRole(ci) + "-" + pad2(vi+1)
+				// Seed ожидает 4 vCPU / 8 ГБ; сам VPX создаёт 0 vCPU/0 МБ.
+				if o.Config != nil {
+					o.Config.Hardware.NumCPU = 4
+					o.Config.Hardware.MemoryMB = 8192
+				}
+				o.Summary.Config.NumCpu = 4
+				o.Summary.Config.MemorySizeMB = 8192
 				renamed++
 				continue
 			}

@@ -66,7 +66,7 @@ func defaultConfig() VcsimConfig {
 			ClusterHost: 6, // по 6 гипервизоров в кластере
 			Pool:        0,
 			Host:        0,
-			Machine:     30,
+			Machine:     10,
 			Datastore:   4,
 			Portgroup:   2,
 			App:         0,

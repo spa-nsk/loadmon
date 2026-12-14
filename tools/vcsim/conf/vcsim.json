@@ -10,7 +10,7 @@
 		"clusterHost": 6,
 		"pool": 0,
 		"host": 0,
-		"machine": 30,
+		"machine": 10,
 		"datastore": 4,
 		"portgroup": 2,
 		"app": 0
