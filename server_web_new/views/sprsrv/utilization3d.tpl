@@ -488,9 +488,30 @@
 
         var allSites = state.site === '__all__';
         var drawSites = allSites ? data.sites : [site];
+        // LOD: при больших инфраструктурах (до 50 кластеров / 500 хостов /
+        // 10 000 VM) не рисуем каждый юнит/VM отдельной колонной — иначе
+        // сцена разрастается и объекты становятся микроскопическими.
+        var totalHosts = 0, totalVMs = 0;
+        drawSites.forEach(function (s) {
+            (s.clusters || []).forEach(function (cl) {
+                var hs = cl.hosts || [];
+                totalHosts += hs.length;
+                hs.forEach(function (h) { totalVMs += (h.vms || []).length; });
+            });
+        });
+        var dense = totalHosts > 120 || totalVMs > 400;
+        var colGap = dense ? 12.5 : 15;
+        var rowGap = dense ? 11.5 : 16;
+        var clusterColsFor = function (n) {
+            if (n <= 2) return Math.max(1, n);
+            return Math.max(2, Math.min(10, Math.ceil(Math.sqrt(n * 1.6))));
+        };
+        var maxSiteCols = 1;
+        drawSites.forEach(function (s) { maxSiteCols = Math.max(maxSiteCols, clusterColsFor((s.clusters || []).length)); });
+        var siteSpacing = Math.max(60, maxSiteCols * colGap + 20);
         state.clusterPos = {};
         drawSites.forEach(function (site, si) {
-            var ox = allSites ? (si - (drawSites.length - 1) / 2) * 60 : 0;
+            var ox = allSites ? (si - (drawSites.length - 1) / 2) * siteSpacing : 0;
             var oz = 0;
             // Физический слой: шкафы вынесены назад, чтобы не смешиваться с
             // логическими кластерами. Это гибрид, а не замена физики.
@@ -545,8 +566,7 @@
 
             // Логический слой: кластеры в сетке 2×N, внутри — хосты и VM.
             var clusters = site.clusters || [];
-            var clusterCols = clusters.length <= 2 ? Math.max(1, clusters.length) : 2;
-            var colGap = 15, rowGap = 16;
+            var clusterCols = clusterColsFor(clusters.length);
             clusters.forEach(function (cl, ci) {
                 var cx = ox + (ci % clusterCols - (clusterCols - 1) / 2) * colGap;
                 var cz = oz + Math.floor(ci / clusterCols) * rowGap;
@@ -576,13 +596,30 @@
                 });
 
                 var hosts = cl.hosts || [];
-                var hostCols = 3;
+                // В плотном режиме выбранный кластер показываем детально,
+                // остальные — компактными блоками (LOD).
+                var clusterDense = dense && !(state.clusterId && String(state.clusterId) === String(cl.id));
+                var hostCols = clusterDense ? Math.min(5, Math.max(2, Math.ceil(Math.sqrt(hosts.length)))) : 3;
                 var hostRows = Math.max(1, Math.ceil(hosts.length / hostCols));
+                var hostStep = clusterDense ? 2.0 : 2.8;
                 hosts.forEach(function (h, hi) {
                     var col = hi % hostCols;
                     var row = Math.floor(hi / hostCols);
-                    var hx = cx + (col - (hostCols - 1) / 2) * 2.8;
-                    var hz = cz - 0.8 + row * 2.5;
+                    var hx = cx + (col - (hostCols - 1) / 2) * hostStep;
+                    var hz = cz - 0.8 + row * (clusterDense ? 1.8 : 2.5);
+
+                    if (clusterDense) {
+                        var hpct = Math.max(pctOf(h.cpuPct), pctOf(h.memPct));
+                        var hbox = addBox(0.9, 0.5, 0.6, hx, 0.35, hz, tierColor(hpct), 0.95);
+                        hbox.userData.info = {
+                            html: '<b>' + h.name + '</b><br>CPU ' + fmt(h.cpuPct) + '% · RAM ' + fmt(h.memPct) + '%' +
+                                ' · VM ' + (h.vms || []).length +
+                                '<br>ready ' + fmt(h.cpuReadyMs) + ' мс · balloon ' + fmt(h.balloonMb) + ' МБ' +
+                                '<br>источник: ' + (h.source === '3d' ? 'снимки 3D' : 'суточные')
+                        };
+                        objects.push(hbox);
+                        return;
+                    }
 
                     // Хост: CPU + RAM; третья колонна — диск кластера (по хостам
                     // заполненность диска не собирается, см. постановку).
@@ -631,7 +668,7 @@
         updateCamera();
 
         // Пол и сетка.
-        var gw = Math.max(34, (allSites ? drawSites.length : 1) * 60);
+        var gw = Math.max(60, allSites ? siteSpacing * drawSites.length : maxSiteCols * colGap + 20);
         var floor = new THREE.Mesh(new THREE.PlaneGeometry(gw, gw), new THREE.MeshStandardMaterial({ color: 0x0f1722, roughness: 1 }));
         floor.rotation.x = -Math.PI / 2; floor.position.y = -0.02; root.add(floor);
         var grid = new THREE.GridHelper(gw, Math.round(gw / 2), 0x2e4057, 0x1b2636);
