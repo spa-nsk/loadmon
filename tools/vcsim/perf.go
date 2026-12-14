@@ -36,6 +36,32 @@ func patchPerformanceManager(model *simulator.Model) {
 	log.Printf("perf: симуляция метрик VM/Host для loadmon (%T)", reg.Get(ref))
 }
 
+// QueryAvailablePerfMetric дополняет список счётчиков govmomi теми, которые
+// loadmon читает для 3D/истории (CPU ready, balloon, swap, IOPS), но которых
+// нет в стандартном vpx.MetricData.
+func (p *loadmonPerfManager) QueryAvailablePerfMetric(ctx *simulator.Context, req *types.QueryAvailablePerfMetric) soap.HasFault {
+	body := p.PerformanceManager.QueryAvailablePerfMetric(ctx, req)
+	b, ok := body.(*methods.QueryAvailablePerfMetricBody)
+	if !ok || b.Res == nil {
+		return body
+	}
+	extra := []int32{11, 171, 172, 65581, 65590}
+	seen := make(map[types.PerfMetricId]struct{}, len(b.Res.Returnval)+len(extra))
+	for _, id := range b.Res.Returnval {
+		seen[id] = struct{}{}
+	}
+	if req.Entity.Type == "VirtualMachine" || req.Entity.Type == "HostSystem" {
+		for _, id := range extra {
+			mid := types.PerfMetricId{CounterId: id, Instance: ""}
+			if _, ok := seen[mid]; ok {
+				continue
+			}
+			b.Res.Returnval = append(b.Res.Returnval, mid)
+		}
+	}
+	return body
+}
+
 func (p *loadmonPerfManager) QueryPerf(ctx *simulator.Context, req *types.QueryPerf) soap.HasFault {
 	body := new(methods.QueryPerfBody)
 	body.Res = new(types.QueryPerfResponse)
@@ -198,6 +224,8 @@ var perfCounterSpecs = map[int32]string{
 	24:    "cpu.utilization.average",
 	130:   "disk.read.average",
 	131:   "disk.read.average",
+	171:   "virtualDisk.numberReadAveraged.average",
+	172:   "virtualDisk.numberWriteAveraged.average",
 	173:   "virtualDisk.read.average",
 	174:   "virtualDisk.write.average",
 	175:   "virtualDisk.totalReadLatency.average",
