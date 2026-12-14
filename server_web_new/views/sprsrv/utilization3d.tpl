@@ -955,9 +955,9 @@
             if (vms.length) {
                 var vkey = site.name + '|' + cl.name + '|vm';
                 var vopen = (state.expandAll || state.openDetails[vkey]) ? ' open' : '';
-                html += '<details data-key="vm" data-site="' + site.name + '" data-cluster="' + cl.name + '"' + vopen + '><summary>VM (' + vms.length + ')</summary><table><tr><th>VM</th><th>vCPU</th><th>RAM</th><th>CPU</th><th>RAM</th><th>диск %</th><th>IOPS</th><th>сеть МБ/с</th></tr>';
+                html += '<details data-key="vm" data-site="' + site.name + '" data-cluster="' + cl.name + '"' + vopen + '><summary>VM (' + vms.length + ')</summary><table><tr><th>VM</th><th>vCPU</th><th>RAM</th><th>CPU</th><th>RAM</th><th>диск %</th><th>ready</th><th>IOPS</th><th>сеть МБ/с</th></tr>';
                 vms.forEach(function (v) {
-                    html += '<tr><td>' + (v.name || v.id) + '</td><td>' + v.vcpu + '</td><td>' + fmt(v.ramGb, 0) + ' ГБ</td><td>' + fmt(v.cpuPct) + '%</td><td>' + fmt(v.memPct) + '%</td><td>' + fmt(v.diskPct) + '%</td><td>' + fmt((v.diskReadIops || 0) + (v.diskWriteIops || 0), 0) + '</td><td>' + fmt(v.netMb) + '</td></tr>';
+                    html += '<tr><td>' + (v.name || v.id) + '</td><td>' + v.vcpu + '</td><td>' + fmt(v.ramGb, 0) + ' ГБ</td><td>' + fmt(v.cpuPct) + '%</td><td>' + fmt(v.memPct) + '%</td><td>' + fmt(v.diskPct) + '%</td><td>' + fmt(v.cpuReadyMs) + '</td><td>' + fmt((v.diskReadIops || 0) + (v.diskWriteIops || 0), 0) + '</td><td>' + fmt(v.netMb) + '</td></tr>';
                 });
                 html += '</table></details>';
             }
