@@ -77,6 +77,7 @@ const (
 //
 // The DB service definition.
 type LoadmonDBClient interface {
+	//
 	GetServer(ctx context.Context, in *DBKeyString, opts ...grpc.CallOption) (*ServerSprRecords, error)
 	GetClusterSprRecords(ctx context.Context, in *ClusterSprKey1, opts ...grpc.CallOption) (grpc.ServerStreamingClient[ClusterSprRecord], error)
 	AddClusterSprRecord(ctx context.Context, in *ClusterSprRecord, opts ...grpc.CallOption) (*ClusterSprId, error)
@@ -249,6 +250,7 @@ func (c *loadmonDBClient) UpdateClusterSprDatacenterName(ctx context.Context, in
 //
 // The DB service definition.
 type LoadmonDBServer interface {
+	//
 	GetServer(context.Context, *DBKeyString) (*ServerSprRecords, error)
 	GetClusterSprRecords(*ClusterSprKey1, grpc.ServerStreamingServer[ClusterSprRecord]) error
 	AddClusterSprRecord(context.Context, *ClusterSprRecord) (*ClusterSprId, error)

@@ -119,7 +119,7 @@ const (
 //	                  — данные аппаратного обеспечения серверов из HPE
 //	                    OneView.
 type LoadmonClient interface {
-	// Vsphere
+	//Vsphere
 	GetVCenters(ctx context.Context, in *VCReq, opts ...grpc.CallOption) (grpc.ServerStreamingClient[VCenter], error)
 	GetDatacenter(ctx context.Context, in *DCReq, opts ...grpc.CallOption) (grpc.ServerStreamingClient[Datacenter], error)
 	GetCluster(ctx context.Context, in *CLReq, opts ...grpc.CallOption) (grpc.ServerStreamingClient[ClusterShort], error)
@@ -161,7 +161,7 @@ type LoadmonClient interface {
 	ClearMetric(ctx context.Context, in *Duration, opts ...grpc.CallOption) (*StatusWork, error)
 	ClearMetricByKey(ctx context.Context, in *ClearMetricKey, opts ...grpc.CallOption) (*StatusWork, error)
 	ClearAllMetricByKey(ctx context.Context, in *ClearMetricKey, opts ...grpc.CallOption) (*StatusWork, error)
-	// HP One View
+	//HP One View
 	GetServerHardwareBySN(ctx context.Context, in *SerialNumber, opts ...grpc.CallOption) (*ServerHardware, error)
 	GetServerHardwareByName(ctx context.Context, in *ServerName, opts ...grpc.CallOption) (*ServerHardware, error)
 	GetServerHardwareByVirtualSN(ctx context.Context, in *SerialNumber, opts ...grpc.CallOption) (*ServerHardware, error)
@@ -183,7 +183,7 @@ type LoadmonClient interface {
 	// вызовов ещё нет.
 	GetBladeEnclosureByName(ctx context.Context, in *ServerName, opts ...grpc.CallOption) (*BladeEnclosure, error)
 	GetBladeEnclosureBySN(ctx context.Context, in *SerialNumber, opts ...grpc.CallOption) (*BladeEnclosure, error)
-	// all service
+	//all service
 	RegisterWorkProcess(ctx context.Context, in *RegisterEndpoint, opts ...grpc.CallOption) (*StatusWork, error)
 	GetClusterSprRecords(ctx context.Context, in *EndpointReq, opts ...grpc.CallOption) (grpc.ServerStreamingClient[RegisterEndpoint], error)
 }
@@ -829,7 +829,7 @@ type Loadmon_GetClusterSprRecordsClient = grpc.ServerStreamingClient[RegisterEnd
 //	                  — данные аппаратного обеспечения серверов из HPE
 //	                    OneView.
 type LoadmonServer interface {
-	// Vsphere
+	//Vsphere
 	GetVCenters(*VCReq, grpc.ServerStreamingServer[VCenter]) error
 	GetDatacenter(*DCReq, grpc.ServerStreamingServer[Datacenter]) error
 	GetCluster(*CLReq, grpc.ServerStreamingServer[ClusterShort]) error
@@ -871,7 +871,7 @@ type LoadmonServer interface {
 	ClearMetric(context.Context, *Duration) (*StatusWork, error)
 	ClearMetricByKey(context.Context, *ClearMetricKey) (*StatusWork, error)
 	ClearAllMetricByKey(context.Context, *ClearMetricKey) (*StatusWork, error)
-	// HP One View
+	//HP One View
 	GetServerHardwareBySN(context.Context, *SerialNumber) (*ServerHardware, error)
 	GetServerHardwareByName(context.Context, *ServerName) (*ServerHardware, error)
 	GetServerHardwareByVirtualSN(context.Context, *SerialNumber) (*ServerHardware, error)
@@ -893,7 +893,7 @@ type LoadmonServer interface {
 	// вызовов ещё нет.
 	GetBladeEnclosureByName(context.Context, *ServerName) (*BladeEnclosure, error)
 	GetBladeEnclosureBySN(context.Context, *SerialNumber) (*BladeEnclosure, error)
-	// all service
+	//all service
 	RegisterWorkProcess(context.Context, *RegisterEndpoint) (*StatusWork, error)
 	GetClusterSprRecords(*EndpointReq, grpc.ServerStreamingServer[RegisterEndpoint]) error
 	mustEmbedUnimplementedLoadmonServer()

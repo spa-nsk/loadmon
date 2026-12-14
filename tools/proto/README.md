@@ -1,0 +1,29 @@
+# Компилятор protobuf
+
+Закреплённые версии:
+
+- `protoc` 35.1;
+- `protoc-gen-go` v1.36.11;
+- `protoc-gen-go-grpc` v1.6.2.
+
+Установка (Linux/macOS):
+
+```sh
+make proto-tools
+# или
+tools/proto/install.sh
+```
+
+Генерация `protocol/*.pb.go`:
+
+```sh
+make proto
+# или
+tools/proto/generate.sh
+```
+
+Инструменты ставятся в `.tools/` (каталог исключён из git), исходники
+`protocol/*.proto` и сгенерированные `protocol/*.pb.go` коммитятся.
+
+Для Windows используйте WSL либо установите `protoc` и плагины вручную
+(`GOBIN` + `PATH`), затем запустите `tools/proto/generate.sh` из bash.
