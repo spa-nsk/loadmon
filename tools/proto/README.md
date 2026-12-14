@@ -25,5 +25,11 @@ tools/proto/generate.sh
 Инструменты ставятся в `.tools/` (каталог исключён из git), исходники
 `protocol/*.proto` и сгенерированные `protocol/*.pb.go` коммитятся.
 
-Для Windows используйте WSL либо установите `protoc` и плагины вручную
-(`GOBIN` + `PATH`), затем запустите `tools/proto/generate.sh` из bash.
+Windows PowerShell:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\proto\install.ps1
+powershell -ExecutionPolicy Bypass -File tools\proto\generate.ps1
+```
+
+Либо WSL и `make proto`.
