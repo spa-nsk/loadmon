@@ -159,7 +159,38 @@ func (infra *VMInfrastructure) UpdateClusterInfo(ctx context.Context, vc VCenter
 	if !newCluster {
 		cl.UnLockObject()
 	}
+	// ВАЖНО: cl.Hosts заполняется в UpdateHosts только для НОВЫХ хостов.
+	// Если кластер был пересоздан (например, после prune/повторного
+	// обнаружения), а хосты уже лежат в HostMapList, они в cl.Hosts не
+	// попадут, и CalcPerfomance вернёт нулевые CPU/RAM (при этом Storage
+	// уже заполнен из datastore). Пересобираем состав хостов кластера из
+	// HostMapList на каждом обновлении.
+	infra.refreshClusterHosts(cl)
 	return cl
+}
+
+// refreshClusterHosts пересобирает cl.Hosts по текущему HostMapList для
+// кластера (vcenter/datacenter/name). Нужен, чтобы CPU/RAM кластера не
+// оставались нулевыми после пересоздания объекта Cluster, когда хосты уже
+// известны и UpdateHosts их повторно не обрабатывает.
+func (infra *VMInfrastructure) refreshClusterHosts(cl *Cluster) {
+	if infra == nil || cl == nil {
+		return
+	}
+	hosts := make([]*HostInfo, 0, cl.HostCount)
+	for _, key := range infra.HostMapList.Keys() {
+		hi, ok := infra.HostMapList.Get(key)
+		if !ok || hi == nil {
+			continue
+		}
+		if hi.Vcenter == cl.Vcenter && hi.Datacenter == cl.Datacenter && hi.Cluster == cl.Name {
+			hosts = append(hosts, hi)
+		}
+	}
+	cl.LockObject()
+	cl.Hosts = hosts
+	cl.HostCount = int64(len(hosts))
+	cl.UnLockObject()
 }
 
 // активно используемая функция
