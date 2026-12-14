@@ -100,16 +100,22 @@ func SaveUtil3DObjectSnapshot() {
 			if exists {
 				continue
 			}
+			den := 1.0
+			if hi.PerfCount > 0 {
+				den = float64(hi.PerfCount)
+			} else if len(hi.Perf) > 0 {
+				den = float64(len(hi.Perf))
+			}
 			if _, err := o.Insert(&models.HostPerf{
 				HostId: hr.Id, Start: bucket,
-				Cpu_usage:              hi.CPUUsageAverage,
-				Mem_usage:              hi.MemUsageAverage,
-				Disk_usage:             hi.DiskUsageAverage,
-				Disk_totalReadLatency:  hi.DiskTotalReadLatencyAverage,
-				Disk_totalWriteLatency: hi.DiskTotalWriteLatencyAverage,
-				Disk_write:             hi.DiskWriteAverage,
-				Disk_read:              hi.DiskReadAverage,
-				Net_usage:              hi.NetUsageAverage,
+				Cpu_usage:              hi.CPUUsageAverage / den,
+				Mem_usage:              hi.MemUsageAverage / den,
+				Disk_usage:             hi.DiskUsageAverage / den,
+				Disk_totalReadLatency:  hi.DiskTotalReadLatencyAverage / den,
+				Disk_totalWriteLatency: hi.DiskTotalWriteLatencyAverage / den,
+				Disk_write:             hi.DiskWriteAverage / den,
+				Disk_read:              hi.DiskReadAverage / den,
+				Net_usage:              hi.NetUsageAverage / den,
 			}); err != nil {
 				log.Println("cmdb.SaveUtil3DObjectSnapshot: host_perf", hi.Name, err)
 			}
