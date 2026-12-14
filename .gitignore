@@ -39,3 +39,6 @@ intent/
 # OS
 .DS_Store
 Thumbs.db
+
+# Локальный toolchain protobuf (.tools/protoc, .tools/bin)
+.tools/
