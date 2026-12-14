@@ -3237,9 +3237,19 @@ type VMPoint struct {
 	DiskTotalWriteLatencyMinimumTime *timestamppb.Timestamp `protobuf:"bytes,87,opt,name=DiskTotalWriteLatencyMinimumTime,proto3" json:"DiskTotalWriteLatencyMinimumTime,omitempty"`
 	// InstanceUuid - VC-specific идентификатор экземпляра ВМ (аддитивно
 	// 2026-12-11 для перехода на instance UUID; Uuid остаётся BIOS UUID).
-	InstanceUuid  string `protobuf:"bytes,88,opt,name=InstanceUuid,proto3" json:"InstanceUuid,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	InstanceUuid         string  `protobuf:"bytes,88,opt,name=InstanceUuid,proto3" json:"InstanceUuid,omitempty"`
+	DiskReadIOPSAverage  float64 `protobuf:"fixed64,89,opt,name=DiskReadIOPSAverage,proto3" json:"DiskReadIOPSAverage,omitempty"`
+	DiskReadIOPSMaximum  float64 `protobuf:"fixed64,90,opt,name=DiskReadIOPSMaximum,proto3" json:"DiskReadIOPSMaximum,omitempty"`
+	DiskWriteIOPSAverage float64 `protobuf:"fixed64,91,opt,name=DiskWriteIOPSAverage,proto3" json:"DiskWriteIOPSAverage,omitempty"`
+	DiskWriteIOPSMaximum float64 `protobuf:"fixed64,92,opt,name=DiskWriteIOPSMaximum,proto3" json:"DiskWriteIOPSMaximum,omitempty"`
+	CPUReadyAverage      float64 `protobuf:"fixed64,93,opt,name=CPUReadyAverage,proto3" json:"CPUReadyAverage,omitempty"`
+	CPUReadyMaximum      float64 `protobuf:"fixed64,94,opt,name=CPUReadyMaximum,proto3" json:"CPUReadyMaximum,omitempty"`
+	MemBalloonAverage    float64 `protobuf:"fixed64,95,opt,name=MemBalloonAverage,proto3" json:"MemBalloonAverage,omitempty"`
+	MemBalloonMaximum    float64 `protobuf:"fixed64,96,opt,name=MemBalloonMaximum,proto3" json:"MemBalloonMaximum,omitempty"`
+	MemSwapAverage       float64 `protobuf:"fixed64,97,opt,name=MemSwapAverage,proto3" json:"MemSwapAverage,omitempty"`
+	MemSwapMaximum       float64 `protobuf:"fixed64,98,opt,name=MemSwapMaximum,proto3" json:"MemSwapMaximum,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
 }
 
 func (x *VMPoint) Reset() {
@@ -3888,6 +3898,76 @@ func (x *VMPoint) GetInstanceUuid() string {
 	return ""
 }
 
+func (x *VMPoint) GetDiskReadIOPSAverage() float64 {
+	if x != nil {
+		return x.DiskReadIOPSAverage
+	}
+	return 0
+}
+
+func (x *VMPoint) GetDiskReadIOPSMaximum() float64 {
+	if x != nil {
+		return x.DiskReadIOPSMaximum
+	}
+	return 0
+}
+
+func (x *VMPoint) GetDiskWriteIOPSAverage() float64 {
+	if x != nil {
+		return x.DiskWriteIOPSAverage
+	}
+	return 0
+}
+
+func (x *VMPoint) GetDiskWriteIOPSMaximum() float64 {
+	if x != nil {
+		return x.DiskWriteIOPSMaximum
+	}
+	return 0
+}
+
+func (x *VMPoint) GetCPUReadyAverage() float64 {
+	if x != nil {
+		return x.CPUReadyAverage
+	}
+	return 0
+}
+
+func (x *VMPoint) GetCPUReadyMaximum() float64 {
+	if x != nil {
+		return x.CPUReadyMaximum
+	}
+	return 0
+}
+
+func (x *VMPoint) GetMemBalloonAverage() float64 {
+	if x != nil {
+		return x.MemBalloonAverage
+	}
+	return 0
+}
+
+func (x *VMPoint) GetMemBalloonMaximum() float64 {
+	if x != nil {
+		return x.MemBalloonMaximum
+	}
+	return 0
+}
+
+func (x *VMPoint) GetMemSwapAverage() float64 {
+	if x != nil {
+		return x.MemSwapAverage
+	}
+	return 0
+}
+
+func (x *VMPoint) GetMemSwapMaximum() float64 {
+	if x != nil {
+		return x.MemSwapMaximum
+	}
+	return 0
+}
+
 // NetInterface — один сетевой интерфейс (пара MAC+IP) сервера в
 // структурированном виде, соответствует vspheremetrics.NetInterfacePoint.
 // Общее сообщение для VMPoint.Interfaces и Host/HostFull.Interfaces.
@@ -4046,6 +4126,16 @@ type VMPointShort struct {
 	EsxHost                          string                 `protobuf:"bytes,82,opt,name=EsxHost,proto3" json:"EsxHost,omitempty"`
 	Interfaces                       []*NetInterface        `protobuf:"bytes,83,rep,name=Interfaces,proto3" json:"Interfaces,omitempty"`
 	InstanceUuid                     string                 `protobuf:"bytes,84,opt,name=InstanceUuid,proto3" json:"InstanceUuid,omitempty"`
+	DiskReadIOPSAverage              float64                `protobuf:"fixed64,85,opt,name=DiskReadIOPSAverage,proto3" json:"DiskReadIOPSAverage,omitempty"`
+	DiskReadIOPSMaximum              float64                `protobuf:"fixed64,86,opt,name=DiskReadIOPSMaximum,proto3" json:"DiskReadIOPSMaximum,omitempty"`
+	DiskWriteIOPSAverage             float64                `protobuf:"fixed64,87,opt,name=DiskWriteIOPSAverage,proto3" json:"DiskWriteIOPSAverage,omitempty"`
+	DiskWriteIOPSMaximum             float64                `protobuf:"fixed64,88,opt,name=DiskWriteIOPSMaximum,proto3" json:"DiskWriteIOPSMaximum,omitempty"`
+	CPUReadyAverage                  float64                `protobuf:"fixed64,89,opt,name=CPUReadyAverage,proto3" json:"CPUReadyAverage,omitempty"`
+	CPUReadyMaximum                  float64                `protobuf:"fixed64,90,opt,name=CPUReadyMaximum,proto3" json:"CPUReadyMaximum,omitempty"`
+	MemBalloonAverage                float64                `protobuf:"fixed64,91,opt,name=MemBalloonAverage,proto3" json:"MemBalloonAverage,omitempty"`
+	MemBalloonMaximum                float64                `protobuf:"fixed64,92,opt,name=MemBalloonMaximum,proto3" json:"MemBalloonMaximum,omitempty"`
+	MemSwapAverage                   float64                `protobuf:"fixed64,93,opt,name=MemSwapAverage,proto3" json:"MemSwapAverage,omitempty"`
+	MemSwapMaximum                   float64                `protobuf:"fixed64,94,opt,name=MemSwapMaximum,proto3" json:"MemSwapMaximum,omitempty"`
 	unknownFields                    protoimpl.UnknownFields
 	sizeCache                        protoimpl.SizeCache
 }
@@ -4666,6 +4756,76 @@ func (x *VMPointShort) GetInstanceUuid() string {
 		return x.InstanceUuid
 	}
 	return ""
+}
+
+func (x *VMPointShort) GetDiskReadIOPSAverage() float64 {
+	if x != nil {
+		return x.DiskReadIOPSAverage
+	}
+	return 0
+}
+
+func (x *VMPointShort) GetDiskReadIOPSMaximum() float64 {
+	if x != nil {
+		return x.DiskReadIOPSMaximum
+	}
+	return 0
+}
+
+func (x *VMPointShort) GetDiskWriteIOPSAverage() float64 {
+	if x != nil {
+		return x.DiskWriteIOPSAverage
+	}
+	return 0
+}
+
+func (x *VMPointShort) GetDiskWriteIOPSMaximum() float64 {
+	if x != nil {
+		return x.DiskWriteIOPSMaximum
+	}
+	return 0
+}
+
+func (x *VMPointShort) GetCPUReadyAverage() float64 {
+	if x != nil {
+		return x.CPUReadyAverage
+	}
+	return 0
+}
+
+func (x *VMPointShort) GetCPUReadyMaximum() float64 {
+	if x != nil {
+		return x.CPUReadyMaximum
+	}
+	return 0
+}
+
+func (x *VMPointShort) GetMemBalloonAverage() float64 {
+	if x != nil {
+		return x.MemBalloonAverage
+	}
+	return 0
+}
+
+func (x *VMPointShort) GetMemBalloonMaximum() float64 {
+	if x != nil {
+		return x.MemBalloonMaximum
+	}
+	return 0
+}
+
+func (x *VMPointShort) GetMemSwapAverage() float64 {
+	if x != nil {
+		return x.MemSwapAverage
+	}
+	return 0
+}
+
+func (x *VMPointShort) GetMemSwapMaximum() float64 {
+	if x != nil {
+		return x.MemSwapMaximum
+	}
+	return 0
 }
 
 type VMPointSlice struct {
@@ -11939,7 +12099,7 @@ const file_vm_proto_rawDesc = "" +
 	"\bScsiLuns\x18\x02 \x03(\v2\x11.protocol.ScsiLunR\bScsiLuns\":\n" +
 	"\x06Metric\x12\x1a\n" +
 	"\bInstance\x18\x01 \x01(\tR\bInstance\x12\x14\n" +
-	"\x05Value\x18\x02 \x01(\x01R\x05Value\"\xa8 \n" +
+	"\x05Value\x18\x02 \x01(\x01R\x05Value\"\xf4#\n" +
 	"\aVMPoint\x12\x0e\n" +
 	"\x02Id\x18\x01 \x01(\x03R\x02Id\x12\x12\n" +
 	"\x04Name\x18\x02 \x01(\tR\x04Name\x12$\n" +
@@ -12049,7 +12209,17 @@ const file_vm_proto_rawDesc = "" +
 	"\x1cDiskTotalWriteLatencyAverage\x18U \x01(\x01R\x1cDiskTotalWriteLatencyAverage\x12B\n" +
 	"\x1cDiskTotalWriteLatencyMinimum\x18V \x01(\x01R\x1cDiskTotalWriteLatencyMinimum\x12f\n" +
 	" DiskTotalWriteLatencyMinimumTime\x18W \x01(\v2\x1a.google.protobuf.TimestampR DiskTotalWriteLatencyMinimumTime\x12\"\n" +
-	"\fInstanceUuid\x18X \x01(\tR\fInstanceUuid\"\x8e\x01\n" +
+	"\fInstanceUuid\x18X \x01(\tR\fInstanceUuid\x120\n" +
+	"\x13DiskReadIOPSAverage\x18Y \x01(\x01R\x13DiskReadIOPSAverage\x120\n" +
+	"\x13DiskReadIOPSMaximum\x18Z \x01(\x01R\x13DiskReadIOPSMaximum\x122\n" +
+	"\x14DiskWriteIOPSAverage\x18[ \x01(\x01R\x14DiskWriteIOPSAverage\x122\n" +
+	"\x14DiskWriteIOPSMaximum\x18\\ \x01(\x01R\x14DiskWriteIOPSMaximum\x12(\n" +
+	"\x0fCPUReadyAverage\x18] \x01(\x01R\x0fCPUReadyAverage\x12(\n" +
+	"\x0fCPUReadyMaximum\x18^ \x01(\x01R\x0fCPUReadyMaximum\x12,\n" +
+	"\x11MemBalloonAverage\x18_ \x01(\x01R\x11MemBalloonAverage\x12,\n" +
+	"\x11MemBalloonMaximum\x18` \x01(\x01R\x11MemBalloonMaximum\x12&\n" +
+	"\x0eMemSwapAverage\x18a \x01(\x01R\x0eMemSwapAverage\x12&\n" +
+	"\x0eMemSwapMaximum\x18b \x01(\x01R\x0eMemSwapMaximum\"\x8e\x01\n" +
 	"\fNetInterface\x12\x1e\n" +
 	"\n" +
 	"MacAddress\x18\x01 \x01(\tR\n" +
@@ -12058,7 +12228,7 @@ const file_vm_proto_rawDesc = "" +
 	"\vNetworkName\x18\x03 \x01(\tR\vNetworkName\x12\x1e\n" +
 	"\n" +
 	"SubnetMask\x18\x04 \x01(\tR\n" +
-	"SubnetMask\"\xe4\x1e\n" +
+	"SubnetMask\"\xb0\"\n" +
 	"\fVMPointShort\x12\x0e\n" +
 	"\x02Id\x18\x01 \x01(\x03R\x02Id\x12\x12\n" +
 	"\x04Name\x18\x02 \x01(\tR\x04Name\x12$\n" +
@@ -12164,7 +12334,17 @@ const file_vm_proto_rawDesc = "" +
 	"\n" +
 	"Interfaces\x18S \x03(\v2\x16.protocol.NetInterfaceR\n" +
 	"Interfaces\x12\"\n" +
-	"\fInstanceUuid\x18T \x01(\tR\fInstanceUuid\"S\n" +
+	"\fInstanceUuid\x18T \x01(\tR\fInstanceUuid\x120\n" +
+	"\x13DiskReadIOPSAverage\x18U \x01(\x01R\x13DiskReadIOPSAverage\x120\n" +
+	"\x13DiskReadIOPSMaximum\x18V \x01(\x01R\x13DiskReadIOPSMaximum\x122\n" +
+	"\x14DiskWriteIOPSAverage\x18W \x01(\x01R\x14DiskWriteIOPSAverage\x122\n" +
+	"\x14DiskWriteIOPSMaximum\x18X \x01(\x01R\x14DiskWriteIOPSMaximum\x12(\n" +
+	"\x0fCPUReadyAverage\x18Y \x01(\x01R\x0fCPUReadyAverage\x12(\n" +
+	"\x0fCPUReadyMaximum\x18Z \x01(\x01R\x0fCPUReadyMaximum\x12,\n" +
+	"\x11MemBalloonAverage\x18[ \x01(\x01R\x11MemBalloonAverage\x12,\n" +
+	"\x11MemBalloonMaximum\x18\\ \x01(\x01R\x11MemBalloonMaximum\x12&\n" +
+	"\x0eMemSwapAverage\x18] \x01(\x01R\x0eMemSwapAverage\x12&\n" +
+	"\x0eMemSwapMaximum\x18^ \x01(\x01R\x0eMemSwapMaximum\"S\n" +
 	"\fVMPointSlice\x12\x14\n" +
 	"\x05Count\x18\x01 \x01(\x03R\x05Count\x12-\n" +
 	"\bVMPoints\x18\x02 \x03(\v2\x11.protocol.VMPointR\bVMPoints\"\x97\x1d\n" +
