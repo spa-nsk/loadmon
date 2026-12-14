@@ -19,6 +19,8 @@ func TestSetVMPerfMetricsUnits(t *testing.T) {
 		{Name: "cpu.ready.summation", Value: []int64{1250}},
 		{Name: "mem.vmmemctl.average", Value: []int64{2048}},
 		{Name: "mem.swapped.average", Value: []int64{1024}},
+		{Name: "virtualDisk.numberReadAveraged.average", Value: []int64{150}},
+		{Name: "virtualDisk.numberWriteAveraged.average", Value: []int64{75}},
 	}}
 	SetVMPerfMetrics(&perf, metric)
 
@@ -39,6 +41,9 @@ func TestSetVMPerfMetricsUnits(t *testing.T) {
 	}
 	if perf.CPUReadyMs != 1250 || perf.MemBalloonKB != 2048 || perf.MemSwapKB != 1024 {
 		t.Errorf("ready/balloon/swap=%v/%v/%v, want 1250/2048/1024", perf.CPUReadyMs, perf.MemBalloonKB, perf.MemSwapKB)
+	}
+	if perf.DiskReadIOPS != 150 || perf.DiskWriteIOPS != 75 {
+		t.Errorf("IOPS=%v/%v, want 150/75", perf.DiskReadIOPS, perf.DiskWriteIOPS)
 	}
 }
 
