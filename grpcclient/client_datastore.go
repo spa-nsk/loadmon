@@ -19,6 +19,8 @@ package grpcclient
 
 import (
 	"io"
+	"log"
+
 	pb "loadmon/protocol"
 	vsphere "loadmon/vspheremetrics"
 )
@@ -94,7 +96,8 @@ func GetAllDSData(key string) []*vsphere.Datastore {
 				break
 			}
 			if err != nil {
-				continue
+				log.Printf("grpcclient: ошибка чтения потока: %v", err)
+				break
 			}
 			ds := vsphere.Datastore{ID: pbds.Id,
 				UID:         pbds.UID,

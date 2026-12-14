@@ -1,7 +1,9 @@
 package cmdb
 
 import (
+	"loadmon/grpcclient"
 	vsphere "loadmon/vspheremetrics"
+	"log"
 
 	//"loadmon/itsystem"
 	models "loadmon/models"
@@ -14,7 +16,10 @@ func SaveClusterRecord(cl *vsphere.Cluster, clId int64, currentTime time.Time) (
 	//flMetrics := int32(0)
 	//perf := make([]*vsphere.CLPerf, 0)
 	//go func() {
-	perf := infraClusterPerf(cl.Vcenter, cl.Datacenter, cl.Name)
+	// Метрики кластера берём через gRPC (как в рабочем варианте): это
+	// позволяет вынести источник vSphere в отдельный процесс и не держать
+	// в памяти ночного сохранения все Perf-ряды сразу.
+	perf := grpcclient.LoadClusterMetrics(cl.Vcenter, cl.Datacenter, cl.Name)
 	//atomic.StoreInt32(&flMetrics, int32(1))
 	//}()
 
@@ -45,8 +50,10 @@ func SaveClusterRecord(cl *vsphere.Cluster, clId int64, currentTime time.Time) (
 		ImportClusterPerf(&clusterPerf, clPerf)
 		_, err := o.Insert(&clusterPerf)
 		if err != nil {
-			//fmt.Println("Ошибка вставки записи метрик по кластеру", cl.Name, err)
-			return clusterId, err
+			// Одна битая точка не должна отменять остальные: данные живут
+			// недолго, сохраняем всё, что можем.
+			log.Println("Ошибка вставки записи метрик по кластеру", cl.Name, err)
+			continue
 		}
 	}
 	return clusterId, nil

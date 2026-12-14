@@ -181,6 +181,9 @@ func (infra *VMInfrastructure) DestroyPerfomance() {
 		if !ok {
 			continue
 		}
+		if cl.Stale {
+			continue // история ещё не сохранена - не очищаем
+		}
 		cl.CLClearPerfomance()
 		cl.Date = currentTime //инициализируем Дату и время в структуре кластера
 	}

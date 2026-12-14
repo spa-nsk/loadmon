@@ -19,6 +19,8 @@ package grpcclient
 
 import (
 	"io"
+	"log"
+
 	pb "loadmon/protocol"
 	vsphere "loadmon/vspheremetrics"
 )
@@ -39,7 +41,8 @@ func LoadHostListFull(vcenter, datacenter, cluster, hostname string) []*vsphere.
 				break
 			}
 			if err != nil {
-				continue
+				log.Printf("grpcclient: ошибка чтения потока: %v", err)
+				break
 			}
 			hs := vsphere.HostInfo{}
 			MessageToHostInfoFull(pbcl, &hs)
@@ -148,7 +151,8 @@ func LoadHostMetrics(key string) []*vsphere.HSPerf {
 				break
 			}
 			if err != nil {
-				continue
+				log.Printf("grpcclient: ошибка чтения потока: %v", err)
+				break
 			}
 			clp := vsphere.HSPerf{}
 			MessageToHostMetric(pbcl, &clp)

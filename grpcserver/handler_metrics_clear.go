@@ -161,6 +161,11 @@ func (p *server) ClearMetric(_ context.Context, in *pb.Duration) (*pb.StatusWork
 		if !ok {
 			continue
 		}
+		// Stale-кластер уже отсутствует в vCenter, но его история ещё не
+		// записана (ночное сохранение не завершилось) - не очищаем.
+		if cl.Stale {
+			continue
+		}
 		if in.Cluster != "all" && in.Cluster != "" {
 			if cl.Name != in.Cluster {
 				continue
@@ -246,6 +251,9 @@ func (p *server) ClearAllMetricByKey(_ context.Context, in *pb.ClearMetricKey) (
 	for _, key := range infra.ClusterMapList.Keys() {
 		cl, ok := infra.ClusterMapList.Get(key)
 		if !ok {
+			continue
+		}
+		if cl.Stale {
 			continue
 		}
 		if cl.Vcenter != in.Vcenter && cl.Vcenter != "all" {
