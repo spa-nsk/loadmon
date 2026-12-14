@@ -59,6 +59,7 @@
     <div class="btn-group btn-group-sm" role="group" id="u3dView">
         <button type="button" class="btn btn-outline-primary active" data-view="3d">3D</button>
         <button type="button" class="btn btn-outline-primary" data-view="cards">Карточки</button>
+        <button type="button" class="btn btn-outline-primary" data-view="equipment">Оборудование</button>
     </div>
     <select id="u3dCardSort" class="form-select form-select-sm" style="display:none;max-width:170px">
         <option value="name">по имени</option>
@@ -123,6 +124,12 @@
 </div>
 <div class="u3d-clusters" id="u3dClusterList"></div>
 <div class="u3d-cards-view" id="u3dCards" hidden></div>
+<div id="u3dEquipView" hidden>
+    <div class="d-flex justify-content-end gap-2 mb-1">
+        <a class="btn btn-sm btn-outline-primary" id="u3dEquipOpen" href="/sprsrv/datacenterequipview/0" target="_blank" rel="noopener">Открыть в новой вкладке</a>
+    </div>
+    <iframe id="u3dEquipFrame" title="Оборудование площадки" src="about:blank" style="width:100%;height:78vh;border:1px solid var(--bs-border-color);border-radius:.5rem;background:var(--bs-body-bg)"></iframe>
+</div>
 
 <div class="modal fade" id="u3dRackModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-xl modal-dialog-scrollable">
@@ -1052,10 +1059,15 @@
         var cards = document.getElementById('u3dCards');
         var wrap = document.querySelector('.u3d-wrap');
         var list = document.getElementById('u3dClusterList');
+        var equip = document.getElementById('u3dEquipView');
+        var frame = document.getElementById('u3dEquipFrame');
+        var equipOpen = document.getElementById('u3dEquipOpen');
         var isCards = state.view === 'cards';
+        var isEquip = state.view === 'equipment';
         if (cards) cards.hidden = !isCards;
-        if (wrap) wrap.hidden = isCards;
-        if (list) list.hidden = isCards;
+        if (equip) equip.hidden = !isEquip;
+        if (wrap) wrap.hidden = isCards || isEquip;
+        if (list) list.hidden = isCards || isEquip;
         var sortSel = document.getElementById('u3dCardSort');
         if (sortSel) sortSel.style.display = isCards ? '' : 'none';
         document.querySelectorAll('#u3dView button').forEach(function (b) {
@@ -1069,7 +1081,15 @@
                 var site = state.data.sites.filter(function (s) { return s.name === state.site; })[0] || state.data.sites[0];
                 if (site) renderCards(site);
             }
-        } else {
+        } else if (isEquip && state.data) {
+            var esite = state.data.sites.filter(function (s) { return s.name === state.site; })[0] || state.data.sites[0];
+            var url = esite ? '/sprsrv/datacentersiteview/' + esite.id + '?embed=1' : '/sprsrv/datacenterequipview/0?embed=1';
+            if (frame && frame.getAttribute('data-src') !== url) {
+                frame.src = url;
+                frame.setAttribute('data-src', url);
+            }
+            if (equipOpen) equipOpen.href = esite ? '/sprsrv/datacentersiteview/' + esite.id : '/sprsrv/datacenterequipview/0';
+        } else if (!isEquip) {
             buildScene();
         }
     }
@@ -1077,7 +1097,7 @@
     function loadViewPrefs() {
         try {
             var v = localStorage.getItem('u3dView');
-            if (v === 'cards' || v === '3d') state.view = v;
+            if (v === 'cards' || v === '3d' || v === 'equipment') state.view = v;
             else state.view = 'cards'; // по умолчанию показываем читаемые карточки
             var s = localStorage.getItem('u3dCardSort');
             if (s) state.cardSort = s;
@@ -1291,7 +1311,7 @@
             load();
         });
     });
-    document.getElementById('u3dSite').addEventListener('change', function (e) { state.site = e.target.value; state.clusterId = ''; selected = null; state.fitCamera = true; updateSiteEquipLink(); buildScene(); if (state.view === 'cards') applyView(); });
+    document.getElementById('u3dSite').addEventListener('change', function (e) { state.site = e.target.value; state.clusterId = ''; selected = null; state.fitCamera = true; updateSiteEquipLink(); buildScene(); applyView(); });
     document.getElementById('u3dTime').addEventListener('input', function (e) { stopPlayback(); state.timeIndex = Number(e.target.value); showTimelineValue(); applyTimeline(); });
     document.getElementById('u3dRefreshSec').addEventListener('change', function (e) {
         state.refreshSec = parseInt(e.target.value, 10) || 0;

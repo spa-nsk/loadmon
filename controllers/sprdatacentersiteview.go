@@ -108,6 +108,7 @@ func (this *MainController) SprDatacenterSiteView() {
 	RegisterRequest(this, LogTypeViewLoadTable)
 	this.activeContent("sprsrv/datacentersiteview")
 
+	this.Data["Embed"] = this.GetString("embed") == "1"
 	this.Data["ShowEquipFilters"] = false
 	this.Data["Id"] = idStr
 	this.Data["SiteName"] = ""
@@ -141,6 +142,7 @@ func (this *MainController) SprDatacenterEquipView() {
 	RegisterRequest(this, LogTypeViewLoadTable)
 	this.activeContent("sprsrv/datacentersiteview")
 
+	this.Data["Embed"] = this.GetString("embed") == "1"
 	this.Data["ShowEquipFilters"] = true
 	this.Data["Id"] = idStr
 	this.Data["SiteName"] = ""
