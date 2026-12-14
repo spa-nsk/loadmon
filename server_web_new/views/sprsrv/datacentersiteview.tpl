@@ -1,3 +1,11 @@
+{{if .Embed}}<style>
+    .sidebar-panel { display: none !important; }
+    .hero-text { display: none !important; }
+    .content-panel { padding: 0 !important; height: 100vh !important; overflow: hidden; }
+    html, body { background: transparent !important; }
+    .dv-layout { height: calc(100vh - 12px) !important; min-height: 0; }
+    .dv-layout-filters { height: calc(100vh - 12px) !important; }
+</style>{{end}}
 <div class="hero-text mb-3 d-flex flex-wrap justify-content-between align-items-start gap-2">
     <div>
         <h2>{{if .EditMode}}Размещение шкафов — {{.SiteName}}{{else if .ITMode}}Оборудование ИТ-системы{{if .HasSystem}} {{.SystemName}}{{end}}{{else if .ShowEquipFilters}}Оборудование площадки/ЦОД{{else}}Оборудование ЦОД {{.SiteName}}{{end}}</h2>
