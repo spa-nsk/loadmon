@@ -771,6 +771,8 @@ func importHostRecord(from *vsphere.HostInfo, to *models.HostRecord) {
 	den := 1.0
 	if from.PerfCount > 0 {
 		den = float64(from.PerfCount)
+	} else if len(from.Perf) > 0 {
+		den = float64(len(from.Perf))
 	}
 	to.Cpu_usage_average = from.CPUUsageAverage / den
 	to.Mem_usage_average = from.MemUsageAverage / den
