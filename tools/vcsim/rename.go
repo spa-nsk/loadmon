@@ -65,6 +65,9 @@ func renameInventory(model *simulator.Model) int {
 				ci, _ := strconv.Atoi(m[2])
 				hi, _ := strconv.Atoi(m[3])
 				o.Name = siteCode(m[1]) + "-esx-" + clusterRole(ci) + "-" + pad2(hi+1)
+				// HostInfo читает Name из Summary.Config.Name, а не из
+				// Name объекта — без синхронизации loadmon видит DC*_C*_H*.
+				o.Summary.Config.Name = o.Name
 				renamed++
 			}
 		case *simulator.VirtualMachine:

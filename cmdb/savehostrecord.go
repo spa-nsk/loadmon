@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"loadmon/grpcclient"
 	vsphere "loadmon/vspheremetrics"
+	"log"
 
 	//"loadmon/itsystem"
 	models "loadmon/models"
@@ -52,20 +53,34 @@ func CheckEnclosureSprRecord(host *vsphere.HostInfo) (int64, error) {
 func SaveHostRecord(cl *vsphere.Cluster, clusterId int64, currentTime time.Time) {
 	o := orm.NewOrm()
 
-	for _, key := range grpcclient.LoadHostListKey(cl.Vcenter, cl.Datacenter, cl.Name, "all") {
+	hostKeys := grpcclient.LoadHostListKey(cl.Vcenter, cl.Datacenter, cl.Name, "all")
+	log.Printf("SaveHostRecord %s: clusterId=%d hosts=%d", cl.Name, clusterId, len(hostKeys))
+	for _, key := range hostKeys {
 		host := grpcclient.GetHostByKey(key)
 		if host == nil {
 			fmt.Println("Ошибка получения данных хоста: ", key)
 			continue
 		}
-		if host.SerialNumber == "" {
-			//если нет серийного номера то выключен или в странном состоянии ))) пропускаем
-			continue
-		}
 
-		serverId, err := UpdateHostSprRecord(*host, cl) //поиск в справочнике, при отсутствии вставка записи
-		if err != nil {                                 //если ошибка то пропускаем хост
-			continue
+		serverId := int64(0)
+		var err error
+		if host.SerialNumber == "" {
+			// С host без серийного номера UpdateHostSprRecord создал бы
+			// безымянную запись оборудования. Если такой хост уже есть в
+			// истории, переиспользуем его ServerId: иначе новый
+			// ClusterRecord остаётся без HostRecord, и 3D/VM-дерево теряет
+			// хосты после ручного/ночного сохранения.
+			var prev models.HostRecord
+			if e := o.QueryTable(new(models.HostRecord)).
+				Filter("Name", host.Name).OrderBy("-Date").Limit(1).One(&prev); e != nil || prev.ServerId == 0 {
+				continue
+			}
+			serverId = prev.ServerId
+		} else {
+			serverId, err = UpdateHostSprRecord(*host, cl) //поиск в справочнике, при отсутствии вставка записи
+			if err != nil {                                //если ошибка то пропускаем хост
+				continue
+			}
 		}
 
 		serverSprRecord := models.ServerSprRecords{Id: serverId}
