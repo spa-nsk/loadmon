@@ -41,6 +41,7 @@
     .u3d-card2 details table { width:100%; border-collapse:collapse; margin-top:.25rem; }
     .u3d-spark { width:100%; height:44px; display:block; margin:.15rem 0 .1rem; }
     .u3d-spark-legend { font-size:.7rem; color:var(--bs-secondary-color); }
+    .u3d-spark-empty { height:44px; display:flex; align-items:center; justify-content:center; font-size:.72rem; color:var(--bs-secondary-color); border:1px dashed var(--bs-border-color); border-radius:.3rem; margin:.15rem 0 .1rem; }
     .u3d-site-section { grid-column:1/-1; margin:.35rem 0 0; padding:.25rem .1rem; border-bottom:1px solid var(--bs-border-color); font-weight:600; }
     .u3d-card2 details td, .u3d-card2 details th { padding:.1rem .2rem; border-bottom:1px solid var(--bs-border-color); text-align:left; }
 </style>
@@ -808,6 +809,18 @@
             if (String(state.data.series[i].clusterId) === String(cl.id)) { s = state.data.series[i]; break; }
         }
         if (!s || !s.points || s.points.length < 2) return '';
+        var minV = Infinity, maxV = -Infinity;
+        s.points.forEach(function (p) {
+            [p.cpu, p.mem, p.disk].forEach(function (v) {
+                if (v == null) return;
+                v = Number(v);
+                if (v < minV) minV = v;
+                if (v > maxV) maxV = v;
+            });
+        });
+        if (maxV - minV < 0.5) {
+            return '<div class="u3d-spark-empty">динамика без изменений за период</div>';
+        }
         var w = 240, h = 44, pad = 3;
         function poly(key, color, dash) {
             var pts = [];
