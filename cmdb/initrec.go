@@ -765,14 +765,21 @@ func importHostRecord(from *vsphere.HostInfo, to *models.HostRecord) {
 	to.MemBilling = from.MemBilling
 	to.DiskBilling = from.DiskBilling
 	to.NetBilling = from.NetBilling
-	to.Cpu_usage_average = from.CPUUsageAverage
-	to.Mem_usage_average = from.MemUsageAverage
-	to.Disk_usage_average = from.DiskUsageAverage
-	to.Disk_totalReadLatency_average = from.DiskTotalReadLatencyAverage
-	to.Disk_totalWriteLatency_average = from.DiskTotalWriteLatencyAverage
-	to.Disk_write_average = from.DiskWriteAverage
-	to.Disk_read_average = from.DiskReadAverage
-	to.Net_usage_average = from.NetUsageAverage
+	// HostInfo.CPUUsageAverage и остальные *Average накапливают сумму
+	// замеров (SetHostMetric), в отличие от VMRecord, где среднее уже
+	// поделено на PerfCount. В host_record пишем именно среднее.
+	den := 1.0
+	if from.PerfCount > 0 {
+		den = float64(from.PerfCount)
+	}
+	to.Cpu_usage_average = from.CPUUsageAverage / den
+	to.Mem_usage_average = from.MemUsageAverage / den
+	to.Disk_usage_average = from.DiskUsageAverage / den
+	to.Disk_totalReadLatency_average = from.DiskTotalReadLatencyAverage / den
+	to.Disk_totalWriteLatency_average = from.DiskTotalWriteLatencyAverage / den
+	to.Disk_write_average = from.DiskWriteAverage / den
+	to.Disk_read_average = from.DiskReadAverage / den
+	to.Net_usage_average = from.NetUsageAverage / den
 }
 
 // CopyReportRecToPerfZabbix преобразует запись отчёта по серверу (ReportServerRecord) в
