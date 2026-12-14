@@ -35,6 +35,16 @@ func CopyAndReCalcVMPerformance(out *vsphere.VMPoint, in *pb.VMPoint) {
 	out.MemBilling = in.MemBilling
 	out.DiskBilling = in.DiskBilling
 	out.NetBilling = in.NetBilling
+	out.DiskReadIOPSAverage = in.DiskReadIOPSAverage
+	out.DiskReadIOPSMaximum = in.DiskReadIOPSMaximum
+	out.DiskWriteIOPSAverage = in.DiskWriteIOPSAverage
+	out.DiskWriteIOPSMaximum = in.DiskWriteIOPSMaximum
+	out.CPUReadyAverage = in.CPUReadyAverage
+	out.CPUReadyMaximum = in.CPUReadyMaximum
+	out.MemBalloonAverage = in.MemBalloonAverage
+	out.MemBalloonMaximum = in.MemBalloonMaximum
+	out.MemSwapAverage = in.MemSwapAverage
+	out.MemSwapMaximum = in.MemSwapMaximum
 	for _, p := range in.Perf {
 		perf := vsphere.VMPerf{}
 		perf.ID = p.Id
@@ -107,6 +117,11 @@ func CopyAndReCalcVMPerformance(out *vsphere.VMPoint, in *pb.VMPoint) {
 
 		perf.NetReceived = p.NetReceived
 		perf.NetTransmitted = p.NetTransmitted
+		perf.DiskReadIOPS = p.DiskReadIOPS
+		perf.DiskWriteIOPS = p.DiskWriteIOPS
+		perf.CPUReadyMs = p.CPUReadyMs
+		perf.MemBalloonKB = p.MemBalloonKB
+		perf.MemSwapKB = p.MemSwapKB
 		perf.DiskTotalReadLatency = p.DiskTotalReadLatency
 		if out.DiskTotalReadLatencyMaximum < perf.DiskTotalReadLatency {
 			out.DiskTotalReadLatencyMaximum = perf.DiskTotalReadLatency
@@ -169,6 +184,11 @@ func GetVMPerfRPC(in *pb.VMPerfSlice) []*vsphere.VMPerf {
 			NetTransmitted:        p.NetTransmitted,
 			DiskTotalReadLatency:  p.DiskTotalReadLatency,
 			DiskTotalWriteLatency: p.DiskTotalWriteLatency,
+			DiskReadIOPS:          p.DiskReadIOPS,
+			DiskWriteIOPS:         p.DiskWriteIOPS,
+			CPUReadyMs:            p.CPUReadyMs,
+			MemBalloonKB:          p.MemBalloonKB,
+			MemSwapKB:             p.MemSwapKB,
 		})
 	}
 	return out
@@ -251,6 +271,16 @@ func GetVMPointRPC(in *pb.VMPoint) vsphere.VMPoint {
 	vm.Files = append(vm.Files, VMFilesRPC(in.VMFiles)...)
 	vm.Disk = append(vm.Disk, VMDisksRPC(in.VMDisk)...)
 	vm.UsageDatastore = append(vm.UsageDatastore, VMUsageOnDatastoreRPC(in.UsageDatastore)...)
+	vm.DiskReadIOPSAverage = in.DiskReadIOPSAverage
+	vm.DiskReadIOPSMaximum = in.DiskReadIOPSMaximum
+	vm.DiskWriteIOPSAverage = in.DiskWriteIOPSAverage
+	vm.DiskWriteIOPSMaximum = in.DiskWriteIOPSMaximum
+	vm.CPUReadyAverage = in.CPUReadyAverage
+	vm.CPUReadyMaximum = in.CPUReadyMaximum
+	vm.MemBalloonAverage = in.MemBalloonAverage
+	vm.MemBalloonMaximum = in.MemBalloonMaximum
+	vm.MemSwapAverage = in.MemSwapAverage
+	vm.MemSwapMaximum = in.MemSwapMaximum
 	return vm
 }
 
@@ -408,6 +438,16 @@ func GetVMPointShortRPC(in *pb.VMPointShort) vsphere.VMPoint {
 	vm.NetUsageAverage = in.NetUsageAverage
 	vm.NetUsageMinimum = in.NetUsageMinimum
 	vm.NetUsageMinimumTime = in.NetUsageMinimumTime.AsTime()
+	vm.DiskReadIOPSAverage = in.DiskReadIOPSAverage
+	vm.DiskReadIOPSMaximum = in.DiskReadIOPSMaximum
+	vm.DiskWriteIOPSAverage = in.DiskWriteIOPSAverage
+	vm.DiskWriteIOPSMaximum = in.DiskWriteIOPSMaximum
+	vm.CPUReadyAverage = in.CPUReadyAverage
+	vm.CPUReadyMaximum = in.CPUReadyMaximum
+	vm.MemBalloonAverage = in.MemBalloonAverage
+	vm.MemBalloonMaximum = in.MemBalloonMaximum
+	vm.MemSwapAverage = in.MemSwapAverage
+	vm.MemSwapMaximum = in.MemSwapMaximum
 	return vm
 }
 

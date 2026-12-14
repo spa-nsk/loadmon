@@ -355,6 +355,18 @@ func VMRecordToMessage(in *models.VMRecord, out *pb.VMRecord) {
 	out.DiskBilling = in.DiskBilling
 	out.NetBilling = in.NetBilling
 	out.Vm_Network = in.Vm_Network
+	out.Vm_EsxHost = in.Vm_EsxHost
+	out.VmName = in.VmName
+	out.CpuReadyAverage = in.Cpu_ready_average
+	out.CpuReadyMaximum = in.Cpu_ready_maximum
+	out.MemBalloonAverageMb = in.Mem_balloon_average_mb
+	out.MemBalloonMaximumMb = in.Mem_balloon_maximum_mb
+	out.MemSwapAverageMb = in.Mem_swap_average_mb
+	out.MemSwapMaximumMb = in.Mem_swap_maximum_mb
+	out.DiskReadIopsAverage = in.Disk_read_iops_average
+	out.DiskReadIopsMaximum = in.Disk_read_iops_maximum
+	out.DiskWriteIopsAverage = in.Disk_write_iops_average
+	out.DiskWriteIopsMaximum = in.Disk_write_iops_maximum
 }
 
 // MessageToVMRecord выполняет обратную конвертацию pb.VMRecord в models.VMRecord.
@@ -424,6 +436,18 @@ func MessageToVMRecord(in *pb.VMRecord, out *models.VMRecord) {
 	out.DiskBilling = in.DiskBilling
 	out.NetBilling = in.NetBilling
 	out.Vm_Network = in.Vm_Network
+	out.Vm_EsxHost = in.Vm_EsxHost
+	out.VmName = in.VmName
+	out.Cpu_ready_average = in.CpuReadyAverage
+	out.Cpu_ready_maximum = in.CpuReadyMaximum
+	out.Mem_balloon_average_mb = in.MemBalloonAverageMb
+	out.Mem_balloon_maximum_mb = in.MemBalloonMaximumMb
+	out.Mem_swap_average_mb = in.MemSwapAverageMb
+	out.Mem_swap_maximum_mb = in.MemSwapMaximumMb
+	out.Disk_read_iops_average = in.DiskReadIopsAverage
+	out.Disk_read_iops_maximum = in.DiskReadIopsMaximum
+	out.Disk_write_iops_average = in.DiskWriteIopsAverage
+	out.Disk_write_iops_maximum = in.DiskWriteIopsMaximum
 }
 
 // ClusterPerfToMessage конвертирует models.ClusterPerf в gRPC-сообщение pb.ClusterPerf.
@@ -518,6 +542,8 @@ func VMPerfRecordToMessage(in *models.VMPerfRecord, out *pb.VMPerfRecord) {
 	}
 	out.Id = in.Id
 	out.VMID = in.VMId
+	out.Vm_EsxHost = in.Vm_EsxHost
+	out.Vm_EsxHost = in.Vm_EsxHost
 	out.Start = timestamppb.New(in.Start)
 	out.CpuUsage = in.Cpu_usage
 	out.MemUsage = in.Mem_usage
@@ -529,6 +555,11 @@ func VMPerfRecordToMessage(in *models.VMPerfRecord, out *pb.VMPerfRecord) {
 	out.NetUsage = in.Net_usage
 	out.NetReceived = in.Net_received
 	out.NetTransmitted = in.Net_transmitted
+	out.DiskReadIops = in.Disk_read_iops
+	out.DiskWriteIops = in.Disk_write_iops
+	out.CpuReadyMs = in.Cpu_ready_ms
+	out.MemBalloonKb = in.Mem_balloon_kb
+	out.MemSwapKb = in.Mem_swap_kb
 }
 
 // MessageToVMPerfRecord выполняет обратную конвертацию pb.VMPerfRecord в models.VMPerfRecord.
@@ -539,6 +570,8 @@ func MessageToVMPerfRecord(in *pb.VMPerfRecord, out *models.VMPerfRecord) {
 	}
 	out.Id = in.Id
 	out.VMId = in.VMID
+	out.Vm_EsxHost = in.Vm_EsxHost
+	out.Vm_EsxHost = in.Vm_EsxHost
 	out.Start = in.Start.AsTime()
 	out.Cpu_usage = in.CpuUsage
 	out.Mem_usage = in.MemUsage
@@ -550,6 +583,11 @@ func MessageToVMPerfRecord(in *pb.VMPerfRecord, out *models.VMPerfRecord) {
 	out.Net_usage = in.NetUsage
 	out.Net_received = in.NetReceived
 	out.Net_transmitted = in.NetTransmitted
+	out.Disk_read_iops = in.DiskReadIops
+	out.Disk_write_iops = in.DiskWriteIops
+	out.Cpu_ready_ms = in.CpuReadyMs
+	out.Mem_balloon_kb = in.MemBalloonKb
+	out.Mem_swap_kb = in.MemSwapKb
 }
 
 // MessageToServerSprRecord выполняет обратную конвертацию pb.ServerSprRecords в models.ServerSprRecords.

@@ -99,8 +99,9 @@ func VMPerfRecordToMessage(in *models.VMPerfRecord, out *pb.VMPerfRecord) {
 		return
 	}
 
-	out.Id = in.Id                                        //int64
-	out.VMID = in.VMId                                    //int64
+	out.Id = in.Id //int64
+	out.VMID = in.VMId
+	out.Vm_EsxHost = in.Vm_EsxHost                        //int64
 	out.Start = timestamppb.New(in.Start)                 //time.Time
 	out.CpuUsage = in.Cpu_usage                           //float64
 	out.MemUsage = in.Mem_usage                           //float64
@@ -112,6 +113,11 @@ func VMPerfRecordToMessage(in *models.VMPerfRecord, out *pb.VMPerfRecord) {
 	out.NetUsage = in.Net_usage                           //float64
 	out.NetReceived = in.Net_received                     //float64
 	out.NetTransmitted = in.Net_transmitted               //float64
+	out.DiskReadIops = in.Disk_read_iops
+	out.DiskWriteIops = in.Disk_write_iops
+	out.CpuReadyMs = in.Cpu_ready_ms
+	out.MemBalloonKb = in.Mem_balloon_kb
+	out.MemSwapKb = in.Mem_swap_kb
 
 }
 
@@ -121,8 +127,9 @@ func MessageToVMPerfRecord(in *pb.VMPerfRecord, out *models.VMPerfRecord) {
 		return
 	}
 
-	out.Id = in.Id                                        //int64
-	out.VMId = in.VMID                                    //int64
+	out.Id = in.Id //int64
+	out.VMId = in.VMID
+	out.Vm_EsxHost = in.Vm_EsxHost                        //int64
 	out.Start = in.Start.AsTime()                         //time.Time
 	out.Cpu_usage = in.CpuUsage                           //float64
 	out.Mem_usage = in.MemUsage                           //float64
@@ -134,5 +141,10 @@ func MessageToVMPerfRecord(in *pb.VMPerfRecord, out *models.VMPerfRecord) {
 	out.Net_usage = in.NetUsage                           //float64
 	out.Net_received = in.NetReceived                     //float64
 	out.Net_transmitted = in.NetTransmitted               //float64
+	out.Disk_read_iops = in.DiskReadIops
+	out.Disk_write_iops = in.DiskWriteIops
+	out.Cpu_ready_ms = in.CpuReadyMs
+	out.Mem_balloon_kb = in.MemBalloonKb
+	out.Mem_swap_kb = in.MemSwapKb
 
 }

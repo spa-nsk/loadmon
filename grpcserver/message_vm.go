@@ -103,6 +103,16 @@ func VMToMessageShort(vm vsphere.VMPoint, out *pb.VMPointShort) {
 		out.DiskTotalReadLatencyAverage = vm.DiskTotalReadLatencyAverage / count
 		out.DiskTotalWriteLatencyAverage = vm.DiskTotalWriteLatencyAverage / count
 	}
+	out.DiskReadIOPSAverage = vm.DiskReadIOPSAverage
+	out.DiskReadIOPSMaximum = vm.DiskReadIOPSMaximum
+	out.DiskWriteIOPSAverage = vm.DiskWriteIOPSAverage
+	out.DiskWriteIOPSMaximum = vm.DiskWriteIOPSMaximum
+	out.CPUReadyAverage = vm.CPUReadyAverage
+	out.CPUReadyMaximum = vm.CPUReadyMaximum
+	out.MemBalloonAverage = vm.MemBalloonAverage
+	out.MemBalloonMaximum = vm.MemBalloonMaximum
+	out.MemSwapAverage = vm.MemSwapAverage
+	out.MemSwapMaximum = vm.MemSwapMaximum
 }
 
 // VMToMessageFull конвертирует внутреннюю структуру vsphere.VMPoint в полное gRPC-сообщение pb.VMPoint.
@@ -248,6 +258,16 @@ func VMToMessageFull(vm vsphere.VMPoint, out *pb.VMPoint) {
 		dn.Datastore = d.Datastore
 		out.UsageDatastore = append(out.UsageDatastore, &dn)
 	}
+	out.DiskReadIOPSAverage = vm.DiskReadIOPSAverage
+	out.DiskReadIOPSMaximum = vm.DiskReadIOPSMaximum
+	out.DiskWriteIOPSAverage = vm.DiskWriteIOPSAverage
+	out.DiskWriteIOPSMaximum = vm.DiskWriteIOPSMaximum
+	out.CPUReadyAverage = vm.CPUReadyAverage
+	out.CPUReadyMaximum = vm.CPUReadyMaximum
+	out.MemBalloonAverage = vm.MemBalloonAverage
+	out.MemBalloonMaximum = vm.MemBalloonMaximum
+	out.MemSwapAverage = vm.MemSwapAverage
+	out.MemSwapMaximum = vm.MemSwapMaximum
 }
 
 // VMPerfToMessage конвертирует временной ряд метрик виртуальной машины (vsphere.VMPerf) в gRPC-сообщение
@@ -272,6 +292,11 @@ func VMPerfToMessage(perf []*vsphere.VMPerf) *pb.VMPerfSlice {
 			NetTransmitted:        p.NetTransmitted,
 			DiskTotalReadLatency:  p.DiskTotalReadLatency,
 			DiskTotalWriteLatency: p.DiskTotalWriteLatency,
+			DiskReadIOPS:          p.DiskReadIOPS,
+			DiskWriteIOPS:         p.DiskWriteIOPS,
+			CPUReadyMs:            p.CPUReadyMs,
+			MemBalloonKB:          p.MemBalloonKB,
+			MemSwapKB:             p.MemSwapKB,
 		})
 	}
 	out.Count = int64(len(out.Perf))

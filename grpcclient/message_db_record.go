@@ -353,6 +353,18 @@ func VMRecordToMessage(in *models.VMRecord, out *pb.VMRecord) {
 	out.DiskBilling = in.DiskBilling
 	out.NetBilling = in.NetBilling
 	out.Vm_Network = in.Vm_Network
+	out.Vm_EsxHost = in.Vm_EsxHost
+	out.VmName = in.VmName
+	out.CpuReadyAverage = in.Cpu_ready_average
+	out.CpuReadyMaximum = in.Cpu_ready_maximum
+	out.MemBalloonAverageMb = in.Mem_balloon_average_mb
+	out.MemBalloonMaximumMb = in.Mem_balloon_maximum_mb
+	out.MemSwapAverageMb = in.Mem_swap_average_mb
+	out.MemSwapMaximumMb = in.Mem_swap_maximum_mb
+	out.DiskReadIopsAverage = in.Disk_read_iops_average
+	out.DiskReadIopsMaximum = in.Disk_read_iops_maximum
+	out.DiskWriteIopsAverage = in.Disk_write_iops_average
+	out.DiskWriteIopsMaximum = in.Disk_write_iops_maximum
 }
 
 // MessageToVMRecord конвертирует gRPC-сообщение pb.VMRecord в доменную модель models.VMRecord. При in == nil или out == nil ничего не делает.
@@ -422,6 +434,18 @@ func MessageToVMRecord(in *pb.VMRecord, out *models.VMRecord) {
 	out.DiskBilling = in.DiskBilling
 	out.NetBilling = in.NetBilling
 	out.Vm_Network = in.Vm_Network
+	out.Vm_EsxHost = in.Vm_EsxHost
+	out.VmName = in.VmName
+	out.Cpu_ready_average = in.CpuReadyAverage
+	out.Cpu_ready_maximum = in.CpuReadyMaximum
+	out.Mem_balloon_average_mb = in.MemBalloonAverageMb
+	out.Mem_balloon_maximum_mb = in.MemBalloonMaximumMb
+	out.Mem_swap_average_mb = in.MemSwapAverageMb
+	out.Mem_swap_maximum_mb = in.MemSwapMaximumMb
+	out.Disk_read_iops_average = in.DiskReadIopsAverage
+	out.Disk_read_iops_maximum = in.DiskReadIopsMaximum
+	out.Disk_write_iops_average = in.DiskWriteIopsAverage
+	out.Disk_write_iops_maximum = in.DiskWriteIopsMaximum
 }
 
 // ClusterPerfToMessage конвертирует доменную модель models.ClusterPerf (метрика кластера для БД) в gRPC-сообщение pb.ClusterPerf. При in == nil или out == nil ничего не делает.

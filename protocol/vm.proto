@@ -331,6 +331,11 @@ message VMPerf {
   double NetTransmitted = 10;
   double DiskTotalReadLatency = 11;
   double DiskTotalWriteLatency = 12;
+  double DiskReadIOPS = 13;
+  double DiskWriteIOPS = 14;
+  double CPUReadyMs = 15;
+  double MemBalloonKB = 16;
+  double MemSwapKB = 17;
 }
 
 //
@@ -590,6 +595,16 @@ message VMPoint {
   // InstanceUuid - VC-specific идентификатор экземпляра ВМ (аддитивно
   // 2026-12-11 для перехода на instance UUID; Uuid остаётся BIOS UUID).
   string InstanceUuid = 88;
+  double DiskReadIOPSAverage = 89;
+  double DiskReadIOPSMaximum = 90;
+  double DiskWriteIOPSAverage = 91;
+  double DiskWriteIOPSMaximum = 92;
+  double CPUReadyAverage = 93;
+  double CPUReadyMaximum = 94;
+  double MemBalloonAverage = 95;
+  double MemBalloonMaximum = 96;
+  double MemSwapAverage = 97;
+  double MemSwapMaximum = 98;
 }
 
 // NetInterface — один сетевой интерфейс (пара MAC+IP) сервера в
@@ -695,6 +710,16 @@ message VMPointShort {
   string EsxHost = 82;
   repeated NetInterface Interfaces = 83;
   string InstanceUuid = 84;
+  double DiskReadIOPSAverage = 85;
+  double DiskReadIOPSMaximum = 86;
+  double DiskWriteIOPSAverage = 87;
+  double DiskWriteIOPSMaximum = 88;
+  double CPUReadyAverage = 89;
+  double CPUReadyMaximum = 90;
+  double MemBalloonAverage = 91;
+  double MemBalloonMaximum = 92;
+  double MemSwapAverage = 93;
+  double MemSwapMaximum = 94;
 }
 
 //
