@@ -86,6 +86,7 @@
     <button class="btn btn-sm btn-outline-secondary" id="u3dExportVM" type="button">CSV VM</button>
     <button class="btn btn-sm btn-outline-secondary" id="u3dExportHosts" type="button">CSV хосты</button>
     <button class="btn btn-sm btn-outline-secondary" id="u3dExportTimeline" type="button">CSV динамика</button>
+    <a class="btn btn-sm btn-outline-primary" id="u3dSiteEquip" href="/sprsrv/datacenterequipview/0" target="_blank" rel="noopener">Оборудование площадки</a>
     <select id="u3dRefreshSec" class="form-select form-select-sm" style="max-width:110px" title="интервал автообновления">
         <option value="15">15 сек</option>
         <option value="30">30 сек</option>
@@ -123,6 +124,20 @@
 <div class="u3d-clusters" id="u3dClusterList"></div>
 <div class="u3d-cards-view" id="u3dCards" hidden></div>
 
+<div class="modal fade" id="u3dRackModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="u3dRackTitle">Шкаф</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+            </div>
+            <div class="modal-body p-0">
+                <iframe id="u3dRackFrame" title="Шкаф" style="width:100%;height:78vh;border:0" src="about:blank"></iframe>
+            </div>
+        </div>
+    </div>
+</div>
+
 <script src="/static/js/three.min.js?v={{.StaticVer}}"></script>
 <script>
 (function () {
@@ -146,6 +161,25 @@
         if (pct < t.crit) return 0xf59f00;
         return 0xe64980;
     }
+    function openRackModal(id, link) {
+        var frame = document.getElementById('u3dRackFrame');
+        var title = document.getElementById('u3dRackTitle');
+        if (!frame) return;
+        var name = link && link.closest('.u3d-tip') ? '' : '';
+        frame.src = '/sprsrv/rackcabinetview/' + id + '?embed=1';
+        if (title) title.textContent = 'Шкаф #' + id;
+        var modalEl = document.getElementById('u3dRackModal');
+        if (window.bootstrap && modalEl) bootstrap.Modal.getOrCreateInstance(modalEl).show();
+    }
+
+    function updateSiteEquipLink() {
+        var a = document.getElementById('u3dSiteEquip');
+        if (!a || !state.data) return;
+        var site = (state.data.sites || []).filter(function (s) { return s.name === state.site; })[0];
+        a.href = site ? '/sprsrv/datacentersiteview/' + site.id : '/sprsrv/datacenterequipview/0';
+        a.style.display = state.site === '__all__' ? 'none' : '';
+    }
+
     function tierName(pct) {
         pct = Number(pct) || 0;
         var t = state.thresholds;
@@ -489,7 +523,7 @@
                     html: '<b>Шкаф ' + r.name + '</b><br>юнитов: ' + (r.uHeight || '—') +
                         ' · оборудования: ' + rackHosts.length +
                         '<br>площадка: ' + site.name +
-                        '<br><a href="/sprsrv/rackcabinetview/' + r.id + '" target="_blank">открыть шкаф</a>'
+                        '<br><a href="/sprsrv/rackcabinetview/' + r.id + '?embed=1" onclick="openRackModal(' + r.id + ', this); return false;">открыть шкаф</a>'
                 };
                 objects.push(m);
                 addLabel('Шкаф ' + r.name, x, h + 0.5, z, 'cluster');
@@ -1233,6 +1267,7 @@
                 });
                 if (!data.sites || !data.sites.length) { status.textContent = 'нет данных'; return; }
                 if (!state.site) state.site = data.sites[0].name;
+                updateSiteEquipLink();
                 if (state.site !== '__all__' && !data.sites.some(function (s) { return s.name === state.site; })) state.site = data.sites[0].name;
                 sel.value = state.site;
                 buildTimeline();
@@ -1256,7 +1291,7 @@
             load();
         });
     });
-    document.getElementById('u3dSite').addEventListener('change', function (e) { state.site = e.target.value; state.clusterId = ''; selected = null; state.fitCamera = true; buildScene(); if (state.view === 'cards') applyView(); });
+    document.getElementById('u3dSite').addEventListener('change', function (e) { state.site = e.target.value; state.clusterId = ''; selected = null; state.fitCamera = true; updateSiteEquipLink(); buildScene(); if (state.view === 'cards') applyView(); });
     document.getElementById('u3dTime').addEventListener('input', function (e) { stopPlayback(); state.timeIndex = Number(e.target.value); showTimelineValue(); applyTimeline(); });
     document.getElementById('u3dRefreshSec').addEventListener('change', function (e) {
         state.refreshSec = parseInt(e.target.value, 10) || 0;
