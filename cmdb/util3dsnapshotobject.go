@@ -44,7 +44,7 @@ func SaveUtil3DObjectSnapshot() {
 		var hostRecs []models.HostRecord
 		o.QueryTable(new(models.HostRecord)).
 			Filter("ClusterId", rec.Id).
-			Filter("Date__gte", time.Now().Add(-48*time.Hour)).
+			Filter("Date__gte", time.Now().Add(-7*24*time.Hour)).
 			OrderBy("Name").All(&hostRecs)
 		hostList := make([]models.HostRecord, 0, len(hostRecs))
 		hostByName := map[string]models.HostRecord{}
@@ -90,7 +90,7 @@ func SaveUtil3DObjectSnapshot() {
 		var vmRecs []models.VMRecord
 		o.QueryTable(new(models.VMRecord)).
 			Filter("ClusterId", rec.Id).
-			Filter("Date__gte", time.Now().Add(-48*time.Hour)).
+			Filter("Date__gte", time.Now().Add(-7*24*time.Hour)).
 			OrderBy("VmName").All(&vmRecs)
 		vmList := make([]models.VMRecord, 0, len(vmRecs))
 		vmByName := map[string]models.VMRecord{}
