@@ -19,6 +19,8 @@ package grpcclient
 
 import (
 	"io"
+	"log"
+
 	pb "loadmon/protocol"
 	vsphere "loadmon/vspheremetrics"
 )
@@ -39,7 +41,8 @@ func LoadClusterListMedium(vcenter, datacenter, cluster string) []*vsphere.Clust
 				break
 			}
 			if err != nil {
-				continue
+				log.Printf("grpcclient: ошибка чтения потока: %v", err)
+				break
 			}
 			cl := vsphere.Cluster{}
 			MessageToClusterMedium(pbcl, &cl)
@@ -68,7 +71,8 @@ func GetClusterMedium(vcenter, datacenter, cluster string) *vsphere.Cluster {
 				break
 			}
 			if err != nil {
-				continue
+				log.Printf("grpcclient: ошибка чтения потока: %v", err)
+				break
 			}
 			cl := vsphere.Cluster{}
 			MessageToClusterMedium(pbcl, &cl)
@@ -100,7 +104,8 @@ func GetClusterFull(vcenter, datacenter, cluster string) *vsphere.Cluster {
 				break
 			}
 			if err != nil {
-				continue
+				log.Printf("grpcclient: ошибка чтения потока: %v", err)
+				break
 			}
 			cl := vsphere.Cluster{}
 			MessageToClusterFull(pbcl, &cl)
@@ -132,7 +137,8 @@ func GetClusterStorages(vcenter, datacenter, cluster string) []*vsphere.Datastor
 				break
 			}
 			if err != nil {
-				continue
+				log.Printf("grpcclient: ошибка чтения потока: %v", err)
+				break
 			}
 			ds := vsphere.Datastore{}
 			MessageToClusterStorages(pbds, &ds)
@@ -160,7 +166,8 @@ func GetClusterHost(vcenter, datacenter, cluster string) []*vsphere.HostInfo {
 				break
 			}
 			if err != nil {
-				continue
+				log.Printf("grpcclient: ошибка чтения потока: %v", err)
+				break
 			}
 			hs := vsphere.HostInfo{}
 			MessageToHostInfo(pbhs, &hs)
@@ -218,7 +225,8 @@ func LoadClusterListFull(vcenter, datacenter, cluster string) []*vsphere.Cluster
 				break
 			}
 			if err != nil {
-				continue
+				log.Printf("grpcclient: ошибка чтения потока: %v", err)
+				break
 			}
 			cl := vsphere.Cluster{}
 			MessageToClusterFull(pbcl, &cl)
