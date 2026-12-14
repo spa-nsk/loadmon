@@ -573,7 +573,7 @@
                 state.clusterPos[cl.id] = { x: cx, z: cz };
 
                 // Платформа кластера.
-                var plat = addBox(10.5, 0.3, 7.2, cx, 0.18, cz, 0x1e293b, 0.92);
+                var plat = addBox(10.5, 0.15, 7.2, cx, 0.09, cz, 0x1e293b, 0.92);
                 plat.userData.info = {
                     html: '<b>' + cl.name + '</b><br>ядра: ' + cl.cores + ' · RAM: ' + fmt(cl.ramGb, 0) +
                         ' ГБ · диск: ' + fmt(cl.diskGb, 0) + ' ГБ<br>хостов: ' + (cl.hosts || []).length +
