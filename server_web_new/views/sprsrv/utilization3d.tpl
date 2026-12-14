@@ -500,15 +500,15 @@
             });
         });
         var dense = totalHosts > 120 || totalVMs > 400;
-        var colGap = dense ? 12.5 : 15;
-        var rowGap = dense ? 11.5 : 16;
+        var colGap = dense ? 12.5 : 13;
+        var rowGap = dense ? 11.5 : 13;
         var clusterColsFor = function (n) {
             if (n <= 2) return Math.max(1, n);
             return Math.max(2, Math.min(10, Math.ceil(Math.sqrt(n * 1.6))));
         };
         var maxSiteCols = 1;
         drawSites.forEach(function (s) { maxSiteCols = Math.max(maxSiteCols, clusterColsFor((s.clusters || []).length)); });
-        var siteSpacing = Math.max(60, maxSiteCols * colGap + 20);
+        var siteSpacing = Math.max(40, maxSiteCols * colGap + 8);
         state.clusterPos = {};
         drawSites.forEach(function (site, si) {
             var ox = allSites ? (si - (drawSites.length - 1) / 2) * siteSpacing : 0;
@@ -667,12 +667,8 @@
         }
         updateCamera();
 
-        // Пол и сетка.
-        var gw = Math.max(60, allSites ? siteSpacing * drawSites.length : maxSiteCols * colGap + 20);
-        var floor = new THREE.Mesh(new THREE.PlaneGeometry(gw, gw), new THREE.MeshStandardMaterial({ color: 0x0f1722, roughness: 1 }));
-        floor.rotation.x = -Math.PI / 2; floor.position.y = -0.02; root.add(floor);
-        var grid = new THREE.GridHelper(gw, Math.round(gw / 2), 0x2e4057, 0x1b2636);
-        grid.position.y = 0.01; root.add(grid);
+        // Общая платформа с сеткой убрана: площадки и кластеры
+        // компонуются ближе, фон не раздувает сцену.
         updateCamera();
         renderPanel(site);
         updateStats(allSites ? drawSites : site);
