@@ -39,8 +39,9 @@
     .u3d-meter i { display:block; height:100%; border-radius:6px; }
     .u3d-card2 details { margin-top:.4rem; font-size:.75rem; color:var(--bs-secondary-color); }
     .u3d-card2 details table { width:100%; border-collapse:collapse; margin-top:.25rem; }
-    .u3d-spark { width:100%; height:30px; display:block; margin:.15rem 0 .1rem; }
+    .u3d-spark { width:100%; height:44px; display:block; margin:.15rem 0 .1rem; }
     .u3d-spark-legend { font-size:.7rem; color:var(--bs-secondary-color); }
+    .u3d-spark-empty { height:44px; display:flex; align-items:center; justify-content:center; font-size:.72rem; color:var(--bs-secondary-color); border:1px dashed var(--bs-border-color); border-radius:.3rem; margin:.15rem 0 .1rem; }
     .u3d-site-section { grid-column:1/-1; margin:.35rem 0 0; padding:.25rem .1rem; border-bottom:1px solid var(--bs-border-color); font-weight:600; }
     .u3d-card2 details td, .u3d-card2 details th { padding:.1rem .2rem; border-bottom:1px solid var(--bs-border-color); text-align:left; }
 </style>
@@ -504,7 +505,8 @@
                         'ready ' + fmt(h.cpuReadyMs) + ' мс · balloon ' + fmt(h.balloonMb) + ' МБ · swap ' + fmt(h.swapMb) + ' МБ' +
                         '<br>диск: чтение ' + fmt(h.diskReadMb) + ' МБ/с · запись ' + fmt(h.diskWriteMb) + ' МБ/с · ' +
                         fmt((h.diskReadIops || 0) + (h.diskWriteIops || 0), 0) + ' IOPS' +
-                        '<br>сеть: ' + fmt(h.netMb) + ' МБ/с · диск % — кластерный');
+                        '<br>сеть: ' + fmt(h.netMb) + ' МБ/с · диск % — кластерный' +
+                    '<br>источник: ' + (h.source === '3d' ? 'снимки 3D' : 'суточные'));
 
 
                     // VM: три мини-колонны над/перед хостом.
@@ -518,7 +520,8 @@
                             '<br>ready ' + fmt(vm.cpuReadyMs) + ' мс · balloon ' + fmt(vm.balloonMb) + ' МБ · swap ' + fmt(vm.swapMb) + ' МБ' +
                             '<br>диск: чтение ' + fmt(vm.diskReadMb) + ' МБ/с · запись ' + fmt(vm.diskWriteMb) + ' МБ/с · ' +
                             fmt((vm.diskReadIops || 0) + (vm.diskWriteIops || 0), 0) + ' IOPS' +
-                            '<br>сеть: ' + fmt(vm.netMb) + ' МБ/с');
+                            '<br>сеть: ' + fmt(vm.netMb) + ' МБ/с' +
+                        '<br>источник: ' + (vm.source === '3d' ? 'снимки 3D' : 'суточные'));
                         if (state.vmLabels) {
                             addLabel(vmLabel, vx, 1.9, vz, 'host');
                         }
@@ -806,7 +809,19 @@
             if (String(state.data.series[i].clusterId) === String(cl.id)) { s = state.data.series[i]; break; }
         }
         if (!s || !s.points || s.points.length < 2) return '';
-        var w = 240, h = 30, pad = 2;
+        var minV = Infinity, maxV = -Infinity;
+        s.points.forEach(function (p) {
+            [p.cpu, p.mem, p.disk].forEach(function (v) {
+                if (v == null) return;
+                v = Number(v);
+                if (v < minV) minV = v;
+                if (v > maxV) maxV = v;
+            });
+        });
+        if (maxV - minV < 0.5) {
+            return '<div class="u3d-spark-empty">динамика без изменений за период</div>';
+        }
+        var w = 240, h = 44, pad = 3;
         function poly(key, color, dash) {
             var pts = [];
             s.points.forEach(function (p, i) {
@@ -911,8 +926,12 @@
             var maxPct = Math.max(pctOf(cl.cpuPct), pctOf(cl.memPct), pctOf(cl.diskPct));
             var pc = problemCounts(cl);
             card.style.borderLeft = '4px solid ' + cssHex(tierColor(maxPct));
+            var rawVMs = vms.filter(function (v) { return v.source === '3d'; }).length;
+            var srcBadge = rawVMs
+                ? ' <span class="badge text-bg-info">снимки: ' + rawVMs + '/' + vms.length + ' VM</span>'
+                : (state.mode === '3d' && vms.length ? ' <span class="badge text-bg-secondary">суточные (снимков нет)</span>' : '');
             var html = '<h6>' + (state.site === '__all__' ? '<span class="text-muted" style="font-size:.75rem">' + site.name + '</span> · ' : '') + cl.name + ' <span class="badge text-bg-secondary">' + tierName(maxPct) + '</span>' +
-                (pc.vms ? ' <span class="badge text-bg-warning">проблемных VM: ' + pc.vms + '</span>' : '') + '</h6>' +
+                (pc.vms ? ' <span class="badge text-bg-warning">проблемных VM: ' + pc.vms + '</span>' : '') + srcBadge + '</h6>' +
                 '<div class="sub">ядра <b>' + cl.cores + '</b> · RAM <b>' + fmt(cl.ramGb, 0) + '</b> ГБ · диск <b>' + fmt(cl.diskGb, 0) + '</b> ГБ · хостов ' + hosts.length + ' · VM ' + vms.length + '</div>';
             [['CPU', cl.cpuPct], ['RAM', cl.memPct], ['диск', cl.diskPct]].forEach(function (m) {
                 var pct = pctOf(m[1]);
