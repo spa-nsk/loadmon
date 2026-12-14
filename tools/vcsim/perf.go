@@ -198,6 +198,8 @@ var perfCounterSpecs = map[int32]string{
 	24:    "cpu.utilization.average",
 	130:   "disk.read.average",
 	131:   "disk.read.average",
+	171:   "virtualDisk.numberReadAveraged.average",
+	172:   "virtualDisk.numberWriteAveraged.average",
 	173:   "virtualDisk.read.average",
 	174:   "virtualDisk.write.average",
 	175:   "virtualDisk.totalReadLatency.average",
