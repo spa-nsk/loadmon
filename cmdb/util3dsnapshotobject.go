@@ -7,7 +7,44 @@ import (
 	"github.com/beego/beego/v2/client/orm"
 
 	"loadmon/models"
+	vsphere "loadmon/vspheremetrics"
 )
+
+// snapshotVMPointPerf берёт средние значения из временного ряда VMPoint.
+// Агрегаты VMPoint могут быть ещё не пересчитаны (например, сразу после
+// обновления инвентаря), поэтому для снимка надёжнее усреднить Perf.
+func snapshotVMPointPerf(vp vsphere.VMPoint) (cpu, mem, disk, diskRead, diskWrite, net, ready, balloon, swap, readIOPS, writeIOPS, readLat, writeLat float64) {
+	n := 0
+	for _, p := range vp.Perf {
+		if p == nil {
+			continue
+		}
+		n++
+		cpu += p.CPUUsage
+		mem += p.MemUsage
+		disk += p.DiskUsage
+		diskRead += p.DiskRead
+		diskWrite += p.DiskWrite
+		net += p.NetUsage
+		ready += p.CPUReadyMs
+		balloon += p.MemBalloonKB
+		swap += p.MemSwapKB
+		readIOPS += p.DiskReadIOPS
+		writeIOPS += p.DiskWriteIOPS
+		readLat += p.DiskTotalReadLatency
+		writeLat += p.DiskTotalWriteLatency
+	}
+	if n == 0 {
+		return vp.CPUUsageAverage, vp.MemUsageAverage, vp.DiskUsageAverage,
+			vp.DiskReadAverage, vp.DiskWriteAverage, vp.NetUsageAverage,
+			vp.CPUReadyAverage, vp.MemBalloonAverage, vp.MemSwapAverage,
+			vp.DiskReadIOPSAverage, vp.DiskWriteIOPSAverage,
+			vp.DiskTotalReadLatencyAverage, vp.DiskTotalWriteLatencyAverage
+	}
+	d := float64(n)
+	return cpu / d, mem / d, disk / d, diskRead / d, diskWrite / d, net / d,
+		ready / d, balloon / d, swap / d, readIOPS / d, writeIOPS / d, readLat / d, writeLat / d
+}
 
 // SaveUtil3DObjectSnapshot сохраняет текущие метрики ESXi-хостов и VM в
 // host_perf/vm_perf для режима «3 суток» страницы /sprsrv/utilization3d.
@@ -104,16 +141,15 @@ func SaveUtil3DObjectSnapshot() {
 			if exists {
 				continue
 			}
+			cpu, mem, disk, dRead, dWrite, net, ready, balloon, swap, rIops, wIops, rLat, wLat := snapshotVMPointPerf(vp)
 			if _, err := o.Insert(&models.VMPerfRecord{
 				VMId: vr.Id, Vm_EsxHost: vp.EsxHost, Start: bucket,
-				Cpu_usage: vp.CPUUsageAverage, Mem_usage: vp.MemUsageAverage,
-				Disk_usage:             vp.DiskUsageAverage,
-				Disk_totalReadLatency:  vp.DiskTotalReadLatencyAverage,
-				Disk_totalWriteLatency: vp.DiskTotalWriteLatencyAverage,
-				Disk_write:             vp.DiskWriteAverage, Disk_read: vp.DiskReadAverage,
-				Net_usage:    vp.NetUsageAverage,
-				Cpu_ready_ms: vp.CPUReadyAverage, Mem_balloon_kb: vp.MemBalloonAverage, Mem_swap_kb: vp.MemSwapAverage,
-				Disk_read_iops: vp.DiskReadIOPSAverage, Disk_write_iops: vp.DiskWriteIOPSAverage,
+				Cpu_usage: cpu, Mem_usage: mem, Disk_usage: disk,
+				Disk_totalReadLatency: rLat, Disk_totalWriteLatency: wLat,
+				Disk_write: dWrite, Disk_read: dRead,
+				Net_usage:    net,
+				Cpu_ready_ms: ready, Mem_balloon_kb: balloon, Mem_swap_kb: swap,
+				Disk_read_iops: rIops, Disk_write_iops: wIops,
 			}); err != nil {
 				log.Println("cmdb.SaveUtil3DObjectSnapshot: vm_perf", vp.Name, err)
 			}
