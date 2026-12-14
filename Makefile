@@ -7,3 +7,7 @@ proto-tools:
 # Перегенерировать protocol/*.pb.go из protocol/*.proto.
 proto: proto-tools
 	./tools/proto/generate.sh
+
+# Ручной запуск ночного сохранения метрик (SaveMetricData).
+savemetrics:
+	go run ./tools/savemetrics
