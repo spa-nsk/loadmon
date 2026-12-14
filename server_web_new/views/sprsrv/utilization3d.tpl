@@ -448,13 +448,51 @@
             // логическими кластерами. Это гибрид, а не замена физики.
             var racks = site.racks || [];
             var rackRowZ = -9.5;
+            var mapW = Math.max(1, site.mapWidth || 1);
+            var mapH = Math.max(1, site.mapHeight || 1);
+            var hasRackMap = racks.some(function (r) { return r.mapX >= 0 && r.mapY >= 0; });
+            // Все хосты площадки для показа оборудования внутри шкафов.
+            var allHosts = [];
+            (site.clusters || []).forEach(function (cl) { allHosts = allHosts.concat(cl.hosts || []); });
             racks.forEach(function (r, i) {
                 var n = Math.max(1, racks.length);
-                var x = ox + (i - (n - 1) / 2) * 2.6;
+                var x, z;
+                if (hasRackMap && r.mapX >= 0 && r.mapY >= 0) {
+                    x = ox + (r.mapX - (mapW + 1) / 2) * 2.4;
+                    z = rackRowZ + oz + (r.mapY - (mapH + 1) / 2) * 2.2;
+                } else {
+                    x = ox + (i - (n - 1) / 2) * 2.6;
+                    z = rackRowZ + oz;
+                }
                 var h = Math.max(2.0, (r.uHeight || 42) / 10);
-                var m = addBox(1.6, h, 1.5, x, h / 2, rackRowZ + oz, 0x475569, 0.48);
-                m.userData.info = { html: '<b>Шкаф ' + r.name + '</b><br>юнитов: ' + (r.uHeight || '—') + '<br>физический слой' };
+                var m = addBox(1.6, h, 1.5, x, h / 2, z, 0x475569, 0.38);
+                // Тёмная задняя стенка и боковые направляющие — шкаф
+                // перестаёт быть монолитным параллелепипедом.
+                addBox(1.35, h * 0.92, 0.1, x, h / 2, z - 0.65, 0x0b1220, 0.9);
+                [-0.72, 0.72].forEach(function (dx) {
+                    addBox(0.1, h, 0.18, x + dx, h / 2, z + 0.72, 0x64748b, 0.98);
+                });
+                var rackHosts = allHosts.filter(function (hst) { return hst.rackId === r.id; });
+                var unitH = h / Math.max(1, r.uHeight || 42);
+                rackHosts.forEach(function (hst) {
+                    var u = Math.max(1, Math.min(r.uHeight || 42, Math.round(hst.unit || 1)));
+                    var y = (u - 0.5) * unitH;
+                    var pct = Math.max(pctOf(hst.cpuPct), pctOf(hst.memPct));
+                    var box = addBox(1.15, Math.max(0.06, unitH * 0.9), 0.28, x, y, z + 0.78, tierColor(pct), 0.96);
+                    box.userData.info = {
+                        html: '<b>' + hst.name + '</b><br>U ' + (hst.unit || '—') + ' · CPU ' + fmt(hst.cpuPct) + '% · RAM ' + fmt(hst.memPct) + '%' +
+                            '<br>хосты: ' + (hst.vms || []).length + ' VM · ' + (hst.source === '3d' ? 'снимки 3D' : 'суточные')
+                    };
+                    objects.push(box);
+                });
+                m.userData.info = {
+                    html: '<b>Шкаф ' + r.name + '</b><br>юнитов: ' + (r.uHeight || '—') +
+                        ' · оборудования: ' + rackHosts.length +
+                        '<br>площадка: ' + site.name +
+                        '<br><a href="/sprsrv/rackcabinetview/' + r.id + '" target="_blank">открыть шкаф</a>'
+                };
                 objects.push(m);
+                addLabel('Шкаф ' + r.name, x, h + 0.5, z, 'cluster');
             });
 
             // Логический слой: кластеры в сетке 2×N, внутри — хосты и VM.
