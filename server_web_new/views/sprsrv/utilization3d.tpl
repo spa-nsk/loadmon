@@ -122,6 +122,13 @@
     <div class="u3d-panel" id="u3dPanel" hidden>Выберите кластер/хост/VM.</div>
     <div class="u3d-tip" id="u3dTip"></div>
 </div>
+<div id="u3dPhysical" class="mt-2" hidden>
+    <div class="d-flex align-items-center justify-content-between mb-1">
+        <div class="small text-muted">Физический слой — шкафы и оборудование площадки (штатная визуализация, ссылки на конфигурации)</div>
+        <a class="btn btn-sm btn-outline-primary" id="u3dPhysicalOpen" href="/sprsrv/datacenterequipview/0" target="_blank" rel="noopener">Открыть отдельно</a>
+    </div>
+    <iframe id="u3dPhysicalFrame" title="Оборудование площадки" src="about:blank" style="width:100%;height:58vh;border:1px solid var(--bs-border-color);border-radius:.5rem;background:var(--bs-body-bg)"></iframe>
+</div>
 <div class="u3d-clusters" id="u3dClusterList"></div>
 <div class="u3d-cards-view" id="u3dCards" hidden></div>
 <div id="u3dEquipView" hidden>
@@ -487,7 +494,7 @@
             var oz = 0;
             // Физический слой: шкафы вынесены назад, чтобы не смешиваться с
             // логическими кластерами. Это гибрид, а не замена физики.
-            var racks = site.racks || [];
+            var racks = state.view === '3d' ? [] : (site.racks || []);
             var rackRowZ = -9.5;
             var mapW = Math.max(1, site.mapWidth || 1);
             var mapH = Math.max(1, site.mapHeight || 1);
@@ -1062,10 +1069,24 @@
         var equip = document.getElementById('u3dEquipView');
         var frame = document.getElementById('u3dEquipFrame');
         var equipOpen = document.getElementById('u3dEquipOpen');
+        var physical = document.getElementById('u3dPhysical');
+        var physicalFrame = document.getElementById('u3dPhysicalFrame');
+        var physicalOpen = document.getElementById('u3dPhysicalOpen');
         var isCards = state.view === 'cards';
         var isEquip = state.view === 'equipment';
+        var is3d = state.view === '3d';
         if (cards) cards.hidden = !isCards;
         if (equip) equip.hidden = !isEquip;
+        if (physical) physical.hidden = !is3d;
+        if (physical && is3d && state.data) {
+            var psite = state.data.sites.filter(function (s) { return s.name === state.site; })[0] || state.data.sites[0];
+            var purl = psite ? '/sprsrv/datacentersiteview/' + psite.id + '?embed=1' : '/sprsrv/datacenterequipview/0?embed=1';
+            if (physicalFrame && physicalFrame.getAttribute('data-src') !== purl) {
+                physicalFrame.src = purl;
+                physicalFrame.setAttribute('data-src', purl);
+            }
+            if (physicalOpen) physicalOpen.href = psite ? '/sprsrv/datacentersiteview/' + psite.id : '/sprsrv/datacenterequipview/0';
+        }
         if (wrap) wrap.hidden = isCards || isEquip;
         if (list) list.hidden = isCards || isEquip;
         var sortSel = document.getElementById('u3dCardSort');
