@@ -504,7 +504,8 @@
                         'ready ' + fmt(h.cpuReadyMs) + ' мс · balloon ' + fmt(h.balloonMb) + ' МБ · swap ' + fmt(h.swapMb) + ' МБ' +
                         '<br>диск: чтение ' + fmt(h.diskReadMb) + ' МБ/с · запись ' + fmt(h.diskWriteMb) + ' МБ/с · ' +
                         fmt((h.diskReadIops || 0) + (h.diskWriteIops || 0), 0) + ' IOPS' +
-                        '<br>сеть: ' + fmt(h.netMb) + ' МБ/с · диск % — кластерный');
+                        '<br>сеть: ' + fmt(h.netMb) + ' МБ/с · диск % — кластерный' +
+                    '<br>источник: ' + (h.source === '3d' ? 'снимки 3D' : 'суточные'));
 
 
                     // VM: три мини-колонны над/перед хостом.
@@ -518,7 +519,8 @@
                             '<br>ready ' + fmt(vm.cpuReadyMs) + ' мс · balloon ' + fmt(vm.balloonMb) + ' МБ · swap ' + fmt(vm.swapMb) + ' МБ' +
                             '<br>диск: чтение ' + fmt(vm.diskReadMb) + ' МБ/с · запись ' + fmt(vm.diskWriteMb) + ' МБ/с · ' +
                             fmt((vm.diskReadIops || 0) + (vm.diskWriteIops || 0), 0) + ' IOPS' +
-                            '<br>сеть: ' + fmt(vm.netMb) + ' МБ/с');
+                            '<br>сеть: ' + fmt(vm.netMb) + ' МБ/с' +
+                        '<br>источник: ' + (vm.source === '3d' ? 'снимки 3D' : 'суточные'));
                         if (state.vmLabels) {
                             addLabel(vmLabel, vx, 1.9, vz, 'host');
                         }
