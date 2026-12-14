@@ -1534,6 +1534,18 @@ type VMRecord struct {
 	DiskBilling                      float64                `protobuf:"fixed64,59,opt,name=DiskBilling,proto3" json:"DiskBilling,omitempty"`
 	NetBilling                       float64                `protobuf:"fixed64,60,opt,name=NetBilling,proto3" json:"NetBilling,omitempty"`
 	Vm_Network                       string                 `protobuf:"bytes,61,opt,name=Vm_Network,json=VmNetwork,proto3" json:"Vm_Network,omitempty"`
+	Vm_EsxHost                       string                 `protobuf:"bytes,62,opt,name=Vm_EsxHost,json=VmEsxHost,proto3" json:"Vm_EsxHost,omitempty"`
+	VmName                           string                 `protobuf:"bytes,63,opt,name=VmName,proto3" json:"VmName,omitempty"`
+	CpuReadyAverage                  float64                `protobuf:"fixed64,64,opt,name=Cpu_ready_average,json=CpuReadyAverage,proto3" json:"Cpu_ready_average,omitempty"`
+	CpuReadyMaximum                  float64                `protobuf:"fixed64,65,opt,name=Cpu_ready_maximum,json=CpuReadyMaximum,proto3" json:"Cpu_ready_maximum,omitempty"`
+	MemBalloonAverageMb              float64                `protobuf:"fixed64,66,opt,name=Mem_balloon_average_mb,json=MemBalloonAverageMb,proto3" json:"Mem_balloon_average_mb,omitempty"`
+	MemBalloonMaximumMb              float64                `protobuf:"fixed64,67,opt,name=Mem_balloon_maximum_mb,json=MemBalloonMaximumMb,proto3" json:"Mem_balloon_maximum_mb,omitempty"`
+	MemSwapAverageMb                 float64                `protobuf:"fixed64,68,opt,name=Mem_swap_average_mb,json=MemSwapAverageMb,proto3" json:"Mem_swap_average_mb,omitempty"`
+	MemSwapMaximumMb                 float64                `protobuf:"fixed64,69,opt,name=Mem_swap_maximum_mb,json=MemSwapMaximumMb,proto3" json:"Mem_swap_maximum_mb,omitempty"`
+	DiskReadIopsAverage              float64                `protobuf:"fixed64,70,opt,name=Disk_read_iops_average,json=DiskReadIopsAverage,proto3" json:"Disk_read_iops_average,omitempty"`
+	DiskReadIopsMaximum              float64                `protobuf:"fixed64,71,opt,name=Disk_read_iops_maximum,json=DiskReadIopsMaximum,proto3" json:"Disk_read_iops_maximum,omitempty"`
+	DiskWriteIopsAverage             float64                `protobuf:"fixed64,72,opt,name=Disk_write_iops_average,json=DiskWriteIopsAverage,proto3" json:"Disk_write_iops_average,omitempty"`
+	DiskWriteIopsMaximum             float64                `protobuf:"fixed64,73,opt,name=Disk_write_iops_maximum,json=DiskWriteIopsMaximum,proto3" json:"Disk_write_iops_maximum,omitempty"`
 	unknownFields                    protoimpl.UnknownFields
 	sizeCache                        protoimpl.SizeCache
 }
@@ -1993,6 +2005,90 @@ func (x *VMRecord) GetVm_Network() string {
 		return x.Vm_Network
 	}
 	return ""
+}
+
+func (x *VMRecord) GetVm_EsxHost() string {
+	if x != nil {
+		return x.Vm_EsxHost
+	}
+	return ""
+}
+
+func (x *VMRecord) GetVmName() string {
+	if x != nil {
+		return x.VmName
+	}
+	return ""
+}
+
+func (x *VMRecord) GetCpuReadyAverage() float64 {
+	if x != nil {
+		return x.CpuReadyAverage
+	}
+	return 0
+}
+
+func (x *VMRecord) GetCpuReadyMaximum() float64 {
+	if x != nil {
+		return x.CpuReadyMaximum
+	}
+	return 0
+}
+
+func (x *VMRecord) GetMemBalloonAverageMb() float64 {
+	if x != nil {
+		return x.MemBalloonAverageMb
+	}
+	return 0
+}
+
+func (x *VMRecord) GetMemBalloonMaximumMb() float64 {
+	if x != nil {
+		return x.MemBalloonMaximumMb
+	}
+	return 0
+}
+
+func (x *VMRecord) GetMemSwapAverageMb() float64 {
+	if x != nil {
+		return x.MemSwapAverageMb
+	}
+	return 0
+}
+
+func (x *VMRecord) GetMemSwapMaximumMb() float64 {
+	if x != nil {
+		return x.MemSwapMaximumMb
+	}
+	return 0
+}
+
+func (x *VMRecord) GetDiskReadIopsAverage() float64 {
+	if x != nil {
+		return x.DiskReadIopsAverage
+	}
+	return 0
+}
+
+func (x *VMRecord) GetDiskReadIopsMaximum() float64 {
+	if x != nil {
+		return x.DiskReadIopsMaximum
+	}
+	return 0
+}
+
+func (x *VMRecord) GetDiskWriteIopsAverage() float64 {
+	if x != nil {
+		return x.DiskWriteIopsAverage
+	}
+	return 0
+}
+
+func (x *VMRecord) GetDiskWriteIopsMaximum() float64 {
+	if x != nil {
+		return x.DiskWriteIopsMaximum
+	}
+	return 0
 }
 
 // VMRecordPeriodReq - запрос записей ВМ за период (параметр GetDBVMRecord).
@@ -3473,6 +3569,7 @@ type VMPerfRecord struct {
 	state                 protoimpl.MessageState `protogen:"open.v1"`
 	Id                    int64                  `protobuf:"varint,1,opt,name=Id,proto3" json:"Id,omitempty"`
 	VMID                  int64                  `protobuf:"varint,2,opt,name=VMID,proto3" json:"VMID,omitempty"` //ссылка на VMRecord
+	Vm_EsxHost            string                 `protobuf:"bytes,19,opt,name=Vm_EsxHost,json=VmEsxHost,proto3" json:"Vm_EsxHost,omitempty"`
 	Start                 *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=Start,proto3" json:"Start,omitempty"`
 	CpuUsage              float64                `protobuf:"fixed64,4,opt,name=Cpu_usage,json=CpuUsage,proto3" json:"Cpu_usage,omitempty"`
 	MemUsage              float64                `protobuf:"fixed64,5,opt,name=Mem_usage,json=MemUsage,proto3" json:"Mem_usage,omitempty"`
@@ -3484,6 +3581,11 @@ type VMPerfRecord struct {
 	NetUsage              float64                `protobuf:"fixed64,11,opt,name=Net_usage,json=NetUsage,proto3" json:"Net_usage,omitempty"`                                       //Использование сети (комбинированные скорости передачи и скорости приема) в течение интервала kbps
 	NetReceived           float64                `protobuf:"fixed64,12,opt,name=Net_received,json=NetReceived,proto3" json:"Net_received,omitempty"`                              //Использование сети (скорость приема) в течение интервала kbps
 	NetTransmitted        float64                `protobuf:"fixed64,13,opt,name=Net_transmitted,json=NetTransmitted,proto3" json:"Net_transmitted,omitempty"`                     //Использование сети (скорость передачи) в течение интервала kbps
+	DiskReadIops          float64                `protobuf:"fixed64,14,opt,name=Disk_read_iops,json=DiskReadIops,proto3" json:"Disk_read_iops,omitempty"`                         //Среднее число операций чтения в секунду
+	DiskWriteIops         float64                `protobuf:"fixed64,15,opt,name=Disk_write_iops,json=DiskWriteIops,proto3" json:"Disk_write_iops,omitempty"`                      //Среднее число операций записи в секунду
+	CpuReadyMs            float64                `protobuf:"fixed64,16,opt,name=Cpu_ready_ms,json=CpuReadyMs,proto3" json:"Cpu_ready_ms,omitempty"`                               //CPU ready, миллисекунды
+	MemBalloonKb          float64                `protobuf:"fixed64,17,opt,name=Mem_balloon_kb,json=MemBalloonKb,proto3" json:"Mem_balloon_kb,omitempty"`                         //Memory balloon, КБ
+	MemSwapKb             float64                `protobuf:"fixed64,18,opt,name=Mem_swap_kb,json=MemSwapKb,proto3" json:"Mem_swap_kb,omitempty"`                                  //Memory swapped, КБ
 	unknownFields         protoimpl.UnknownFields
 	sizeCache             protoimpl.SizeCache
 }
@@ -3530,6 +3632,13 @@ func (x *VMPerfRecord) GetVMID() int64 {
 		return x.VMID
 	}
 	return 0
+}
+
+func (x *VMPerfRecord) GetVm_EsxHost() string {
+	if x != nil {
+		return x.Vm_EsxHost
+	}
+	return ""
 }
 
 func (x *VMPerfRecord) GetStart() *timestamppb.Timestamp {
@@ -3605,6 +3714,41 @@ func (x *VMPerfRecord) GetNetReceived() float64 {
 func (x *VMPerfRecord) GetNetTransmitted() float64 {
 	if x != nil {
 		return x.NetTransmitted
+	}
+	return 0
+}
+
+func (x *VMPerfRecord) GetDiskReadIops() float64 {
+	if x != nil {
+		return x.DiskReadIops
+	}
+	return 0
+}
+
+func (x *VMPerfRecord) GetDiskWriteIops() float64 {
+	if x != nil {
+		return x.DiskWriteIops
+	}
+	return 0
+}
+
+func (x *VMPerfRecord) GetCpuReadyMs() float64 {
+	if x != nil {
+		return x.CpuReadyMs
+	}
+	return 0
+}
+
+func (x *VMPerfRecord) GetMemBalloonKb() float64 {
+	if x != nil {
+		return x.MemBalloonKb
+	}
+	return 0
+}
+
+func (x *VMPerfRecord) GetMemSwapKb() float64 {
+	if x != nil {
+		return x.MemSwapKb
 	}
 	return 0
 }
@@ -3855,7 +3999,7 @@ const file_db_proto_rawDesc = "" +
 	"\x0eDatacenterName\x18\f \x01(\tR\x0eDatacenterName\"Y\n" +
 	"\x1fClusterSprDatacenterNameRequest\x12\x0e\n" +
 	"\x02Id\x18\x01 \x01(\x03R\x02Id\x12&\n" +
-	"\x0eDatacenterName\x18\x02 \x01(\tR\x0eDatacenterName\"\xbc\x1a\n" +
+	"\x0eDatacenterName\x18\x02 \x01(\tR\x0eDatacenterName\"\xeb\x1e\n" +
 	"\bVMRecord\x12\x0e\n" +
 	"\x02Id\x18\x01 \x01(\x03R\x02Id\x12\x1a\n" +
 	"\bServerId\x18\x02 \x01(\x03R\bServerId\x12\x18\n" +
@@ -3926,7 +4070,20 @@ const file_db_proto_rawDesc = "" +
 	"NetBilling\x18< \x01(\x01R\n" +
 	"NetBilling\x12\x1d\n" +
 	"\n" +
-	"Vm_Network\x18= \x01(\tR\tVmNetwork\"\x85\x01\n" +
+	"Vm_Network\x18= \x01(\tR\tVmNetwork\x12\x1d\n" +
+	"\n" +
+	"Vm_EsxHost\x18> \x01(\tR\tVmEsxHost\x12\x16\n" +
+	"\x06VmName\x18? \x01(\tR\x06VmName\x12*\n" +
+	"\x11Cpu_ready_average\x18@ \x01(\x01R\x0fCpuReadyAverage\x12*\n" +
+	"\x11Cpu_ready_maximum\x18A \x01(\x01R\x0fCpuReadyMaximum\x123\n" +
+	"\x16Mem_balloon_average_mb\x18B \x01(\x01R\x13MemBalloonAverageMb\x123\n" +
+	"\x16Mem_balloon_maximum_mb\x18C \x01(\x01R\x13MemBalloonMaximumMb\x12-\n" +
+	"\x13Mem_swap_average_mb\x18D \x01(\x01R\x10MemSwapAverageMb\x12-\n" +
+	"\x13Mem_swap_maximum_mb\x18E \x01(\x01R\x10MemSwapMaximumMb\x123\n" +
+	"\x16Disk_read_iops_average\x18F \x01(\x01R\x13DiskReadIopsAverage\x123\n" +
+	"\x16Disk_read_iops_maximum\x18G \x01(\x01R\x13DiskReadIopsMaximum\x125\n" +
+	"\x17Disk_write_iops_average\x18H \x01(\x01R\x14DiskWriteIopsAverage\x125\n" +
+	"\x17Disk_write_iops_maximum\x18I \x01(\x01R\x14DiskWriteIopsMaximum\"\x85\x01\n" +
 	"\x11VMRecordPeriodReq\x12\x10\n" +
 	"\x03Key\x18\x01 \x01(\tR\x03Key\x120\n" +
 	"\x05Start\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x05Start\x12,\n" +
@@ -4116,10 +4273,12 @@ const file_db_proto_rawDesc = "" +
 	" \x01(\x01R\bDiskRead\x12\x1b\n" +
 	"\tNet_usage\x18\v \x01(\x01R\bNetUsage\x12!\n" +
 	"\fNet_received\x18\f \x01(\x01R\vNetReceived\x12'\n" +
-	"\x0fNet_transmitted\x18\r \x01(\x01R\x0eNetTransmitted\"\xce\x03\n" +
+	"\x0fNet_transmitted\x18\r \x01(\x01R\x0eNetTransmitted\"\xa3\x05\n" +
 	"\fVMPerfRecord\x12\x0e\n" +
 	"\x02Id\x18\x01 \x01(\x03R\x02Id\x12\x12\n" +
-	"\x04VMID\x18\x02 \x01(\x03R\x04VMID\x120\n" +
+	"\x04VMID\x18\x02 \x01(\x03R\x04VMID\x12\x1d\n" +
+	"\n" +
+	"Vm_EsxHost\x18\x13 \x01(\tR\tVmEsxHost\x120\n" +
 	"\x05Start\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x05Start\x12\x1b\n" +
 	"\tCpu_usage\x18\x04 \x01(\x01R\bCpuUsage\x12\x1b\n" +
 	"\tMem_usage\x18\x05 \x01(\x01R\bMemUsage\x12\x1d\n" +
@@ -4133,7 +4292,13 @@ const file_db_proto_rawDesc = "" +
 	" \x01(\x01R\bDiskRead\x12\x1b\n" +
 	"\tNet_usage\x18\v \x01(\x01R\bNetUsage\x12!\n" +
 	"\fNet_received\x18\f \x01(\x01R\vNetReceived\x12'\n" +
-	"\x0fNet_transmitted\x18\r \x01(\x01R\x0eNetTransmitted\"U\n" +
+	"\x0fNet_transmitted\x18\r \x01(\x01R\x0eNetTransmitted\x12$\n" +
+	"\x0eDisk_read_iops\x18\x0e \x01(\x01R\fDiskReadIops\x12&\n" +
+	"\x0fDisk_write_iops\x18\x0f \x01(\x01R\rDiskWriteIops\x12 \n" +
+	"\fCpu_ready_ms\x18\x10 \x01(\x01R\n" +
+	"CpuReadyMs\x12$\n" +
+	"\x0eMem_balloon_kb\x18\x11 \x01(\x01R\fMemBalloonKb\x12\x1e\n" +
+	"\vMem_swap_kb\x18\x12 \x01(\x01R\tMemSwapKb\"U\n" +
 	"\x11VMPerfRecordSlice\x12\x14\n" +
 	"\x05Count\x18\x01 \x01(\x03R\x05Count\x12*\n" +
 	"\x04Perf\x18\x02 \x03(\v2\x16.protocol.VMPerfRecordR\x04Perf2\xd5\x05\n" +

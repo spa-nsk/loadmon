@@ -331,6 +331,11 @@ message VMPerf {
   double NetTransmitted = 10;
   double DiskTotalReadLatency = 11;
   double DiskTotalWriteLatency = 12;
+  double DiskReadIOPS = 13;
+  double DiskWriteIOPS = 14;
+  double CPUReadyMs = 15;
+  double MemBalloonKB = 16;
+  double MemSwapKB = 17;
 }
 
 //

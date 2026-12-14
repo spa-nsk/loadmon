@@ -324,6 +324,18 @@ message VMRecord {
   double                    DiskBilling=59;
   double                    NetBilling=60;
   string                    Vm_Network=61;
+  string                    Vm_EsxHost=62;
+  string                    VmName=63;
+  double                    Cpu_ready_average=64;
+  double                    Cpu_ready_maximum=65;
+  double                    Mem_balloon_average_mb=66;
+  double                    Mem_balloon_maximum_mb=67;
+  double                    Mem_swap_average_mb=68;
+  double                    Mem_swap_maximum_mb=69;
+  double                    Disk_read_iops_average=70;
+  double                    Disk_read_iops_maximum=71;
+  double                    Disk_write_iops_average=72;
+  double                    Disk_write_iops_maximum=73;
 }
 
 // VMRecordPeriodReq - запрос записей ВМ за период (параметр GetDBVMRecord).
@@ -506,6 +518,7 @@ message HostPerf{
 message VMPerfRecord{
   int64               Id = 1;
   int64               VMID = 2;                 //ссылка на VMRecord
+  string              Vm_EsxHost = 19;
   google.protobuf.Timestamp Start = 3;
   double              Cpu_usage = 4;
   double              Mem_usage = 5;
@@ -517,6 +530,11 @@ message VMPerfRecord{
   double              Net_usage = 11;            //Использование сети (комбинированные скорости передачи и скорости приема) в течение интервала kbps
   double              Net_received = 12;         //Использование сети (скорость приема) в течение интервала kbps
   double              Net_transmitted = 13;      //Использование сети (скорость передачи) в течение интервала kbps
+  double              Disk_read_iops = 14;       //Среднее число операций чтения в секунду
+  double              Disk_write_iops = 15;      //Среднее число операций записи в секунду
+  double              Cpu_ready_ms = 16;         //CPU ready, миллисекунды
+  double              Mem_balloon_kb = 17;       //Memory balloon, КБ
+  double              Mem_swap_kb = 18;          //Memory swapped, КБ
 }
 
 // VMPerfRecordSlice - массив детальных метрик ВМ (ответ GetDBVMPerf).

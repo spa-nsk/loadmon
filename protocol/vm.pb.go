@@ -1765,6 +1765,11 @@ type VMPerf struct {
 	NetTransmitted        float64                `protobuf:"fixed64,10,opt,name=NetTransmitted,proto3" json:"NetTransmitted,omitempty"`
 	DiskTotalReadLatency  float64                `protobuf:"fixed64,11,opt,name=DiskTotalReadLatency,proto3" json:"DiskTotalReadLatency,omitempty"`
 	DiskTotalWriteLatency float64                `protobuf:"fixed64,12,opt,name=DiskTotalWriteLatency,proto3" json:"DiskTotalWriteLatency,omitempty"`
+	DiskReadIOPS          float64                `protobuf:"fixed64,13,opt,name=DiskReadIOPS,proto3" json:"DiskReadIOPS,omitempty"`
+	DiskWriteIOPS         float64                `protobuf:"fixed64,14,opt,name=DiskWriteIOPS,proto3" json:"DiskWriteIOPS,omitempty"`
+	CPUReadyMs            float64                `protobuf:"fixed64,15,opt,name=CPUReadyMs,proto3" json:"CPUReadyMs,omitempty"`
+	MemBalloonKB          float64                `protobuf:"fixed64,16,opt,name=MemBalloonKB,proto3" json:"MemBalloonKB,omitempty"`
+	MemSwapKB             float64                `protobuf:"fixed64,17,opt,name=MemSwapKB,proto3" json:"MemSwapKB,omitempty"`
 	unknownFields         protoimpl.UnknownFields
 	sizeCache             protoimpl.SizeCache
 }
@@ -1879,6 +1884,41 @@ func (x *VMPerf) GetDiskTotalReadLatency() float64 {
 func (x *VMPerf) GetDiskTotalWriteLatency() float64 {
 	if x != nil {
 		return x.DiskTotalWriteLatency
+	}
+	return 0
+}
+
+func (x *VMPerf) GetDiskReadIOPS() float64 {
+	if x != nil {
+		return x.DiskReadIOPS
+	}
+	return 0
+}
+
+func (x *VMPerf) GetDiskWriteIOPS() float64 {
+	if x != nil {
+		return x.DiskWriteIOPS
+	}
+	return 0
+}
+
+func (x *VMPerf) GetCPUReadyMs() float64 {
+	if x != nil {
+		return x.CPUReadyMs
+	}
+	return 0
+}
+
+func (x *VMPerf) GetMemBalloonKB() float64 {
+	if x != nil {
+		return x.MemBalloonKB
+	}
+	return 0
+}
+
+func (x *VMPerf) GetMemSwapKB() float64 {
+	if x != nil {
+		return x.MemSwapKB
 	}
 	return 0
 }
@@ -11764,7 +11804,7 @@ const file_vm_proto_rawDesc = "" +
 	"\aKeyRecs\x18\x02 \x03(\v2\x12.protocol.HSKeyRecR\aKeyRecs\"O\n" +
 	"\tCLListKey\x12\x14\n" +
 	"\x05Count\x18\x01 \x01(\x03R\x05Count\x12,\n" +
-	"\aKeyRecs\x18\x02 \x03(\v2\x12.protocol.CLKeyRecR\aKeyRecs\"\xaa\x03\n" +
+	"\aKeyRecs\x18\x02 \x03(\v2\x12.protocol.CLKeyRecR\aKeyRecs\"\xd6\x04\n" +
 	"\x06VMPerf\x12\x0e\n" +
 	"\x02Id\x18\x01 \x01(\x03R\x02Id\x120\n" +
 	"\x05Start\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x05Start\x12\x1a\n" +
@@ -11778,7 +11818,14 @@ const file_vm_proto_rawDesc = "" +
 	"\x0eNetTransmitted\x18\n" +
 	" \x01(\x01R\x0eNetTransmitted\x122\n" +
 	"\x14DiskTotalReadLatency\x18\v \x01(\x01R\x14DiskTotalReadLatency\x124\n" +
-	"\x15DiskTotalWriteLatency\x18\f \x01(\x01R\x15DiskTotalWriteLatency\"\xd2\x03\n" +
+	"\x15DiskTotalWriteLatency\x18\f \x01(\x01R\x15DiskTotalWriteLatency\x12\"\n" +
+	"\fDiskReadIOPS\x18\r \x01(\x01R\fDiskReadIOPS\x12$\n" +
+	"\rDiskWriteIOPS\x18\x0e \x01(\x01R\rDiskWriteIOPS\x12\x1e\n" +
+	"\n" +
+	"CPUReadyMs\x18\x0f \x01(\x01R\n" +
+	"CPUReadyMs\x12\"\n" +
+	"\fMemBalloonKB\x18\x10 \x01(\x01R\fMemBalloonKB\x12\x1c\n" +
+	"\tMemSwapKB\x18\x11 \x01(\x01R\tMemSwapKB\"\xd2\x03\n" +
 	"\x06HSPerf\x12\x0e\n" +
 	"\x02Id\x18\x01 \x01(\x03R\x02Id\x120\n" +
 	"\x05Start\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x05Start\x12\x1a\n" +

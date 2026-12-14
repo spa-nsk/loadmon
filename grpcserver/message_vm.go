@@ -272,6 +272,11 @@ func VMPerfToMessage(perf []*vsphere.VMPerf) *pb.VMPerfSlice {
 			NetTransmitted:        p.NetTransmitted,
 			DiskTotalReadLatency:  p.DiskTotalReadLatency,
 			DiskTotalWriteLatency: p.DiskTotalWriteLatency,
+			DiskReadIOPS:          p.DiskReadIOPS,
+			DiskWriteIOPS:         p.DiskWriteIOPS,
+			CPUReadyMs:            p.CPUReadyMs,
+			MemBalloonKB:          p.MemBalloonKB,
+			MemSwapKB:             p.MemSwapKB,
 		})
 	}
 	out.Count = int64(len(out.Perf))
