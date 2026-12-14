@@ -46,19 +46,14 @@ func SaveUtil3DObjectSnapshot() {
 			Filter("ClusterId", rec.Id).
 			Filter("Date__gte", time.Now().Add(-7*24*time.Hour)).
 			OrderBy("Name").All(&hostRecs)
-		hostList := make([]models.HostRecord, 0, len(hostRecs))
 		hostByName := map[string]models.HostRecord{}
 		for _, hr := range hostRecs {
 			if _, ok := hostByName[hr.Name]; !ok {
 				hostByName[hr.Name] = hr
-				hostList = append(hostList, hr)
 			}
 		}
-		for i, hi := range hosts {
+		for _, hi := range hosts {
 			hr, ok := hostByName[hi.Name]
-			if !ok && i < len(hostList) {
-				hr, ok = hostList[i], true // fallback для тестового seed с другими именами
-			}
 			if !ok {
 				continue
 			}
@@ -92,19 +87,14 @@ func SaveUtil3DObjectSnapshot() {
 			Filter("ClusterId", rec.Id).
 			Filter("Date__gte", time.Now().Add(-7*24*time.Hour)).
 			OrderBy("VmName").All(&vmRecs)
-		vmList := make([]models.VMRecord, 0, len(vmRecs))
 		vmByName := map[string]models.VMRecord{}
 		for _, vr := range vmRecs {
 			if _, ok := vmByName[vr.VmName]; !ok {
 				vmByName[vr.VmName] = vr
-				vmList = append(vmList, vr)
 			}
 		}
-		for i, vp := range vms {
+		for _, vp := range vms {
 			vr, ok := vmByName[vp.Name]
-			if !ok && i < len(vmList) {
-				vr, ok = vmList[i], true // fallback для тестового seed с другими именами
-			}
 			if !ok {
 				continue
 			}
