@@ -31,7 +31,7 @@ WHERE NOT EXISTS (
 -- Пересоздаём только синтетические записи vcsim.
 DELETE FROM server_spr_records
 WHERE serial_number LIKE 'VCSIM-%'
-  AND name ~ '.*-esx-[0-9]+$';
+  AND name ~ '.*-esx-.+$';
 
 DELETE FROM server_hardware WHERE serial_num LIKE 'VCSIM-%';
 
@@ -52,7 +52,7 @@ BEGIN
                row_number() OVER (PARTITION BY hr.datacenter ORDER BY hr.cluster, hr.name) AS rn
         FROM host_record hr
         WHERE hr.date = date_trunc('day', now())
-          AND hr.name ~ '.*-esx-[0-9]+$'
+          AND hr.name ~ '.*-esx-.+$'
         ORDER BY hr.datacenter, hr.cluster, hr.name
     LOOP
         prefix := CASE r.datacenter
@@ -147,7 +147,7 @@ INSERT INTO vm_record (
 SELECT
     0, v.id, c.id, date_trunc('day', now()),
     2, 4, 8,
-    h.name, 'vm-' || lower(v.cluster) || '-' || lpad(v.rn::text, 2, '0'),
+    h.name, 'vm-' || v.cluster || '-' || lpad(v.rn::text, 2, '0'),
     '10.20.' || (v.id % 250) || '.' || (v.id % 200 + 1), 'VLAN-100', 1, 2,
     100, 0, 200, 80, 60,
     10 + (v.id % 30), 5 + (v.id % 20), 2 + (v.id % 12),

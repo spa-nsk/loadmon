@@ -50,7 +50,7 @@ INSERT INTO host_record (
 SELECT
     900000 + row_number() OVER (ORDER BY c.id, g),
     c.id, c.date, c.vcenter, c.datacenter, c.name,
-    c.name || '-esx-' || g,
+    split_part(c.name, '-', 1) || '-esx-' || substr(c.name, strpos(c.name, '-') + 1) || '-' || lpad(g::text, 2, '0'),
     'VMware', 'ESXi', 'Xeon', 2400, 2, 32, 64, 2,
     '10.0.' || (c.id % 250) || '.' || (10 + g), 2, 512, 100000,
     55 + (c.id * 7 + g * 3) % 35, 25 + (c.id * 13 + g * 5) % 45, 5 + (g * 2) % 15,
