@@ -1412,6 +1412,7 @@
     document.querySelectorAll('#u3dView button').forEach(function (b) {
         b.addEventListener('click', function () {
             state.view = b.dataset.view;
+            if (state.view === '3d') state.fitCamera = true;
             applyView();
         });
     });
