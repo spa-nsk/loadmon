@@ -220,17 +220,24 @@ func saveVMwareMetricData(currentTime time.Time) {
 		}
 	}()
 
-	clusterSpr, err := loadClusterSprDirect()
+	// Справочник и список кластеров - через gRPC, как в рабочем варианте:
+	// metrics_grpc может быть перезапущен незадолго до 23:59, и его
+	// локальный ClusterMapList ещё не полон. gRPC-сервер (в т.ч. вынесенный
+	// в отдельный процесс) отдаёт уже собранный снимок, а не частичную
+	// память сохраняющего процесса.
+	clusterSpr, err := grpcclient.LoadClusterSpr("all", "all", "all")
 	if err != nil || clusterSpr == nil {
-		log.Println("cmdb.SaveMetricData: не удалось прочитать cluster_spr_records - сохранение кластеров/хостов/ВМ пропущено в этом цикле (суточная агрегация СХД/Zabbix ниже по коду НЕ пострадает):", err)
+		log.Println("cmdb.SaveMetricData: grpcclient.LoadClusterSpr вернул ошибку - сохранение кластеров/хостов/ВМ пропущено в этом цикле (суточная агрегация СХД/Zabbix ниже по коду НЕ пострадает):", err)
 		return
 	}
 
-	clList := infraClusters()
+	clList := grpcclient.LoadClusterList("all", "all")
 	count := len(clList)
 
-	for i, cl := range clList {
+	for i, clShort := range clList {
+		cl := grpcclient.GetClusterMedium(clShort.Vcenter, clShort.Datacenter, clShort.Name)
 		if cl == nil {
+			fmt.Println("Ошибка получения данных кластера", clShort.Vcenter, clShort.Datacenter, clShort.Name)
 			continue
 		}
 		notData := "нет данных"
@@ -384,12 +391,10 @@ func SaveClusterData(cl *vsphere.Cluster, clusterSpr map[string]*models.ClusterS
 		cls.TypeWork = cl.TypeWork
 		cls.Time_Mfy = currentTime
 		cls.Stat = 1
-		// 2026-12-06 (4.3): раньше это был self-gRPC
-		// (grpcclient.UpdateClusterSprRecord) - лишний сетевой вызов к
-		// собственному gRPC-серверу; данные уже в этом процессе, пишем
-		// напрямую в БД.
-		if _, err := orm.NewOrm().Update(cls); err != nil {
-			log.Println("cmdb.SaveClusterData: ошибка обновления cluster_spr_records:", err)
+		// Через gRPC, как в рабочем варианте: справочник может обновляться
+		// отдельным процессом/сервисом БД, а не только этим.
+		if _, status := grpcclient.UpdateClusterSprRecord(cls); status != 1 {
+			log.Println("cmdb.SaveClusterData: ошибка обновления cluster_spr_records:", cl.Name)
 			return //пропускаем этот кластер
 		}
 
@@ -397,13 +402,12 @@ func SaveClusterData(cl *vsphere.Cluster, clusterSpr map[string]*models.ClusterS
 		//rec := models.ClusterSprRecords{Vcenter: cl.Vcenter, Datacenter: cl.Datacenter, Name: cl.Name, Time_Mfy: time.Now().Local()}
 		rec := models.ClusterSprRecords{Vcenter: cl.Vcenter, Datacenter: cl.Datacenter, Name: cl.Name, TypeWork: cl.TypeWork, Time_Mfy: currentTime, ClusterId: cl.ClusterID}
 		rec.Stat = 1
-		// 2026-12-06 (4.3): вместо self-gRPC AddClusterSprRecord - прямая
-		// вставка (Id записи нужен для дальнейших связей).
-		if _, err := orm.NewOrm().Insert(&rec); err != nil {
-			log.Println("cmdb.SaveClusterData: ошибка вставки cluster_spr_records:", err)
+		var status int
+		clId, status = grpcclient.AddClusterSprRecord(&rec)
+		if status != 1 {
+			log.Println("cmdb.SaveClusterData: ошибка вставки cluster_spr_records:", cl.Name)
 			return //пропускаем этот кластер
 		}
-		clId = rec.Id
 	}
 	clusterId, err := SaveClusterRecord(cl, clId, currentTime)
 	if err != nil {

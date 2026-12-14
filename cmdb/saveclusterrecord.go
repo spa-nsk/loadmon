@@ -1,6 +1,7 @@
 package cmdb
 
 import (
+	"loadmon/grpcclient"
 	vsphere "loadmon/vspheremetrics"
 
 	//"loadmon/itsystem"
@@ -14,7 +15,10 @@ func SaveClusterRecord(cl *vsphere.Cluster, clId int64, currentTime time.Time) (
 	//flMetrics := int32(0)
 	//perf := make([]*vsphere.CLPerf, 0)
 	//go func() {
-	perf := infraClusterPerf(cl.Vcenter, cl.Datacenter, cl.Name)
+	// Метрики кластера берём через gRPC (как в рабочем варианте): это
+	// позволяет вынести источник vSphere в отдельный процесс и не держать
+	// в памяти ночного сохранения все Perf-ряды сразу.
+	perf := grpcclient.LoadClusterMetrics(cl.Vcenter, cl.Datacenter, cl.Name)
 	//atomic.StoreInt32(&flMetrics, int32(1))
 	//}()
 
