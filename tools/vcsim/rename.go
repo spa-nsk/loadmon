@@ -68,6 +68,19 @@ func renameInventory(model *simulator.Model) int {
 				// HostInfo читает Name из Summary.Config.Name, а не из
 				// Name объекта — без синхронизации loadmon видит DC*_C*_H*.
 				o.Summary.Config.Name = o.Name
+				// Приблизить агрегаты кластера к seed: 32 ядра / 2048 ГБ
+				// на 6 хостов (2 хоста по 6 ядер, 4 по 5).
+				if o.Summary.Hardware != nil {
+					cores := int16(5)
+					if hi < 2 {
+						cores = 6
+					}
+					o.Summary.Hardware.NumCpuCores = cores
+					o.Summary.Hardware.NumCpuThreads = cores * 2
+					o.Summary.Hardware.NumCpuPkgs = 1
+					o.Summary.Hardware.CpuMhz = 2400
+					o.Summary.Hardware.MemorySize = 341333333333
+				}
 				renamed++
 			}
 		case *simulator.VirtualMachine:
