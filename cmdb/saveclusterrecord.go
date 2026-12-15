@@ -4,6 +4,7 @@ import (
 	"loadmon/grpcclient"
 	vsphere "loadmon/vspheremetrics"
 	"log"
+	"strings"
 
 	//"loadmon/itsystem"
 	models "loadmon/models"
@@ -19,6 +20,26 @@ func SaveClusterRecord(cl *vsphere.Cluster, clId int64, currentTime time.Time) (
 	// Метрики кластера берём через gRPC (как в рабочем варианте): это
 	// позволяет вынести источник vSphere в отдельный процесс и не держать
 	// в памяти ночного сохранения все Perf-ряды сразу.
+	// В старых/неполных справочниках и снимках кластер может прийти без
+	// datacenter. Перед записью подставляем его из HostRecord/ClusterSpr,
+	// иначе cluster_record остаётся с пустым datacenter, а ссылки на отчёты
+	// (/clusterperfperiod/...//...) получают неверный путь.
+	if strings.TrimSpace(cl.Datacenter) == "" {
+		o := orm.NewOrm()
+		var hr models.HostRecord
+		if err := o.QueryTable(new(models.HostRecord)).
+			Filter("Vcenter", cl.Vcenter).Filter("Cluster", cl.Name).
+			OrderBy("-Date").Limit(1).One(&hr); err == nil && strings.TrimSpace(hr.Datacenter) != "" {
+			cl.Datacenter = hr.Datacenter
+		}
+		if strings.TrimSpace(cl.Datacenter) == "" {
+			var spr models.ClusterSprRecords
+			if err := o.QueryTable("cluster_spr_records").
+				Filter("Vcenter", cl.Vcenter).Filter("Name", cl.Name).Limit(1).One(&spr); err == nil {
+				cl.Datacenter = spr.Datacenter
+			}
+		}
+	}
 	perf := grpcclient.LoadClusterMetrics(cl.Vcenter, cl.Datacenter, cl.Name)
 	//atomic.StoreInt32(&flMetrics, int32(1))
 	//}()
