@@ -28,7 +28,10 @@
     .u3d-clusters { display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:.5rem; margin-top:.6rem; }
     .u3d-cluster-card { background:var(--bs-tertiary-bg); border:1px solid var(--bs-border-color); border-radius:.45rem; padding:.45rem .6rem; font-size:.8rem; }
     .u3d-cluster-card b { color:var(--bs-emphasis-color); }
-    .u3d-vcenters { display:grid; grid-template-columns:repeat(auto-fill,minmax(240px,1fr)); gap:.45rem; margin-bottom:.45rem; }
+    .u3d-vcenters { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.45rem; margin-bottom:.45rem; }
+    @media (max-width: 1200px) { .u3d-vcenters { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+    @media (max-width: 800px) { .u3d-vcenters { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+    @media (max-width: 520px) { .u3d-vcenters { grid-template-columns:1fr; } }
     .u3d-vcenter-card { background:var(--bs-tertiary-bg); border:1px solid var(--bs-border-color); border-radius:.45rem; padding:.35rem .55rem; font-size:.78rem; }
     .u3d-vcenter-card b { color:var(--bs-emphasis-color); }
     .u3d-vcenter-card .badge { font-weight:500; }
@@ -940,7 +943,7 @@
             var count = Number(vc.alarmCount) || 0;
             var critical = Number(vc.criticalAlarmCount) || 0;
             var cls = count ? (critical ? 'text-bg-danger' : 'text-bg-warning') : 'text-bg-light';
-            var text = 'активных алертов: ' + count + (critical ? ' (крит. ' + critical + ')' : '');
+            var text = 'алертов: ' + count + (critical ? ' (крит. ' + critical + ')' : '');
             var card = document.createElement('div');
             card.className = 'u3d-vcenter-card';
             var badge;
