@@ -60,6 +60,10 @@
     .u3d-spark-empty { height:44px; display:flex; align-items:center; justify-content:center; font-size:.72rem; color:var(--bs-secondary-color); border:1px dashed var(--bs-border-color); border-radius:.3rem; margin:.15rem 0 .1rem; }
     .u3d-site-section { grid-column:1/-1; margin:.35rem 0 0; padding:.25rem .1rem; border-bottom:1px solid var(--bs-border-color); font-weight:600; }
     .u3d-card2 details td, .u3d-card2 details th { padding:.1rem .2rem; border-bottom:1px solid var(--bs-border-color); text-align:left; }
+    .u3d-cell-warn { background-color:rgba(245,159,0,.30); color:#6b4200; font-weight:600; }
+    .u3d-cell-crit { background-color:rgba(230,73,128,.35); color:#6b1030; font-weight:700; }
+    [data-bs-theme="dark"] .u3d-cell-warn { color:#ffd27a; }
+    [data-bs-theme="dark"] .u3d-cell-crit { color:#ffb3cc; }
 </style>
 
 <div class="hero-text mb-2">
@@ -1087,6 +1091,13 @@
         return { vms: vmP, hosts: hostP };
     }
 
+    function problemCellClass(pct) {
+        pct = pctOf(pct);
+        if (pct >= state.thresholds.crit) return ' u3d-cell-crit';
+        if (pct >= state.thresholds.warn) return ' u3d-cell-warn';
+        return '';
+    }
+
     function renderCards(site, append) {
         var host = document.getElementById('u3dCards');
         if (!host) return;
@@ -1163,7 +1174,8 @@
                 ? '<a class="badge ' + alarmClass + ' text-decoration-none" href="' + alarmHref + '" target="_blank" rel="noopener" title="Активные алармы vCenter по кластеру">' + alarmText + '</a>'
                 : '<span class="badge ' + alarmClass + '" title="Активные алармы vCenter по кластеру">' + alarmText + '</span>';
             var html = '<div class="u3d-card-head"><h6>' + (state.site === '__all__' ? '<span class="text-muted" style="font-size:.75rem">' + site.name + '</span> · ' : '') + cl.name + ' <span class="badge text-bg-secondary">' + tierName(maxPct) + '</span>' +
-                (pc.vms ? ' <span class="badge text-bg-warning">проблемных VM: ' + pc.vms + '</span>' : '') + srcBadge + ' ' + alarmBadge + '</h6>' +
+                (pc.vms ? ' <span class="badge text-bg-warning">проблемных VM: ' + pc.vms + '</span>' : '') +
+                (pc.hosts ? ' <span class="badge text-bg-warning">проблемных хостов: ' + pc.hosts + '</span>' : '') + srcBadge + ' ' + alarmBadge + '</h6>' +
                 reportLink + '</div>' +
                 '<div class="sub">ядра <b>' + cl.cores + '</b> · RAM <b>' + fmt(cl.ramGb, 0) + '</b> ГБ · диск <b>' + fmtDisk(cl.diskGb) + '</b> · хостов ' + hosts.length + ' · VM ' + vms.length + '</div>';
             [['CPU', cl.cpuPct], ['RAM', cl.memPct], ['диск', cl.diskPct]].forEach(function (m) {
@@ -1182,7 +1194,7 @@
             var hopen = (state.expandAll || state.openDetails[hkey]) ? ' open' : '';
             html += '<details data-key="hosts" data-site="' + site.name + '" data-cluster="' + cl.name + '"' + hopen + '><summary>хосты (' + hosts.length + ')</summary><table><tr><th>хост</th><th>CPU</th><th>RAM</th><th>ready</th></tr>';
             hosts.forEach(function (h) {
-                html += '<tr><td>' + h.name + '</td><td>' + fmt(h.cpuPct) + '%</td><td>' + fmt(h.memPct) + '%</td><td>' + fmt(h.cpuReadyMs) + ' мс</td></tr>';
+                html += '<tr><td>' + h.name + '</td><td class="' + problemCellClass(h.cpuPct) + '">' + fmt(h.cpuPct) + '%</td><td class="' + problemCellClass(h.memPct) + '">' + fmt(h.memPct) + '%</td><td>' + fmt(h.cpuReadyMs) + ' мс</td></tr>';
             });
             html += '</table></details>';
             if (vms.length) {
@@ -1190,7 +1202,11 @@
                 var vopen = (state.expandAll || state.openDetails[vkey]) ? ' open' : '';
                 html += '<details data-key="vm" data-site="' + site.name + '" data-cluster="' + cl.name + '"' + vopen + '><summary>VM (' + vms.length + ')</summary><table><tr><th>VM</th><th>vCPU</th><th>RAM</th><th>CPU</th><th>RAM</th><th>диск %</th><th>ready</th><th>IOPS</th><th>сеть МБ/с</th></tr>';
                 vms.forEach(function (v) {
-                    html += '<tr><td>' + (v.name || v.id) + '</td><td>' + v.vcpu + '</td><td>' + fmt(v.ramGb, 0) + ' ГБ</td><td>' + fmt(v.cpuPct) + '%</td><td>' + fmt(v.memPct) + '%</td><td>' + fmt(v.diskPct) + '%</td><td>' + fmt(v.cpuReadyMs) + '</td><td>' + fmt((v.diskReadIops || 0) + (v.diskWriteIops || 0), 0) + '</td><td>' + fmt(v.netMb) + '</td></tr>';
+                    html += '<tr><td>' + (v.name || v.id) + '</td><td>' + v.vcpu + '</td><td>' + fmt(v.ramGb, 0) + ' ГБ</td>' +
+                        '<td class="' + problemCellClass(v.cpuPct) + '">' + fmt(v.cpuPct) + '%</td>' +
+                        '<td class="' + problemCellClass(v.memPct) + '">' + fmt(v.memPct) + '%</td>' +
+                        '<td class="' + problemCellClass(v.diskPct) + '">' + fmt(v.diskPct) + '%</td>' +
+                        '<td>' + fmt(v.cpuReadyMs) + '</td><td>' + fmt((v.diskReadIops || 0) + (v.diskWriteIops || 0), 0) + '</td><td>' + fmt(v.netMb) + '</td></tr>';
                 });
                 html += '</table></details>';
             }
