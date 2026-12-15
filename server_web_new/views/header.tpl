@@ -565,6 +565,10 @@
                 Итилиум (getCU)</a>
             </li>
             <li>
+              <a href="/admin/vcenteralarms"
+                class="link-body-emphasis d-inline-flex text-decoration-none rounded link-menu">Алерты vCenter</a>
+            </li>
+            <li>
               <a href="/admin/metricsexport"
                 class="link-body-emphasis d-inline-flex text-decoration-none rounded link-menu">Выгрузка метрик
                 утилизации</a>
