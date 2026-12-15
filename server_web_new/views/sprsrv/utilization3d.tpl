@@ -35,6 +35,9 @@
     .u3d-vcenter-card { background:var(--bs-tertiary-bg); border:1px solid var(--bs-border-color); border-radius:.45rem; padding:.35rem .55rem; font-size:.78rem; }
     .u3d-vcenter-card b { color:var(--bs-emphasis-color); }
     .u3d-vcenter-card .badge { font-weight:500; }
+    .u3d-vc-line { display:flex; align-items:center; gap:.35rem; white-space:nowrap; min-width:0; }
+    .u3d-vc-line b { overflow:hidden; text-overflow:ellipsis; min-width:0; }
+    .u3d-vc-line .badge { flex-shrink:0; }
     .u3d-sites { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:.45rem; margin-bottom:.55rem; }
     @media (max-width: 1200px) { .u3d-sites { grid-template-columns:repeat(3,minmax(0,1fr)); } }
     @media (max-width: 800px) { .u3d-sites { grid-template-columns:repeat(2,minmax(0,1fr)); } }
@@ -624,7 +627,9 @@
                 hs.forEach(function (h) { totalVMs += (h.vms || []).length; });
             });
         });
-        var dense = totalHosts > 120 || totalVMs > 400;
+        // Полный рендер VM/хостов (CPU/RAM/диск) сохраняем для типовых
+        // инфраструктур; LOD включаем только на очень больших конфигурациях.
+        var dense = totalHosts > 300 || totalVMs > 3000;
         // Габариты площадки cluster'а считаем по фактической сетке хостов/VM,
         // чтобы объекты не выходили за её границы.
         var clusterLayout = function (cl) {
@@ -1018,7 +1023,7 @@
             } else {
                 badge = '<span class="badge ' + cls + '">' + text + '</span>';
             }
-            card.innerHTML = '<b>' + vc.name + '</b><br>' + badge;
+            card.innerHTML = '<div class="u3d-vc-line"><b title="' + vc.name + '">' + vc.name + '</b>' + badge + '</div>';
             host.appendChild(card);
         });
     }
