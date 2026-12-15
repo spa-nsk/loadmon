@@ -70,10 +70,10 @@
             </tr>
         </thead>
         <tbody>
-            {{range $cl := .ClusterFullList}}
+            {{range $i, $cl := .ClusterFullList}}
             {{$sprKey := printf "%s/%s/%s" $cl.Vcenter $cl.Datacenter $cl.Name}}
             {{$spr := index $.ClusterSprMap $sprKey}}
-            <tr class="row-context-target" data-menu-id="clusterRowMenu{{$cl.ID}}" title="Правая кнопка мыши - меню действий">
+            <tr class="row-context-target" data-menu-id="clusterRowMenu{{$i}}" title="Правая кнопка мыши - меню действий">
                 <td class="text-end">{{$cl.ID}}</td>
                 <td style="min-width:220px;">
                     <span>
@@ -132,7 +132,7 @@
                 </td>
                 <td>{{if $spr}}{{$spr.Annotation}}{{end}}</td>
 
-                <td id="clusterRowMenu{{$cl.ID}}" class="d-none">
+                <td id="clusterRowMenu{{$i}}" class="d-none">
                     <div class="ctx-menu-heading">Загрузка кластера</div>
                     <a class="ctx-menu-item {{if eq $cl.PerfCount 0}}disabled{{end}}"
                         href="/sprsrv/clusterperfday/{{$cl.Vcenter}}/{{$cl.Datacenter}}/{{$cl.Name}}" target="_blank">
