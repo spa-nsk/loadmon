@@ -62,6 +62,7 @@
     .u3d-card2 details td, .u3d-card2 details th { padding:.1rem .2rem; border-bottom:1px solid var(--bs-border-color); text-align:left; }
     .u3d-cell-warn { background-color:rgba(245,159,0,.30); color:#6b4200; font-weight:600; }
     .u3d-cell-crit { background-color:rgba(230,73,128,.35); color:#6b1030; font-weight:700; }
+    .u3d-card2 details th.u3d-num, .u3d-card2 details td.u3d-num { text-align:right; }
     [data-bs-theme="dark"] .u3d-cell-warn { color:#ffd27a; }
     [data-bs-theme="dark"] .u3d-cell-crit { color:#ffb3cc; }
 </style>
@@ -1192,21 +1193,21 @@
                 '<div class="sub">диск: чтение ' + fmt(cl.diskReadMb) + ' МБ/с · запись ' + fmt(cl.diskWriteMb) + ' МБ/с</div>';
             var hkey = site.name + '|' + cl.name + '|hosts';
             var hopen = (state.expandAll || state.openDetails[hkey]) ? ' open' : '';
-            html += '<details data-key="hosts" data-site="' + site.name + '" data-cluster="' + cl.name + '"' + hopen + '><summary>хосты (' + hosts.length + ')</summary><table><tr><th>хост</th><th>CPU</th><th>RAM</th><th>ready</th></tr>';
+            html += '<details data-key="hosts" data-site="' + site.name + '" data-cluster="' + cl.name + '"' + hopen + '><summary>хосты (' + hosts.length + ')</summary><table><tr><th>хост</th><th class="u3d-num">CPU, %</th><th class="u3d-num">RAM, %</th><th class="u3d-num">ready, мс</th></tr>';
             hosts.forEach(function (h) {
-                html += '<tr><td>' + h.name + '</td><td class="' + problemCellClass(h.cpuPct) + '">' + fmt(h.cpuPct) + '%</td><td class="' + problemCellClass(h.memPct) + '">' + fmt(h.memPct) + '%</td><td>' + fmt(h.cpuReadyMs) + ' мс</td></tr>';
+                html += '<tr><td>' + h.name + '</td><td class="u3d-num' + problemCellClass(h.cpuPct) + '">' + fmt(h.cpuPct) + '</td><td class="u3d-num' + problemCellClass(h.memPct) + '">' + fmt(h.memPct) + '</td><td class="u3d-num">' + fmt(h.cpuReadyMs) + '</td></tr>';
             });
             html += '</table></details>';
             if (vms.length) {
                 var vkey = site.name + '|' + cl.name + '|vm';
                 var vopen = (state.expandAll || state.openDetails[vkey]) ? ' open' : '';
-                html += '<details data-key="vm" data-site="' + site.name + '" data-cluster="' + cl.name + '"' + vopen + '><summary>VM (' + vms.length + ')</summary><table><tr><th>VM</th><th>vCPU</th><th>RAM</th><th>CPU</th><th>RAM</th><th>диск %</th><th>ready</th><th>IOPS</th><th>сеть МБ/с</th></tr>';
+                html += '<details data-key="vm" data-site="' + site.name + '" data-cluster="' + cl.name + '"' + vopen + '><summary>VM (' + vms.length + ')</summary><table><tr><th>VM</th><th class="u3d-num">vCPU, шт.</th><th class="u3d-num">RAM, ГБ</th><th class="u3d-num">CPU, %</th><th class="u3d-num">RAM, %</th><th class="u3d-num">диск, %</th><th class="u3d-num">ready, мс</th><th class="u3d-num">IOPS</th><th class="u3d-num">сеть, МБ/с</th></tr>';
                 vms.forEach(function (v) {
-                    html += '<tr><td>' + (v.name || v.id) + '</td><td>' + v.vcpu + '</td><td>' + fmt(v.ramGb, 0) + ' ГБ</td>' +
-                        '<td class="' + problemCellClass(v.cpuPct) + '">' + fmt(v.cpuPct) + '%</td>' +
-                        '<td class="' + problemCellClass(v.memPct) + '">' + fmt(v.memPct) + '%</td>' +
-                        '<td class="' + problemCellClass(v.diskPct) + '">' + fmt(v.diskPct) + '%</td>' +
-                        '<td>' + fmt(v.cpuReadyMs) + '</td><td>' + fmt((v.diskReadIops || 0) + (v.diskWriteIops || 0), 0) + '</td><td>' + fmt(v.netMb) + '</td></tr>';
+                    html += '<tr><td>' + (v.name || v.id) + '</td><td class="u3d-num">' + v.vcpu + '</td><td class="u3d-num">' + fmt(v.ramGb, 0) + '</td>' +
+                        '<td class="u3d-num' + problemCellClass(v.cpuPct) + '">' + fmt(v.cpuPct) + '</td>' +
+                        '<td class="u3d-num' + problemCellClass(v.memPct) + '">' + fmt(v.memPct) + '</td>' +
+                        '<td class="u3d-num' + problemCellClass(v.diskPct) + '">' + fmt(v.diskPct) + '</td>' +
+                        '<td class="u3d-num">' + fmt(v.cpuReadyMs) + '</td><td class="u3d-num">' + fmt((v.diskReadIops || 0) + (v.diskWriteIops || 0), 0) + '</td><td class="u3d-num">' + fmt(v.netMb) + '</td></tr>';
                 });
                 html += '</table></details>';
             }
