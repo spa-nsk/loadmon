@@ -586,8 +586,34 @@
             });
         });
         var dense = totalHosts > 120 || totalVMs > 400;
-        var colGap = dense ? 12.5 : 13;
-        var rowGap = dense ? 11.5 : 13;
+        // Габариты площадки cluster'а считаем по фактической сетке хостов/VM,
+        // чтобы объекты не выходили за её границы.
+        var clusterLayout = function (cl) {
+            var hs = cl.hosts || [];
+            var clusterDense = dense && !(state.clusterId && String(state.clusterId) === String(cl.id));
+            var cols = clusterDense ? Math.min(5, Math.max(2, Math.ceil(Math.sqrt(hs.length)))) : 3;
+            if (!hs.length) cols = 1;
+            var rows = Math.max(1, Math.ceil(hs.length / cols));
+            var hostStep = clusterDense ? 2.0 : 2.8;
+            var rowStep = clusterDense ? 1.8 : 2.5;
+            var maxVMs = 0;
+            hs.forEach(function (h) { maxVMs = Math.max(maxVMs, Math.min(6, (h.vms || []).length)); });
+            var halfW = Math.max(5.25, (cols - 1) / 2 * hostStep + (maxVMs ? 2.0 : 0.45) + 0.45);
+            var backHalf = Math.max(3.6, 3.0);
+            var frontHalf = Math.max(3.6, (rows - 1) * rowStep - 0.8 + (maxVMs ? 1.15 + 0.7 : 0.45) + 0.45);
+            return { clusterDense: clusterDense, cols: cols, rows: rows, hostStep: hostStep, rowStep: rowStep,
+                halfW: halfW, backHalf: backHalf, frontHalf: frontHalf };
+        };
+        var maxPlatW = 0, maxPlatD = 0;
+        drawSites.forEach(function (s) {
+            (s.clusters || []).forEach(function (cl) {
+                var l = clusterLayout(cl);
+                maxPlatW = Math.max(maxPlatW, l.halfW * 2);
+                maxPlatD = Math.max(maxPlatD, l.backHalf + l.frontHalf);
+            });
+        });
+        var colGap = Math.max(dense ? 12.5 : 13, maxPlatW + 1.5);
+        var rowGap = Math.max(dense ? 11.5 : 13, maxPlatD + 1.5);
         var clusterColsFor = function (n) {
             if (n <= 2) return Math.max(1, n);
             return Math.max(2, Math.min(10, Math.ceil(Math.sqrt(n * 1.6))));
@@ -658,8 +684,10 @@
                 var cz = oz + Math.floor(ci / clusterCols) * rowGap;
                 state.clusterPos[cl.id] = { x: cx, z: cz };
 
-                // Платформа кластера.
-                var plat = addBox(10.5, 0.15, 7.2, cx, 0.09, cz, 0x1e293b, 0.92);
+                var lay = clusterLayout(cl);
+                // Платформа кластера: размер по крайнему хосту/VM.
+                var platZ = cz + (lay.frontHalf - lay.backHalf) / 2;
+                var plat = addBox(lay.halfW * 2, 0.15, lay.backHalf + lay.frontHalf, cx, 0.09, platZ, 0x1e293b, 0.92);
                 plat.userData.info = {
                     html: '<b>' + cl.name + '</b><br>ядра: ' + cl.cores + ' · RAM: ' + fmt(cl.ramGb, 0) +
                         ' ГБ · диск: ' + fmtDisk(cl.diskGb) + '<br>хостов: ' + (cl.hosts || []).length +
@@ -675,8 +703,8 @@
                     '<br>диск: чтение ' + fmt(cl.diskReadMb) + ' МБ/с · запись ' + fmt(cl.diskWriteMb) + ' МБ/с · ' +
                     fmt((cl.diskReadIops || 0) + (cl.diskWriteIops || 0), 0) + ' IOPS' +
                     '<br>сеть: ' + fmt(cl.netMb) + ' МБ/с');
-                // Одна компактная подпись: имя и проценты в порядке колонн.
-                addLabel((state.site === '__all__' ? site.name + ' / ' : '') + cl.name + ' · ' + fmt(clVals[0]) + '/' + fmt(clVals[1]) + '/' + fmt(clVals[2]) + '%', cx, 4.75, cz - 0.9, 'cluster');
+                // Подпись кластера и параметров — вдоль передней грани площадки.
+                addLabel((state.site === '__all__' ? site.name + ' / ' : '') + cl.name + ' · ' + fmt(clVals[0]) + '/' + fmt(clVals[1]) + '/' + fmt(clVals[2]) + '%', cx, 0.35, cz + lay.frontHalf + 0.1, 'cluster');
                 ['CPU', 'RAM', 'ДИСК'].forEach(function (t, ti) {
                     addLabel(t, cx + (ti - 1) * 1.035, 0.3, cz - 2.35, 'host');
                 });
@@ -684,17 +712,15 @@
                 var hosts = cl.hosts || [];
                 // В плотном режиме выбранный кластер показываем детально,
                 // остальные — компактными блоками (LOD).
-                var clusterDense = dense && !(state.clusterId && String(state.clusterId) === String(cl.id));
-                var hostCols = clusterDense ? Math.min(5, Math.max(2, Math.ceil(Math.sqrt(hosts.length)))) : 3;
-                var hostRows = Math.max(1, Math.ceil(hosts.length / hostCols));
-                var hostStep = clusterDense ? 2.0 : 2.8;
+                var hostCols = lay.cols;
+                var hostStep = lay.hostStep;
                 hosts.forEach(function (h, hi) {
                     var col = hi % hostCols;
                     var row = Math.floor(hi / hostCols);
                     var hx = cx + (col - (hostCols - 1) / 2) * hostStep;
-                    var hz = cz - 0.8 + row * (clusterDense ? 1.8 : 2.5);
+                    var hz = cz - 0.8 + row * lay.rowStep;
 
-                    if (clusterDense) {
+                    if (lay.clusterDense) {
                         var hpct = Math.max(pctOf(h.cpuPct), pctOf(h.memPct));
                         var hbox = addBox(0.9, 0.5, 0.6, hx, 0.35, hz, tierColor(hpct), 0.95);
                         hbox.userData.info = {
