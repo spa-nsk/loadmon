@@ -977,7 +977,7 @@
             var n = Math.max(1, clusters.length);
             var card = document.createElement('div');
             card.className = 'u3d-site-card' + (site.name === state.site ? ' active' : '');
-            card.innerHTML = '<b>' + site.name + '</b> · кластеров ' + clusters.length +
+            card.innerHTML = '<b>' + site.name + '</b><br>кластеров ' + clusters.length +
                 '<br>хостов ' + hosts + ' · VM ' + vms +
                 '<br>ядра ' + cores + ' · RAM ' + fmt(ram, 0) + ' ГБ · диск ' + fmtDisk(disk) +
                 '<br>CPU ' + fmt(cpu / n) + '% · RAM ' + fmt(mem / n) + '% · диск ' + fmt(dsk / n) + '%';
