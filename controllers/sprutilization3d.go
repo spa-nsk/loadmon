@@ -75,6 +75,7 @@ type util3DCluster struct {
 	Id            int64        `json:"id"`
 	Name          string       `json:"name"`
 	Vcenter       string       `json:"vcenter"`
+	Datacenter    string       `json:"datacenter"`
 	SiteId        int64        `json:"siteId"`
 	Cores         int          `json:"cores"`
 	RamGb         float64      `json:"ramGb"`
@@ -304,7 +305,7 @@ func buildUtil3DData(o orm.Ormer, mode string, from, to, now time.Time) (*util3D
 		cl, ok := clusterIndex[cr.Id]
 		if !ok {
 			cl = &util3DCluster{
-				Id: cr.Id, Name: cr.Name, Vcenter: cr.Vcenter, SiteId: siteId,
+				Id: cr.Id, Name: cr.Name, Vcenter: cr.Vcenter, Datacenter: cr.Datacenter, SiteId: siteId,
 				Cores: int(cr.AllNumCpuCores), RamGb: cr.AllMemorySizeGB,
 				DiskGb:     cr.AllCapacityGb,
 				DiskReadMb: cr.Disk_read_average, DiskWriteMb: cr.Disk_write_average,
@@ -602,7 +603,7 @@ func buildUtil3DCurrentData(o orm.Ormer, now time.Time) (*util3DPayload, error) 
 			nextID--
 		}
 		cl := &util3DCluster{
-			Id: clID, Name: c.Name, Vcenter: c.Vcenter, SiteId: siteID,
+			Id: clID, Name: c.Name, Vcenter: c.Vcenter, Datacenter: c.Datacenter, SiteId: siteID,
 			Cores: int(c.AllNumCPUCores), RamGb: c.AllMemorySizeGB,
 			DiskGb: c.AllCapacityGb, DiskReadMb: c.DiskReadAverage, DiskWriteMb: c.DiskWriteAverage,
 			NetMb: c.NetUsageAverage, CpuPct: utilDcPct(c.CPUUsageAverage), MemPct: utilDcPct(c.MemUsageAverage),

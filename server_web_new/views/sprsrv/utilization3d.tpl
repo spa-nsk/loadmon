@@ -42,6 +42,8 @@
     .u3d-cards-view[hidden] { display:none; }
     .u3d-card2 { background:var(--bs-tertiary-bg); border:1px solid var(--bs-border-color); border-radius:.55rem; padding:.6rem .7rem; min-width:0; overflow:hidden; }
     .u3d-card2 h6 { margin:0 0 .25rem; font-size:.95rem; }
+    .u3d-card-head { display:flex; align-items:flex-start; justify-content:space-between; gap:.5rem; }
+    .u3d-card-head h6 { margin:0 !important; min-width:0; }
     .u3d-card2 .sub { color:var(--bs-secondary-color); font-size:.76rem; margin-bottom:.45rem; }
     .u3d-meter-row { display:grid; grid-template-columns:52px 1fr 52px; gap:.4rem; align-items:center; font-size:.78rem; margin:.25rem 0; }
     .u3d-meter { height:12px; background:var(--bs-secondary-bg); border-radius:6px; overflow:hidden; }
@@ -226,6 +228,20 @@
         if (!Number.isFinite(n)) return '—';
         if (n > 9 * 1024) return fmt(n / 1024, 1) + ' ТБ';
         return fmt(n, 0) + ' ГБ';
+    }
+
+    function clusterReportURL(cl) {
+        var path = '/' + encodeURIComponent(cl.vcenter || '') + '/' + encodeURIComponent(cl.datacenter || '') + '/' + encodeURIComponent(cl.name || '');
+        if (state.mode === 'current') return '/sprsrv/clusterperfday' + path;
+        var from = state.fromDate, to = state.toDate;
+        if (state.mode !== 'daily' || !from || !to) {
+            var d = new Date();
+            var f = new Date(d);
+            f.setDate(f.getDate() - 2);
+            from = ymdDate(f);
+            to = ymdDate(d);
+        }
+        return '/sprsrv/clusterperfperiod' + path + '?from=' + encodeURIComponent(from) + '&to=' + encodeURIComponent(to);
     }
 
     function animate() {
@@ -1107,8 +1123,10 @@
                 : (rawVMs
                     ? ' <span class="badge text-bg-info">снимки: ' + rawVMs + '/' + vms.length + ' VM</span>'
                     : (state.mode === '3d' && vms.length ? ' <span class="badge text-bg-secondary">суточные (снимков нет)</span>' : ''));
-            var html = '<h6>' + (state.site === '__all__' ? '<span class="text-muted" style="font-size:.75rem">' + site.name + '</span> · ' : '') + cl.name + ' <span class="badge text-bg-secondary">' + tierName(maxPct) + '</span>' +
+            var reportTitle = state.mode === 'current' ? 'Загрузка за текущий день' : 'Загрузка за период';
+            var html = '<div class="u3d-card-head"><h6>' + (state.site === '__all__' ? '<span class="text-muted" style="font-size:.75rem">' + site.name + '</span> · ' : '') + cl.name + ' <span class="badge text-bg-secondary">' + tierName(maxPct) + '</span>' +
                 (pc.vms ? ' <span class="badge text-bg-warning">проблемных VM: ' + pc.vms + '</span>' : '') + srcBadge + '</h6>' +
+                '<a class="btn btn-sm btn-outline-primary flex-shrink-0" href="' + clusterReportURL(cl) + '" target="_blank" rel="noopener" title="' + reportTitle + '">Отчёт</a></div>' +
                 '<div class="sub">ядра <b>' + cl.cores + '</b> · RAM <b>' + fmt(cl.ramGb, 0) + '</b> ГБ · диск <b>' + fmtDisk(cl.diskGb) + '</b> · хостов ' + hosts.length + ' · VM ' + vms.length + '</div>';
             [['CPU', cl.cpuPct], ['RAM', cl.memPct], ['диск', cl.diskPct]].forEach(function (m) {
                 var pct = pctOf(m[1]);
