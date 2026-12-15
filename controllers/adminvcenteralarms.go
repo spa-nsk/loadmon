@@ -58,12 +58,14 @@ func (this *MainController) ViewVCenterAlarms() {
 		active = "active"
 	}
 	vcenter := strings.TrimSpace(this.GetString("vcenter"))
+	cluster := strings.TrimSpace(this.GetString("cluster"))
 	search := strings.TrimSpace(this.GetString("search"))
 	export := strings.ToLower(this.GetString("export"))
 
 	this.Data["CurStatus"] = status
 	this.Data["CurActive"] = active
 	this.Data["CurVcenter"] = vcenter
+	this.Data["CurCluster"] = cluster
 	this.Data["CurSearch"] = search
 	this.Data["StatusList"] = []string{"all", "red", "yellow", "green", "gray"}
 
@@ -82,6 +84,9 @@ func (this *MainController) ViewVCenterAlarms() {
 		}
 		if vcenter != "" {
 			qs = qs.Filter("Vcenter", vcenter)
+		}
+		if cluster != "" {
+			qs = qs.Filter("Cluster", cluster)
 		}
 		if search != "" {
 			qs = qs.Filter("AlarmName__icontains", search)
@@ -113,6 +118,9 @@ func (this *MainController) ViewVCenterAlarms() {
 	if vcenter != "" {
 		qv.Set("vcenter", vcenter)
 	}
+	if cluster != "" {
+		qv.Set("cluster", cluster)
+	}
 	if search != "" {
 		qv.Set("search", search)
 	}
@@ -133,6 +141,8 @@ func (this *MainController) ViewVCenterAlarms() {
 				strconv.FormatInt(r.Id, 10),
 				r.Vcenter,
 				r.Status,
+				r.Datacenter,
+				r.Cluster,
 				r.EntityType,
 				r.EntityName,
 				r.AlarmName,
@@ -144,7 +154,7 @@ func (this *MainController) ViewVCenterAlarms() {
 				formatAlarmTime(r.ClearedAt),
 			})
 		}
-		header := []string{"Id", "vCenter", "Статус", "Тип объекта", "Объект", "Аларм", "Описание", "Активен", "Подтверждён", "Сработал", "Последний раз", "Снят"}
+		header := []string{"Id", "vCenter", "Статус", "Датацентр", "Кластер", "Тип объекта", "Объект", "Аларм", "Описание", "Активен", "Подтверждён", "Сработал", "Последний раз", "Снят"}
 		this.exportTableFile(header, data, export == "xlsx", "vcenteralarms", "Алерты vCenter", flash)
 		return
 	}

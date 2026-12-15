@@ -1127,8 +1127,13 @@
             var reportTitle = state.mode === 'current' ? 'Загрузка за текущий день' : 'Загрузка за период';
             var reportURL = clusterReportURL(cl);
             var reportLink = reportURL ? '<a class="btn btn-sm btn-outline-primary flex-shrink-0" href="' + reportURL + '" target="_blank" rel="noopener" title="' + reportTitle + '">Отчёт</a>' : '';
+            var alarmCount = Number(cl.alarmCount) || 0;
+            var criticalAlarmCount = Number(cl.criticalAlarmCount) || 0;
+            var alarmClass = alarmCount ? (criticalAlarmCount ? 'text-bg-danger' : 'text-bg-warning') : 'text-bg-light';
+            var alarmHref = '/admin/vcenteralarms?status=all&active=active&vcenter=' + encodeURIComponent(cl.vcenter || '') + '&cluster=' + encodeURIComponent(cl.name || '');
+            var alarmBadge = '<a class="badge ' + alarmClass + ' text-decoration-none" href="' + alarmHref + '" target="_blank" rel="noopener" title="Активные алармы vCenter по кластеру">алермы: ' + alarmCount + (criticalAlarmCount ? ' (крит. ' + criticalAlarmCount + ')' : '') + '</a>';
             var html = '<div class="u3d-card-head"><h6>' + (state.site === '__all__' ? '<span class="text-muted" style="font-size:.75rem">' + site.name + '</span> · ' : '') + cl.name + ' <span class="badge text-bg-secondary">' + tierName(maxPct) + '</span>' +
-                (pc.vms ? ' <span class="badge text-bg-warning">проблемных VM: ' + pc.vms + '</span>' : '') + srcBadge + '</h6>' +
+                (pc.vms ? ' <span class="badge text-bg-warning">проблемных VM: ' + pc.vms + '</span>' : '') + srcBadge + ' ' + alarmBadge + '</h6>' +
                 reportLink + '</div>' +
                 '<div class="sub">ядра <b>' + cl.cores + '</b> · RAM <b>' + fmt(cl.ramGb, 0) + '</b> ГБ · диск <b>' + fmtDisk(cl.diskGb) + '</b> · хостов ' + hosts.length + ' · VM ' + vms.length + '</div>';
             [['CPU', cl.cpuPct], ['RAM', cl.memPct], ['диск', cl.diskPct]].forEach(function (m) {

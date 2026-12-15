@@ -6,6 +6,7 @@ import (
 	"log"
 	"time"
 
+	"github.com/vmware/govmomi"
 	"github.com/vmware/govmomi/alarm"
 	"github.com/vmware/govmomi/property"
 	"github.com/vmware/govmomi/vim25/mo"
@@ -23,6 +24,8 @@ type VCenterAlarmInfo struct {
 	EntityType       string
 	EntityId         string
 	EntityName       string
+	Datacenter       string
+	Cluster          string
 	Status           string
 	Acknowledged     bool
 	AcknowledgedBy   string
@@ -125,6 +128,9 @@ func collectVCenterAlarms(ctx context.Context, vc *VCenter) ([]VCenterAlarmInfo,
 			log.Printf("vCenter alarms: %s: имена сущностей: %v", vc.Hostname, err)
 		}
 	}
+	// Привязка объекта-источника к датацентру/кластеру: VM -> хосту,
+	// хост -> цепочке предков, datastore -> его хосту, кластер/RP -> предкам.
+	placements := resolveAlarmPlacements(ctx, c, pc, entityRefs, entityNames)
 
 	out := make([]VCenterAlarmInfo, 0, len(root.TriggeredAlarmState))
 	for _, st := range root.TriggeredAlarmState {
@@ -156,6 +162,8 @@ func collectVCenterAlarms(ctx context.Context, vc *VCenter) ([]VCenterAlarmInfo,
 			EntityType:       st.Entity.Type,
 			EntityId:         st.Entity.Value,
 			EntityName:       entityNames[st.Entity.Value],
+			Datacenter:       placements[st.Entity.Value].Datacenter,
+			Cluster:          placements[st.Entity.Value].Cluster,
 			Status:           string(st.OverallStatus),
 			Acknowledged:     ack,
 			AcknowledgedBy:   st.AcknowledgedByUser,
@@ -165,4 +173,78 @@ func collectVCenterAlarms(ctx context.Context, vc *VCenter) ([]VCenterAlarmInfo,
 		})
 	}
 	return out, nil
+}
+
+type alarmPlacement struct {
+	Datacenter string
+	Cluster    string
+}
+
+// resolveAlarmPlacements определяет кластер/датацентр для объектов-источников
+// сработавших алармов. Для активных алармов это обычно единицы запросов.
+func resolveAlarmPlacements(ctx context.Context, c *govmomi.Client, pc *property.Collector, refs []types.ManagedObjectReference, names map[string]string) map[string]alarmPlacement {
+	out := make(map[string]alarmPlacement, len(refs))
+	hostCache := map[string]alarmPlacement{}
+	for _, ref := range refs {
+		var p alarmPlacement
+		switch ref.Type {
+		case "HostSystem":
+			p = placementForHost(ctx, c, ref, hostCache)
+		case "VirtualMachine":
+			var vm mo.VirtualMachine
+			if err := pc.RetrieveOne(ctx, ref, []string{"runtime.host"}, &vm); err == nil && vm.Runtime.Host != nil {
+				p = placementForHost(ctx, c, *vm.Runtime.Host, hostCache)
+			}
+			if p.Cluster == "" {
+				p = placementFromAncestors(ctx, c, ref)
+			}
+		case "Datastore":
+			var ds mo.Datastore
+			if err := pc.RetrieveOne(ctx, ref, []string{"host"}, &ds); err == nil && len(ds.Host) > 0 {
+				p = placementForHost(ctx, c, ds.Host[0].Key, hostCache)
+			}
+		case "ClusterComputeResource", "ComputeResource":
+			p = placementFromAncestors(ctx, c, ref)
+			if p.Cluster == "" {
+				p.Cluster = names[ref.Value]
+			}
+		default:
+			p = placementFromAncestors(ctx, c, ref)
+		}
+		if p.Cluster == "" {
+			p.Cluster = names[ref.Value]
+		}
+		out[ref.Value] = p
+	}
+	return out
+}
+
+func placementForHost(ctx context.Context, c *govmomi.Client, host types.ManagedObjectReference, cache map[string]alarmPlacement) alarmPlacement {
+	if p, ok := cache[host.Value]; ok {
+		return p
+	}
+	p := placementFromAncestors(ctx, c, host)
+	cache[host.Value] = p
+	return p
+}
+
+func placementFromAncestors(ctx context.Context, c *govmomi.Client, ref types.ManagedObjectReference) alarmPlacement {
+	ents, err := mo.Ancestors(ctx, c.Client, c.ServiceContent.PropertyCollector, ref)
+	if err != nil {
+		return alarmPlacement{}
+	}
+	var p alarmPlacement
+	for i := range ents {
+		switch ents[i].Self.Type {
+		case "ClusterComputeResource":
+			if p.Cluster == "" {
+				p.Cluster = ents[i].Name
+			}
+		case "Datacenter":
+			if p.Datacenter == "" {
+				p.Datacenter = ents[i].Name
+			}
+		}
+	}
+	return p
 }

@@ -16,6 +16,8 @@ type VCenterAlarm struct {
 	EntityType       string `orm:"size(64);index"`
 	EntityId         string `orm:"size(255)"`
 	EntityName       string `orm:"size(512);index"`
+	Datacenter       string `orm:"size(255);index"`
+	Cluster          string `orm:"size(255);index"`
 	Status           string `orm:"size(16);index"`
 	Active           bool   `orm:"index"`
 	Acknowledged     bool
@@ -37,6 +39,7 @@ func (a *VCenterAlarm) TableIndex() [][]string {
 	return [][]string{
 		{"Vcenter", "EntityId", "AlarmKey"},
 		{"Vcenter", "Active"},
+		{"Vcenter", "Cluster"},
 		{"Status", "Active"},
 		{"LastSeen"},
 	}
@@ -59,6 +62,8 @@ type VCenterAlarmEvent struct {
 	EntityType   string `orm:"size(64)"`
 	EntityId     string `orm:"size(255)"`
 	EntityName   string `orm:"size(512)"`
+	Datacenter   string `orm:"size(255)"`
+	Cluster      string `orm:"size(255)"`
 	EventType    int    `orm:"index"`
 	OldStatus    string `orm:"size(16);null"`
 	NewStatus    string `orm:"size(16);null"`

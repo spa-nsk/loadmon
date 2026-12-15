@@ -165,6 +165,8 @@ func fillVCenterAlarm(row *models.VCenterAlarm, a vspheremetrics.VCenterAlarmInf
 	row.SystemName = a.SystemName
 	row.EntityType = a.EntityType
 	row.EntityName = a.EntityName
+	row.Datacenter = a.Datacenter
+	row.Cluster = a.Cluster
 	row.EntityId = a.EntityId
 	row.AlarmKey = a.AlarmKey
 	row.Status = a.Status

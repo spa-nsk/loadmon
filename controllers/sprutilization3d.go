@@ -72,23 +72,25 @@ type util3DHost struct {
 }
 
 type util3DCluster struct {
-	Id            int64        `json:"id"`
-	Name          string       `json:"name"`
-	Vcenter       string       `json:"vcenter"`
-	Datacenter    string       `json:"datacenter"`
-	SiteId        int64        `json:"siteId"`
-	Cores         int          `json:"cores"`
-	RamGb         float64      `json:"ramGb"`
-	DiskGb        float64      `json:"diskGb"`
-	DiskReadMb    float64      `json:"diskReadMb"`
-	DiskWriteMb   float64      `json:"diskWriteMb"`
-	DiskReadIops  float64      `json:"diskReadIops"`
-	DiskWriteIops float64      `json:"diskWriteIops"`
-	NetMb         float64      `json:"netMb"`
-	CpuPct        float64      `json:"cpuPct"`
-	MemPct        float64      `json:"memPct"`
-	DiskPct       float64      `json:"diskPct"`
-	Hosts         []util3DHost `json:"hosts"`
+	Id                 int64        `json:"id"`
+	Name               string       `json:"name"`
+	Vcenter            string       `json:"vcenter"`
+	Datacenter         string       `json:"datacenter"`
+	SiteId             int64        `json:"siteId"`
+	Cores              int          `json:"cores"`
+	RamGb              float64      `json:"ramGb"`
+	DiskGb             float64      `json:"diskGb"`
+	DiskReadMb         float64      `json:"diskReadMb"`
+	DiskWriteMb        float64      `json:"diskWriteMb"`
+	DiskReadIops       float64      `json:"diskReadIops"`
+	DiskWriteIops      float64      `json:"diskWriteIops"`
+	NetMb              float64      `json:"netMb"`
+	CpuPct             float64      `json:"cpuPct"`
+	MemPct             float64      `json:"memPct"`
+	DiskPct            float64      `json:"diskPct"`
+	AlarmCount         int          `json:"alarmCount"`
+	CriticalAlarmCount int          `json:"criticalAlarmCount"`
+	Hosts              []util3DHost `json:"hosts"`
 }
 
 type util3DSite struct {
@@ -453,6 +455,7 @@ func buildUtil3DData(o orm.Ormer, mode string, from, to, now time.Time) (*util3D
 	sort.Slice(payload.Sites, func(i, j int) bool { return payload.Sites[i].Name < payload.Sites[j].Name })
 
 	payload.Series = buildUtil3DSeries(o, mode, from, to)
+	applyUtil3DAlarmCounts(o, payload)
 	return payload, nil
 }
 
@@ -707,7 +710,44 @@ func buildUtil3DCurrentData(o orm.Ormer, now time.Time) (*util3DPayload, error) 
 		payload.Sites = append(payload.Sites, *site)
 	}
 	sort.Slice(payload.Sites, func(i, j int) bool { return payload.Sites[i].Name < payload.Sites[j].Name })
+	applyUtil3DAlarmCounts(o, payload)
 	return payload, nil
+}
+
+// applyUtil3DAlarmCounts подставляет в кластеры 3D-визуализации число
+// активных алармов vCenter (и отдельно критичных red) из vcenter_alarm.
+func applyUtil3DAlarmCounts(o orm.Ormer, payload *util3DPayload) {
+	if payload == nil {
+		return
+	}
+	var alarms []models.VCenterAlarm
+	if _, err := o.QueryTable("vcenter_alarm").Filter("Active", true).All(&alarms); err != nil {
+		return
+	}
+	type counts struct {
+		all, critical int
+	}
+	byCluster := map[string]counts{}
+	for _, a := range alarms {
+		if a.Cluster == "" {
+			continue
+		}
+		key := a.Vcenter + "\x00" + a.Cluster
+		c := byCluster[key]
+		c.all++
+		if strings.EqualFold(a.Status, "red") {
+			c.critical++
+		}
+		byCluster[key] = c
+	}
+	for si := range payload.Sites {
+		for ci := range payload.Sites[si].Clusters {
+			cl := &payload.Sites[si].Clusters[ci]
+			c := byCluster[cl.Vcenter+"\x00"+cl.Name]
+			cl.AlarmCount = c.all
+			cl.CriticalAlarmCount = c.critical
+		}
+	}
 }
 
 func buildUtil3DSeries(o orm.Ormer, mode string, from, to time.Time) []util3DSeries {

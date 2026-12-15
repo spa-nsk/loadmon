@@ -47,11 +47,15 @@
                 <option value="all" {{if eq .CurActive "all"}}selected{{end}}>все</option>
             </select>
         </div>
-        <div class="col-6 col-md-3">
+        <div class="col-6 col-md-2">
             <label class="form-label small mb-1" for="vcenter">vCenter</label>
             <input class="form-control form-control-sm" id="vcenter" name="vcenter" value="{{.CurVcenter}}" placeholder="например, vc-01">
         </div>
-        <div class="col-6 col-md-3">
+        <div class="col-6 col-md-2">
+            <label class="form-label small mb-1" for="cluster">Кластер</label>
+            <input class="form-control form-control-sm" id="cluster" name="cluster" value="{{.CurCluster}}" placeholder="имя кластера">
+        </div>
+        <div class="col-6 col-md-2">
             <label class="form-label small mb-1" for="search">Поиск по аларму</label>
             <input class="form-control form-control-sm" id="search" name="search" value="{{.CurSearch}}" placeholder="имя аларма">
         </div>
@@ -81,6 +85,7 @@
         <tr>
             <th>Статус</th>
             <th>vCenter</th>
+            <th>Кластер</th>
             <th>Объект</th>
             <th>Аларм</th>
             <th>Описание</th>
@@ -100,7 +105,8 @@
                 {{else}}<span class="badge text-bg-secondary">{{.Status}}</span>{{end}}
             </td>
             <td>{{.Vcenter}}</td>
-            <td>{{.EntityType}}<br><small>{{.EntityName}}</small></td>
+            <td>{{if .Cluster}}{{.Cluster}}{{else}}—{{end}}{{if .Datacenter}}<br><small>{{.Datacenter}}</small>{{end}}</td>
+            <td>{{if eq .EntityType "VirtualMachine"}}ВМ{{else if eq .EntityType "HostSystem"}}хост{{else if eq .EntityType "Datastore"}}датастор{{else if eq .EntityType "ClusterComputeResource"}}кластер{{else if eq .EntityType "ResourcePool"}}пул{{else if eq .EntityType "Datacenter"}}датацентр{{else}}{{.EntityType}}{{end}}<br><small>{{.EntityName}}</small></td>
             <td>{{.AlarmName}}</td>
             <td><small>{{.AlarmDescription}}</small></td>
             <td>{{if .TriggeredAt.IsZero}}—{{else}}{{.TriggeredAt.Format "2006-01-02 15:04:05"}}{{end}}</td>
@@ -109,7 +115,7 @@
             <td>{{if .LastSeen.IsZero}}—{{else}}{{.LastSeen.Format "2006-01-02 15:04:05"}}{{end}}</td>
         </tr>
         {{else}}
-        <tr><td colspan="9" class="text-center text-muted py-4">Алармов по выбранным условиям нет</td></tr>
+        <tr><td colspan="10" class="text-center text-muted py-4">Алармов по выбранным условиям нет</td></tr>
         {{end}}
     </tbody>
 </table>
