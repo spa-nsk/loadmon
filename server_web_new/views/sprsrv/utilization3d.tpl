@@ -28,7 +28,7 @@
     .u3d-clusters { display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:.5rem; margin-top:.6rem; }
     .u3d-cluster-card { background:var(--bs-tertiary-bg); border:1px solid var(--bs-border-color); border-radius:.45rem; padding:.45rem .6rem; font-size:.8rem; }
     .u3d-cluster-card b { color:var(--bs-emphasis-color); }
-    .u3d-vcenters { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.45rem; margin-bottom:.45rem; }
+    .u3d-vcenters { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:.45rem; margin-bottom:.45rem; }
     @media (max-width: 1200px) { .u3d-vcenters { grid-template-columns:repeat(3,minmax(0,1fr)); } }
     @media (max-width: 800px) { .u3d-vcenters { grid-template-columns:repeat(2,minmax(0,1fr)); } }
     @media (max-width: 520px) { .u3d-vcenters { grid-template-columns:1fr; } }
