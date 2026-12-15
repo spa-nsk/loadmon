@@ -23,7 +23,10 @@
     .u3d-clusters { display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:.5rem; margin-top:.6rem; }
     .u3d-cluster-card { background:var(--bs-tertiary-bg); border:1px solid var(--bs-border-color); border-radius:.45rem; padding:.45rem .6rem; font-size:.8rem; }
     .u3d-cluster-card b { color:var(--bs-emphasis-color); }
-    .u3d-sites { display:grid; grid-template-columns:repeat(auto-fill,minmax(190px,1fr)); gap:.45rem; margin-bottom:.55rem; }
+    .u3d-sites { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:.45rem; margin-bottom:.55rem; }
+    @media (max-width: 1200px) { .u3d-sites { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+    @media (max-width: 800px) { .u3d-sites { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+    @media (max-width: 520px) { .u3d-sites { grid-template-columns:1fr; } }
     .u3d-site-card { background:var(--bs-tertiary-bg); border:1px solid var(--bs-border-color); border-radius:.45rem; padding:.35rem .55rem; font-size:.76rem; cursor:pointer; }
     .u3d-site-card.active { border-color:#38bdf8; box-shadow:0 0 0 1px #38bdf8 inset; }
     .u3d-site-card b { color:var(--bs-emphasis-color); }
