@@ -557,6 +557,45 @@
         }
     }
 
+    // Подпись-плоскость вдоль передней грани площадки: ширина идёт по X
+    // (параллельно грани), текст нарисован на canvas и не поворачивается
+    // вслед за камерой.
+    function addEdgeLabel(text, x, y, z, maxWidth) {
+        var c = document.createElement('canvas');
+        var ctx = c.getContext('2d');
+        var font = 'bold 44px sans-serif';
+        ctx.font = font;
+        var tw = ctx.measureText(text).width;
+        c.width = Math.max(64, Math.ceil(tw + 40));
+        c.height = 88;
+        ctx = c.getContext('2d');
+        ctx.font = font;
+        ctx.fillStyle = 'rgba(8,12,18,.88)';
+        ctx.fillRect(0, 0, c.width, c.height);
+        ctx.strokeStyle = 'rgba(148,163,184,.65)';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(2, 2, c.width - 4, c.height - 4);
+        ctx.fillStyle = '#f8fbff';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(text, c.width / 2, c.height / 2 + 2);
+        var aspect = c.width / c.height;
+        var height = 0.62;
+        var width = height * aspect;
+        if (width > maxWidth) {
+            width = maxWidth;
+            height = width / aspect;
+        }
+        var tex = new THREE.CanvasTexture(c);
+        tex.anisotropy = 4;
+        var mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide, depthWrite: false });
+        var mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), mat);
+        mesh.position.set(x, y, z);
+        mesh.renderOrder = 10;
+        root.add(mesh);
+        return mesh;
+    }
+
     function buildScene() {
         clearRoot();
         var data = state.data;
@@ -703,8 +742,9 @@
                     '<br>диск: чтение ' + fmt(cl.diskReadMb) + ' МБ/с · запись ' + fmt(cl.diskWriteMb) + ' МБ/с · ' +
                     fmt((cl.diskReadIops || 0) + (cl.diskWriteIops || 0), 0) + ' IOPS' +
                     '<br>сеть: ' + fmt(cl.netMb) + ' МБ/с');
-                // Подпись кластера и параметров — вдоль передней грани площадки.
-                addLabel((state.site === '__all__' ? site.name + ' / ' : '') + cl.name + ' · ' + fmt(clVals[0]) + '/' + fmt(clVals[1]) + '/' + fmt(clVals[2]) + '%', cx, 0.35, cz + lay.frontHalf + 0.1, 'cluster');
+                // Подпись кластера и параметров — плоскостью вдоль передней
+                // грани площадки (параллельно этой грани).
+                addEdgeLabel((state.site === '__all__' ? site.name + ' / ' : '') + cl.name + ' · ' + fmt(clVals[0]) + '/' + fmt(clVals[1]) + '/' + fmt(clVals[2]) + '%', cx, 0.38, cz + lay.frontHalf + 0.12, Math.max(2, lay.halfW * 2 - 0.4));
                 ['CPU', 'RAM', 'ДИСК'].forEach(function (t, ti) {
                     addLabel(t, cx + (ti - 1) * 1.035, 0.3, cz - 2.35, 'host');
                 });
