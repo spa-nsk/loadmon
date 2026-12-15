@@ -334,6 +334,9 @@ func buildUtil3DData(o orm.Ormer, mode string, from, to, now time.Time) (*util3D
 			host.NetMb = hp.Net_usage
 			host.Source = "3d"
 		}
+		if cl.Datacenter == "" {
+			cl.Datacenter = h.Datacenter
+		}
 		hostIndex[fmt.Sprintf("%d/%s", cr.Id, h.Name)] = len(cl.Hosts)
 		cl.Hosts = append(cl.Hosts, *host)
 	}
@@ -630,6 +633,9 @@ func buildUtil3DCurrentData(o orm.Ormer, now time.Time) (*util3DPayload, error) 
 				Cores: int(h.NumCPUCores), RamGb: h.MemorySizeGB,
 				DiskReadMb: dr, DiskWriteMb: dw, NetMb: net,
 				CpuPct: utilDcPct(cpu), MemPct: utilDcPct(mem), Source: "current",
+			}
+			if cl.Datacenter == "" {
+				cl.Datacenter = h.Datacenter
 			}
 			hostIndex[fmt.Sprintf("%s/%s", cKey, h.Name)] = len(cl.Hosts)
 			cl.Hosts = append(cl.Hosts, host)

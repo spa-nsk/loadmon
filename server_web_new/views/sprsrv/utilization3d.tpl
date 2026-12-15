@@ -231,7 +231,8 @@
     }
 
     function clusterReportURL(cl) {
-        var path = '/' + encodeURIComponent(cl.vcenter || '') + '/' + encodeURIComponent(cl.datacenter || '') + '/' + encodeURIComponent(cl.name || '');
+        if (!cl.vcenter || !cl.datacenter || !cl.name) return '';
+        var path = '/' + encodeURIComponent(cl.vcenter) + '/' + encodeURIComponent(cl.datacenter) + '/' + encodeURIComponent(cl.name);
         if (state.mode === 'current') return '/sprsrv/clusterperfday' + path;
         var from = state.fromDate, to = state.toDate;
         if (state.mode !== 'daily' || !from || !to) {
@@ -1124,9 +1125,11 @@
                     ? ' <span class="badge text-bg-info">снимки: ' + rawVMs + '/' + vms.length + ' VM</span>'
                     : (state.mode === '3d' && vms.length ? ' <span class="badge text-bg-secondary">суточные (снимков нет)</span>' : ''));
             var reportTitle = state.mode === 'current' ? 'Загрузка за текущий день' : 'Загрузка за период';
+            var reportURL = clusterReportURL(cl);
+            var reportLink = reportURL ? '<a class="btn btn-sm btn-outline-primary flex-shrink-0" href="' + reportURL + '" target="_blank" rel="noopener" title="' + reportTitle + '">Отчёт</a>' : '';
             var html = '<div class="u3d-card-head"><h6>' + (state.site === '__all__' ? '<span class="text-muted" style="font-size:.75rem">' + site.name + '</span> · ' : '') + cl.name + ' <span class="badge text-bg-secondary">' + tierName(maxPct) + '</span>' +
                 (pc.vms ? ' <span class="badge text-bg-warning">проблемных VM: ' + pc.vms + '</span>' : '') + srcBadge + '</h6>' +
-                '<a class="btn btn-sm btn-outline-primary flex-shrink-0" href="' + clusterReportURL(cl) + '" target="_blank" rel="noopener" title="' + reportTitle + '">Отчёт</a></div>' +
+                reportLink + '</div>' +
                 '<div class="sub">ядра <b>' + cl.cores + '</b> · RAM <b>' + fmt(cl.ramGb, 0) + '</b> ГБ · диск <b>' + fmtDisk(cl.diskGb) + '</b> · хостов ' + hosts.length + ' · VM ' + vms.length + '</div>';
             [['CPU', cl.cpuPct], ['RAM', cl.memPct], ['диск', cl.diskPct]].forEach(function (m) {
                 var pct = pctOf(m[1]);
