@@ -29,8 +29,9 @@
     .u3d-site-card b { color:var(--bs-emphasis-color); }
     .u3d-thresholds { display:flex; gap:.6rem; flex-wrap:wrap; align-items:center; font-size:.76rem; color:var(--bs-secondary-color); margin-bottom:.45rem; }
     .u3d-thresholds input { width:58px; display:inline-block; padding:.1rem .25rem; font-size:.76rem; }
-    .u3d-cards-view { display:grid; grid-template-columns:repeat(auto-fill,minmax(620px,1fr)); gap:.7rem; }
-    @media (max-width: 700px) { .u3d-cards-view { grid-template-columns:1fr; } }
+    .u3d-cards-view { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.7rem; }
+    @media (max-width: 1200px) { .u3d-cards-view { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+    @media (max-width: 760px) { .u3d-cards-view { grid-template-columns:1fr; } }
     .u3d-cards-view[hidden] { display:none; }
     .u3d-card2 { background:var(--bs-tertiary-bg); border:1px solid var(--bs-border-color); border-radius:.55rem; padding:.6rem .7rem; min-width:0; overflow:hidden; }
     .u3d-card2 h6 { margin:0 0 .25rem; font-size:.95rem; }
@@ -39,7 +40,7 @@
     .u3d-meter { height:12px; background:var(--bs-secondary-bg); border-radius:6px; overflow:hidden; }
     .u3d-meter i { display:block; height:100%; border-radius:6px; }
     .u3d-card2 details { margin-top:.4rem; font-size:.75rem; color:var(--bs-secondary-color); max-width:100%; overflow-x:auto; }
-    .u3d-card2 details table { width:100%; min-width:600px; border-collapse:collapse; margin-top:.25rem; }
+    .u3d-card2 details table { width:100%; min-width:500px; border-collapse:collapse; margin-top:.25rem; }
     .u3d-card2 details table th, .u3d-card2 details table td { white-space:nowrap; }
     .u3d-spark { width:100%; height:44px; display:block; margin:.15rem 0 .1rem; }
     .u3d-spark-legend { font-size:.7rem; color:var(--bs-secondary-color); }
