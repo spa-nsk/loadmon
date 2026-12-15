@@ -60,9 +60,9 @@
                 <th class="text-center">Id</th>
                 <th>vCenter / Датацентр / Кластер</th>
                 <th class="text-center">Хосты</th>
-                <th class="text-center">Процессоры / ядра / потоки</th>
-                <th class="text-center">Память, ГБ (ср. %)</th>
-                <th class="text-center">Хранилище, ГБ</th>
+                <th class="text-center">Процессоры / ядра / потоки (CPU занято, макс. %)</th>
+                <th class="text-center">Память, ГБ (занято, ср. %)</th>
+                <th class="text-center">Хранилище, ГБ (занято, %)</th>
                 <th class="text-center">Виртуальные машины</th>
                 <th>Тип среды</th>
                 <th>Статус</th>
