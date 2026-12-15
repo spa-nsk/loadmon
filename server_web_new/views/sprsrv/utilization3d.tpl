@@ -28,6 +28,10 @@
     .u3d-clusters { display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:.5rem; margin-top:.6rem; }
     .u3d-cluster-card { background:var(--bs-tertiary-bg); border:1px solid var(--bs-border-color); border-radius:.45rem; padding:.45rem .6rem; font-size:.8rem; }
     .u3d-cluster-card b { color:var(--bs-emphasis-color); }
+    .u3d-vcenters { display:grid; grid-template-columns:repeat(auto-fill,minmax(240px,1fr)); gap:.45rem; margin-bottom:.45rem; }
+    .u3d-vcenter-card { background:var(--bs-tertiary-bg); border:1px solid var(--bs-border-color); border-radius:.45rem; padding:.35rem .55rem; font-size:.78rem; }
+    .u3d-vcenter-card b { color:var(--bs-emphasis-color); }
+    .u3d-vcenter-card .badge { font-weight:500; }
     .u3d-sites { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:.45rem; margin-bottom:.55rem; }
     @media (max-width: 1200px) { .u3d-sites { grid-template-columns:repeat(3,minmax(0,1fr)); } }
     @media (max-width: 800px) { .u3d-sites { grid-template-columns:repeat(2,minmax(0,1fr)); } }
@@ -132,6 +136,7 @@
     <label>критично от <input class="form-control form-control-sm" type="number" min="1" max="100" step="1" id="u3dCrit"> %</label>
     <button class="btn btn-sm btn-outline-secondary py-0" type="button" id="u3dThresholdReset">сбросить</button>
 </div>
+<div class="u3d-vcenters" id="u3dVCenterSummary"></div>
 <div class="u3d-sites" id="u3dSiteSummary"></div>
 <div class="u3d-stats mb-2" id="u3dStats"></div>
 
@@ -180,7 +185,7 @@
     if (!stage || !window.THREE) { stage.innerHTML = '<div class="p-4 text-muted">three.js не загружен</div>'; return; }
     var THREE = window.THREE;
 
-    var state = { mode: '3d', metric: 'cpu', site: '', data: null, series: [], timeIndex: 0, timer: null, fitCamera: true, onlyProblems: false, vmLabels: false, thresholds: { low: 5, warn: 75, crit: 95 }, clusterPos: {}, clusterId: '', view: 'cards', cardSort: 'name', openDetails: {}, paused: false, search: '', playing: false, playTimer: null, refreshSec: 15, expandAll: false, fromDate: '', toDate: '', reqSeq: 0, loading: false, lastLoadedAt: '', lastLoadedLabel: '' };
+    var state = { mode: '3d', metric: 'cpu', site: '', data: null, series: [], timeIndex: 0, timer: null, fitCamera: true, onlyProblems: false, vmLabels: false, thresholds: { low: 5, warn: 75, crit: 95 }, clusterPos: {}, clusterId: '', view: 'cards', cardSort: 'name', openDetails: {}, paused: false, search: '', playing: false, playTimer: null, refreshSec: 15, expandAll: false, fromDate: '', toDate: '', reqSeq: 0, loading: false, lastLoadedAt: '', lastLoadedLabel: '', isAdmin: false };
     var scene, camera, renderer, root, raycaster, pointer = new THREE.Vector2(), objects = [];
     var selected = null, downPos = null, moved = false, labels = [];
 
@@ -922,6 +927,28 @@
         buildScene();
     }
 
+    function renderVCenterSummary() {
+        var host = document.getElementById('u3dVCenterSummary');
+        if (!host || !state.data) return;
+        host.innerHTML = '';
+        (state.data.vcenters || []).forEach(function (vc) {
+            var count = Number(vc.alarmCount) || 0;
+            var critical = Number(vc.criticalAlarmCount) || 0;
+            var cls = count ? (critical ? 'text-bg-danger' : 'text-bg-warning') : 'text-bg-light';
+            var text = 'активных алертов: ' + count + (critical ? ' (крит. ' + critical + ')' : '');
+            var card = document.createElement('div');
+            card.className = 'u3d-vcenter-card';
+            var badge;
+            if (state.isAdmin) {
+                badge = '<a class="badge ' + cls + ' text-decoration-none" href="/admin/vcenteralarms?status=all&active=active&vcenter=' + encodeURIComponent(vc.name || '') + '" target="_blank" rel="noopener">' + text + '</a>';
+            } else {
+                badge = '<span class="badge ' + cls + '">' + text + '</span>';
+            }
+            card.innerHTML = '<b>' + vc.name + '</b><br>' + badge;
+            host.appendChild(card);
+        });
+    }
+
     function renderSiteSummary() {
         var host = document.getElementById('u3dSiteSummary');
         if (!host || !state.data) return;
@@ -1131,7 +1158,10 @@
             var criticalAlarmCount = Number(cl.criticalAlarmCount) || 0;
             var alarmClass = alarmCount ? (criticalAlarmCount ? 'text-bg-danger' : 'text-bg-warning') : 'text-bg-light';
             var alarmHref = '/admin/vcenteralarms?status=all&active=active&vcenter=' + encodeURIComponent(cl.vcenter || '') + '&cluster=' + encodeURIComponent(cl.name || '');
-            var alarmBadge = '<a class="badge ' + alarmClass + ' text-decoration-none" href="' + alarmHref + '" target="_blank" rel="noopener" title="Активные алармы vCenter по кластеру">алермы: ' + alarmCount + (criticalAlarmCount ? ' (крит. ' + criticalAlarmCount + ')' : '') + '</a>';
+            var alarmText = 'алермы: ' + alarmCount + (criticalAlarmCount ? ' (крит. ' + criticalAlarmCount + ')' : '');
+            var alarmBadge = state.isAdmin
+                ? '<a class="badge ' + alarmClass + ' text-decoration-none" href="' + alarmHref + '" target="_blank" rel="noopener" title="Активные алармы vCenter по кластеру">' + alarmText + '</a>'
+                : '<span class="badge ' + alarmClass + '" title="Активные алармы vCenter по кластеру">' + alarmText + '</span>';
             var html = '<div class="u3d-card-head"><h6>' + (state.site === '__all__' ? '<span class="text-muted" style="font-size:.75rem">' + site.name + '</span> · ' : '') + cl.name + ' <span class="badge text-bg-secondary">' + tierName(maxPct) + '</span>' +
                 (pc.vms ? ' <span class="badge text-bg-warning">проблемных VM: ' + pc.vms + '</span>' : '') + srcBadge + ' ' + alarmBadge + '</h6>' +
                 reportLink + '</div>' +
@@ -1449,6 +1479,8 @@
             .then(function (data) {
                 if (seq !== state.reqSeq) return;
                 state.data = data;
+                state.isAdmin = !!data.isAdmin;
+                renderVCenterSummary();
                 state.lastLoadedAt = new Date().toLocaleTimeString();
                 state.lastLoadedLabel = loadRangeLabel();
                 var sel = document.getElementById('u3dSite');
