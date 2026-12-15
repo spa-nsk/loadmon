@@ -2,6 +2,7 @@ package vspheremetrics
 
 import (
 	"fmt"
+	"hash/fnv"
 	"log"
 	"net/url"
 	"strings"
@@ -21,6 +22,18 @@ import (
 	"golang.org/x/net/context"
 )
 
+// clusterRuntimeID стабильный ненулевой идентификатор кластера для UI/списка:
+// Cluster.ID раньше нигде не заполнялся и был 0 у всех кластеров.
+func clusterRuntimeID(clusterID string) int64 {
+	h := fnv.New64a()
+	_, _ = h.Write([]byte(clusterID))
+	id := int64(h.Sum64() & 0x7fffffffffffffff)
+	if id == 0 {
+		id = 1
+	}
+	return id
+}
+
 // UpdateClusterInfo находит или создаёт запись Cluster в глобальной инфраструктуре
 // по данным ComputeResource из govmomi и обновляет её основные параметры.
 func (infra *VMInfrastructure) UpdateClusterInfo(ctx context.Context, vc VCenter, c *govmomi.Client, pComputeResource *mo.ComputeResource, dcname, clname string, typeWork int, hostFlag bool) *Cluster {
@@ -33,9 +46,12 @@ func (infra *VMInfrastructure) UpdateClusterInfo(ctx context.Context, vc VCenter
 	newCluster := false
 	clusterID := fmt.Sprintf("%s:%s", vc.Hostname, pComputeResource.Reference().Value)
 	if !ok {
-		cl = &Cluster{Date: time.Now().Local(), Vcenter: vc.Hostname, Datacenter: dcname, Name: clname, TypeWork: typeWork, ClusterID: clusterID}
+		cl = &Cluster{Date: time.Now().Local(), Vcenter: vc.Hostname, Datacenter: dcname, Name: clname, TypeWork: typeWork, ClusterID: clusterID, ID: clusterRuntimeID(clusterID)}
 		newCluster = true
 	} else {
+		if cl.ID == 0 {
+			cl.ID = clusterRuntimeID(clusterID)
+		}
 		cl.LockObject()
 		cl.TypeWork = typeWork
 		cl.ClusterID = clusterID
@@ -325,7 +341,7 @@ func (infra *VMInfrastructure) UpdateHosts(ctx context.Context, c *govmomi.Clien
 				// Родитель неизвестен - временный объект кластера только для
 				// заполнения HostInfo (в ClusterMapList не регистрируется,
 				// как и одиночные хосты).
-				cl = &Cluster{Date: time.Now().Local(), Vcenter: vc.Hostname, Datacenter: datacenter, Name: cluster, TypeWork: typeWork, HostFlag: true}
+				cl = &Cluster{Date: time.Now().Local(), Vcenter: vc.Hostname, Datacenter: datacenter, Name: cluster, TypeWork: typeWork, HostFlag: true, ID: clusterRuntimeID(vc.Hostname + ":" + datacenter + "/" + cluster)}
 			}
 
 			if hs.Hardware != nil {
