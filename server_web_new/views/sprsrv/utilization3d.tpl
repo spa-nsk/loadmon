@@ -65,6 +65,7 @@
     <div class="btn-group btn-group-sm" role="group" id="u3dMode">
         <button type="button" class="btn btn-outline-primary active" data-mode="3d">3 суток</button>
         <button type="button" class="btn btn-outline-primary" data-mode="daily">Суточный</button>
+        <button type="button" class="btn btn-outline-primary" data-mode="current">Сейчас</button>
     </div>
     <div class="btn-group btn-group-sm" role="group" id="u3dView">
         <button type="button" class="btn btn-outline-primary active" data-view="3d">3D</button>
@@ -89,7 +90,7 @@
         <label class="small text-muted mb-0" for="u3dTo">по</label>
         <input type="date" class="form-control form-control-sm" id="u3dTo" style="max-width:145px">
     </span>
-    <label class="small text-muted mb-0" for="u3dTime">Таймлайн</label>
+    <label class="small text-muted mb-0" for="u3dTime" id="u3dTimeTitle">Таймлайн</label>
     <input type="range" class="form-range" id="u3dTime" min="0" max="0" value="0" step="1">
     <span class="small text-muted" id="u3dTimeLabel">—</span>
     <label class="form-check form-check-inline small text-muted mb-0"><input class="form-check-input" type="checkbox" id="u3dProblems"> только проблемные</label>
@@ -385,6 +386,13 @@
         var el = document.getElementById('u3dDateRange');
         if (el) el.hidden = state.mode !== 'daily';
     }
+    function applyModeUI() {
+        var hide = state.mode === 'current';
+        ['u3dTimeTitle', 'u3dTime', 'u3dTimeLabel', 'u3dPlay'].forEach(function (id) {
+            var el = document.getElementById(id);
+            if (el) el.style.display = hide ? 'none' : '';
+        });
+    }
 
     function addLabel(text, x, y, z, cls) {
         var host = document.getElementById('u3dLabels');
@@ -663,7 +671,7 @@
                             html: '<b>' + h.name + '</b><br>CPU ' + fmt(h.cpuPct) + '% · RAM ' + fmt(h.memPct) + '%' +
                                 ' · VM ' + (h.vms || []).length +
                                 '<br>ready ' + fmt(h.cpuReadyMs) + ' мс · balloon ' + fmt(h.balloonMb) + ' МБ' +
-                                '<br>источник: ' + (h.source === '3d' ? 'снимки 3D' : 'суточные')
+                                '<br>источник: ' + (h.source === '3d' ? 'снимки 3D' : (h.source === 'current' ? 'текущее состояние' : 'суточные'))
                         };
                         objects.push(hbox);
                         return;
@@ -677,7 +685,7 @@
                         '<br>диск: чтение ' + fmt(h.diskReadMb) + ' МБ/с · запись ' + fmt(h.diskWriteMb) + ' МБ/с · ' +
                         fmt((h.diskReadIops || 0) + (h.diskWriteIops || 0), 0) + ' IOPS' +
                         '<br>сеть: ' + fmt(h.netMb) + ' МБ/с · диск % — кластерный' +
-                    '<br>источник: ' + (h.source === '3d' ? 'снимки 3D' : 'суточные'));
+                    '<br>источник: ' + (h.source === '3d' ? 'снимки 3D' : (h.source === 'current' ? 'текущее состояние' : 'суточные')));
 
 
                     // VM: три мини-колонны над/перед хостом.
@@ -692,7 +700,7 @@
                             '<br>диск: чтение ' + fmt(vm.diskReadMb) + ' МБ/с · запись ' + fmt(vm.diskWriteMb) + ' МБ/с · ' +
                             fmt((vm.diskReadIops || 0) + (vm.diskWriteIops || 0), 0) + ' IOPS' +
                             '<br>сеть: ' + fmt(vm.netMb) + ' МБ/с' +
-                        '<br>источник: ' + (vm.source === '3d' ? 'снимки 3D' : 'суточные'));
+                        '<br>источник: ' + (vm.source === '3d' ? 'снимки 3D' : (vm.source === 'current' ? 'текущее состояние' : 'суточные')));
                         if (state.vmLabels) {
                             addLabel(vmLabel, vx, 1.9, vz, 'host');
                         }
@@ -1094,9 +1102,11 @@
             var pc = problemCounts(cl);
             card.style.borderLeft = '4px solid ' + cssHex(tierColor(maxPct));
             var rawVMs = vms.filter(function (v) { return v.source === '3d'; }).length;
-            var srcBadge = rawVMs
-                ? ' <span class="badge text-bg-info">снимки: ' + rawVMs + '/' + vms.length + ' VM</span>'
-                : (state.mode === '3d' && vms.length ? ' <span class="badge text-bg-secondary">суточные (снимков нет)</span>' : '');
+            var srcBadge = state.mode === 'current'
+                ? (vms.length ? ' <span class="badge text-bg-info">текущее состояние</span>' : '')
+                : (rawVMs
+                    ? ' <span class="badge text-bg-info">снимки: ' + rawVMs + '/' + vms.length + ' VM</span>'
+                    : (state.mode === '3d' && vms.length ? ' <span class="badge text-bg-secondary">суточные (снимков нет)</span>' : ''));
             var html = '<h6>' + (state.site === '__all__' ? '<span class="text-muted" style="font-size:.75rem">' + site.name + '</span> · ' : '') + cl.name + ' <span class="badge text-bg-secondary">' + tierName(maxPct) + '</span>' +
                 (pc.vms ? ' <span class="badge text-bg-warning">проблемных VM: ' + pc.vms + '</span>' : '') + srcBadge + '</h6>' +
                 '<div class="sub">ядра <b>' + cl.cores + '</b> · RAM <b>' + fmt(cl.ramGb, 0) + '</b> ГБ · диск <b>' + fmtDisk(cl.diskGb) + '</b> · хостов ' + hosts.length + ' · VM ' + vms.length + '</div>';
@@ -1374,6 +1384,7 @@
     }
 
     function loadRangeLabel() {
+        if (state.mode === 'current') return 'текущее состояние (память vSphere)';
         if (state.mode === '3d') return '3 суток';
         if (state.fromDate && state.toDate) return 'суточно: ' + state.fromDate + ' — ' + state.toDate;
         return 'суточно';
@@ -1450,6 +1461,7 @@
             selected = null;
             state.fitCamera = true;
             applyDateRangeVisibility();
+            applyModeUI();
             load();
         });
     });
@@ -1572,6 +1584,7 @@
     loadThresholds();
     initDateRange();
     applyDateRangeVisibility();
+    applyModeUI();
     load();
     restartTimer();
 })();

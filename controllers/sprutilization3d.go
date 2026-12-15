@@ -9,7 +9,9 @@ import (
 
 	"github.com/beego/beego/v2/client/orm"
 
+	"loadmon/grpcclient"
 	"loadmon/models"
+	vsphere "loadmon/vspheremetrics"
 )
 
 // 3D-визуализация утилизации: гибрид физических шкафов площадки и
@@ -132,7 +134,7 @@ func (this *MainController) SprUtilization3D() {
 // Параметры: mode=3d|daily, from/to (YYYY-MM-DD), ts (unix, необязательно).
 func (this *MainController) SprUtilization3DData() {
 	mode := strings.ToLower(this.GetString("mode"))
-	if mode != "3d" {
+	if mode != "3d" && mode != "current" {
 		mode = "daily"
 	}
 	now := time.Now()
@@ -179,6 +181,9 @@ func vmDisplayName(v models.VMRecord) string {
 }
 
 func buildUtil3DData(o orm.Ormer, mode string, from, to, now time.Time) (*util3DPayload, error) {
+	if mode == "current" {
+		return buildUtil3DCurrentData(o, now)
+	}
 	var sites []models.DatacenterSite
 	if _, err := o.QueryTable(new(models.DatacenterSite)).OrderBy("Name").All(&sites); err != nil {
 		return nil, err
@@ -444,6 +449,257 @@ func buildUtil3DData(o orm.Ormer, mode string, from, to, now time.Time) (*util3D
 	sort.Slice(payload.Sites, func(i, j int) bool { return payload.Sites[i].Name < payload.Sites[j].Name })
 
 	payload.Series = buildUtil3DSeries(o, mode, from, to)
+	return payload, nil
+}
+
+// buildUtil3DCurrentData возвращает состояние из оперативной памяти
+// vspheremetrics через gRPC (без ожидания ночного сохранения в БД).
+func buildUtil3DCurrentData(o orm.Ormer, now time.Time) (*util3DPayload, error) {
+	var sites []models.DatacenterSite
+	if _, err := o.QueryTable(new(models.DatacenterSite)).OrderBy("Name").All(&sites); err != nil {
+		return nil, err
+	}
+	var racks []models.RackCabinet
+	if _, err := o.QueryTable(new(models.RackCabinet)).OrderBy("Name").All(&racks); err != nil {
+		return nil, err
+	}
+	siteById := map[int64]models.DatacenterSite{}
+	for _, s := range sites {
+		siteById[s.Id] = s
+	}
+	rackSite := map[int64]int64{}
+	for _, r := range racks {
+		rackSite[r.Id] = r.DatacenterSiteId
+	}
+
+	// Размещение хостов берём из последних HostRecord + ServerSpr/Hardware;
+	// метрики — из gRPC-снимка памяти vspheremetrics.
+	var hrs []models.HostRecord
+	_, _ = o.QueryTable(new(models.HostRecord)).
+		Filter("Date__gte", now.AddDate(0, 0, -30)).All(&hrs)
+	latestHR := latestByGroup(hrs, func(r models.HostRecord) int64 { return r.ServerId }, func(r models.HostRecord) time.Time { return r.Date })
+	siteOfServer := map[int64]int64{}
+	rackOfServer := map[int64]int64{}
+	unitOfServer := map[int64]int{}
+	serverIds := make([]int64, 0, len(latestHR))
+	for id := range latestHR {
+		serverIds = append(serverIds, id)
+	}
+	if len(serverIds) > 0 {
+		var sprs []models.ServerSprRecords
+		if _, err := o.QueryTable(new(models.ServerSprRecords)).Filter("Id__in", serverIds).All(&sprs, "Id", "HWSprId"); err == nil {
+			hwSpr := map[int64]int64{}
+			hwIds := make([]int64, 0, len(sprs))
+			for _, sp := range sprs {
+				if sp.HWSprId > 0 {
+					hwSpr[sp.Id] = sp.HWSprId
+					hwIds = append(hwIds, sp.HWSprId)
+				}
+			}
+			if len(hwIds) > 0 {
+				var hws []models.ServerHardware
+				if _, err := o.QueryTable(new(models.ServerHardware)).Filter("Id__in", hwIds).All(&hws, "Id", "RackCabinetId", "StartUnitPos"); err == nil {
+					hwRack := map[int64]int64{}
+					hwUnit := map[int64]int{}
+					for _, hw := range hws {
+						hwRack[hw.Id] = hw.RackCabinetId
+						hwUnit[hw.Id] = hw.StartUnitPos
+					}
+					for serverId, hwId := range hwSpr {
+						rackOfServer[serverId] = hwRack[hwId]
+						unitOfServer[serverId] = hwUnit[hwId]
+						if sid, ok := rackSite[hwRack[hwId]]; ok {
+							siteOfServer[serverId] = sid
+						}
+					}
+				}
+			}
+		}
+	}
+	placementOfName := map[string]models.HostRecord{}
+	for _, hr := range latestHR {
+		if _, exists := placementOfName[hr.Name]; !exists || hr.Date.After(placementOfName[hr.Name].Date) {
+			placementOfName[hr.Name] = hr
+		}
+	}
+
+	// LoadClusterListMedium не поддерживает кластер="all" (gRPC отвечает
+	// «Кластер не найден»): сначала получаем список кластеров, затем
+	// запрашиваем средний срез по каждому.
+	clusterShorts := grpcclient.LoadClusterList("all", "all")
+	clusters := make([]*vsphere.Cluster, 0, len(clusterShorts))
+	for _, cs := range clusterShorts {
+		if c := grpcclient.GetClusterMedium(cs.Vcenter, cs.Datacenter, cs.Name); c != nil {
+			clusters = append(clusters, c)
+		}
+	}
+	hosts := grpcclient.LoadHostListFull("all", "all", "all", "all")
+	vms := grpcclient.LoadVMListFull("all", "all", "all", "all")
+
+	// Индекс текущих хостов по кластеру и VM по паре кластер/ESXi-хост.
+	type hostPlacement struct {
+		serverID int64
+		siteID   int64
+		rackID   int64
+		unit     int
+	}
+	hostPlaceByName := map[string]hostPlacement{}
+	placementsByCluster := map[string][]hostPlacement{}
+	for _, hr := range latestHR {
+		pl := hostPlacement{
+			serverID: hr.ServerId, siteID: siteOfServer[hr.ServerId],
+			rackID: rackOfServer[hr.ServerId], unit: unitOfServer[hr.ServerId],
+		}
+		hostPlaceByName[hr.Name] = pl
+		key := fmt.Sprintf("%s/%s/%s", hr.Vcenter, hr.Datacenter, hr.Cluster)
+		placementsByCluster[key] = append(placementsByCluster[key], pl)
+	}
+	hostsByCluster := map[string][]*vsphere.HostInfo{}
+	for _, h := range hosts {
+		key := fmt.Sprintf("%s/%s/%s", h.Vcenter, h.Datacenter, h.Cluster)
+		hostsByCluster[key] = append(hostsByCluster[key], h)
+	}
+	for key := range hostsByCluster {
+		sort.Slice(hostsByCluster[key], func(i, j int) bool { return hostsByCluster[key][i].Name < hostsByCluster[key][j].Name })
+	}
+	vmsByHost := map[string][]*vsphere.VMPoint{}
+	for _, vm := range vms {
+		key := fmt.Sprintf("%s/%s/%s/%s", vm.Vcenter, vm.Datacenter, vm.Cluster, vm.EsxHost)
+		vmsByHost[key] = append(vmsByHost[key], vm)
+	}
+
+	siteOut := map[int64]*util3DSite{}
+	clusterIndex := map[string]*util3DCluster{}
+	hostIndex := map[string]int{}
+	nextID := int64(-1)
+	for _, c := range clusters {
+		cKey := fmt.Sprintf("%s/%s/%s", c.Vcenter, c.Datacenter, c.Name)
+		hs := hostsByCluster[cKey]
+		var siteID int64
+		for _, h := range hs {
+			if p, ok := hostPlaceByName[h.Name]; ok && p.siteID != 0 {
+				siteID = p.siteID
+				break
+			}
+		}
+		// Имена в vCenter и в HostRecord могли разойтись — берём
+		// размещение по кластеру, а не теряем весь кластер.
+		if siteID == 0 && len(placementsByCluster[cKey]) > 0 {
+			siteID = placementsByCluster[cKey][0].siteID
+		}
+		if siteID == 0 {
+			continue
+		}
+		site, ok := siteOut[siteID]
+		if !ok {
+			ds := siteById[siteID]
+			site = &util3DSite{Id: siteID, Name: ds.Name, MapWidth: float64(ds.MapWidth), MapHeight: float64(ds.MapHeight)}
+			siteOut[siteID] = site
+		}
+		clID := c.ID
+		if clID == 0 {
+			clID = nextID
+			nextID--
+		}
+		cl := &util3DCluster{
+			Id: clID, Name: c.Name, Vcenter: c.Vcenter, SiteId: siteID,
+			Cores: int(c.AllNumCPUCores), RamGb: c.AllMemorySizeGB,
+			DiskGb: c.AllCapacityGb, DiskReadMb: c.DiskReadAverage, DiskWriteMb: c.DiskWriteAverage,
+			NetMb: c.NetUsageAverage, CpuPct: utilDcPct(c.CPUUsageAverage), MemPct: utilDcPct(c.MemUsageAverage),
+			DiskPct: utilDcPct(c.AllPercentUsed),
+		}
+		clusterIndex[cKey] = cl
+		for hi, h := range hs {
+			pl, ok := hostPlaceByName[h.Name]
+			if !ok {
+				if hi < len(placementsByCluster[cKey]) {
+					pl, ok = placementsByCluster[cKey][hi], true
+				}
+			}
+			if !ok || pl.siteID == 0 {
+				continue
+			}
+			cpu, mem, dr, dw, net := h.CPUUsageAverage, h.MemUsageAverage, h.DiskReadAverage, h.DiskWriteAverage, h.NetUsageAverage
+			if n := len(h.Perf); n > 0 {
+				p := h.Perf[n-1]
+				cpu, mem, dr, dw, net = p.CPUUsage, p.MemUsage, p.DiskRead, p.DiskWrite, p.NetUsage
+			}
+			host := util3DHost{
+				Id: pl.serverID, Name: h.Name, RackId: pl.rackID, Unit: pl.unit,
+				Cores: int(h.NumCPUCores), RamGb: h.MemorySizeGB,
+				DiskReadMb: dr, DiskWriteMb: dw, NetMb: net,
+				CpuPct: utilDcPct(cpu), MemPct: utilDcPct(mem), Source: "current",
+			}
+			hostIndex[fmt.Sprintf("%s/%s", cKey, h.Name)] = len(cl.Hosts)
+			cl.Hosts = append(cl.Hosts, host)
+		}
+		// VM по хостам.
+		for i := range cl.Hosts {
+			host := &cl.Hosts[i]
+			for _, vm := range vmsByHost[fmt.Sprintf("%s/%s", cKey, host.Name)] {
+				cpu, mem, dr, dw, net, riops, wiops, ready, balloon, swap := vm.CPUUsageAverage, vm.MemUsageAverage,
+					vm.DiskReadAverage, vm.DiskWriteAverage, vm.NetUsageAverage,
+					vm.DiskReadIOPSAverage, vm.DiskWriteIOPSAverage, vm.CPUReadyAverage, vm.MemBalloonAverage, vm.MemSwapAverage
+				if n := len(vm.Perf); n > 0 {
+					p := vm.Perf[n-1]
+					cpu, mem, dr, dw, net = p.CPUUsage, p.MemUsage, p.DiskRead, p.DiskWrite, p.NetUsage
+					riops, wiops, ready = p.DiskReadIOPS, p.DiskWriteIOPS, p.CPUReadyMs
+					balloon, swap = p.MemBalloonKB, p.MemSwapKB
+				}
+				vcpu := int(vm.NumCores)
+				if vcpu <= 0 {
+					vcpu = int(vm.NumCPU)
+				}
+				host.VMs = append(host.VMs, util3DVM{
+					Id: vm.ID, Name: vm.Name, VCpu: vcpu, RamGb: vm.MemorySizeGB, DiskGb: vm.CapacityGb,
+					DiskReadMb: dr, DiskWriteMb: dw, DiskReadIops: riops, DiskWriteIops: wiops, NetMb: net,
+					CpuPct: utilDcPct(cpu), MemPct: utilDcPct(mem), DiskPct: utilDcPct(vm.PercentUsed),
+					CpuReadyMs: ready, BalloonMb: balloon / 1024.0, SwapMb: swap / 1024.0, Source: "current",
+				})
+				host.CpuReadyMs += ready
+				host.BalloonMb += balloon / 1024.0
+				host.SwapMb += swap / 1024.0
+				host.DiskReadIops += riops
+				host.DiskWriteIops += wiops
+				cl.DiskReadIops += riops
+				cl.DiskWriteIops += wiops
+			}
+		}
+		if cl.Cores == 0 || cl.RamGb == 0 {
+			var cores int
+			var ram float64
+			for _, h := range cl.Hosts {
+				cores += h.Cores
+				ram += h.RamGb
+			}
+			if cl.Cores == 0 {
+				cl.Cores = cores
+			}
+			if cl.RamGb == 0 {
+				cl.RamGb = ram
+			}
+		}
+	}
+
+	payload := &util3DPayload{Mode: "current", From: now.Format(time.RFC3339), To: now.Format(time.RFC3339), Generated: now.Format(time.RFC3339)}
+	for siteID, site := range siteOut {
+		for _, r := range racks {
+			if r.DatacenterSiteId != siteID {
+				continue
+			}
+			site.Racks = append(site.Racks, util3DRack{Id: r.Id, Name: r.Name, MapX: r.MapX, MapY: r.MapY, MapRot: r.MapRot, UHeight: int(r.UHeight), SiteId: siteID, SiteName: site.Name})
+		}
+		clustersOut := make([]util3DCluster, 0)
+		for _, cl := range clusterIndex {
+			if cl.SiteId == siteID {
+				clustersOut = append(clustersOut, *cl)
+			}
+		}
+		sort.Slice(clustersOut, func(i, j int) bool { return clustersOut[i].Name < clustersOut[j].Name })
+		site.Clusters = clustersOut
+		payload.Sites = append(payload.Sites, *site)
+	}
+	sort.Slice(payload.Sites, func(i, j int) bool { return payload.Sites[i].Name < payload.Sites[j].Name })
 	return payload, nil
 }
 
