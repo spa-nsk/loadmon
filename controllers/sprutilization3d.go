@@ -386,6 +386,35 @@ func buildUtil3DData(o orm.Ormer, mode string, from, to, now time.Time) (*util3D
 		cl.DiskWriteIops += v.Disk_write_iops_average
 	}
 
+	// Fallback для старых/неполных cluster_record: если агрегаты кластера
+	// нулевые, собираем ядра/RAM/CPU/RAM из хостов. Иначе в реальной
+	// инфраструктуре кластер с 19 хостами показывает 0 ядер и 0 ГБ.
+	for _, cl := range clusterIndex {
+		if cl.Cores == 0 || cl.RamGb == 0 {
+			var cores int
+			var ram float64
+			for _, h := range cl.Hosts {
+				cores += h.Cores
+				ram += h.RamGb
+			}
+			if cl.Cores == 0 {
+				cl.Cores = cores
+			}
+			if cl.RamGb == 0 {
+				cl.RamGb = ram
+			}
+		}
+		if cl.CpuPct == 0 && cl.MemPct == 0 && len(cl.Hosts) > 0 {
+			var cpu, mem float64
+			for _, h := range cl.Hosts {
+				cpu += h.CpuPct
+				mem += h.MemPct
+			}
+			cl.CpuPct = cpu / float64(len(cl.Hosts))
+			cl.MemPct = mem / float64(len(cl.Hosts))
+		}
+	}
+
 	// Физический слой: все шкафы площадок, попавших в результат.
 	payload := &util3DPayload{
 		Mode: mode, From: from.Format(time.RFC3339), To: to.Format(time.RFC3339),
