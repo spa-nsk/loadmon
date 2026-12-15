@@ -24,7 +24,9 @@
 {{end}}
 </div>
 
-<form method="GET" class="card card-body mb-3">
+<form method="GET" class="card card-body mb-3" id="alarmFilterForm">
+    <input type="hidden" name="page" id="pageField" value="{{.Page}}">
+    <input type="hidden" name="pagesize" id="pageSizeField" value="{{.PageSize}}">
     <div class="row g-2 align-items-end">
         <div class="col-6 col-md-2">
             <label class="form-label small mb-1" for="status">Статус</label>
@@ -64,12 +66,25 @@
     </div>
 </form>
 
-<div class="d-flex align-items-center justify-content-between mb-2">
-    <div class="text-muted small">Показано {{.PageFrom}}–{{.PageTo}} из {{.TotalRecords}}</div>
-    <div class="small">
-        {{if .PrevPage}}<a href="?{{.BaseQuery}}&page={{.PrevPage}}">← назад</a>{{end}}
-        стр. {{.Page}} / {{.TotalPages}}
-        {{if .NextPage}}<a href="?{{.BaseQuery}}&page={{.NextPage}}">вперёд →</a>{{end}}
+<div class="pager-bar pager-bar-sticky d-flex flex-wrap align-items-center justify-content-between gap-2 mt-2">
+    <div class="text-muted small">
+        Показано {{.PageFrom}}&ndash;{{.PageTo}} из {{.TotalRecords}}
+    </div>
+    <div class="d-flex align-items-center gap-2">
+        <label for="pageSizeSelect" class="small text-muted mb-0">На странице:</label>
+        <select id="pageSizeSelect" class="form-select form-select-sm pager-pagesize" style="width:auto;" onchange="alarmPagerChangePageSize(this.value)">
+            <option value="25" {{if eq .PageSize 25}}selected{{end}}>25</option>
+            <option value="50" {{if eq .PageSize 50}}selected{{end}}>50</option>
+            <option value="100" {{if eq .PageSize 100}}selected{{end}}>100</option>
+            <option value="200" {{if eq .PageSize 200}}selected{{end}}>200</option>
+        </select>
+        <div class="btn-group pager-nav" role="group" aria-label="Постраничная навигация">
+            <button type="button" class="btn btn-outline-secondary btn-sm" onclick="alarmPagerGoTo(1)" {{if eq .Page 1}}disabled{{end}} title="Первая страница">&laquo;</button>
+            <button type="button" class="btn btn-outline-secondary btn-sm" onclick="alarmPagerGoTo({{.Page}}-1)" {{if eq .Page 1}}disabled{{end}} title="Предыдущая страница">&lsaquo;</button>
+            <span class="btn btn-sm disabled border-0 px-2">Стр. {{.Page}} из {{.TotalPages}}</span>
+            <button type="button" class="btn btn-outline-secondary btn-sm" onclick="alarmPagerGoTo({{.Page}}+1)" {{if eq .Page .TotalPages}}disabled{{end}} title="Следующая страница">&rsaquo;</button>
+            <button type="button" class="btn btn-outline-secondary btn-sm" onclick="alarmPagerGoTo({{.TotalPages}})" {{if eq .Page .TotalPages}}disabled{{end}} title="Последняя страница">&raquo;</button>
+        </div>
     </div>
 </div>
 
@@ -112,3 +127,23 @@
     </tbody>
 </table>
 </div>
+
+<script>
+function alarmPagerGoTo(page) {
+    var form = document.getElementById('alarmFilterForm');
+    var field = document.getElementById('pageField');
+    if (!form || !field) return;
+    if (page < 1) page = 1;
+    field.value = page;
+    form.submit();
+}
+function alarmPagerChangePageSize(size) {
+    var form = document.getElementById('alarmFilterForm');
+    var sizeField = document.getElementById('pageSizeField');
+    var field = document.getElementById('pageField');
+    if (!form || !sizeField) return;
+    sizeField.value = size;
+    if (field) field.value = 1;
+    form.submit();
+}
+</script>
