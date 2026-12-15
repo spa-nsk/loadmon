@@ -205,6 +205,12 @@
         return 'критично';
     }
     function fmt(v, d) { return (Number.isFinite(Number(v)) ? Number(v).toFixed(d == null ? 1 : d) : '—'); }
+    function fmtDisk(gb) {
+        var n = Number(gb);
+        if (!Number.isFinite(n)) return '—';
+        if (n > 9 * 1024) return fmt(n / 1024, 1) + ' ТБ';
+        return fmt(n, 0) + ' ГБ';
+    }
 
     function animate() {
         requestAnimationFrame(animate);
@@ -578,7 +584,7 @@
                 var plat = addBox(10.5, 0.15, 7.2, cx, 0.09, cz, 0x1e293b, 0.92);
                 plat.userData.info = {
                     html: '<b>' + cl.name + '</b><br>ядра: ' + cl.cores + ' · RAM: ' + fmt(cl.ramGb, 0) +
-                        ' ГБ · диск: ' + fmt(cl.diskGb, 0) + ' ГБ<br>хостов: ' + (cl.hosts || []).length +
+                        ' ГБ · диск: ' + fmtDisk(cl.diskGb) + '<br>хостов: ' + (cl.hosts || []).length +
                         ' · VM: ' + (cl.hosts || []).reduce(function (a, h) { return a + (h.vms || []).length; }, 0)
                 };
                 objects.push(plat);
@@ -587,7 +593,7 @@
                 var clVals = [cl.cpuPct, cl.memPct, cl.diskPct];
                 addTriplet(cl.name, cx, cz - 2.35, 0.35, 0.75, 3.6, 0.55,
                     clVals,
-                    'ядра ' + cl.cores + ' · RAM ' + fmt(cl.ramGb, 0) + ' ГБ · диск ' + fmt(cl.diskGb, 0) + ' ГБ' +
+                    'ядра ' + cl.cores + ' · RAM ' + fmt(cl.ramGb, 0) + ' ГБ · диск ' + fmtDisk(cl.diskGb) +
                     '<br>диск: чтение ' + fmt(cl.diskReadMb) + ' МБ/с · запись ' + fmt(cl.diskWriteMb) + ' МБ/с · ' +
                     fmt((cl.diskReadIops || 0) + (cl.diskWriteIops || 0), 0) + ' IOPS' +
                     '<br>сеть: ' + fmt(cl.netMb) + ' МБ/с');
@@ -697,7 +703,7 @@
         var clusters = site.clusters || [];
         clusters.forEach(function (cl) {
             html += '<div class="u3d-row" style="margin-top:.45rem"><b>' + cl.name + '</b><br>' +
-                'ядра <b>' + cl.cores + '</b> · RAM <b>' + fmt(cl.ramGb, 0) + '</b> ГБ · диск <b>' + fmt(cl.diskGb, 0) + '</b> ГБ<br>' +
+                'ядра <b>' + cl.cores + '</b> · RAM <b>' + fmt(cl.ramGb, 0) + '</b> ГБ · диск <b>' + fmtDisk(cl.diskGb) + '</b><br>' +
                 'CPU ' + fmt(cl.cpuPct) + '% · RAM ' + fmt(cl.memPct) + '% · диск ' + fmt(cl.diskPct) + '%<br>' +
                 'хостов: ' + (cl.hosts || []).length + ' · VM: ' + (cl.hosts || []).reduce(function (a, h) { return a + (h.vms || []).length; }, 0) + '</div>';
         });
@@ -711,7 +717,7 @@
                 card.className = 'u3d-cluster-card';
                 card.innerHTML = '<b>' + cl.name + '</b> · хостов ' + (cl.hosts || []).length +
                     ' · VM ' + (cl.hosts || []).reduce(function (a, h) { return a + (h.vms || []).length; }, 0) +
-                    '<br>ядра <b>' + cl.cores + '</b> · RAM <b>' + fmt(cl.ramGb, 0) + '</b> ГБ · диск <b>' + fmt(cl.diskGb, 0) + '</b> ГБ' +
+                    '<br>ядра <b>' + cl.cores + '</b> · RAM <b>' + fmt(cl.ramGb, 0) + '</b> ГБ · диск <b>' + fmtDisk(cl.diskGb) + '</b>' +
                     '<br>CPU ' + fmt(cl.cpuPct) + '% · RAM ' + fmt(cl.memPct) + '% · диск ' + fmt(cl.diskPct) + '%';
                 card.style.cursor = 'pointer';
                 card.title = 'Клик — приблизить кластер';
@@ -873,7 +879,7 @@
             card.className = 'u3d-site-card' + (site.name === state.site ? ' active' : '');
             card.innerHTML = '<b>' + site.name + '</b> · кластеров ' + clusters.length +
                 '<br>хостов ' + hosts + ' · VM ' + vms +
-                '<br>ядра ' + cores + ' · RAM ' + fmt(ram, 0) + ' ГБ · диск ' + fmt(disk, 0) + ' ГБ' +
+                '<br>ядра ' + cores + ' · RAM ' + fmt(ram, 0) + ' ГБ · диск ' + fmtDisk(disk) +
                 '<br>CPU ' + fmt(cpu / n) + '% · RAM ' + fmt(mem / n) + '% · диск ' + fmt(dsk / n) + '%';
             card.addEventListener('click', function () {
                 state.site = site.name;
@@ -1053,7 +1059,7 @@
                 : (state.mode === '3d' && vms.length ? ' <span class="badge text-bg-secondary">суточные (снимков нет)</span>' : '');
             var html = '<h6>' + (state.site === '__all__' ? '<span class="text-muted" style="font-size:.75rem">' + site.name + '</span> · ' : '') + cl.name + ' <span class="badge text-bg-secondary">' + tierName(maxPct) + '</span>' +
                 (pc.vms ? ' <span class="badge text-bg-warning">проблемных VM: ' + pc.vms + '</span>' : '') + srcBadge + '</h6>' +
-                '<div class="sub">ядра <b>' + cl.cores + '</b> · RAM <b>' + fmt(cl.ramGb, 0) + '</b> ГБ · диск <b>' + fmt(cl.diskGb, 0) + '</b> ГБ · хостов ' + hosts.length + ' · VM ' + vms.length + '</div>';
+                '<div class="sub">ядра <b>' + cl.cores + '</b> · RAM <b>' + fmt(cl.ramGb, 0) + '</b> ГБ · диск <b>' + fmtDisk(cl.diskGb) + '</b> · хостов ' + hosts.length + ' · VM ' + vms.length + '</div>';
             [['CPU', cl.cpuPct], ['RAM', cl.memPct], ['диск', cl.diskPct]].forEach(function (m) {
                 var pct = pctOf(m[1]);
                 var color = cssHex(tierColor(pct));
