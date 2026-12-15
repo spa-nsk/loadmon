@@ -207,6 +207,7 @@ func main() {
 	cmdb.ClearOldStorageMetric()
 	cmdb.ClearOldStorageEventLog()       // журнал событий СХД - ретеншен 3 суток, см. cmdb/storageeventlog.go
 	cmdb.ClearOldHardwareEventLog()      // журнал изменений конфигурации серверов/корзин - ретеншен 30 суток, см. cmdb/hardwareeventlog.go
+	cmdb.ClearOldVCenterAlarms()         // снятые алармы vCenter и журнал переходов - ретеншен 30 суток
 	auditlog.ClearOldServerSprEventLog() // журнал ручных изменений карточек серверов - ретеншен 180 суток, см. cmdb/serversprchangelog.go
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -272,6 +273,11 @@ func main() {
 		newPeriodicJob("util3d-cluster-snapshot", time.Minute, 10*time.Second, true, func(context.Context) {
 			cmdb.SaveUtil3DClusterSnapshot()
 		}),
+		// Сработавшие алармы vCenter (triggeredAlarmState) -> БД. Первый
+		// прогон сразу после старта, далее раз в 2 минуты.
+		newPeriodicJob("vcenter-alarms", 2*time.Minute, 10*time.Second, true, func(ctx context.Context) {
+			cmdb.SyncVCenterAlarms(ctx)
+		}),
 		// Снимки HostPerf/VMPerfRecord для 3D-дерева хостов/VM.
 		newPeriodicJob("util3d-object-snapshot", time.Minute, 10*time.Second, true, func(context.Context) {
 			cmdb.SaveUtil3DObjectSnapshot()
@@ -294,6 +300,7 @@ func main() {
 			cmdb.ClearOldMetric()
 			cmdb.ClearOldStorageEventLog()
 			cmdb.ClearOldHardwareEventLog()
+			cmdb.ClearOldVCenterAlarms()
 			auditlog.ClearOldServerSprEventLog()
 		}),
 	}
