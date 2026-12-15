@@ -31,14 +31,15 @@
     .u3d-thresholds input { width:58px; display:inline-block; padding:.1rem .25rem; font-size:.76rem; }
     .u3d-cards-view { display:grid; grid-template-columns:repeat(auto-fill,minmax(340px,1fr)); gap:.7rem; }
     .u3d-cards-view[hidden] { display:none; }
-    .u3d-card2 { background:var(--bs-tertiary-bg); border:1px solid var(--bs-border-color); border-radius:.55rem; padding:.6rem .7rem; }
+    .u3d-card2 { background:var(--bs-tertiary-bg); border:1px solid var(--bs-border-color); border-radius:.55rem; padding:.6rem .7rem; min-width:0; overflow:hidden; }
     .u3d-card2 h6 { margin:0 0 .25rem; font-size:.95rem; }
     .u3d-card2 .sub { color:var(--bs-secondary-color); font-size:.76rem; margin-bottom:.45rem; }
     .u3d-meter-row { display:grid; grid-template-columns:52px 1fr 52px; gap:.4rem; align-items:center; font-size:.78rem; margin:.25rem 0; }
     .u3d-meter { height:12px; background:var(--bs-secondary-bg); border-radius:6px; overflow:hidden; }
     .u3d-meter i { display:block; height:100%; border-radius:6px; }
-    .u3d-card2 details { margin-top:.4rem; font-size:.75rem; color:var(--bs-secondary-color); }
-    .u3d-card2 details table { width:100%; border-collapse:collapse; margin-top:.25rem; }
+    .u3d-card2 details { margin-top:.4rem; font-size:.75rem; color:var(--bs-secondary-color); max-width:100%; overflow-x:auto; }
+    .u3d-card2 details table { width:100%; min-width:640px; border-collapse:collapse; margin-top:.25rem; }
+    .u3d-card2 details table th, .u3d-card2 details table td { white-space:nowrap; }
     .u3d-spark { width:100%; height:44px; display:block; margin:.15rem 0 .1rem; }
     .u3d-spark-legend { font-size:.7rem; color:var(--bs-secondary-color); }
     .u3d-spark-empty { height:44px; display:flex; align-items:center; justify-content:center; font-size:.72rem; color:var(--bs-secondary-color); border:1px dashed var(--bs-border-color); border-radius:.3rem; margin:.15rem 0 .1rem; }
