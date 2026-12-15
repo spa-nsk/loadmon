@@ -1170,7 +1170,7 @@
             var criticalAlarmCount = Number(cl.criticalAlarmCount) || 0;
             var alarmClass = alarmCount ? (criticalAlarmCount ? 'text-bg-danger' : 'text-bg-warning') : 'text-bg-light';
             var alarmHref = '/admin/vcenteralarms?status=all&active=active&vcenter=' + encodeURIComponent(cl.vcenter || '') + '&cluster=' + encodeURIComponent(cl.name || '');
-            var alarmText = 'алермы: ' + alarmCount + (criticalAlarmCount ? ' (крит. ' + criticalAlarmCount + ')' : '');
+            var alarmText = 'алерты: ' + alarmCount + (criticalAlarmCount ? ' (крит. ' + criticalAlarmCount + ')' : '');
             var alarmBadge = state.isAdmin
                 ? '<a class="badge ' + alarmClass + ' text-decoration-none" href="' + alarmHref + '" target="_blank" rel="noopener" title="Активные алармы vCenter по кластеру">' + alarmText + '</a>'
                 : '<span class="badge ' + alarmClass + '" title="Активные алармы vCenter по кластеру">' + alarmText + '</span>';
