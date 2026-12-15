@@ -116,13 +116,23 @@ type util3DSeries struct {
 	Points    []util3DPoint `json:"points"`
 }
 
+// util3DVCenter — блок vCenter над карточками площадок: количество активных
+// алармов (и отдельно критичных) по всему vCenter.
+type util3DVCenter struct {
+	Name               string `json:"name"`
+	AlarmCount         int    `json:"alarmCount"`
+	CriticalAlarmCount int    `json:"criticalAlarmCount"`
+}
+
 type util3DPayload struct {
-	Mode      string         `json:"mode"`
-	From      string         `json:"from"`
-	To        string         `json:"to"`
-	Generated string         `json:"generated"`
-	Sites     []util3DSite   `json:"sites"`
-	Series    []util3DSeries `json:"series"`
+	Mode      string          `json:"mode"`
+	From      string          `json:"from"`
+	To        string          `json:"to"`
+	Generated string          `json:"generated"`
+	IsAdmin   bool            `json:"isAdmin"`
+	VCenters  []util3DVCenter `json:"vcenters"`
+	Sites     []util3DSite    `json:"sites"`
+	Series    []util3DSeries  `json:"series"`
 }
 
 // SprUtilization3D отдаёт страницу 3D-визуализации.
@@ -163,6 +173,14 @@ func (this *MainController) SprUtilization3DData() {
 
 	o := orm.NewOrm()
 	payload, err := buildUtil3DData(o, mode, from, to, now)
+	if err == nil {
+		// Ссылки на список алармов показываем только администраторам;
+		// сами счётчики доступны всем.
+		if sess, ok := this.GetSession("loadmon").(models.LoadFilter); ok {
+			priv, _ := sess.Map["privilage"].(int)
+			payload.IsAdmin = priv == 3
+		}
+	}
 	if err != nil {
 		this.Ctx.Output.SetStatus(http.StatusInternalServerError)
 		this.Data["json"] = map[string]string{"error": err.Error()}
@@ -728,7 +746,14 @@ func applyUtil3DAlarmCounts(o orm.Ormer, payload *util3DPayload) {
 		all, critical int
 	}
 	byCluster := map[string]counts{}
+	byVCenter := map[string]counts{}
 	for _, a := range alarms {
+		cv := byVCenter[a.Vcenter]
+		cv.all++
+		if strings.EqualFold(a.Status, "red") {
+			cv.critical++
+		}
+		byVCenter[a.Vcenter] = cv
 		if a.Cluster == "" {
 			continue
 		}
@@ -740,13 +765,30 @@ func applyUtil3DAlarmCounts(o orm.Ormer, payload *util3DPayload) {
 		}
 		byCluster[key] = c
 	}
+	vcSet := map[string]bool{}
 	for si := range payload.Sites {
 		for ci := range payload.Sites[si].Clusters {
 			cl := &payload.Sites[si].Clusters[ci]
+			vcSet[cl.Vcenter] = true
 			c := byCluster[cl.Vcenter+"\x00"+cl.Name]
 			cl.AlarmCount = c.all
 			cl.CriticalAlarmCount = c.critical
 		}
+	}
+	for _, a := range alarms {
+		if a.Vcenter != "" {
+			vcSet[a.Vcenter] = true
+		}
+	}
+	vcNames := make([]string, 0, len(vcSet))
+	for name := range vcSet {
+		vcNames = append(vcNames, name)
+	}
+	sort.Strings(vcNames)
+	payload.VCenters = make([]util3DVCenter, 0, len(vcNames))
+	for _, name := range vcNames {
+		c := byVCenter[name]
+		payload.VCenters = append(payload.VCenters, util3DVCenter{Name: name, AlarmCount: c.all, CriticalAlarmCount: c.critical})
 	}
 }
 
