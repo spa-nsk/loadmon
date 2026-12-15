@@ -3,6 +3,11 @@
     .u3d-stage { width: 100%; height: 72vh; min-height: 480px; border: 1px solid var(--bs-border-color); border-radius: .6rem; overflow: hidden; background: radial-gradient(ellipse at 50% 20%, #26303f 0%, #10141b 65%, #080a0e 100%); }
     .u3d-stage canvas { display:block; width:100%; height:100%; }
     .u3d-toolbar { display:flex; flex-wrap:wrap; gap:.4rem; align-items:center; margin-bottom:.5rem; }
+    .u3d-progress { height:3px; background:var(--bs-tertiary-bg); border-radius:2px; margin:-.15rem 0 .45rem; overflow:hidden; }
+    .u3d-progress[hidden] { display:none; }
+    .u3d-progress i { display:block; width:35%; height:100%; background:#38bdf8; animation:u3dProgress 1.1s ease-in-out infinite; }
+    @keyframes u3dProgress { from { transform:translateX(-100%); } to { transform:translateX(300%); } }
+    .u3d-status-loading { color:#38bdf8; }
     .u3d-toolbar .form-select, .u3d-toolbar .form-range { max-width: 260px; }
     .u3d-toolbar .form-range { min-width: 180px; }
     .u3d-legend { display:flex; gap:.65rem; flex-wrap:wrap; font-size:.8rem; color:var(--bs-secondary-color); }
@@ -108,6 +113,7 @@
     <button class="btn btn-sm btn-outline-secondary" id="u3dFit" type="button">Вписать</button>
     <span class="small text-muted" id="u3dStatus">загрузка…</span>
 </div>
+<div class="u3d-progress" id="u3dProgress" hidden><i></i></div>
 <div class="u3d-legend mb-2">
     <span><i style="background:#38bdf8"></i><span id="u3dLegendLow">&lt; 5% — недостаточная</span></span>
     <span><i style="background:#2fb344"></i><span id="u3dLegendNormal">5–74% — норма</span></span>
@@ -171,7 +177,7 @@
     if (!stage || !window.THREE) { stage.innerHTML = '<div class="p-4 text-muted">three.js не загружен</div>'; return; }
     var THREE = window.THREE;
 
-    var state = { mode: '3d', metric: 'cpu', site: '', data: null, series: [], timeIndex: 0, timer: null, fitCamera: true, onlyProblems: false, vmLabels: false, thresholds: { low: 5, warn: 75, crit: 95 }, clusterPos: {}, clusterId: '', view: 'cards', cardSort: 'name', openDetails: {}, paused: false, search: '', playing: false, playTimer: null, refreshSec: 15, expandAll: false, fromDate: '', toDate: '' };
+    var state = { mode: '3d', metric: 'cpu', site: '', data: null, series: [], timeIndex: 0, timer: null, fitCamera: true, onlyProblems: false, vmLabels: false, thresholds: { low: 5, warn: 75, crit: 95 }, clusterPos: {}, clusterId: '', view: 'cards', cardSort: 'name', openDetails: {}, paused: false, search: '', playing: false, playTimer: null, refreshSec: 15, expandAll: false, fromDate: '', toDate: '', reqSeq: 0, loading: false, lastLoadedAt: '', lastLoadedLabel: '' };
     var scene, camera, renderer, root, raycaster, pointer = new THREE.Vector2(), objects = [];
     var selected = null, downPos = null, moved = false, labels = [];
 
@@ -1367,9 +1373,35 @@
         setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
     }
 
+    function loadRangeLabel() {
+        if (state.mode === '3d') return '3 суток';
+        if (state.fromDate && state.toDate) return 'суточно: ' + state.fromDate + ' — ' + state.toDate;
+        return 'суточно';
+    }
+    function showLoading(on) {
+        state.loading = !!on;
+        var bar = document.getElementById('u3dProgress');
+        if (bar) bar.hidden = !on;
+        var status = document.getElementById('u3dStatus');
+        if (!status) return;
+        status.classList.toggle('u3d-status-loading', !!on);
+        if (on) {
+            status.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>обновляется…' +
+                (state.lastLoadedAt ? ' · показаны данные от ' + state.lastLoadedAt : '');
+        }
+    }
+    function showLoadedStatus() {
+        var status = document.getElementById('u3dStatus');
+        if (!status) return;
+        var scope = state.site === '__all__' ? 'все площадки' : state.site;
+        status.classList.remove('u3d-status-loading');
+        status.textContent = 'данные актуальны · ' + scope + ' · ' + loadRangeLabel() + ' · обновлено ' + state.lastLoadedAt;
+        try { status.title = 'Последняя успешная загрузка: ' + state.lastLoadedAt + '; автообновление: ' + (state.refreshSec ? state.refreshSec + ' с' : 'выключено'); } catch (e) {}
+    }
     function load() {
         var status = document.getElementById('u3dStatus');
-        status.textContent = 'загрузка…';
+        var seq = ++state.reqSeq;
+        showLoading(true);
         var q = '?mode=' + encodeURIComponent(state.mode);
         if (state.mode === 'daily') {
             if (state.fromDate) q += '&from=' + encodeURIComponent(state.fromDate);
@@ -1378,24 +1410,33 @@
         fetch('/sprsrv/utilization3d/data' + q, { credentials: 'same-origin' })
             .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
             .then(function (data) {
+                if (seq !== state.reqSeq) return;
                 state.data = data;
+                state.lastLoadedAt = new Date().toLocaleTimeString();
+                state.lastLoadedLabel = loadRangeLabel();
                 var sel = document.getElementById('u3dSite');
                 sel.innerHTML = '';
                 var allOpt = document.createElement('option'); allOpt.value = '__all__'; allOpt.textContent = 'Все площадки'; sel.appendChild(allOpt);
                 (data.sites || []).forEach(function (s) {
                     var o = document.createElement('option'); o.value = s.name; o.textContent = s.name; sel.appendChild(o);
                 });
-                if (!data.sites || !data.sites.length) { status.textContent = 'нет данных'; return; }
+                if (!data.sites || !data.sites.length) { showLoading(false); status.textContent = 'нет данных за выбранный период'; return; }
                 if (!state.site) state.site = data.sites[0].name;
                 updateSiteEquipLink();
                 if (state.site !== '__all__' && !data.sites.some(function (s) { return s.name === state.site; })) state.site = data.sites[0].name;
                 sel.value = state.site;
                 buildTimeline();
                 buildScene();
-                status.textContent = 'обновлено ' + new Date().toLocaleTimeString() + ' · ' + (state.mode === '3d' ? '3 суток' : 'суточные');
+                showLoading(false);
+                showLoadedStatus();
                 applyView();
             })
-            .catch(function (e) { status.textContent = 'ошибка: ' + e.message; });
+            .catch(function (e) {
+                if (seq !== state.reqSeq) return;
+                showLoading(false);
+                status.classList.remove('u3d-status-loading');
+                status.textContent = 'ошибка обновления: ' + e.message + (state.lastLoadedAt ? ' · показаны данные от ' + state.lastLoadedAt : '');
+            });
     }
 
     init();
@@ -1412,7 +1453,7 @@
             load();
         });
     });
-    document.getElementById('u3dSite').addEventListener('change', function (e) { state.site = e.target.value; state.clusterId = ''; selected = null; state.fitCamera = true; updateSiteEquipLink(); buildScene(); applyView(); });
+    document.getElementById('u3dSite').addEventListener('change', function (e) { state.site = e.target.value; state.clusterId = ''; selected = null; state.fitCamera = true; updateSiteEquipLink(); buildScene(); applyView(); if (state.lastLoadedAt) showLoadedStatus(); if (state.view === 'equipment') applyView(); });
     document.getElementById('u3dTime').addEventListener('input', function (e) { stopPlayback(); state.timeIndex = Number(e.target.value); showTimelineValue(); applyTimeline(); });
     document.getElementById('u3dRefreshSec').addEventListener('change', function (e) {
         state.refreshSec = parseInt(e.target.value, 10) || 0;
