@@ -75,6 +75,12 @@
     <input id="u3dSearch" class="form-control form-control-sm" style="max-width:220px" placeholder="поиск кластера или VM">
     <select id="u3dSite" class="form-select form-select-sm"></select>
     <select id="u3dCluster" class="form-select form-select-sm"></select>
+    <span id="u3dDateRange" class="d-inline-flex align-items-center gap-1" hidden>
+        <label class="small text-muted mb-0" for="u3dFrom">с</label>
+        <input type="date" class="form-control form-control-sm" id="u3dFrom" style="max-width:145px">
+        <label class="small text-muted mb-0" for="u3dTo">по</label>
+        <input type="date" class="form-control form-control-sm" id="u3dTo" style="max-width:145px">
+    </span>
     <label class="small text-muted mb-0" for="u3dTime">Таймлайн</label>
     <input type="range" class="form-range" id="u3dTime" min="0" max="0" value="0" step="1">
     <span class="small text-muted" id="u3dTimeLabel">—</span>
@@ -162,7 +168,7 @@
     if (!stage || !window.THREE) { stage.innerHTML = '<div class="p-4 text-muted">three.js не загружен</div>'; return; }
     var THREE = window.THREE;
 
-    var state = { mode: '3d', metric: 'cpu', site: '', data: null, series: [], timeIndex: 0, timer: null, fitCamera: true, onlyProblems: false, vmLabels: false, thresholds: { low: 5, warn: 75, crit: 95 }, clusterPos: {}, clusterId: '', view: 'cards', cardSort: 'name', openDetails: {}, paused: false, search: '', playing: false, playTimer: null, refreshSec: 15, expandAll: false };
+    var state = { mode: '3d', metric: 'cpu', site: '', data: null, series: [], timeIndex: 0, timer: null, fitCamera: true, onlyProblems: false, vmLabels: false, thresholds: { low: 5, warn: 75, crit: 95 }, clusterPos: {}, clusterId: '', view: 'cards', cardSort: 'name', openDetails: {}, paused: false, search: '', playing: false, playTimer: null, refreshSec: 15, expandAll: false, fromDate: '', toDate: '' };
     var scene, camera, renderer, root, raycaster, pointer = new THREE.Vector2(), objects = [];
     var selected = null, downPos = null, moved = false, labels = [];
 
@@ -344,6 +350,31 @@
             panel.innerHTML = obj.userData.info.html;
         }
         if (toggle) toggle.textContent = 'Скрыть панель';
+    }
+
+    function ymdDate(d) {
+        var p = function (n) { return (n < 10 ? '0' : '') + n; };
+        return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+    }
+    function initDateRange() {
+        try {
+            state.fromDate = localStorage.getItem('u3dFromDate') || '';
+            state.toDate = localStorage.getItem('u3dToDate') || '';
+        } catch (e) {}
+        var to = new Date();
+        var from = new Date();
+        from.setDate(from.getDate() - 6);
+        if (!state.toDate) state.toDate = ymdDate(to);
+        if (!state.fromDate) state.fromDate = ymdDate(from);
+        var fi = document.getElementById('u3dFrom');
+        var ti = document.getElementById('u3dTo');
+        if (fi) fi.value = state.fromDate;
+        if (ti) ti.value = state.toDate;
+        if (ti) ti.max = ymdDate(new Date());
+    }
+    function applyDateRangeVisibility() {
+        var el = document.getElementById('u3dDateRange');
+        if (el) el.hidden = state.mode !== 'daily';
     }
 
     function addLabel(text, x, y, z, cls) {
@@ -1337,6 +1368,10 @@
         var status = document.getElementById('u3dStatus');
         status.textContent = 'загрузка…';
         var q = '?mode=' + encodeURIComponent(state.mode);
+        if (state.mode === 'daily') {
+            if (state.fromDate) q += '&from=' + encodeURIComponent(state.fromDate);
+            if (state.toDate) q += '&to=' + encodeURIComponent(state.toDate);
+        }
         fetch('/sprsrv/utilization3d/data' + q, { credentials: 'same-origin' })
             .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
             .then(function (data) {
@@ -1370,6 +1405,7 @@
             state.clusterId = '';
             selected = null;
             state.fitCamera = true;
+            applyDateRangeVisibility();
             load();
         });
     });
@@ -1473,8 +1509,25 @@
         if (e.key === 'Escape') { stopPlayback(); selectObject(null); }
     });
 
+    function onDateRangeChange() {
+        var fi = document.getElementById('u3dFrom');
+        var ti = document.getElementById('u3dTo');
+        if (fi) state.fromDate = fi.value;
+        if (ti) state.toDate = ti.value;
+        try {
+            localStorage.setItem('u3dFromDate', state.fromDate || '');
+            localStorage.setItem('u3dToDate', state.toDate || '');
+        } catch (e) {}
+        if (state.mode === 'daily') load();
+    }
+    var fiEl = document.getElementById('u3dFrom');
+    var tiEl = document.getElementById('u3dTo');
+    if (fiEl) fiEl.addEventListener('change', onDateRangeChange);
+    if (tiEl) tiEl.addEventListener('change', onDateRangeChange);
     loadViewPrefs();
     loadThresholds();
+    initDateRange();
+    applyDateRangeVisibility();
     load();
     restartTimer();
 })();
