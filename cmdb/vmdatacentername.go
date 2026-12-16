@@ -29,7 +29,6 @@ import (
 	"loadmon/grpcclient"
 	"loadmon/models"
 	vsphere "loadmon/vspheremetrics"
-	"log"
 	"strings"
 
 	"github.com/beego/beego/v2/client/orm"
@@ -99,7 +98,7 @@ func UpdateVMDatacenterNames(cl *vsphere.Cluster) {
 			continue //не удалось определить код ЦОД либо значение уже актуально
 		}
 		if status := grpcclient.UpdateVMSprDatacenterName(vmSpr.Id, code); status != 1 {
-			log.Println("cmdb.UpdateVMDatacenterNames: ошибка обновления DatacenterName для VMSprId=", vmSpr.Id, "статус:", status)
+			saveLog.Println("cmdb.UpdateVMDatacenterNames: ошибка обновления DatacenterName для VMSprId=", vmSpr.Id, "статус:", status)
 		}
 	}
 }
