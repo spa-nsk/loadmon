@@ -11,6 +11,9 @@
     .u3d-thresholds input { width:58px; display:inline-block; padding:.1rem .25rem; font-size:.76rem; }
     .u3d-it-filter { background:var(--bs-tertiary-bg); }
     .u3d-it-filter .form-control { max-width:420px; }
+    .u3d-it-search-wrap { position:relative; flex:1 1 320px; max-width:480px; }
+    .u3d-it-results { position:absolute; left:0; right:0; z-index:1050; max-height:320px; overflow:auto; background:var(--bs-body-bg); border:1px solid var(--bs-border-color); border-radius:.35rem; box-shadow:0 .5rem 1rem rgba(0,0,0,.18); }
+    .u3d-it-results .list-group-item { cursor:pointer; }
     .u3d-it-warnings { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; }
     .u3d-it-warnings[hidden] { display:none; }
     .u3d-cards-view { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.7rem; }
@@ -64,7 +67,10 @@
 <div id="u3dItFilter" class="u3d-it-filter mb-2 p-2 rounded border">
     <div class="d-flex flex-wrap align-items-center gap-2">
         <label class="small text-muted mb-0" for="u3dItSearch">ИТ система</label>
-        <input id="u3dItSearch" list="u3dItList" class="form-control form-control-sm" placeholder="Код или наименование ИТ системы" autocomplete="off">
+        <div class="u3d-it-search-wrap">
+            <input id="u3dItSearch" class="form-control form-control-sm" placeholder="Код или наименование ИТ системы" autocomplete="off">
+            <div id="u3dItResults" class="list-group d-none u3d-it-results"></div>
+        </div>
         <datalist id="u3dItList">
             {{range .ITSystemSpr}}
             <option value="{{.ObjectKey}}" label="{{if .Label}}{{.Label}}{{if .FullName}} — {{.FullName}}{{end}}{{else}}{{.FullName}}{{end}}"></option>
@@ -372,6 +378,50 @@
             return { key: o.value || '', label: o.getAttribute('label') || o.textContent || '' };
         });
     }
+    function escapeItHtml(s) {
+        var d = document.createElement('div');
+        d.textContent = s == null ? '' : String(s);
+        return d.innerHTML;
+    }
+    function hideItResults() {
+        var results = document.getElementById('u3dItResults');
+        if (!results) return;
+        results.classList.add('d-none');
+        results.innerHTML = '';
+    }
+    function renderItResults(query) {
+        var results = document.getElementById('u3dItResults');
+        var input = document.getElementById('u3dItSearch');
+        if (!results || !input) return;
+        var q = (query || '').trim().toLowerCase();
+        var items = itDatalistItems();
+        var matches = q ? items.filter(function (it) {
+            return it.key.toLowerCase().indexOf(q) >= 0 || it.label.toLowerCase().indexOf(q) >= 0;
+        }) : items;
+        matches = matches.slice(0, 50);
+        if (!matches.length) {
+            results.innerHTML = '<div class="list-group-item text-muted">Ничего не найдено</div>';
+            results.classList.remove('d-none');
+            return;
+        }
+        results.innerHTML = '';
+        matches.forEach(function (it) {
+            var row = document.createElement('button');
+            row.type = 'button';
+            row.className = 'list-group-item list-group-item-action';
+            row.innerHTML = '<div>' + escapeItHtml(it.key) + (it.label ? ' — ' + escapeItHtml(it.label) : '') + '</div>';
+            row.addEventListener('click', function () {
+                input.value = it.key;
+                state.itKey = it.key;
+                var hint = document.getElementById('u3dItHint');
+                if (hint) hint.textContent = it.label ? (it.key + ' — ' + it.label) : it.key;
+                hideItResults();
+                load();
+            });
+            results.appendChild(row);
+        });
+        results.classList.remove('d-none');
+    }
     function resolveItInput() {
         var input = document.getElementById('u3dItSearch'), hint = document.getElementById('u3dItHint');
         if (!input) return true;
@@ -400,6 +450,7 @@
     }
     function applyItFilter() {
         if (!resolveItInput()) return;
+        hideItResults();
         load();
     }
     function restartTimer() {
@@ -431,9 +482,20 @@
         load();
     });
     document.getElementById('u3dItSearch').addEventListener('keydown', function (e) {
-        if (e.key === 'Enter') { e.preventDefault(); applyItFilter(); }
+        if (e.key === 'Enter') { e.preventDefault(); applyItFilter(); hideItResults(); }
+        if (e.key === 'Escape') hideItResults();
     });
-    document.getElementById('u3dItSearch').addEventListener('change', applyItFilter);
+    document.getElementById('u3dItSearch').addEventListener('input', function (e) {
+        renderItResults(e.target.value);
+    });
+    document.getElementById('u3dItSearch').addEventListener('focus', function (e) {
+        renderItResults(e.target.value);
+    });
+    document.addEventListener('click', function (e) {
+        var input = document.getElementById('u3dItSearch');
+        var results = document.getElementById('u3dItResults');
+        if (input && results && e.target !== input && !results.contains(e.target)) hideItResults();
+    });
     document.getElementById('u3dFrom').addEventListener('change', function (e) {
         state.fromDate = e.target.value;
         if (state.mode === 'daily') load();
