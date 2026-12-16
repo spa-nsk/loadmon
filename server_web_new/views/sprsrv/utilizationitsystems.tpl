@@ -24,6 +24,9 @@
     .u3d-meter-row { display:grid; grid-template-columns:52px 1fr 62px; gap:.4rem; align-items:center; font-size:.78rem; margin:.25rem 0; }
     .u3d-meter { height:12px; background:var(--bs-secondary-bg); border-radius:6px; overflow:hidden; }
     .u3d-meter i { display:block; height:100%; border-radius:6px; }
+    .u3d-spark { width:100%; height:44px; display:block; margin:.15rem 0 .1rem; }
+    .u3d-spark-legend { font-size:.7rem; color:var(--bs-secondary-color); }
+    .u3d-spark-empty { height:44px; display:flex; align-items:center; justify-content:center; font-size:.72rem; color:var(--bs-secondary-color); border:1px dashed var(--bs-border-color); border-radius:.3rem; margin:.15rem 0 .1rem; }
     .u3d-card2 details { margin-top:.4rem; font-size:.75rem; color:var(--bs-secondary-color); max-width:100%; overflow-x:auto; }
     .u3d-card2 details table { width:100%; min-width:720px; border-collapse:collapse; margin-top:.25rem; }
     .u3d-card2 details table th, .u3d-card2 details table td { white-space:nowrap; }
@@ -219,6 +222,46 @@
         }
         sc.scrollTop = view.scrollTop;
     }
+    function sparkline(it) {
+        var pts = it.points || [];
+        if (pts.length < 2) return '';
+        var minV = Infinity, maxV = -Infinity;
+        pts.forEach(function (p) {
+            [p.cpu, p.mem, p.disk].forEach(function (v) {
+                if (v == null) return;
+                v = Number(v);
+                if (v < minV) minV = v;
+                if (v > maxV) maxV = v;
+            });
+        });
+        if (maxV - minV < 0.5) {
+            return '<div class="u3d-spark-empty">динамика без изменений за период</div>';
+        }
+        var w = 240, h = 44, pad = 3;
+        function poly(key, color, dash) {
+            var out = [];
+            pts.forEach(function (p, i) {
+                var x = pad + (w - 2 * pad) * i / (pts.length - 1);
+                var raw = p[key];
+                if (key === 'disk' && raw == null) raw = it.diskPct;
+                var y = h - pad - (h - 2 * pad) * Math.min(100, Math.max(0, Number(raw) || 0)) / 100;
+                out.push(x.toFixed(1) + ',' + y.toFixed(1));
+            });
+            return '<polyline fill="none" stroke="' + color + '" stroke-width="2"' +
+                (dash ? ' stroke-dasharray="3 2"' : '') + ' points="' + out.join(' ') + '"/>';
+        }
+        var yWarn = h - pad - (h - 2 * pad) * (state.thresholds.warn / 100);
+        return '<svg class="u3d-spark" viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none">' +
+            '<line x1="0" y1="' + (h - pad) + '" x2="' + w + '" y2="' + (h - pad) + '" stroke="rgba(148,163,184,.25)" stroke-width="1"/>' +
+            '<line x1="0" y1="' + yWarn.toFixed(1) + '" x2="' + w + '" y2="' + yWarn.toFixed(1) + '" stroke="rgba(245,159,0,.35)" stroke-width="1" stroke-dasharray="2 3"/>' +
+            poly('cpu', '#2fb344') + poly('mem', '#f59f00') + poly('disk', '#38bdf8', true) + '</svg>' +
+            '<div class="u3d-spark-legend">' +
+            '<span style="color:#2fb344">CPU ' + fmt(it.cpuPct) + '%</span> · ' +
+            '<span style="color:#f59f00">RAM ' + fmt(it.memPct) + '%</span> · ' +
+            '<span style="color:#38bdf8">диск ' + (it.diskKnown ? fmt(it.diskPct) + '%' : '—') + '</span>' +
+            '</div>';
+    }
+
     function renderItCards() {
         var host = document.getElementById('u3dItCards');
         if (!host) return;
@@ -279,6 +322,7 @@
                 '<div class="u3d-meter-row"><span>сеть</span><span class="u3d-meter"><i style="width:' + netW +
                 '%;background:#38bdf8"></i></span><span>' + fmt(it.netMb) + ' МБ/с</span></div>' +
                 '<div class="sub">диск: чтение ' + fmt(it.diskReadMb) + ' МБ/с · запись ' + fmt(it.diskWriteMb) + ' МБ/с</div>';
+            html += sparkline(it);
             var hwServers = (it.servers || []).filter(function (sv) { return sv.kind !== 'vm'; });
             var vmServers = (it.servers || []).filter(function (sv) { return sv.kind === 'vm'; });
             if (hwServers.length) {
