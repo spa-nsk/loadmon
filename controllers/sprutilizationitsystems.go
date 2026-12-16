@@ -172,7 +172,7 @@ func buildUtil3DITSystems(o orm.Ormer, payload *util3DPayload, from, to time.Tim
 		"VMSprId", "ZabbixHostId", "ScomHostId", "ITSystemKey", "Active", "Stat",
 		"CPULogical", "MemSize", "DiskSize"}
 	var sprs []models.ServerSprRecords
-	qs := models.ServerSprQS(o).Exclude("ITSystemKey", "")
+	qs := models.ServerSprQS(o).Exclude("ITSystemKey", "").Filter("Active", 1)
 	if itKey != "" {
 		qs = qs.Filter("ITSystemKey", itKey)
 	}

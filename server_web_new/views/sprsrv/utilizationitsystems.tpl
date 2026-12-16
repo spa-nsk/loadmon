@@ -101,7 +101,7 @@
 (function () {
     var state = {
         mode: '3d', thresholds: { low: 5, warn: 75, crit: 95 },
-        fromDate: '', toDate: '', itKey: '', itData: null,
+        fromDate: '', toDate: '', itKey: '', itData: null, openDetails: {},
         reqSeq: 0, loading: false, lastLoadedAt: '', refreshSec: 15, timer: null
     };
 
@@ -181,9 +181,49 @@
         });
         return html + '</table>';
     }
+    function saveItOpenDetails() {
+        var host = document.getElementById('u3dItCards');
+        if (!host) return;
+        host.querySelectorAll('details[data-it-key][data-group]').forEach(function (d) {
+            var k = d.getAttribute('data-it-key') + '|' + d.getAttribute('data-group');
+            if (d.open) state.openDetails[k] = true; else delete state.openDetails[k];
+        });
+    }
+    function captureItView() {
+        var host = document.getElementById('u3dItCards');
+        var sc = document.querySelector('.content-panel');
+        if (!host || !sc) return null;
+        var scTop = sc.getBoundingClientRect().top;
+        var best = null;
+        host.querySelectorAll('.u3d-card2[data-it-key]').forEach(function (card) {
+            var r = card.getBoundingClientRect();
+            if (r.bottom <= scTop + 1) return;
+            if (!best || r.top < best.top) best = { key: card.getAttribute('data-it-key'), top: r.top };
+        });
+        return { key: best ? best.key : '', offset: best ? (best.top - scTop) : 0, scrollTop: sc.scrollTop };
+    }
+    function restoreItView(view) {
+        if (!view) return;
+        var sc = document.querySelector('.content-panel');
+        var host = document.getElementById('u3dItCards');
+        if (!sc) return;
+        if (view.key && host) {
+            var found = null;
+            host.querySelectorAll('.u3d-card2[data-it-key]').forEach(function (card) {
+                if (card.getAttribute('data-it-key') === view.key) found = card;
+            });
+            if (found) {
+                sc.scrollTop += (found.getBoundingClientRect().top - sc.getBoundingClientRect().top) - view.offset;
+                return;
+            }
+        }
+        sc.scrollTop = view.scrollTop;
+    }
     function renderItCards() {
         var host = document.getElementById('u3dItCards');
         if (!host) return;
+        var savedView = captureItView();
+        saveItOpenDetails();
         host.innerHTML = '';
         var items = (state.itData && state.itData.itSystems) || [];
         if (!items.length) {
@@ -192,6 +232,7 @@
             empty.style.gridColumn = '1/-1';
             empty.textContent = 'Нет ИТ-систем с серверами по выбранному фильтру.';
             host.appendChild(empty);
+            restoreItView(savedView);
             return;
         }
         var maxIops = 1, maxNet = 1;
@@ -204,6 +245,7 @@
             var wc = warningCounts(it.servers);
             var card = document.createElement('div');
             card.className = 'u3d-card2';
+            card.setAttribute('data-it-key', it.key);
             card.style.borderLeft = '4px solid ' + cssHex(tierColor(maxPct));
             var html = '<div class="u3d-card-head"><h6>' + it.name + ' <span class="badge text-bg-secondary">' + it.key + '</span>' +
                 ' <span class="badge text-bg-secondary">' + tierName(maxPct) + '</span></h6></div>' +
@@ -232,16 +274,19 @@
             var hwServers = (it.servers || []).filter(function (sv) { return sv.kind !== 'vm'; });
             var vmServers = (it.servers || []).filter(function (sv) { return sv.kind === 'vm'; });
             if (hwServers.length) {
-                html += '<details open data-group="hw"><summary>аппаратные серверы (' + hwServers.length + ')</summary>' +
+                var hwOpen = state.openDetails[it.key + '|hw'] ? ' open' : '';
+                html += '<details data-it-key="' + escapeItHtml(it.key) + '" data-group="hw"' + hwOpen + '><summary>аппаратные серверы (' + hwServers.length + ')</summary>' +
                     serverTableHtml(hwServers) + '</details>';
             }
             if (vmServers.length) {
-                html += '<details open data-group="vm"><summary>виртуальные машины (' + vmServers.length + ')</summary>' +
+                var vmOpen = state.openDetails[it.key + '|vm'] ? ' open' : '';
+                html += '<details data-it-key="' + escapeItHtml(it.key) + '" data-group="vm"' + vmOpen + '><summary>виртуальные машины (' + vmServers.length + ')</summary>' +
                     serverTableHtml(vmServers) + '</details>';
             }
             card.innerHTML = html;
             host.appendChild(card);
         });
+        restoreItView(savedView);
     }
 
     function loadRangeLabel() {
