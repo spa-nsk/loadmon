@@ -5,6 +5,7 @@ import (
 	"math"
 	"net/http"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -128,6 +129,7 @@ type util3DITSystem struct {
 	DiskWriteIops float64          `json:"diskWriteIops"`
 	NetMb         float64          `json:"netMb"`
 	HasData       bool             `json:"hasData"`
+	Points        []util3DPoint    `json:"points,omitempty"`
 	Servers       []util3DITServer `json:"servers"`
 }
 
@@ -268,6 +270,9 @@ func buildUtil3DITSystems(o orm.Ormer, payload *util3DPayload, from, to time.Tim
 		sys.Servers = append(sys.Servers, srv)
 	}
 
+	if payload.Mode != "current" {
+		loadUtil3DITSeries(o, payload.Mode, from, to, systems)
+	}
 	out := make([]util3DITSystem, 0, len(systems))
 	for _, sys := range systems {
 		sort.Slice(sys.Servers, func(i, j int) bool { return sys.Servers[i].Name < sys.Servers[j].Name })
@@ -329,4 +334,109 @@ func buildUtil3DITSystems(o orm.Ormer, payload *util3DPayload, from, to time.Tim
 		})
 	}
 	return out
+}
+
+// loadUtil3DITSeries строит агрегированные точки CPU/RAM/диск по каждой
+// ИТ-системе из суточных VMRecord / VMPerfRecord и ServerMetric.
+func loadUtil3DITSeries(o orm.Ormer, mode string, from, to time.Time, systems map[string]*util3DITSystem) {
+	if len(systems) == 0 {
+		return
+	}
+	bucket := "day"
+	if mode == "3d" {
+		bucket = "hour"
+	}
+	type agg struct {
+		cpu, mem, disk, n, diskN float64
+	}
+	bySystem := map[string]map[int64]*agg{}
+	addRows := func(sql string, useDisk bool) {
+		var rows []orm.Params
+		if _, err := o.Raw(sql, from, to).Values(&rows); err != nil {
+			return
+		}
+		for _, r := range rows {
+			key := fmt.Sprint(r["syskey"])
+			if _, ok := systems[key]; !ok {
+				continue
+			}
+			tf, _ := strconv.ParseFloat(fmt.Sprint(r["t"]), 64)
+			if tf == 0 {
+				continue
+			}
+			cpu, _ := strconv.ParseFloat(fmt.Sprint(r["cpu"]), 64)
+			mem, _ := strconv.ParseFloat(fmt.Sprint(r["mem"]), 64)
+			cnt, _ := strconv.ParseFloat(fmt.Sprint(r["cnt"]), 64)
+			if cnt <= 0 {
+				cnt = 1
+			}
+			b := int64(tf)
+			m := bySystem[key]
+			if m == nil {
+				m = map[int64]*agg{}
+				bySystem[key] = m
+			}
+			a := m[b]
+			if a == nil {
+				a = &agg{}
+				m[b] = a
+			}
+			a.cpu += cpu * cnt
+			a.mem += mem * cnt
+			a.n += cnt
+			if useDisk {
+				disk, _ := strconv.ParseFloat(fmt.Sprint(r["disk"]), 64)
+				a.disk += disk * cnt
+				a.diskN += cnt
+			}
+		}
+	}
+	if mode == "daily" {
+		addRows(fmt.Sprintf(`SELECT EXTRACT(EPOCH FROM date_trunc('%s', r.date)) AS t, s.i_t_system_key AS syskey,
+			AVG(r.cpu_usage_average) AS cpu, AVG(r.mem_usage_average) AS mem, AVG(r.vm__percent_used) AS disk, COUNT(*) AS cnt
+			FROM vm_record r JOIN server_spr_records s ON s.id = r.server_id
+			WHERE r.date >= ? AND r.date < ? AND s.active = 1 AND s.type = 1 AND s.i_t_system_key <> ''
+			GROUP BY 1, 2`, bucket), true)
+	} else {
+		addRows(fmt.Sprintf(`SELECT EXTRACT(EPOCH FROM date_trunc('%s', p.start)) AS t, s.i_t_system_key AS syskey,
+			AVG(p.cpu_usage) AS cpu, AVG(p.mem_usage) AS mem, AVG(r.vm__percent_used) AS disk, COUNT(*) AS cnt
+			FROM vm_perf p JOIN vm_record r ON r.id = p.v_m_id
+			JOIN server_spr_records s ON s.id = r.server_id
+			WHERE p.start >= ? AND p.start < ? AND s.active = 1 AND s.type = 1 AND s.i_t_system_key <> ''
+			GROUP BY 1, 2`, bucket), true)
+	}
+	addRows(fmt.Sprintf(`SELECT EXTRACT(EPOCH FROM date_trunc('%s', m.collected_at)) AS t, s.i_t_system_key AS syskey,
+		AVG(m.cpu_util_percent) AS cpu, AVG(m.ram_util_percent) AS mem, COUNT(*) AS cnt
+		FROM server_metric m JOIN server_spr_records s
+		ON s.active = 1 AND s.i_t_system_key <> '' AND s.type IN (0, 2)
+		AND ((s.zabbix_host_id > 0 AND m.source = 0 AND m.host_id = s.zabbix_host_id)
+		  OR (s.zabbix_host_id = 0 AND s.scom_host_id > 0 AND m.source = 1 AND m.host_id = s.scom_host_id))
+		WHERE m.collected_at >= ? AND m.collected_at < ?
+		GROUP BY 1, 2`, bucket), false)
+	for key, buckets := range bySystem {
+		sys := systems[key]
+		if sys == nil {
+			continue
+		}
+		ts := make([]int64, 0, len(buckets))
+		for t := range buckets {
+			ts = append(ts, t)
+		}
+		sort.Slice(ts, func(i, j int) bool { return ts[i] < ts[j] })
+		pts := make([]util3DPoint, 0, len(ts))
+		for _, t := range ts {
+			a := buckets[t]
+			if a.n <= 0 {
+				continue
+			}
+			p := util3DPoint{T: t, Cpu: utilDcPct(a.cpu / a.n), Mem: utilDcPct(a.mem / a.n)}
+			if a.diskN > 0 {
+				p.Disk = utilDcPct(a.disk / a.diskN)
+			}
+			pts = append(pts, p)
+		}
+		if len(pts) > 1 {
+			sys.Points = pts
+		}
+	}
 }
