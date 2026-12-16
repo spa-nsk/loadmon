@@ -114,6 +114,9 @@ type util3DITSystem struct {
 	ServerCount   int              `json:"serverCount"`
 	VMCount       int              `json:"vmCount"`
 	HWCount       int              `json:"hwCount"`
+	Cores         int              `json:"cores"`
+	RamGb         float64          `json:"ramGb"`
+	DiskGb        float64          `json:"diskGb"`
 	CpuPct        float64          `json:"cpuPct"`
 	MemPct        float64          `json:"memPct"`
 	DiskPct       float64          `json:"diskPct"`
@@ -285,6 +288,9 @@ func buildUtil3DITSystems(o orm.Ormer, payload *util3DPayload, from, to time.Tim
 			sys.DiskReadIops += s.DiskReadIops
 			sys.DiskWriteIops += s.DiskWriteIops
 			sys.NetMb += s.NetMb
+			sys.Cores += s.Cores + s.VCpu
+			sys.RamGb += s.RamGb
+			sys.DiskGb += s.DiskGb
 		}
 		if cpuN > 0 {
 			sys.CpuPct = cpuSum / float64(cpuN)

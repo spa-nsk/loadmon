@@ -14,8 +14,7 @@
     .u3d-it-search-wrap { position:relative; flex:1 1 320px; max-width:480px; }
     .u3d-it-results { position:absolute; left:0; right:0; z-index:1050; max-height:320px; overflow:auto; background:var(--bs-body-bg); border:1px solid var(--bs-border-color); border-radius:.35rem; box-shadow:0 .5rem 1rem rgba(0,0,0,.18); }
     .u3d-it-results .list-group-item { cursor:pointer; }
-    .u3d-it-warnings { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; }
-    .u3d-it-warnings[hidden] { display:none; }
+    .u3d-it-card-warnings { display:flex; flex-wrap:wrap; gap:.35rem; align-items:center; margin:.35rem 0 .45rem; }
     .u3d-cards-view { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.7rem; }
     @media (max-width:900px) { .u3d-cards-view { grid-template-columns:1fr; } }
     .u3d-card2 { background:var(--bs-tertiary-bg); border:1px solid var(--bs-border-color); border-radius:.55rem; padding:.6rem .7rem; min-width:0; overflow:hidden; }
@@ -96,7 +95,6 @@
     <button class="btn btn-sm btn-outline-secondary py-0" type="button" id="u3dThresholdReset">сбросить</button>
 </div>
 
-<div class="u3d-it-warnings mb-2" id="u3dItWarnings" hidden></div>
 <div class="u3d-cards-view" id="u3dItCards"></div>
 
 <script>
@@ -114,6 +112,12 @@
     }
     function fmt(v, d) {
         return (Number.isFinite(Number(v)) ? Number(v).toFixed(d == null ? 1 : d) : '—');
+    }
+    function fmtDisk(gb) {
+        var n = Number(gb);
+        if (!Number.isFinite(n)) return '—';
+        if (n > 9 * 1024) return fmt(n / 1024, 1) + ' ТБ';
+        return fmt(n, 0) + ' ГБ';
     }
     function cssHex(hex) { return '#' + ('000000' + (hex >>> 0).toString(16)).slice(-6); }
     function tierColor(pct) {
@@ -179,27 +183,9 @@
     }
     function renderItCards() {
         var host = document.getElementById('u3dItCards');
-        var warnBox = document.getElementById('u3dItWarnings');
         if (!host) return;
         host.innerHTML = '';
         var items = (state.itData && state.itData.itSystems) || [];
-        if (warnBox) {
-            var total = { hw: 0, vm: 0 };
-            items.forEach(function (it) {
-                var c = warningCounts(it.servers);
-                total.hw += c.hw;
-                total.vm += c.vm;
-            });
-            if (total.hw || total.vm) {
-                warnBox.hidden = false;
-                warnBox.innerHTML = '<span class="small text-muted">Предупреждения:</span>' +
-                    (total.hw ? ' <span class="badge text-bg-warning">аппаратные серверы: ' + total.hw + '</span>' : '') +
-                    (total.vm ? ' <span class="badge text-bg-danger">виртуальные машины: ' + total.vm + '</span>' : '');
-            } else {
-                warnBox.hidden = true;
-                warnBox.innerHTML = '';
-            }
-        }
         if (!items.length) {
             var empty = document.createElement('div');
             empty.className = 'alert alert-secondary';
@@ -220,11 +206,14 @@
             card.className = 'u3d-card2';
             card.style.borderLeft = '4px solid ' + cssHex(tierColor(maxPct));
             var html = '<div class="u3d-card-head"><h6>' + it.name + ' <span class="badge text-bg-secondary">' + it.key + '</span>' +
-                ' <span class="badge text-bg-secondary">' + tierName(maxPct) + '</span>' +
-                (wc.hw ? ' <span class="badge text-bg-warning">аппаратные: предупреждений ' + wc.hw + '</span>' : '') +
-                (wc.vm ? ' <span class="badge text-bg-danger">ВМ: предупреждений ' + wc.vm + '</span>' : '') +
-                '</h6></div>' +
-                '<div class="sub">серверов ' + it.serverCount + ' · ВМ ' + it.vmCount + ' · аппаратных/хостов ' + it.hwCount + '</div>';
+                ' <span class="badge text-bg-secondary">' + tierName(maxPct) + '</span></h6></div>' +
+                '<div class="sub">серверов ' + it.serverCount + ' · ВМ ' + it.vmCount + ' · аппаратных/хостов ' + it.hwCount + '</div>' +
+                '<div class="sub">CPU (ядра/vCPU) <b>' + (it.cores || 0) + '</b> · RAM <b>' + fmt(it.ramGb, 0) + '</b> ГБ · диск <b>' + fmtDisk(it.diskGb) + '</b></div>';
+            if (wc.hw || wc.vm) {
+                html += '<div class="u3d-it-card-warnings"><span class="small text-muted">Предупреждения:</span>' +
+                    (wc.hw ? ' <span class="badge text-bg-warning">аппаратные серверы: ' + wc.hw + '</span>' : '') +
+                    (wc.vm ? ' <span class="badge text-bg-danger">виртуальные машины: ' + wc.vm + '</span>' : '') + '</div>';
+            }
             [['CPU', it.cpuPct], ['RAM', it.memPct], ['диск', it.diskPct]].forEach(function (m) {
                 var pct = pctOf(m[1]);
                 var color = cssHex(tierColor(pct));
