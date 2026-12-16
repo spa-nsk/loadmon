@@ -99,6 +99,7 @@
 </div>
 
 <div class="u3d-cards-view" id="u3dItCards"></div>
+<div id="u3dItServerMenu" class="ctx-menu d-none"></div>
 
 <script>
 (function () {
@@ -177,7 +178,14 @@
             var cpuCell = '<td class="u3d-num' + (has ? problemCellClass(sv.cpuPct) : '') + '">' + (has ? fmt(sv.cpuPct) : '—') + '</td>';
             var memCell = '<td class="u3d-num' + (has ? problemCellClass(sv.memPct) : '') + '">' + (has ? fmt(sv.memPct) : '—') + '</td>';
             var diskCell = '<td class="u3d-num' + (hasDisk ? problemCellClass(sv.diskPct) : '') + '">' + (hasDisk ? fmt(sv.diskPct) : '—') + '</td>';
-            html += '<tr><td>' + sv.name + '</td>' + cpuCell + memCell + diskCell +
+            var attrs = ' class="u3d-it-server-row" data-id="' + escapeItHtml(sv.id) +
+                '" data-kind="' + escapeItHtml(sv.kind || '') +
+                '" data-vcenter="' + escapeItHtml(sv.vcenter || '') +
+                '" data-datacenter="' + escapeItHtml(sv.datacenter || '') +
+                '" data-cluster="' + escapeItHtml(sv.cluster || '') +
+                '" data-vmname="' + escapeItHtml(sv.vmName || '') +
+                '" data-zabbix-host-id="' + escapeItHtml(sv.zabbixHostId || 0) + '"';
+            html += '<tr' + attrs + '><td>' + sv.name + '</td>' + cpuCell + memCell + diskCell +
                 '<td class="u3d-num">' + ((has && isVM) ? fmt(sv.cpuReadyMs) : '—') + '</td>' +
                 '<td class="u3d-num">' + ((has && isVM) ? fmt((sv.diskReadIops || 0) + (sv.diskWriteIops || 0), 0) : '—') + '</td>' +
                 '<td class="u3d-num">' + (has ? fmt(sv.netMb) : '—') + '</td></tr>';
@@ -262,6 +270,61 @@
             '</div>';
     }
 
+    function itPeriodQuery() {
+        var from, to;
+        if (state.mode === 'daily' && state.fromDate && state.toDate) {
+            from = state.fromDate; to = state.toDate;
+        } else if (state.mode === '3d') {
+            var d = new Date(), f = new Date(d);
+            f.setDate(f.getDate() - 2);
+            from = ymdDate(f); to = ymdDate(d);
+        } else {
+            from = ymdDate(new Date()); to = from;
+        }
+        return '?from=' + encodeURIComponent(from) + '&to=' + encodeURIComponent(to);
+    }
+    function hideItServerMenu() {
+        var menu = document.getElementById('u3dItServerMenu');
+        if (menu) { menu.classList.add('d-none'); menu.innerHTML = ''; }
+    }
+    function showItServerMenu(row, x, y) {
+        var menu = document.getElementById('u3dItServerMenu');
+        if (!menu) return;
+        var id = row.getAttribute('data-id') || '';
+        var kind = row.getAttribute('data-kind') || '';
+        var vc = row.getAttribute('data-vcenter') || '';
+        var dc = row.getAttribute('data-datacenter') || '';
+        var cl = row.getAttribute('data-cluster') || '';
+        var vm = row.getAttribute('data-vmname') || '';
+        var zid = row.getAttribute('data-zabbix-host-id') || '';
+        var html = '<a class="ctx-menu-item" href="/sprsrv/updatebase-tab/' + encodeURIComponent(id) + '" target="_blank" rel="noopener">Редактировать</a>';
+        if (kind === 'vm') {
+            var path = '/' + encodeURIComponent(vc) + '/' + encodeURIComponent(dc) + '/' + encodeURIComponent(cl) + '/' + encodeURIComponent(vm);
+            html += '<a class="ctx-menu-item" href="/sprsrv/vmperfday' + path + '" target="_blank" rel="noopener">Загрузка за текущий день</a>';
+            html += '<a class="ctx-menu-item" href="/sprsrv/vmperfperiod' + path + itPeriodQuery() + '" target="_blank" rel="noopener">Загрузка за период</a>';
+        } else if (zid && zid !== '0') {
+            var today = ymdDate(new Date());
+            html += '<a class="ctx-menu-item" href="/sprsrv/zabbixperfperiod/' + encodeURIComponent(zid) +
+                '?from=' + encodeURIComponent(today) + '&to=' + encodeURIComponent(today) + '" target="_blank" rel="noopener">Загрузка за текущий день</a>';
+            html += '<a class="ctx-menu-item" href="/sprsrv/zabbixperfperiod/' + encodeURIComponent(zid) +
+                itPeriodQuery() + '" target="_blank" rel="noopener">Загрузка за период</a>';
+        } else {
+            html += '<span class="ctx-menu-item text-muted" style="display:block;padding:.4rem 1rem">Загрузка за текущий день (нет Zabbix)</span>' +
+                '<span class="ctx-menu-item text-muted" style="display:block;padding:.4rem 1rem">Загрузка за период (нет Zabbix)</span>';
+        }
+        menu.innerHTML = html;
+        menu.style.left = x + 'px';
+        menu.style.top = y + 'px';
+        menu.classList.remove('d-none');
+        requestAnimationFrame(function () {
+            var r = menu.getBoundingClientRect();
+            var nx = x, ny = y;
+            if (r.right > window.innerWidth) nx = Math.max(0, window.innerWidth - r.width - 4);
+            if (r.bottom > window.innerHeight) ny = Math.max(0, window.innerHeight - r.height - 4);
+            menu.style.left = nx + 'px';
+            menu.style.top = ny + 'px';
+        });
+    }
     function renderItCards() {
         var host = document.getElementById('u3dItCards');
         if (!host) return;
@@ -600,6 +663,20 @@
         try { localStorage.removeItem('u3dItThresholds'); } catch (e) {}
         renderItCards();
     });
+
+    document.getElementById('u3dItCards').addEventListener('contextmenu', function (e) {
+        var tr = e.target.closest('tr.u3d-it-server-row');
+        if (!tr) return;
+        e.preventDefault();
+        showItServerMenu(tr, e.clientX, e.clientY);
+    });
+    document.addEventListener('click', hideItServerMenu);
+    document.addEventListener('scroll', hideItServerMenu, true);
+    window.addEventListener('resize', hideItServerMenu);
+    document.addEventListener('contextmenu', function (e) {
+        if (!e.target.closest('tr.u3d-it-server-row') && !e.target.closest('#u3dItServerMenu')) hideItServerMenu();
+    });
+    document.getElementById('u3dItServerMenu').addEventListener('click', function (e) { e.stopPropagation(); });
 
     initDateRange();
     applyDateRangeVisibility();
