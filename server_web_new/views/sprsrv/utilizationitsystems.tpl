@@ -11,6 +11,8 @@
     .u3d-thresholds input { width:58px; display:inline-block; padding:.1rem .25rem; font-size:.76rem; }
     .u3d-it-filter { background:var(--bs-tertiary-bg); }
     .u3d-it-filter .form-control { max-width:420px; }
+    .u3d-it-warnings { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; }
+    .u3d-it-warnings[hidden] { display:none; }
     .u3d-cards-view { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.7rem; }
     @media (max-width:900px) { .u3d-cards-view { grid-template-columns:1fr; } }
     .u3d-card2 { background:var(--bs-tertiary-bg); border:1px solid var(--bs-border-color); border-radius:.55rem; padding:.6rem .7rem; min-width:0; overflow:hidden; }
@@ -88,6 +90,7 @@
     <button class="btn btn-sm btn-outline-secondary py-0" type="button" id="u3dThresholdReset">сбросить</button>
 </div>
 
+<div class="u3d-it-warnings mb-2" id="u3dItWarnings" hidden></div>
 <div class="u3d-cards-view" id="u3dItCards"></div>
 
 <script>
@@ -135,11 +138,62 @@
         if (kind === 'hw') return 'аппаратный';
         return kind || '—';
     }
+    function isWarningServer(sv) {
+        if (!sv || !sv.hasData) return false;
+        var vals = [pctOf(sv.cpuPct), pctOf(sv.memPct)];
+        if (sv.hasDisk) vals.push(pctOf(sv.diskPct));
+        return Math.max.apply(null, vals) >= state.thresholds.warn;
+    }
+    function warningCounts(servers) {
+        var hw = 0, vm = 0;
+        (servers || []).forEach(function (sv) {
+            if (!isWarningServer(sv)) return;
+            if (sv.kind === 'vm') vm++; else hw++;
+        });
+        return { hw: hw, vm: vm };
+    }
+    function serverTableHtml(list) {
+        if (!list || !list.length) return '';
+        var html = '<table><tr><th>сервер</th>' +
+            '<th class="u3d-num">CPU, %</th><th class="u3d-num">RAM, %</th><th class="u3d-num">диск, %</th>' +
+            '<th class="u3d-num">ready, мс</th><th class="u3d-num">IOPS</th><th class="u3d-num">сеть, МБ/с</th></tr>';
+        list.forEach(function (sv) {
+            var has = !!sv.hasData;
+            var hasDisk = !!sv.hasDisk;
+            var isVM = sv.kind === 'vm';
+            var cpuCell = '<td class="u3d-num' + (has ? problemCellClass(sv.cpuPct) : '') + '">' + (has ? fmt(sv.cpuPct) : '—') + '</td>';
+            var memCell = '<td class="u3d-num' + (has ? problemCellClass(sv.memPct) : '') + '">' + (has ? fmt(sv.memPct) : '—') + '</td>';
+            var diskCell = '<td class="u3d-num' + (hasDisk ? problemCellClass(sv.diskPct) : '') + '">' + (hasDisk ? fmt(sv.diskPct) : '—') + '</td>';
+            html += '<tr><td>' + sv.name + '</td>' + cpuCell + memCell + diskCell +
+                '<td class="u3d-num">' + ((has && isVM) ? fmt(sv.cpuReadyMs) : '—') + '</td>' +
+                '<td class="u3d-num">' + ((has && isVM) ? fmt((sv.diskReadIops || 0) + (sv.diskWriteIops || 0), 0) : '—') + '</td>' +
+                '<td class="u3d-num">' + (has ? fmt(sv.netMb) : '—') + '</td></tr>';
+        });
+        return html + '</table>';
+    }
     function renderItCards() {
         var host = document.getElementById('u3dItCards');
+        var warnBox = document.getElementById('u3dItWarnings');
         if (!host) return;
         host.innerHTML = '';
         var items = (state.itData && state.itData.itSystems) || [];
+        if (warnBox) {
+            var total = { hw: 0, vm: 0 };
+            items.forEach(function (it) {
+                var c = warningCounts(it.servers);
+                total.hw += c.hw;
+                total.vm += c.vm;
+            });
+            if (total.hw || total.vm) {
+                warnBox.hidden = false;
+                warnBox.innerHTML = '<span class="small text-muted">Предупреждения:</span>' +
+                    (total.hw ? ' <span class="badge text-bg-warning">аппаратные серверы: ' + total.hw + '</span>' : '') +
+                    (total.vm ? ' <span class="badge text-bg-danger">виртуальные машины: ' + total.vm + '</span>' : '');
+            } else {
+                warnBox.hidden = true;
+                warnBox.innerHTML = '';
+            }
+        }
         if (!items.length) {
             var empty = document.createElement('div');
             empty.className = 'alert alert-secondary';
@@ -155,11 +209,15 @@
         });
         items.forEach(function (it) {
             var maxPct = Math.max(pctOf(it.cpuPct), pctOf(it.memPct), pctOf(it.diskPct));
+            var wc = warningCounts(it.servers);
             var card = document.createElement('div');
             card.className = 'u3d-card2';
             card.style.borderLeft = '4px solid ' + cssHex(tierColor(maxPct));
             var html = '<div class="u3d-card-head"><h6>' + it.name + ' <span class="badge text-bg-secondary">' + it.key + '</span>' +
-                ' <span class="badge text-bg-secondary">' + tierName(maxPct) + '</span></h6></div>' +
+                ' <span class="badge text-bg-secondary">' + tierName(maxPct) + '</span>' +
+                (wc.hw ? ' <span class="badge text-bg-warning">аппаратные: предупреждений ' + wc.hw + '</span>' : '') +
+                (wc.vm ? ' <span class="badge text-bg-danger">ВМ: предупреждений ' + wc.vm + '</span>' : '') +
+                '</h6></div>' +
                 '<div class="sub">серверов ' + it.serverCount + ' · ВМ ' + it.vmCount + ' · аппаратных/хостов ' + it.hwCount + '</div>';
             [['CPU', it.cpuPct], ['RAM', it.memPct], ['диск', it.diskPct]].forEach(function (m) {
                 var pct = pctOf(m[1]);
@@ -176,21 +234,16 @@
                 '<div class="u3d-meter-row"><span>сеть</span><span class="u3d-meter"><i style="width:' + netW +
                 '%;background:#38bdf8"></i></span><span>' + fmt(it.netMb) + ' МБ/с</span></div>' +
                 '<div class="sub">диск: чтение ' + fmt(it.diskReadMb) + ' МБ/с · запись ' + fmt(it.diskWriteMb) + ' МБ/с</div>';
-            html += '<details open><summary>серверы (' + it.serverCount + ')</summary><table><tr><th>сервер</th><th>тип</th>' +
-                '<th class="u3d-num">CPU, %</th><th class="u3d-num">RAM, %</th><th class="u3d-num">диск, %</th>' +
-                '<th class="u3d-num">ready, мс</th><th class="u3d-num">IOPS</th><th class="u3d-num">сеть, МБ/с</th></tr>';
-            (it.servers || []).forEach(function (sv) {
-                var has = !!sv.hasData;
-                var hasDisk = !!sv.hasDisk;
-                var cpuCell = '<td class="u3d-num' + (has ? problemCellClass(sv.cpuPct) : '') + '">' + (has ? fmt(sv.cpuPct) : '—') + '</td>';
-                var memCell = '<td class="u3d-num' + (has ? problemCellClass(sv.memPct) : '') + '">' + (has ? fmt(sv.memPct) : '—') + '</td>';
-                var diskCell = '<td class="u3d-num' + (hasDisk ? problemCellClass(sv.diskPct) : '') + '">' + (hasDisk ? fmt(sv.diskPct) : '—') + '</td>';
-                html += '<tr><td>' + sv.name + '</td><td>' + itKindLabel(sv.kind) + '</td>' + cpuCell + memCell + diskCell +
-                    '<td class="u3d-num">' + (has ? fmt(sv.cpuReadyMs) : '—') + '</td>' +
-                    '<td class="u3d-num">' + (has ? fmt((sv.diskReadIops || 0) + (sv.diskWriteIops || 0), 0) : '—') + '</td>' +
-                    '<td class="u3d-num">' + (has ? fmt(sv.netMb) : '—') + '</td></tr>';
-            });
-            html += '</table></details>';
+            var hwServers = (it.servers || []).filter(function (sv) { return sv.kind !== 'vm'; });
+            var vmServers = (it.servers || []).filter(function (sv) { return sv.kind === 'vm'; });
+            if (hwServers.length) {
+                html += '<details open data-group="hw"><summary>аппаратные серверы (' + hwServers.length + ')</summary>' +
+                    serverTableHtml(hwServers) + '</details>';
+            }
+            if (vmServers.length) {
+                html += '<details open data-group="vm"><summary>виртуальные машины (' + vmServers.length + ')</summary>' +
+                    serverTableHtml(vmServers) + '</details>';
+            }
             card.innerHTML = html;
             host.appendChild(card);
         });
