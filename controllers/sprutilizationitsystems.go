@@ -9,8 +9,10 @@ import (
 	"strings"
 	"time"
 
+	"loadmon/grpcclient"
 	"loadmon/itsystem"
 	"loadmon/models"
+	vsphere "loadmon/vspheremetrics"
 
 	"github.com/beego/beego/v2/client/orm"
 )
@@ -185,6 +187,24 @@ func buildUtil3DITSystems(o orm.Ormer, payload *util3DPayload, from, to time.Tim
 		return nil
 	}
 
+	// В режиме «Сейчас» метрики VM берём напрямую через gRPC-снимок
+	// vspheremetrics (не полагаемся только на уже собранный 3D-payload,
+	// где VM может отсутствовать из-за привязки к хосту/кластеру).
+	var currentVMs map[string]*vsphere.VMPoint
+	loadCurrentVMs := func() {
+		if currentVMs != nil {
+			return
+		}
+		currentVMs = map[string]*vsphere.VMPoint{}
+		for _, vp := range grpcclient.LoadVMListFull("all", "all", "all", "all") {
+			if vp == nil {
+				continue
+			}
+			key := vp.Vcenter + "/" + vp.Datacenter + "/" + vp.Cluster + "/" + vp.Name
+			currentVMs[key] = vp
+		}
+	}
+
 	systems := map[string]*util3DITSystem{}
 	getSystem := func(key string) *util3DITSystem {
 		sys, ok := systems[key]
@@ -211,7 +231,18 @@ func buildUtil3DITSystems(o orm.Ormer, payload *util3DPayload, from, to time.Tim
 			srv := util3DITServer{Id: spr.Id, Name: name, Kind: "vm", Type: spr.Type,
 				Vcenter: spr.Vcenter, Datacenter: spr.Datacenter, Cluster: spr.Cluster,
 				VmName: spr.Name, Source: "нет данных"}
-			vm, ok := vmByID[spr.VMSprId]
+			var vm util3DVM
+			var ok bool
+			if payload.Mode == "current" {
+				loadCurrentVMs()
+				if vp := currentVMs[composite]; vp != nil {
+					vm = util3DVMFromPoint(vp)
+					ok = true
+				}
+			}
+			if !ok {
+				vm, ok = vmByID[spr.VMSprId]
+			}
 			if !ok {
 				vm, ok = vmByKey[composite]
 			}
@@ -334,6 +365,32 @@ func buildUtil3DITSystems(o orm.Ormer, payload *util3DPayload, from, to time.Tim
 		})
 	}
 	return out
+}
+
+// util3DVMFromPoint преобразует gRPC-снимок VM в метрики для карточки ИТ-системы.
+func util3DVMFromPoint(vp *vsphere.VMPoint) util3DVM {
+	if vp == nil {
+		return util3DVM{}
+	}
+	cpu, mem, dr, dw, net, riops, wiops, ready, balloon, swap := vp.CPUUsageAverage, vp.MemUsageAverage,
+		vp.DiskReadAverage, vp.DiskWriteAverage, vp.NetUsageAverage,
+		vp.DiskReadIOPSAverage, vp.DiskWriteIOPSAverage, vp.CPUReadyAverage, vp.MemBalloonAverage, vp.MemSwapAverage
+	if n := len(vp.Perf); n > 0 {
+		p := vp.Perf[n-1]
+		cpu, mem, dr, dw, net = p.CPUUsage, p.MemUsage, p.DiskRead, p.DiskWrite, p.NetUsage
+		riops, wiops, ready = p.DiskReadIOPS, p.DiskWriteIOPS, p.CPUReadyMs
+		balloon, swap = p.MemBalloonKB, p.MemSwapKB
+	}
+	vcpu := int(vp.NumCores)
+	if vcpu <= 0 {
+		vcpu = int(vp.NumCPU)
+	}
+	return util3DVM{
+		Id: vp.ID, Name: vp.Name, VCpu: vcpu, RamGb: vp.MemorySizeGB, DiskGb: vp.CapacityGb,
+		DiskReadMb: dr, DiskWriteMb: dw, DiskReadIops: riops, DiskWriteIops: wiops, NetMb: net,
+		CpuPct: utilDcPct(cpu), MemPct: utilDcPct(mem), DiskPct: utilDcPct(vp.PercentUsed),
+		CpuReadyMs: ready, BalloonMb: balloon / 1024.0, SwapMb: swap / 1024.0, Source: "current",
+	}
 }
 
 // loadUtil3DITSeries строит агрегированные точки CPU/RAM/диск по каждой
