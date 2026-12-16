@@ -447,16 +447,6 @@
         <div class="collapse hide" id="utilization-collapse">
           <ul class="btn-toggle-nav list-unstyled fw-normal pb-1 small">
             <li>
-              <a href="/sprsrv/utilization"
-                class="link-body-emphasis d-inline-flex text-decoration-none rounded link-menu">Утилизация виртуальной
-                инфраструктуры</a>
-            </li>
-            <li>
-              <a href="/sprsrv/utildatacenter"
-                class="link-body-emphasis d-inline-flex text-decoration-none rounded link-menu">Утилизация виртуальной
-                инфраструктуры по ЦОД</a>
-            </li>
-            <li>
               <a href="/sprsrv/utilization3d"
                 class="link-body-emphasis d-inline-flex text-decoration-none rounded link-menu">3D-утилизация
                 виртуальной инфраструктуры</a>
