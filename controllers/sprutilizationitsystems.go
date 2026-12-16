@@ -106,6 +106,8 @@ type util3DITServer struct {
 	SwapMb        float64 `json:"swapMb"`
 	HasData       bool    `json:"hasData"`
 	HasDisk       bool    `json:"hasDisk"`
+	VmName        string  `json:"vmName,omitempty"`
+	ZabbixHostId  int64   `json:"zabbixHostId,omitempty"`
 	Source        string  `json:"source,omitempty"`
 }
 
@@ -208,7 +210,7 @@ func buildUtil3DITSystems(o orm.Ormer, payload *util3DPayload, from, to time.Tim
 			}
 			srv := util3DITServer{Id: spr.Id, Name: name, Kind: "vm", Type: spr.Type,
 				Vcenter: spr.Vcenter, Datacenter: spr.Datacenter, Cluster: spr.Cluster,
-				Source: "нет данных"}
+				VmName: spr.Name, Source: "нет данных"}
 			vm, ok := vmByID[spr.VMSprId]
 			if !ok {
 				vm, ok = vmByKey[composite]
@@ -245,7 +247,7 @@ func buildUtil3DITSystems(o orm.Ormer, payload *util3DPayload, from, to time.Tim
 		}
 		srv := util3DITServer{Id: spr.Id, Name: name, Kind: kind, Type: spr.Type,
 			Cores: int(spr.CPULogical), RamGb: spr.MemSize, DiskGb: spr.DiskSize,
-			Source: "нет данных"}
+			ZabbixHostId: spr.ZabbixHostId, Source: "нет данных"}
 		if source, hostID, ok := models.ServerMetricHostFor(spr); ok {
 			var m models.ServerMetric
 			err := o.QueryTable(new(models.ServerMetric)).
