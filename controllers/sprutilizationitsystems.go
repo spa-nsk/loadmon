@@ -2,6 +2,7 @@ package controllers
 
 import (
 	"fmt"
+	"math"
 	"net/http"
 	"sort"
 	"strings"
@@ -304,11 +305,28 @@ func buildUtil3DITSystems(o orm.Ormer, payload *util3DPayload, from, to time.Tim
 		sys.ServerCount = len(sys.Servers)
 		out = append(out, *sys)
 	}
-	sort.Slice(out, func(i, j int) bool {
-		if out[i].Name != out[j].Name {
-			return out[i].Name < out[j].Name
+	if itKey == "" {
+		// Без явного выбора ИТ-системы — сначала самые загруженные.
+		load := func(s util3DITSystem) float64 {
+			return math.Max(s.CpuPct, math.Max(s.MemPct, s.DiskPct))
 		}
-		return out[i].Key < out[j].Key
-	})
+		sort.Slice(out, func(i, j int) bool {
+			li, lj := load(out[i]), load(out[j])
+			if li != lj {
+				return li > lj
+			}
+			if out[i].Name != out[j].Name {
+				return out[i].Name < out[j].Name
+			}
+			return out[i].Key < out[j].Key
+		})
+	} else {
+		sort.Slice(out, func(i, j int) bool {
+			if out[i].Name != out[j].Name {
+				return out[i].Name < out[j].Name
+			}
+			return out[i].Key < out[j].Key
+		})
+	}
 	return out
 }

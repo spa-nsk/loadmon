@@ -226,6 +226,14 @@
         saveItOpenDetails();
         host.innerHTML = '';
         var items = (state.itData && state.itData.itSystems) || [];
+        if (!state.itKey) {
+            items = items.slice().sort(function (a, b) {
+                var la = Math.max(pctOf(a.cpuPct), pctOf(a.memPct), pctOf(a.diskPct));
+                var lb = Math.max(pctOf(b.cpuPct), pctOf(b.memPct), pctOf(b.diskPct));
+                if (lb !== la) return lb - la;
+                return String(a.name).localeCompare(String(b.name));
+            });
+        }
         if (!items.length) {
             var empty = document.createElement('div');
             empty.className = 'alert alert-secondary';
