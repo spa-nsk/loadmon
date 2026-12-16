@@ -3,7 +3,7 @@ package controllers
 import "time"
 
 // utilDateRangeFilter - разбор GET-параметров "from"/"to" (диапазон дат для
-// отчётов утилизации /sprsrv/utildatacenter и /sprsrv/utilitsystem) - по
+// отчёта утилизации /sprsrv/utildatacenter) - по
 // прямому запросу пользователя (2026-09-18, "за какой период формируются
 // оба отчета? Добавь диапазон дат для формирования за период в оба
 // отчета."). Формат и конвенция ТЕ ЖЕ, что уже используются на страницах
@@ -26,7 +26,7 @@ import "time"
 // эта функция (utilDateRangeFilter) отвечает только за разбор границ
 // диапазона - собственно усреднение реализовано в каждом контроллере
 // отдельно (см. hostAvg в controllers/sprutildatacenter.go, vmAccum/
-// metricAccum в controllers/sprutilitsystem.go), т.к. формула усреднения
+// агрегации метрик в отчёте по ЦОД), т.к. формула усреднения
 // зависит от конкретных полей каждой сущности.
 //
 // По умолчанию (без параметров from/to в GET) - тот же диапазон, что и
@@ -39,7 +39,7 @@ import "time"
 // сделать верхнюю границу диапазона дат включительной, см. те же
 // perfperiod-контроллеры). Дополнительно кладёт отформатированные строки
 // в this.Data["UtilFromDate"]/["UtilToDate"] - именно эти ключи ожидает
-// форма фильтра в utildatacenter.tpl/utilitsystem.tpl.
+// форма фильтра в utildatacenter.tpl.
 func utilDateRangeFilter(this *MainController) (from, to, toExclusive time.Time) {
 	to = CorrectTimeFilter(time.Now())
 	from = to.AddDate(0, 0, -utilLookbackDays)
