@@ -377,6 +377,10 @@
               <a href="/sprsrv/itsystemequipview"
                 class="link-body-emphasis d-inline-flex text-decoration-none rounded link-menu">Оборудование ИТ-системы</a>
             </li>
+            <li>
+              <a href="/sprsrv/utilizationitsystems"
+                class="link-body-emphasis d-inline-flex text-decoration-none rounded link-menu">Утилизация ИТ системы</a>
+            </li>
           </ul>
         </div>
       </li>

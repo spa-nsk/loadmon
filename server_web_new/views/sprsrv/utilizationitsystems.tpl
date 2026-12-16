@@ -1,0 +1,409 @@
+<style>
+    .u3d-toolbar { display:flex; flex-wrap:wrap; gap:.4rem; align-items:center; margin-bottom:.5rem; }
+    .u3d-progress { height:3px; background:var(--bs-tertiary-bg); border-radius:2px; margin:-.15rem 0 .45rem; overflow:hidden; }
+    .u3d-progress[hidden] { display:none; }
+    .u3d-progress i { display:block; width:35%; height:100%; background:#38bdf8; animation:u3dProgress 1.1s ease-in-out infinite; }
+    @keyframes u3dProgress { from { transform:translateX(-100%); } to { transform:translateX(300%); } }
+    .u3d-status-loading { color:#38bdf8; }
+    .u3d-legend { display:flex; gap:.65rem; flex-wrap:wrap; font-size:.8rem; color:var(--bs-secondary-color); }
+    .u3d-legend i { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:.25rem; }
+    .u3d-thresholds { display:flex; gap:.6rem; flex-wrap:wrap; align-items:center; font-size:.76rem; color:var(--bs-secondary-color); margin-bottom:.45rem; }
+    .u3d-thresholds input { width:58px; display:inline-block; padding:.1rem .25rem; font-size:.76rem; }
+    .u3d-it-filter { background:var(--bs-tertiary-bg); }
+    .u3d-it-filter .form-control { max-width:420px; }
+    .u3d-cards-view { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.7rem; }
+    @media (max-width:900px) { .u3d-cards-view { grid-template-columns:1fr; } }
+    .u3d-card2 { background:var(--bs-tertiary-bg); border:1px solid var(--bs-border-color); border-radius:.55rem; padding:.6rem .7rem; min-width:0; overflow:hidden; }
+    .u3d-card-head { display:flex; align-items:flex-start; justify-content:space-between; gap:.5rem; }
+    .u3d-card-head h6 { margin:0 !important; min-width:0; font-size:.95rem; }
+    .u3d-card2 .sub { color:var(--bs-secondary-color); font-size:.76rem; margin-bottom:.45rem; }
+    .u3d-meter-row { display:grid; grid-template-columns:52px 1fr 62px; gap:.4rem; align-items:center; font-size:.78rem; margin:.25rem 0; }
+    .u3d-meter { height:12px; background:var(--bs-secondary-bg); border-radius:6px; overflow:hidden; }
+    .u3d-meter i { display:block; height:100%; border-radius:6px; }
+    .u3d-card2 details { margin-top:.4rem; font-size:.75rem; color:var(--bs-secondary-color); max-width:100%; overflow-x:auto; }
+    .u3d-card2 details table { width:100%; min-width:720px; border-collapse:collapse; margin-top:.25rem; }
+    .u3d-card2 details table th, .u3d-card2 details table td { white-space:nowrap; }
+    .u3d-card2 details td, .u3d-card2 details th { padding:.1rem .2rem; border-bottom:1px solid var(--bs-border-color); text-align:left; }
+    .u3d-card2 details th.u3d-num, .u3d-card2 details td.u3d-num { text-align:right; }
+    .u3d-cell-warn { background-color:rgba(245,159,0,.30); color:#6b4200; font-weight:600; }
+    .u3d-cell-crit { background-color:rgba(230,73,128,.35); color:#6b1030; font-weight:700; }
+    [data-bs-theme="dark"] .u3d-cell-warn { color:#ffd27a; }
+    [data-bs-theme="dark"] .u3d-cell-crit { color:#ffb3cc; }
+</style>
+
+<div class="hero-text mb-2">
+    <h2>Утилизация ИТ системы</h2>
+    <div class="text-muted">Карточки ИТ-систем и входящих в них серверов; принадлежность — по <b>ServerSprRecords.ITSystemKey</b>.</div>
+</div>
+
+<div class="u3d-toolbar">
+    <div class="btn-group btn-group-sm" role="group" id="u3dMode">
+        <button type="button" class="btn btn-outline-primary active" data-mode="3d">3 суток</button>
+        <button type="button" class="btn btn-outline-primary" data-mode="daily">Суточный</button>
+        <button type="button" class="btn btn-outline-primary" data-mode="current">Сейчас</button>
+    </div>
+    <span id="u3dDateRange" class="d-inline-flex align-items-center gap-1" hidden>
+        <label class="small text-muted mb-0" for="u3dFrom">с</label>
+        <input type="date" class="form-control form-control-sm" id="u3dFrom" style="max-width:145px">
+        <label class="small text-muted mb-0" for="u3dTo">по</label>
+        <input type="date" class="form-control form-control-sm" id="u3dTo" style="max-width:145px">
+    </span>
+    <button class="btn btn-sm btn-outline-secondary" id="u3dRefresh" type="button">Обновить</button>
+    <select id="u3dRefreshSec" class="form-select form-select-sm" style="max-width:110px" title="интервал автообновления">
+        <option value="15">15 сек</option>
+        <option value="30">30 сек</option>
+        <option value="60">60 сек</option>
+        <option value="0">выкл</option>
+    </select>
+    <span class="small text-muted" id="u3dStatus">загрузка…</span>
+</div>
+<div class="u3d-progress" id="u3dProgress" hidden><i></i></div>
+
+<div id="u3dItFilter" class="u3d-it-filter mb-2 p-2 rounded border">
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        <label class="small text-muted mb-0" for="u3dItSearch">ИТ система</label>
+        <input id="u3dItSearch" list="u3dItList" class="form-control form-control-sm" placeholder="Код или наименование ИТ системы" autocomplete="off">
+        <datalist id="u3dItList">
+            {{range .ITSystemSpr}}
+            <option value="{{.ObjectKey}}" label="{{if .Label}}{{.Label}}{{if .FullName}} — {{.FullName}}{{end}}{{else}}{{.FullName}}{{end}}"></option>
+            {{end}}
+        </datalist>
+        <button type="button" class="btn btn-sm btn-primary" id="u3dItShow">Показать</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" id="u3dItReset">Сброс</button>
+        <span id="u3dItHint" class="small text-muted"></span>
+    </div>
+</div>
+
+<div class="u3d-legend mb-2">
+    <span><i style="background:#38bdf8"></i><span id="u3dLegendLow">&lt; 5% — недостаточная</span></span>
+    <span><i style="background:#2fb344"></i><span id="u3dLegendNormal">5–74% — норма</span></span>
+    <span><i style="background:#f59f00"></i><span id="u3dLegendWarn">75–94% — предупреждение</span></span>
+    <span><i style="background:#e64980"></i><span id="u3dLegendCrit">≥ 95% — критично</span></span>
+</div>
+<div class="u3d-thresholds">
+    <span>Пороги:</span>
+    <label>недостаточная &lt; <input class="form-control form-control-sm" type="number" min="0" max="99" step="1" id="u3dLow"> %</label>
+    <label>внимание от <input class="form-control form-control-sm" type="number" min="1" max="100" step="1" id="u3dWarn"> %</label>
+    <label>критично от <input class="form-control form-control-sm" type="number" min="1" max="100" step="1" id="u3dCrit"> %</label>
+    <button class="btn btn-sm btn-outline-secondary py-0" type="button" id="u3dThresholdReset">сбросить</button>
+</div>
+
+<div class="u3d-cards-view" id="u3dItCards"></div>
+
+<script>
+(function () {
+    var state = {
+        mode: '3d', thresholds: { low: 5, warn: 75, crit: 95 },
+        fromDate: '', toDate: '', itKey: '', itData: null,
+        reqSeq: 0, loading: false, lastLoadedAt: '', refreshSec: 15, timer: null
+    };
+
+    function pctOf(v) {
+        v = Number(v);
+        if (!Number.isFinite(v)) return 0;
+        return Math.max(0, Math.min(100, v));
+    }
+    function fmt(v, d) {
+        return (Number.isFinite(Number(v)) ? Number(v).toFixed(d == null ? 1 : d) : '—');
+    }
+    function cssHex(hex) { return '#' + ('000000' + (hex >>> 0).toString(16)).slice(-6); }
+    function tierColor(pct) {
+        pct = Number(pct) || 0;
+        var t = state.thresholds;
+        if (pct < t.low) return 0x38bdf8;
+        if (pct < t.warn) return 0x2fb344;
+        if (pct < t.crit) return 0xf59f00;
+        return 0xe64980;
+    }
+    function tierName(pct) {
+        pct = Number(pct) || 0;
+        var t = state.thresholds;
+        if (pct < t.low) return 'недостаточная';
+        if (pct < t.warn) return 'норма';
+        if (pct < t.crit) return 'предупреждение';
+        return 'критично';
+    }
+    function problemCellClass(pct) {
+        pct = pctOf(pct);
+        if (pct >= state.thresholds.crit) return ' u3d-cell-crit';
+        if (pct >= state.thresholds.warn) return ' u3d-cell-warn';
+        return '';
+    }
+    function itKindLabel(kind) {
+        if (kind === 'vm') return 'ВМ';
+        if (kind === 'host') return 'хост';
+        if (kind === 'hw') return 'аппаратный';
+        return kind || '—';
+    }
+    function renderItCards() {
+        var host = document.getElementById('u3dItCards');
+        if (!host) return;
+        host.innerHTML = '';
+        var items = (state.itData && state.itData.itSystems) || [];
+        if (!items.length) {
+            var empty = document.createElement('div');
+            empty.className = 'alert alert-secondary';
+            empty.style.gridColumn = '1/-1';
+            empty.textContent = 'Нет ИТ-систем с серверами по выбранному фильтру.';
+            host.appendChild(empty);
+            return;
+        }
+        var maxIops = 1, maxNet = 1;
+        items.forEach(function (it) {
+            maxIops = Math.max(maxIops, (it.diskReadIops || 0) + (it.diskWriteIops || 0));
+            maxNet = Math.max(maxNet, it.netMb || 0);
+        });
+        items.forEach(function (it) {
+            var maxPct = Math.max(pctOf(it.cpuPct), pctOf(it.memPct), pctOf(it.diskPct));
+            var card = document.createElement('div');
+            card.className = 'u3d-card2';
+            card.style.borderLeft = '4px solid ' + cssHex(tierColor(maxPct));
+            var html = '<div class="u3d-card-head"><h6>' + it.name + ' <span class="badge text-bg-secondary">' + it.key + '</span>' +
+                ' <span class="badge text-bg-secondary">' + tierName(maxPct) + '</span></h6></div>' +
+                '<div class="sub">серверов ' + it.serverCount + ' · ВМ ' + it.vmCount + ' · аппаратных/хостов ' + it.hwCount + '</div>';
+            [['CPU', it.cpuPct], ['RAM', it.memPct], ['диск', it.diskPct]].forEach(function (m) {
+                var pct = pctOf(m[1]);
+                var color = cssHex(tierColor(pct));
+                var val = (m[0] === 'диск' && !it.diskKnown) ? '—' : (fmt(pct) + '%');
+                html += '<div class="u3d-meter-row"><span>' + m[0] + '</span><span class="u3d-meter"><i style="width:' +
+                    (m[0] === 'диск' && !it.diskKnown ? 0 : pct) + '%;background:' + color + '"></i></span><span>' + val + '</span></div>';
+            });
+            var iops = (it.diskReadIops || 0) + (it.diskWriteIops || 0);
+            var iopsW = Math.min(100, 100 * iops / maxIops);
+            var netW = Math.min(100, 100 * (it.netMb || 0) / maxNet);
+            html += '<div class="u3d-meter-row"><span>IOPS</span><span class="u3d-meter"><i style="width:' + iopsW +
+                '%;background:#8b5cf6"></i></span><span>' + fmt(iops, 0) + '</span></div>' +
+                '<div class="u3d-meter-row"><span>сеть</span><span class="u3d-meter"><i style="width:' + netW +
+                '%;background:#38bdf8"></i></span><span>' + fmt(it.netMb) + ' МБ/с</span></div>' +
+                '<div class="sub">диск: чтение ' + fmt(it.diskReadMb) + ' МБ/с · запись ' + fmt(it.diskWriteMb) + ' МБ/с</div>';
+            html += '<details open><summary>серверы (' + it.serverCount + ')</summary><table><tr><th>сервер</th><th>тип</th>' +
+                '<th class="u3d-num">CPU, %</th><th class="u3d-num">RAM, %</th><th class="u3d-num">диск, %</th>' +
+                '<th class="u3d-num">ready, мс</th><th class="u3d-num">IOPS</th><th class="u3d-num">сеть, МБ/с</th></tr>';
+            (it.servers || []).forEach(function (sv) {
+                var has = !!sv.hasData;
+                var hasDisk = !!sv.hasDisk;
+                var cpuCell = '<td class="u3d-num' + (has ? problemCellClass(sv.cpuPct) : '') + '">' + (has ? fmt(sv.cpuPct) : '—') + '</td>';
+                var memCell = '<td class="u3d-num' + (has ? problemCellClass(sv.memPct) : '') + '">' + (has ? fmt(sv.memPct) : '—') + '</td>';
+                var diskCell = '<td class="u3d-num' + (hasDisk ? problemCellClass(sv.diskPct) : '') + '">' + (hasDisk ? fmt(sv.diskPct) : '—') + '</td>';
+                html += '<tr><td>' + sv.name + '</td><td>' + itKindLabel(sv.kind) + '</td>' + cpuCell + memCell + diskCell +
+                    '<td class="u3d-num">' + (has ? fmt(sv.cpuReadyMs) : '—') + '</td>' +
+                    '<td class="u3d-num">' + (has ? fmt((sv.diskReadIops || 0) + (sv.diskWriteIops || 0), 0) : '—') + '</td>' +
+                    '<td class="u3d-num">' + (has ? fmt(sv.netMb) : '—') + '</td></tr>';
+            });
+            html += '</table></details>';
+            card.innerHTML = html;
+            host.appendChild(card);
+        });
+    }
+
+    function loadRangeLabel() {
+        if (state.mode === 'current') return 'текущее состояние (память vSphere)';
+        if (state.mode === '3d') return '3 суток';
+        if (state.fromDate && state.toDate) return 'суточно: ' + state.fromDate + ' — ' + state.toDate;
+        return 'суточно';
+    }
+    function showLoading(on) {
+        state.loading = !!on;
+        var bar = document.getElementById('u3dProgress');
+        if (bar) bar.hidden = !on;
+        var status = document.getElementById('u3dStatus');
+        if (!status) return;
+        status.classList.toggle('u3d-status-loading', !!on);
+        if (on) {
+            status.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>обновляется…' +
+                (state.lastLoadedAt ? ' · показаны данные от ' + state.lastLoadedAt : '');
+        }
+    }
+    function showLoadedStatus() {
+        var status = document.getElementById('u3dStatus');
+        if (!status) return;
+        var scope = state.itKey ? 'ИТ система ' + state.itKey : 'все ИТ системы';
+        status.classList.remove('u3d-status-loading');
+        status.textContent = 'данные актуальны · ' + scope + ' · ' + loadRangeLabel() + ' · обновлено ' + state.lastLoadedAt;
+    }
+    function load() {
+        var status = document.getElementById('u3dStatus');
+        var seq = ++state.reqSeq;
+        showLoading(true);
+        var q = '?mode=' + encodeURIComponent(state.mode);
+        if (state.mode === 'daily') {
+            if (state.fromDate) q += '&from=' + encodeURIComponent(state.fromDate);
+            if (state.toDate) q += '&to=' + encodeURIComponent(state.toDate);
+        }
+        if (state.itKey) q += '&it=' + encodeURIComponent(state.itKey);
+        fetch('/sprsrv/utilizationitsystems/data' + q, { credentials: 'same-origin' })
+            .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+            .then(function (data) {
+                if (seq !== state.reqSeq) return;
+                state.itData = data;
+                state.lastLoadedAt = new Date().toLocaleTimeString();
+                renderItCards();
+                showLoading(false);
+                showLoadedStatus();
+            })
+            .catch(function (e) {
+                if (seq !== state.reqSeq) return;
+                showLoading(false);
+                status.classList.remove('u3d-status-loading');
+                status.textContent = 'ошибка обновления: ' + e.message + (state.lastLoadedAt ? ' · показаны данные от ' + state.lastLoadedAt : '');
+            });
+    }
+
+    function ymdDate(d) {
+        var p = function (n) { return (n < 10 ? '0' : '') + n; };
+        return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+    }
+    function initDateRange() {
+        var to = new Date(), from = new Date();
+        from.setDate(from.getDate() - 6);
+        state.toDate = ymdDate(to);
+        state.fromDate = ymdDate(from);
+        var fi = document.getElementById('u3dFrom'), ti = document.getElementById('u3dTo');
+        if (fi) fi.value = state.fromDate;
+        if (ti) { ti.value = state.toDate; ti.max = ymdDate(new Date()); }
+    }
+    function applyDateRangeVisibility() {
+        var el = document.getElementById('u3dDateRange');
+        if (el) el.hidden = state.mode !== 'daily';
+    }
+    function clampInt(v, min, max, def) {
+        v = parseInt(v, 10);
+        if (!Number.isFinite(v)) return def;
+        return Math.max(min, Math.min(max, v));
+    }
+    function loadThresholds() {
+        try {
+            var t = JSON.parse(localStorage.getItem('u3dItThresholds') || 'null');
+            if (t && Number.isFinite(Number(t.low)) && Number.isFinite(Number(t.warn)) && Number.isFinite(Number(t.crit))) {
+                state.thresholds.low = clampInt(t.low, 0, 99, 5);
+                state.thresholds.warn = clampInt(t.warn, 1, 100, 75);
+                state.thresholds.crit = clampInt(t.crit, 1, 100, 95);
+            }
+        } catch (e) {}
+        syncThresholdInputs();
+        updateLegend();
+    }
+    function syncThresholdInputs() {
+        var t = state.thresholds;
+        var low = document.getElementById('u3dLow'), warn = document.getElementById('u3dWarn'), crit = document.getElementById('u3dCrit');
+        if (low) low.value = t.low;
+        if (warn) warn.value = t.warn;
+        if (crit) crit.value = t.crit;
+    }
+    function updateLegend() {
+        var t = state.thresholds;
+        var el = document.getElementById('u3dLegendLow');
+        if (el) el.textContent = '< ' + t.low + '% — недостаточная';
+        el = document.getElementById('u3dLegendNormal');
+        if (el) el.textContent = t.low + '–' + (t.warn - 1) + '% — норма';
+        el = document.getElementById('u3dLegendWarn');
+        if (el) el.textContent = t.warn + '–' + (t.crit - 1) + '% — предупреждение';
+        el = document.getElementById('u3dLegendCrit');
+        if (el) el.textContent = '≥ ' + t.crit + '% — критично';
+    }
+    function applyThresholds() {
+        var low = clampInt(document.getElementById('u3dLow').value, 0, 98, 5);
+        var warn = clampInt(document.getElementById('u3dWarn').value, low + 1, 99, 75);
+        var crit = clampInt(document.getElementById('u3dCrit').value, warn + 1, 100, 95);
+        state.thresholds = { low: low, warn: warn, crit: crit };
+        syncThresholdInputs();
+        updateLegend();
+        try { localStorage.setItem('u3dItThresholds', JSON.stringify(state.thresholds)); } catch (e) {}
+        renderItCards();
+    }
+
+    function itDatalistItems() {
+        var list = document.getElementById('u3dItList');
+        if (!list) return [];
+        return Array.prototype.map.call(list.options, function (o) {
+            return { key: o.value || '', label: o.getAttribute('label') || o.textContent || '' };
+        });
+    }
+    function resolveItInput() {
+        var input = document.getElementById('u3dItSearch'), hint = document.getElementById('u3dItHint');
+        if (!input) return true;
+        var raw = input.value.trim();
+        if (!raw) { state.itKey = ''; if (hint) hint.textContent = ''; return true; }
+        var lower = raw.toLowerCase();
+        var items = itDatalistItems();
+        var exact = items.filter(function (it) {
+            return it.key.toLowerCase() === lower || it.label.toLowerCase() === lower;
+        })[0];
+        if (!exact) {
+            var matches = items.filter(function (it) {
+                return it.key.toLowerCase().indexOf(lower) >= 0 || it.label.toLowerCase().indexOf(lower) >= 0;
+            });
+            if (matches.length === 1) exact = matches[0];
+        }
+        if (exact) {
+            state.itKey = exact.key;
+            input.value = exact.key;
+            if (hint) hint.textContent = exact.label ? (exact.key + ' — ' + exact.label) : exact.key;
+        } else {
+            state.itKey = raw;
+            if (hint) hint.textContent = items.length ? 'Не найдено в справочнике — использую как код' : '';
+        }
+        return true;
+    }
+    function applyItFilter() {
+        if (!resolveItInput()) return;
+        load();
+    }
+    function restartTimer() {
+        if (state.timer) { clearInterval(state.timer); state.timer = null; }
+        if (state.refreshSec > 0) state.timer = setInterval(load, state.refreshSec * 1000);
+    }
+
+    document.querySelectorAll('#u3dMode button').forEach(function (b) {
+        b.addEventListener('click', function () {
+            document.querySelectorAll('#u3dMode button').forEach(function (x) { x.classList.remove('active'); });
+            b.classList.add('active');
+            state.mode = b.dataset.mode;
+            applyDateRangeVisibility();
+            load();
+        });
+    });
+    document.getElementById('u3dRefresh').addEventListener('click', load);
+    document.getElementById('u3dRefreshSec').addEventListener('change', function (e) {
+        state.refreshSec = parseInt(e.target.value, 10) || 0;
+        restartTimer();
+    });
+    document.getElementById('u3dItShow').addEventListener('click', applyItFilter);
+    document.getElementById('u3dItReset').addEventListener('click', function () {
+        var input = document.getElementById('u3dItSearch');
+        if (input) input.value = '';
+        state.itKey = '';
+        var hint = document.getElementById('u3dItHint');
+        if (hint) hint.textContent = '';
+        load();
+    });
+    document.getElementById('u3dItSearch').addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); applyItFilter(); }
+    });
+    document.getElementById('u3dItSearch').addEventListener('change', applyItFilter);
+    document.getElementById('u3dFrom').addEventListener('change', function (e) {
+        state.fromDate = e.target.value;
+        if (state.mode === 'daily') load();
+    });
+    document.getElementById('u3dTo').addEventListener('change', function (e) {
+        state.toDate = e.target.value;
+        if (state.mode === 'daily') load();
+    });
+    document.getElementById('u3dLow').addEventListener('change', applyThresholds);
+    document.getElementById('u3dWarn').addEventListener('change', applyThresholds);
+    document.getElementById('u3dCrit').addEventListener('change', applyThresholds);
+    document.getElementById('u3dThresholdReset').addEventListener('click', function () {
+        state.thresholds = { low: 5, warn: 75, crit: 95 };
+        syncThresholdInputs();
+        updateLegend();
+        try { localStorage.removeItem('u3dItThresholds'); } catch (e) {}
+        renderItCards();
+    });
+
+    initDateRange();
+    applyDateRangeVisibility();
+    loadThresholds();
+    load();
+    restartTimer();
+})();
+</script>
