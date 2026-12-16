@@ -38,6 +38,8 @@
     .u3d-vc-line { display:flex; align-items:center; gap:.35rem; white-space:nowrap; min-width:0; }
     .u3d-vc-line b { overflow:hidden; text-overflow:ellipsis; min-width:0; }
     .u3d-vc-line .badge { flex-shrink:0; }
+    .u3d-it-filter { background:var(--bs-tertiary-bg); }
+    .u3d-it-filter .form-control { max-width:420px; }
     .u3d-sites { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:.45rem; margin-bottom:.55rem; }
     @media (max-width: 1200px) { .u3d-sites { grid-template-columns:repeat(3,minmax(0,1fr)); } }
     @media (max-width: 800px) { .u3d-sites { grid-template-columns:repeat(2,minmax(0,1fr)); } }
@@ -87,6 +89,7 @@
     <div class="btn-group btn-group-sm" role="group" id="u3dView">
         <button type="button" class="btn btn-outline-primary active" data-view="3d">3D</button>
         <button type="button" class="btn btn-outline-primary" data-view="cards">Карточки</button>
+        <button type="button" class="btn btn-outline-primary" data-view="its">ИТ системы</button>
         <button type="button" class="btn btn-outline-primary" data-view="equipment">Оборудование</button>
     </div>
     <select id="u3dCardSort" class="form-select form-select-sm" style="display:none;max-width:170px">
@@ -147,6 +150,20 @@
     <label>критично от <input class="form-control form-control-sm" type="number" min="1" max="100" step="1" id="u3dCrit"> %</label>
     <button class="btn btn-sm btn-outline-secondary py-0" type="button" id="u3dThresholdReset">сбросить</button>
 </div>
+<div id="u3dItFilter" class="u3d-it-filter mb-2 p-2 rounded border" hidden>
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        <label class="small text-muted mb-0" for="u3dItSearch">ИТ система</label>
+        <input id="u3dItSearch" list="u3dItList" class="form-control form-control-sm" placeholder="Код или наименование ИТ системы" autocomplete="off">
+        <datalist id="u3dItList">
+            {{range .ITSystemSpr}}
+            <option value="{{.ObjectKey}}" label="{{if .Label}}{{.Label}}{{if .FullName}} — {{.FullName}}{{end}}{{else}}{{.FullName}}{{end}}"></option>
+            {{end}}
+        </datalist>
+        <button type="button" class="btn btn-sm btn-primary" id="u3dItShow">Показать</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" id="u3dItReset">Сброс</button>
+        <span id="u3dItHint" class="small text-muted"></span>
+    </div>
+</div>
 <div class="u3d-vcenters" id="u3dVCenterSummary"></div>
 <div class="u3d-sites" id="u3dSiteSummary"></div>
 <div class="u3d-stats mb-2" id="u3dStats"></div>
@@ -167,6 +184,7 @@
 </div>
 <div class="u3d-clusters" id="u3dClusterList"></div>
 <div class="u3d-cards-view" id="u3dCards" hidden></div>
+<div class="u3d-cards-view" id="u3dItCards" hidden></div>
 <div id="u3dEquipView" hidden>
     <div class="d-flex justify-content-end gap-2 mb-1">
         <a class="btn btn-sm btn-outline-primary" id="u3dEquipOpen" href="/sprsrv/datacenterequipview/0" target="_blank" rel="noopener">Открыть в новой вкладке</a>
@@ -196,7 +214,7 @@
     if (!stage || !window.THREE) { stage.innerHTML = '<div class="p-4 text-muted">three.js не загружен</div>'; return; }
     var THREE = window.THREE;
 
-    var state = { mode: '3d', metric: 'cpu', site: '', data: null, series: [], timeIndex: 0, timer: null, fitCamera: true, onlyProblems: false, vmLabels: false, thresholds: { low: 5, warn: 75, crit: 95 }, clusterPos: {}, clusterId: '', view: 'cards', cardSort: 'name', openDetails: {}, paused: false, search: '', playing: false, playTimer: null, refreshSec: 15, expandAll: false, fromDate: '', toDate: '', reqSeq: 0, loading: false, lastLoadedAt: '', lastLoadedLabel: '', isAdmin: false };
+    var state = { mode: '3d', metric: 'cpu', site: '', data: null, series: [], timeIndex: 0, timer: null, fitCamera: true, onlyProblems: false, vmLabels: false, thresholds: { low: 5, warn: 75, crit: 95 }, clusterPos: {}, clusterId: '', view: 'cards', cardSort: 'name', openDetails: {}, paused: false, search: '', playing: false, playTimer: null, refreshSec: 15, expandAll: false, fromDate: '', toDate: '', reqSeq: 0, loading: false, lastLoadedAt: '', lastLoadedLabel: '', isAdmin: false, itKey: '', itData: null };
     var scene, camera, renderer, root, raycaster, pointer = new THREE.Vector2(), objects = [];
     var selected = null, downPos = null, moved = false, labels = [];
 
@@ -420,7 +438,7 @@
         if (el) el.hidden = state.mode !== 'daily';
     }
     function applyModeUI() {
-        var hide = state.mode === 'current';
+        var hide = state.mode === 'current' || state.view === 'its';
         ['u3dTimeTitle', 'u3dTime', 'u3dTimeLabel', 'u3dPlay'].forEach(function (id) {
             var el = document.getElementById(id);
             if (el) el.style.display = hide ? 'none' : '';
@@ -1300,6 +1318,73 @@
         });
     }
 
+    function itKindLabel(kind) {
+        if (kind === 'vm') return 'ВМ';
+        if (kind === 'host') return 'хост';
+        if (kind === 'hw') return 'аппаратный';
+        return kind || '—';
+    }
+
+    function renderItCards() {
+        var host = document.getElementById('u3dItCards');
+        if (!host) return;
+        host.innerHTML = '';
+        var items = (state.itData && state.itData.itSystems) || [];
+        if (!items.length) {
+            var empty = document.createElement('div');
+            empty.className = 'alert alert-secondary';
+            empty.textContent = 'Нет ИТ-систем с серверами по выбранному фильтру.';
+            host.appendChild(empty);
+            return;
+        }
+        var maxIops = 1, maxNet = 1;
+        items.forEach(function (it) {
+            maxIops = Math.max(maxIops, (it.diskReadIops || 0) + (it.diskWriteIops || 0));
+            maxNet = Math.max(maxNet, it.netMb || 0);
+        });
+        items.forEach(function (it) {
+            var maxPct = Math.max(pctOf(it.cpuPct), pctOf(it.memPct), pctOf(it.diskPct));
+            var card = document.createElement('div');
+            card.className = 'u3d-card2';
+            card.style.borderLeft = '4px solid ' + cssHex(tierColor(maxPct));
+            var html = '<div class="u3d-card-head"><h6>' + it.name + ' <span class="badge text-bg-secondary">' + it.key + '</span>' +
+                ' <span class="badge text-bg-secondary">' + tierName(maxPct) + '</span></h6></div>' +
+                '<div class="sub">серверов ' + it.serverCount + ' · ВМ ' + it.vmCount + ' · аппаратных/хостов ' + it.hwCount + '</div>';
+            [['CPU', it.cpuPct], ['RAM', it.memPct], ['диск', it.diskPct]].forEach(function (m) {
+                var pct = pctOf(m[1]);
+                var color = cssHex(tierColor(pct));
+                var val = (m[0] === 'диск' && !it.diskKnown) ? '—' : (fmt(pct) + '%');
+                html += '<div class="u3d-meter-row"><span>' + m[0] + '</span><span class="u3d-meter"><i style="width:' +
+                    (m[0] === 'диск' && !it.diskKnown ? 0 : pct) + '%;background:' + color + '"></i></span><span>' + val + '</span></div>';
+            });
+            var iops = (it.diskReadIops || 0) + (it.diskWriteIops || 0);
+            var iopsW = Math.min(100, 100 * iops / maxIops);
+            var netW = Math.min(100, 100 * (it.netMb || 0) / maxNet);
+            html += '<div class="u3d-meter-row"><span>IOPS</span><span class="u3d-meter"><i style="width:' + iopsW +
+                '%;background:#8b5cf6"></i></span><span>' + fmt(iops, 0) + '</span></div>' +
+                '<div class="u3d-meter-row"><span>сеть</span><span class="u3d-meter"><i style="width:' + netW +
+                '%;background:#38bdf8"></i></span><span>' + fmt(it.netMb) + ' МБ/с</span></div>' +
+                '<div class="sub">диск: чтение ' + fmt(it.diskReadMb) + ' МБ/с · запись ' + fmt(it.diskWriteMb) + ' МБ/с</div>';
+            html += '<details open><summary>серверы (' + it.serverCount + ')</summary><table><tr><th>сервер</th><th>тип</th>' +
+                '<th class="u3d-num">CPU, %</th><th class="u3d-num">RAM, %</th><th class="u3d-num">диск, %</th>' +
+                '<th class="u3d-num">ready, мс</th><th class="u3d-num">IOPS</th><th class="u3d-num">сеть, МБ/с</th></tr>';
+            (it.servers || []).forEach(function (sv) {
+                var has = !!sv.hasData;
+                var hasDisk = !!sv.hasDisk;
+                var cpuCell = '<td class="u3d-num' + (has ? problemCellClass(sv.cpuPct) : '') + '">' + (has ? fmt(sv.cpuPct) : '—') + '</td>';
+                var memCell = '<td class="u3d-num' + (has ? problemCellClass(sv.memPct) : '') + '">' + (has ? fmt(sv.memPct) : '—') + '</td>';
+                var diskCell = '<td class="u3d-num' + (hasDisk ? problemCellClass(sv.diskPct) : '') + '">' + (hasDisk ? fmt(sv.diskPct) : '—') + '</td>';
+                html += '<tr><td>' + sv.name + '</td><td>' + itKindLabel(sv.kind) + '</td>' + cpuCell + memCell + diskCell +
+                    '<td class="u3d-num">' + (has ? fmt(sv.cpuReadyMs) : '—') + '</td>' +
+                    '<td class="u3d-num">' + (has ? fmt((sv.diskReadIops || 0) + (sv.diskWriteIops || 0), 0) : '—') + '</td>' +
+                    '<td class="u3d-num">' + (has ? fmt(sv.netMb) : '—') + '</td></tr>';
+            });
+            html += '</table></details>';
+            card.innerHTML = html;
+            host.appendChild(card);
+        });
+    }
+
     function applyView() {
         var cards = document.getElementById('u3dCards');
         var wrap = document.querySelector('.u3d-wrap');
@@ -1313,7 +1398,18 @@
         var isCards = state.view === 'cards';
         var isEquip = state.view === 'equipment';
         var is3d = state.view === '3d';
+        var isIt = state.view === 'its';
+        var itCards = document.getElementById('u3dItCards');
+        var itFilter = document.getElementById('u3dItFilter');
+        var vcenterSummary = document.getElementById('u3dVCenterSummary');
+        var siteSummary = document.getElementById('u3dSiteSummary');
+        var stats = document.getElementById('u3dStats');
         if (cards) cards.hidden = !isCards;
+        if (itCards) itCards.hidden = !isIt;
+        if (itFilter) itFilter.hidden = !isIt;
+        if (vcenterSummary) vcenterSummary.hidden = isIt;
+        if (siteSummary) siteSummary.hidden = isIt;
+        if (stats) stats.hidden = isIt;
         if (equip) equip.hidden = !isEquip;
         if (physical) physical.hidden = !is3d;
         if (physical && is3d && state.data) {
@@ -1325,15 +1421,22 @@
             }
             if (physicalOpen) physicalOpen.href = psite ? '/sprsrv/datacentersiteview/' + psite.id : '/sprsrv/datacenterequipview/0';
         }
-        if (wrap) wrap.hidden = isCards || isEquip;
-        if (list) list.hidden = isCards || isEquip;
+        if (wrap) wrap.hidden = isCards || isEquip || isIt;
+        if (list) list.hidden = isCards || isEquip || isIt;
         var sortSel = document.getElementById('u3dCardSort');
         if (sortSel) sortSel.style.display = isCards ? '' : 'none';
+        ['u3dSite', 'u3dCluster', 'u3dSearch', 'u3dProblems', 'u3dVmLabels', 'u3dExpandAll',
+            'u3dSiteEquip', 'u3dExport', 'u3dExportAll', 'u3dExportVM', 'u3dExportHosts', 'u3dExportTimeline'].forEach(function (id) {
+            var el = document.getElementById(id);
+            if (el) el.style.display = isIt ? 'none' : '';
+        });
         document.querySelectorAll('#u3dView button').forEach(function (b) {
             b.classList.toggle('active', b.dataset.view === state.view);
         });
         try { localStorage.setItem('u3dView', state.view); } catch (e) {}
-        if (isCards && state.data) {
+        if (isIt && state.itData) {
+            renderItCards();
+        } else if (isCards && state.data) {
             if (state.site === '__all__') {
                 renderAllCards();
             } else {
@@ -1348,7 +1451,7 @@
                 frame.setAttribute('data-src', url);
             }
             if (equipOpen) equipOpen.href = esite ? '/sprsrv/datacentersiteview/' + esite.id : '/sprsrv/datacenterequipview/0';
-        } else if (!isEquip) {
+        } else if (!isEquip && !isIt) {
             buildScene();
         }
     }
@@ -1356,7 +1459,7 @@
     function loadViewPrefs() {
         try {
             var v = localStorage.getItem('u3dView');
-            if (v === 'cards' || v === '3d' || v === 'equipment') state.view = v;
+            if (v === 'cards' || v === '3d' || v === 'equipment' || v === 'its') state.view = v;
             else state.view = 'cards'; // по умолчанию показываем читаемые карточки
             var s = localStorage.getItem('u3dCardSort');
             if (s) state.cardSort = s;
@@ -1552,6 +1655,7 @@
         var status = document.getElementById('u3dStatus');
         if (!status) return;
         var scope = state.site === '__all__' ? 'все площадки' : state.site;
+        if (state.view === 'its') scope = state.itKey ? 'ИТ система ' + state.itKey : 'все ИТ системы';
         status.classList.remove('u3d-status-loading');
         status.textContent = 'данные актуальны · ' + scope + ' · ' + loadRangeLabel() + ' · обновлено ' + state.lastLoadedAt;
         try { status.title = 'Последняя успешная загрузка: ' + state.lastLoadedAt + '; автообновление: ' + (state.refreshSec ? state.refreshSec + ' с' : 'выключено'); } catch (e) {}
@@ -1559,21 +1663,34 @@
     function load() {
         var status = document.getElementById('u3dStatus');
         var seq = ++state.reqSeq;
+        var isIt = state.view === 'its';
         showLoading(true);
         var q = '?mode=' + encodeURIComponent(state.mode);
         if (state.mode === 'daily') {
             if (state.fromDate) q += '&from=' + encodeURIComponent(state.fromDate);
             if (state.toDate) q += '&to=' + encodeURIComponent(state.toDate);
         }
+        if (isIt) {
+            q += '&view=it';
+            if (state.itKey) q += '&it=' + encodeURIComponent(state.itKey);
+        }
         fetch('/sprsrv/utilization3d/data' + q, { credentials: 'same-origin' })
             .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
             .then(function (data) {
                 if (seq !== state.reqSeq) return;
-                state.data = data;
                 state.isAdmin = !!data.isAdmin;
-                renderVCenterSummary();
                 state.lastLoadedAt = new Date().toLocaleTimeString();
                 state.lastLoadedLabel = loadRangeLabel();
+                if (isIt) {
+                    state.itData = data;
+                    showLoading(false);
+                    renderItCards();
+                    showLoadedStatus();
+                    applyView();
+                    return;
+                }
+                state.data = data;
+                renderVCenterSummary();
                 var sel = document.getElementById('u3dSite');
                 sel.innerHTML = '';
                 var allOpt = document.createElement('option'); allOpt.value = '__all__'; allOpt.textContent = 'Все площадки'; sel.appendChild(allOpt);
@@ -1597,6 +1714,51 @@
                 status.classList.remove('u3d-status-loading');
                 status.textContent = 'ошибка обновления: ' + e.message + (state.lastLoadedAt ? ' · показаны данные от ' + state.lastLoadedAt : '');
             });
+    }
+
+    function itDatalistItems() {
+        var list = document.getElementById('u3dItList');
+        if (!list) return [];
+        return Array.prototype.map.call(list.options, function (o) {
+            return { key: o.value || '', label: o.getAttribute('label') || o.textContent || '' };
+        });
+    }
+
+    function resolveItInput() {
+        var input = document.getElementById('u3dItSearch');
+        var hint = document.getElementById('u3dItHint');
+        if (!input) return true;
+        var raw = input.value.trim();
+        if (!raw) {
+            state.itKey = '';
+            if (hint) hint.textContent = '';
+            return true;
+        }
+        var lower = raw.toLowerCase();
+        var items = itDatalistItems();
+        var exact = items.filter(function (it) {
+            return it.key.toLowerCase() === lower || it.label.toLowerCase() === lower;
+        })[0];
+        if (!exact) {
+            var matches = items.filter(function (it) {
+                return it.key.toLowerCase().indexOf(lower) >= 0 || it.label.toLowerCase().indexOf(lower) >= 0;
+            });
+            if (matches.length === 1) exact = matches[0];
+        }
+        if (exact) {
+            state.itKey = exact.key;
+            input.value = exact.key;
+            if (hint) hint.textContent = exact.label ? (exact.key + ' — ' + exact.label) : exact.key;
+        } else {
+            state.itKey = raw;
+            if (hint) hint.textContent = items.length ? 'Не найдено в справочнике — использую как код' : '';
+        }
+        return true;
+    }
+
+    function applyItFilter() {
+        if (!resolveItInput()) return;
+        load();
     }
 
     init();
@@ -1654,11 +1816,28 @@
     document.getElementById('u3dCluster').addEventListener('change', function (e) {
         focusCluster(e.target.value);
     });
+    document.getElementById('u3dItShow').addEventListener('click', applyItFilter);
+    document.getElementById('u3dItReset').addEventListener('click', function () {
+        var input = document.getElementById('u3dItSearch');
+        if (input) input.value = '';
+        state.itKey = '';
+        var hint = document.getElementById('u3dItHint');
+        if (hint) hint.textContent = '';
+        load();
+    });
+    document.getElementById('u3dItSearch').addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); applyItFilter(); }
+    });
+    document.getElementById('u3dItSearch').addEventListener('change', function () {
+        if (state.view === 'its') applyItFilter();
+    });
     document.querySelectorAll('#u3dView button').forEach(function (b) {
         b.addEventListener('click', function () {
             state.view = b.dataset.view;
             if (state.view === '3d') state.fitCamera = true;
+            applyModeUI();
             applyView();
+            load();
         });
     });
     document.getElementById('u3dCardSort').addEventListener('change', function (e) {
