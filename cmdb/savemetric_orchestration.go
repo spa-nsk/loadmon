@@ -8,8 +8,8 @@ import (
 
 	//"loadmon/itsystem"
 	models "loadmon/models"
-	"log"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/beego/beego/v2/client/orm"
@@ -56,7 +56,7 @@ func nightlySubmit(f func()) {
 		defer nightlyPoolWG.Done()
 		defer func() {
 			if r := recover(); r != nil {
-				log.Println("cmdb.nightlySubmit: ПАНИКА в фоновой задаче ночного сохранения:", r)
+				saveLog.Println("cmdb.nightlySubmit: ПАНИКА в фоновой задаче ночного сохранения:", r)
 			}
 		}()
 		f()
@@ -176,9 +176,11 @@ func ClearOldMetric() {
 
 // SaveClusterInfo() функция для сохранения данных по кластерам, хостам и виртуальным машинам
 func SaveMetricData() {
+	logPath, closeSaveLog := beginSaveMetricLog()
+	defer closeSaveLog()
 	fmtdate := "02.01.2006 15:04:05.000"
 	currentTime := time.Now().Local() //запоминаем текущее время
-	fmt.Println(currentTime.Format(fmtdate), "Запись данных кластеров, хостов и виртуальных машин в базу")
+	saveLog.Printf("%s Запись данных кластеров, хостов и виртуальных машин в базу (лог: %s)", currentTime.Format(fmtdate), logPath)
 
 	// ИСПРАВЛЕНО (2026-09-30, по жалобе пользователя "для отчёта Метрики СХД
 	// за период не формируются агрегированные данные за сутки, приходится
@@ -214,7 +216,7 @@ func SaveMetricData() {
 	//      runtime.Gosched()
 	//  }
 
-	fmt.Println(time.Now().Local().Format(fmtdate), "Запись данных завершена.")
+	saveLog.Printf("%s Запись данных завершена.", time.Now().Local().Format(fmtdate))
 }
 
 // saveVMwareMetricData выполняет vSphere-часть SaveMetricData - загрузку
@@ -227,7 +229,7 @@ func SaveMetricData() {
 func saveVMwareMetricData(currentTime time.Time) (completed bool) {
 	defer func() {
 		if r := recover(); r != nil {
-			log.Println("cmdb.SaveMetricData: ПАНИКА в vSphere-части (сохранение кластеров/хостов/ВМ), пропущена только эта часть цикла:", r)
+			saveLog.Println("cmdb.SaveMetricData: ПАНИКА в vSphere-части (сохранение кластеров/хостов/ВМ), пропущена только эта часть цикла:", r)
 			completed = false
 		}
 	}()
@@ -239,7 +241,7 @@ func saveVMwareMetricData(currentTime time.Time) (completed bool) {
 	// память сохраняющего процесса.
 	clusterSpr, err := grpcclient.LoadClusterSpr("all", "all", "all")
 	if err != nil || clusterSpr == nil {
-		log.Println("cmdb.SaveMetricData: grpcclient.LoadClusterSpr вернул ошибку - сохранение кластеров/хостов/ВМ пропущено в этом цикле (суточная агрегация СХД/Zabbix ниже по коду НЕ пострадает):", err)
+		saveLog.Println("cmdb.SaveMetricData: grpcclient.LoadClusterSpr вернул ошибку - сохранение кластеров/хостов/ВМ пропущено в этом цикле (суточная агрегация СХД/Zabbix ниже по коду НЕ пострадает):", err)
 		return false
 	}
 
@@ -268,57 +270,73 @@ func saveVMwareMetricData(currentTime time.Time) (completed bool) {
 	}
 	sort.Strings(ordered)
 	count := len(ordered)
-	failed := false
+	workers := NightlySaveWorkers
+	if workers <= 0 {
+		workers = 2
+	}
+	if workers > 8 {
+		workers = 8
+	}
+	var failed atomic.Bool
+	saveLog.Printf("cmdb.SaveMetricData: vSphere-часть: кластеров=%d (справочник=%d, текущих=%d), воркеров=%d, параллельное сохранение",
+		count, len(clusterSpr), len(currentByKey), workers)
 
+	startAll := time.Now()
+	sem := make(chan struct{}, workers)
+	var wg sync.WaitGroup
 	for i, key := range ordered {
-		clShort, inCurrent := currentByKey[key]
-		var cl *vsphere.Cluster
-		if inCurrent {
-			cl = grpcclient.GetClusterMedium(clShort.Vcenter, clShort.Datacenter, clShort.Name)
-		}
-		if cl == nil {
-			// Кластера уже нет в текущем снимке gRPC-сервера - сохраняем
-			// хотя бы суточную запись по справочнику, с теми метриками,
-			// которые успели накопиться (если сервер их ещё отдаёт).
-			if spr := clusterSpr[key]; spr != nil {
-				cl = &vsphere.Cluster{
-					Vcenter:    spr.Vcenter,
-					Datacenter: spr.Datacenter,
-					Name:       spr.Name,
-					ClusterID:  spr.ClusterId,
-					TypeWork:   spr.TypeWork,
-				}
-				fmt.Println("Кластер отсутствует в текущем снимке vCenter, сохраняем запись по справочнику:", key)
-			} else {
-				fmt.Println("Ошибка получения данных кластера", key)
-				failed = true
-				continue
-			}
-		}
-		notData := "нет данных"
-
-		if cl.Datacenter == notData || cl.Name == notData || cl.HostFlag { //если не заполнены данные по датацентру, кластеру или это одиночный хост
-			log.Println("Пропускаем одиночный хост или если данные не заполнены: ", i+1, "/", count, cl.Name)
-			ClearClusterMetricData(cl.Name)
-			continue
-		}
-
-		log.Println("запись кластера: ", i+1, "/", count, cl.Name)
-		// Ошибка/паника на одном кластере не должна отменять сохранение
-		// остальных: данные живут недолго, терять весь день нельзя.
-		func(cl *vsphere.Cluster) {
+		sem <- struct{}{}
+		wg.Add(1)
+		go func(idx int, clusterKey string) {
+			defer wg.Done()
+			defer func() { <-sem }()
 			defer func() {
 				if r := recover(); r != nil {
-					log.Printf("cmdb.SaveMetricData: ПАНИКА при сохранении кластера %s: %v", cl.Name, r)
-					failed = true
+					saveLog.Printf("cmdb.SaveMetricData: ПАНИКА при сохранении кластера %s: %v", clusterKey, r)
+					failed.Store(true)
 				}
 			}()
+			start := time.Now()
+			clShort, inCurrent := currentByKey[clusterKey]
+			var cl *vsphere.Cluster
+			if inCurrent {
+				cl = grpcclient.GetClusterMedium(clShort.Vcenter, clShort.Datacenter, clShort.Name)
+			}
+			if cl == nil {
+				// Кластера уже нет в текущем снимке gRPC-сервера - сохраняем
+				// хотя бы суточную запись по справочнику, с теми метриками,
+				// которые успели накопиться (если сервер их ещё отдаёт).
+				if spr := clusterSpr[clusterKey]; spr != nil {
+					cl = &vsphere.Cluster{
+						Vcenter:    spr.Vcenter,
+						Datacenter: spr.Datacenter,
+						Name:       spr.Name,
+						ClusterID:  spr.ClusterId,
+						TypeWork:   spr.TypeWork,
+					}
+					saveLog.Printf("Кластер отсутствует в текущем снимке vCenter, сохраняем запись по справочнику: %s", clusterKey)
+				} else {
+					saveLog.Printf("Ошибка получения данных кластера %s", clusterKey)
+					failed.Store(true)
+					return
+				}
+			}
+			notData := "нет данных"
+			if cl.Datacenter == notData || cl.Name == notData || cl.HostFlag {
+				saveLog.Printf("Пропускаем одиночный хост или если данные не заполнены: %d/%d %s", idx+1, count, cl.Name)
+				ClearClusterMetricData(cl.Name)
+				return
+			}
+			saveLog.Printf("запись кластера: %d/%d %s (старт, %.2fs ожидания)", idx+1, count, cl.Name, time.Since(start).Seconds())
 			SaveClusterData(cl, clusterSpr, currentTime)
-		}(cl)
+			saveLog.Printf("кластер %s сохранён за %s", cl.Name, time.Since(start).Round(time.Millisecond))
+		}(i, key)
 	}
+	wg.Wait()
 	// Дожидаемся задач пула (UpdateVMDatacenterNames/UpdateClusterDatacenterNames),
 	// иначе ночная агрегация может стартовать по недописанным данным.
 	WaitNightlyTasks()
+	saveLog.Printf("cmdb.SaveMetricData: vSphere-часть завершена, кластеров=%d, ошибки=%v, длительность=%s", count, failed.Load(), time.Since(startAll).Round(time.Millisecond))
 
 	// Ночная CheckServerSprRecordsExistence удалена 2026-10-02: статусы
 	// справочника серверов приводит в порядок единое правило
@@ -326,7 +344,7 @@ func saveVMwareMetricData(currentTime time.Time) (completed bool) {
 	// Если хотя бы один кластер не сохранился, не удаляем Stale-кластеры:
 	// пусть доживут до следующей попытки, даже если их Perf уже частично
 	// очищен - лучше сохранить историю позже, чем потерять её сейчас.
-	return !failed
+	return !failed.Load()
 }
 
 // ClearMetricData определяет период (текущие либо предыдущие сутки) и запускает очистку
@@ -409,10 +427,10 @@ func ClearClusterMetricData(cluster string) {
 	//InitPerfMetricPeriodAndReloadConfig(mode, firstTime, endTime) //очистка метрик
 
 	fmtdate := "02.01.2006 15:04:05.000"
-	fmt.Print(mode, ") Очистка метрик с ", firstTime.Format(fmtdate), " по ", endTime.Format(fmtdate), "\n")
+	saveLog.Print(mode, ") Очистка метрик с ", firstTime.Format(fmtdate), " по ", endTime.Format(fmtdate), "\n")
 	s, err := grpcclient.ClearMetric(cluster, firstTime, endTime)
 	if err != nil || s.State != 0 {
-		fmt.Print("Очистка метрик завершилась с ошибкой:", err, s.Details, "\n")
+		saveLog.Print("Очистка метрик завершилась с ошибкой:", err, s.Details, "\n")
 	}
 }
 
@@ -449,11 +467,16 @@ func InitPerfMetricPeriodAndReloadConfigByKey(mode int, key vsphere.ClusterShort
 
 // сохраняем данные кластера
 func SaveClusterData(cl *vsphere.Cluster, clusterSpr map[string]*models.ClusterSprRecords, currentTime time.Time) {
+	start := time.Now()
+	saveLog.Printf("SaveClusterData %s: старт (vcenter=%s, datacenter=%s)", cl.Name, cl.Vcenter, cl.Datacenter)
 	// поиск информации о кластере в справочнике кластеров
 	clId := int64(0)
 	//produtcion := int(0)
 	cls, ok := clusterSpr[fmt.Sprintf("%s/%s/%s", cl.Vcenter, cl.Datacenter, cl.Name)]
 	if ok { // кластер найден
+		// Копия, чтобы параллельные кластеры не меняли общий объект справочника.
+		cp := *cls
+		cls = &cp
 		clId = cls.Id // запоминаем id код из справочника
 		//production := cls.Production
 		cls.ClusterId = cl.ClusterID
@@ -463,7 +486,7 @@ func SaveClusterData(cl *vsphere.Cluster, clusterSpr map[string]*models.ClusterS
 		// Через gRPC, как в рабочем варианте: справочник может обновляться
 		// отдельным процессом/сервисом БД, а не только этим.
 		if _, status := grpcclient.UpdateClusterSprRecord(cls); status != 1 {
-			log.Println("cmdb.SaveClusterData: ошибка обновления cluster_spr_records:", cl.Name)
+			saveLog.Println("cmdb.SaveClusterData: ошибка обновления cluster_spr_records:", cl.Name)
 			// clId уже известен из справочника - историю всё равно пишем.
 		}
 
@@ -474,7 +497,7 @@ func SaveClusterData(cl *vsphere.Cluster, clusterSpr map[string]*models.ClusterS
 		var status int
 		clId, status = grpcclient.AddClusterSprRecord(&rec)
 		if status != 1 {
-			log.Println("cmdb.SaveClusterData: ошибка вставки cluster_spr_records:", cl.Name)
+			saveLog.Println("cmdb.SaveClusterData: ошибка вставки cluster_spr_records:", cl.Name)
 			// Пишем историю с ClusterId=0: лучше сохранить метрики, чем
 			// потерять весь день из-за ошибки справочника.
 			clId = 0
@@ -482,7 +505,9 @@ func SaveClusterData(cl *vsphere.Cluster, clusterSpr map[string]*models.ClusterS
 	}
 	clusterId, err := SaveClusterRecord(cl, clId, currentTime)
 	if err != nil {
-		log.Println("cmdb.SaveClusterData: ошибка записи cluster_record, история хостов/ВМ сохраняется с clusterId=0:", cl.Name, err)
+		saveLog.Println("cmdb.SaveClusterData: ошибка записи cluster_record, история хостов/ВМ сохраняется с clusterId=0:", cl.Name, err)
+	} else {
+		saveLog.Printf("SaveClusterData %s: cluster_record_id=%d", cl.Name, clusterId)
 	}
 	// Каждый шаг изолирован: ошибка/паника в одном не должна отменять
 	// остальные и терять уже собранные данные.
@@ -508,6 +533,7 @@ func SaveClusterData(cl *vsphere.Cluster, clusterSpr map[string]*models.ClusterS
 	// записи в cluster_spr_records, уже известный на этот момент выше.
 	// ПЕРЕИМЕНОВАНО (2026-09-30) из UpdateClusterDatastoreNames - опечатка.
 	nightlySubmit(func() { UpdateClusterDatacenterNames(cl, clId) })
+	saveLog.Printf("SaveClusterData %s: завершено за %s", cl.Name, time.Since(start).Round(time.Millisecond))
 }
 
 // safeClusterStep выполняет шаг сохранения кластера, не давая панике
@@ -515,7 +541,7 @@ func SaveClusterData(cl *vsphere.Cluster, clusterSpr map[string]*models.ClusterS
 func safeClusterStep(cl *vsphere.Cluster, name string, f func()) {
 	defer func() {
 		if r := recover(); r != nil {
-			log.Printf("cmdb.SaveClusterData: ПАНИКА в %s для кластера %s: %v", name, cl.Name, r)
+			saveLog.Printf("cmdb.SaveClusterData: ПАНИКА в %s для кластера %s: %v", name, cl.Name, r)
 		}
 	}()
 	f()

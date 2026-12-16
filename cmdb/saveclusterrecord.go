@@ -3,7 +3,6 @@ package cmdb
 import (
 	"loadmon/grpcclient"
 	vsphere "loadmon/vspheremetrics"
-	"log"
 	"strings"
 
 	//"loadmon/itsystem"
@@ -40,6 +39,7 @@ func SaveClusterRecord(cl *vsphere.Cluster, clId int64, currentTime time.Time) (
 			}
 		}
 	}
+	saveLog.Printf("SaveClusterRecord %s: старт (ClusterId=%d, vcenter=%s, datacenter=%s)", cl.Name, clId, cl.Vcenter, cl.Datacenter)
 	perf := grpcclient.LoadClusterMetrics(cl.Vcenter, cl.Datacenter, cl.Name)
 	//atomic.StoreInt32(&flMetrics, int32(1))
 	//}()
@@ -52,13 +52,13 @@ func SaveClusterRecord(cl *vsphere.Cluster, clId int64, currentTime time.Time) (
 	importClusterRecord(&clusterRecord, cl)
 	clusterId, err := o.Insert(&clusterRecord) // в переменной clusterId запоминаем id записи о кластере, далее этот номер будет использоваться для связи с хостами, харнилищами и виртуальными
 	if err != nil {
-		//fmt.Println("Ошибка вставки записи по кластеру", cl.Name, err)
+		saveLog.Printf("SaveClusterRecord %s: ошибка вставки cluster_record: %v", cl.Name, err)
 		return 0, err
 	}
 	//ждем окончания запроса по метрикам
 	//for i := int32(0); !atomic.CompareAndSwapInt32(&flMetrics, 1, 0); i++ { //ожидаем 1 в переменной flEnd
 	//	if i >= atomic.LoadInt32(&vsphere.TimeOut) {
-	//		fmt.Println(timeOutError, cl.Name)
+	//		saveLog.Println(timeOutError, cl.Name)
 	//		break
 	//	}
 	//	time.Sleep(time.Millisecond)
@@ -73,10 +73,11 @@ func SaveClusterRecord(cl *vsphere.Cluster, clId int64, currentTime time.Time) (
 		if err != nil {
 			// Одна битая точка не должна отменять остальные: данные живут
 			// недолго, сохраняем всё, что можем.
-			log.Println("Ошибка вставки записи метрик по кластеру", cl.Name, err)
+			saveLog.Println("Ошибка вставки записи метрик по кластеру", cl.Name, err)
 			continue
 		}
 	}
+	saveLog.Printf("SaveClusterRecord %s: cluster_record id=%d, perf-точек=%d", cl.Name, clusterId, len(perf))
 	return clusterId, nil
 }
 

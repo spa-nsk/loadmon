@@ -2,10 +2,8 @@ package cmdb
 
 import (
 	"context"
-	"fmt"
 	"loadmon/grpcclient"
 	vsphere "loadmon/vspheremetrics"
-	"log"
 
 	//"loadmon/itsystem"
 	models "loadmon/models"
@@ -41,7 +39,7 @@ func CheckEnclosureSprRecord(host *vsphere.HostInfo) (int64, error) {
 		blhw.Time_Mfy = time.Now().Local()
 		bladeSystemID, err = o.Insert(&blhw)
 		if err != nil {
-			//fmt.Println("Ошибка вставки записи о корзине с SN ", host.EnclosureSerialNumber, err)
+			//saveLog.Println("Ошибка вставки записи о корзине с SN ", host.EnclosureSerialNumber, err)
 			return 0, err
 		}
 	}
@@ -54,11 +52,13 @@ func SaveHostRecord(cl *vsphere.Cluster, clusterId int64, currentTime time.Time)
 	o := orm.NewOrm()
 
 	hostKeys := grpcclient.LoadHostListKey(cl.Vcenter, cl.Datacenter, cl.Name, "all")
-	log.Printf("SaveHostRecord %s: clusterId=%d hosts=%d", cl.Name, clusterId, len(hostKeys))
+	saveLog.Printf("SaveHostRecord %s: clusterId=%d hosts=%d", cl.Name, clusterId, len(hostKeys))
+	saved, skipped, failedHosts := 0, 0, 0
 	for _, key := range hostKeys {
 		host := grpcclient.GetHostByKey(key)
 		if host == nil {
-			fmt.Println("Ошибка получения данных хоста: ", key)
+			failedHosts++
+			saveLog.Println("Ошибка получения данных хоста: ", key)
 			continue
 		}
 
@@ -73,12 +73,15 @@ func SaveHostRecord(cl *vsphere.Cluster, clusterId int64, currentTime time.Time)
 			var prev models.HostRecord
 			if e := o.QueryTable(new(models.HostRecord)).
 				Filter("Name", host.Name).OrderBy("-Date").Limit(1).One(&prev); e != nil || prev.ServerId == 0 {
+				skipped++
 				continue
 			}
 			serverId = prev.ServerId
 		} else {
 			serverId, err = UpdateHostSprRecord(*host, cl) //поиск в справочнике, при отсутствии вставка записи
 			if err != nil {                                //если ошибка то пропускаем хост
+				failedHosts++
+				saveLog.Printf("SaveHostRecord %s: хост %s: UpdateHostSprRecord: %v", cl.Name, host.Name, err)
 				continue
 			}
 		}
@@ -112,7 +115,7 @@ func SaveHostRecord(cl *vsphere.Cluster, clusterId int64, currentTime time.Time)
 				})
 			}
 			if err := models.ReplaceServerNetworkInterfaces(context.Background(), o, serverId, "vmware_host_vnic", ifaceRows); err != nil {
-				fmt.Println("Ошибка записи models.ServerNetworkInterface (vmware_host_vnic)", host.Name, err)
+				saveLog.Println("Ошибка записи models.ServerNetworkInterface (vmware_host_vnic)", host.Name, err)
 			}
 		}
 
@@ -125,10 +128,14 @@ func SaveHostRecord(cl *vsphere.Cluster, clusterId int64, currentTime time.Time)
 		// вставляем запись о хосте в базу данных
 		hostId := int64(0)
 		if hostId, err = o.Insert(&hostRecord); err != nil {
-			fmt.Println("Ошибка вставки записи данных хоста: ", err)
+			failedHosts++
+			saveLog.Println("Ошибка вставки записи данных хоста: ", err)
+		} else {
+			saved++
 		}
 		_ = hostId
 	}
+	saveLog.Printf("SaveHostRecord %s: завершено: сохранено=%d, пропущено=%d, ошибок=%d", cl.Name, saved, skipped, failedHosts)
 }
 
 // SaveHostRecordOld — устаревшая версия SaveHostRecord для сохранения метрик
@@ -139,7 +146,7 @@ func SaveHostRecordOld(cl *vsphere.Cluster, clusterId int64, currentTime time.Ti
 	hsKeys := grpcclient.LoadHostListKey(cl.Vcenter, cl.Datacenter, cl.Name, "all")
 	for _, key := range hsKeys {
 		//получить аппаратную конфигурацию хоста и серийный номер корзины, при наличие
-		//log.Println("запись метрик хоста: ", cl.Name, host.Name)
+		//saveLog.Println("запись метрик хоста: ", cl.Name, host.Name)
 		host := grpcclient.GetHostByKey(key)
 
 		hw, serialNum, snEnc := GetHostData(host.SerialNumber) //проверяем наличие сервера в hp one view
@@ -195,7 +202,7 @@ func SaveHostRecordOld(cl *vsphere.Cluster, clusterId int64, currentTime time.Ti
 				if srvhw.SerialNum != "" {
 					srvhw.Id, err = o.Insert(&srvhw) //вставляем запись и запоминаем значение Id для повторного чтения
 					if err != nil {
-						fmt.Println("Ошибка вставки записи о конфигурации сервера", host.Name, err) //дальнейшая обработка в следующей итерации
+						saveLog.Println("Ошибка вставки записи о конфигурации сервера", host.Name, err) //дальнейшая обработка в следующей итерации
 					}
 				}
 			}
@@ -225,7 +232,7 @@ func SaveHostRecordOld(cl *vsphere.Cluster, clusterId int64, currentTime time.Ti
 							srvhw.BladeSystemId = bladeSystemID
 							_, err := o.Update(&srvhw)
 							if err != nil {
-								fmt.Println("Ошибка обновления записи о конфигурации сервера", host.Name, err)
+								saveLog.Println("Ошибка обновления записи о конфигурации сервера", host.Name, err)
 							}
 						}
 					case srvhw.ServerId == 0: //нет записи о конфигурации, нужно привязать найденную
@@ -235,12 +242,12 @@ func SaveHostRecordOld(cl *vsphere.Cluster, clusterId int64, currentTime time.Ti
 						}
 						_, err := o.Update(&srvhw)
 						if err != nil {
-							fmt.Println("Ошибка обновления записи о конфигурации сервера", host.Name, err)
+							saveLog.Println("Ошибка обновления записи о конфигурации сервера", host.Name, err)
 						}
 					default: //есть запись, но конфигурация с таким серийным номерам привязана к другому серверу
 						chksrv := models.ServerSprRecords{Id: srvhw.ServerId}
 						o.Read(&chksrv, "Id")
-						fmt.Println("!!! На хосте", host.Name, "изменилось оборудование, новый инвентарный и серийный номера", srvhw.InventoryNum, host.SerialNumber, "\nОборудование при")
+						saveLog.Println("!!! На хосте", host.Name, "изменилось оборудование, новый инвентарный и серийный номера", srvhw.InventoryNum, host.SerialNumber, "\nОборудование при")
 						srvhw.ServerId = serverId
 
 						if bladeSystemID != 0 {
@@ -248,7 +255,7 @@ func SaveHostRecordOld(cl *vsphere.Cluster, clusterId int64, currentTime time.Ti
 						}
 						_, err := o.Update(&srvhw)
 						if err != nil {
-							fmt.Println("Ошибка обновления записи о конфигурации сервера", host.Name, err)
+							saveLog.Println("Ошибка обновления записи о конфигурации сервера", host.Name, err)
 						}
 					}
 				}
@@ -264,7 +271,7 @@ func SaveHostRecordOld(cl *vsphere.Cluster, clusterId int64, currentTime time.Ti
 		// вставляем запись о хосте в базу данных
 		hostId := int64(0)
 		if hostId, err = o.Insert(&hostRecord); err != nil {
-			fmt.Println("Ошибка вставки записи данных хоста: ", err)
+			saveLog.Println("Ошибка вставки записи данных хоста: ", err)
 		}
 		_ = hostId
 	}

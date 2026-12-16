@@ -73,7 +73,7 @@ func SaveStorageVolumes(cl *vsphere.Cluster) {
 		trn, err := o.Begin()
 		//defer trn.RollbackUnlessCommit()
 		if err != nil {
-			fmt.Println("Ошибка начала транзакции ", err)
+			saveLog.Println("Ошибка начала транзакции ", err)
 			return
 		}
 
@@ -96,21 +96,21 @@ func SaveStorageVolumes(cl *vsphere.Cluster) {
 		if foundVolume {
 			_, err = trn.Update(&volume)
 			if err != nil {
-				fmt.Println("Ошибка обновления записи StorageVolumes UID=", st.UID, err)
+				saveLog.Println("Ошибка обновления записи StorageVolumes UID=", st.UID, err)
 				trn.Rollback()
 				continue
 			}
 		} else {
 			_, err = trn.Insert(&volume)
 			if err != nil {
-				fmt.Println("Ошибка вставки записи StorageVolumes UID=", st.UID, err)
+				saveLog.Println("Ошибка вставки записи StorageVolumes UID=", st.UID, err)
 				trn.Rollback()
 				continue
 			}
 		}
 		err = trn.Commit()
 		if err != nil {
-			fmt.Println("Ошибка завершения транзакции", err)
+			saveLog.Println("Ошибка завершения транзакции", err)
 			trn.Rollback()
 		}
 	}
@@ -132,7 +132,7 @@ func resetClusterStorageVolumesStatus(o orm.Ormer, cl *vsphere.Cluster) {
 		Filter("Status", 1).
 		Update(orm.Params{"Status": 0})
 	if err != nil {
-		fmt.Println("Ошибка сброса статуса датасторов кластера перед пересканом:", cl.Vcenter, cl.Datacenter, cl.Name, err)
+		saveLog.Println("Ошибка сброса статуса датасторов кластера перед пересканом:", cl.Vcenter, cl.Datacenter, cl.Name, err)
 	}
 }
 

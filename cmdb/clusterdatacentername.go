@@ -26,7 +26,6 @@ import (
 	"loadmon/grpcclient"
 	"loadmon/models"
 	vsphere "loadmon/vspheremetrics"
-	"log"
 	"sort"
 	"strings"
 
@@ -78,6 +77,6 @@ func UpdateClusterDatacenterNames(cl *vsphere.Cluster, clusterSprId int64) {
 		return //уже актуально
 	}
 	if status := grpcclient.UpdateClusterSprDatacenterName(clusterSprId, datacenterName); status != 1 {
-		log.Println("cmdb.UpdateClusterDatacenterNames: ошибка обновления DatacenterName для ClusterSprId=", clusterSprId, "статус:", status)
+		saveLog.Println("cmdb.UpdateClusterDatacenterNames: ошибка обновления DatacenterName для ClusterSprId=", clusterSprId, "статус:", status)
 	}
 }

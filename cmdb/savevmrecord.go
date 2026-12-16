@@ -9,7 +9,6 @@ import (
 
 	//"loadmon/itsystem"
 	models "loadmon/models"
-	"log"
 	"time"
 
 	"github.com/beego/beego/v2/client/orm"
@@ -22,7 +21,7 @@ func SaveVMRecord(cl *vsphere.Cluster, clusterId int64, currentTime time.Time) {
 	}
 	vml, err := grpcclient.GetVMListKey(cl.Vcenter, cl.Datacenter, cl.Name, "all")
 	if err != nil || vml == nil {
-		fmt.Println("Ошибка получения ключей виртуальных машин кластера: ", cl.Name, err)
+		saveLog.Println("Ошибка получения ключей виртуальных машин кластера: ", cl.Name, err)
 		return
 	}
 	o := orm.NewOrm()
@@ -46,27 +45,34 @@ func SaveVMRecord(cl *vsphere.Cluster, clusterId int64, currentTime time.Time) {
 		}
 	}
 
+	saveLog.Printf("SaveVMRecord %s: clusterId=%d ключей VM=%d", cl.Name, clusterId, len(vml.KeyRecs))
+	saved, skippedTemplate, skippedVCLS, skippedNoData, skippedNoMetrics := 0, 0, 0, 0, 0
+	getVMErrors, insertErrors := 0, 0
 	// записываем данные по виртуальным машинам кластера
 	for _, vmk := range vml.KeyRecs {
 		if vmk == nil {
-			fmt.Println("Ошибка получения данных виртуальной машины vmk == nil")
+			saveLog.Println("Ошибка получения данных виртуальной машины vmk == nil")
 			continue
 		}
 		vm, err := grpcclient.GetVM(vmk.Key)
 		if err != nil {
-			fmt.Println("Ошибка получения данных виртуальной машины ", vmk.Key, err)
+			getVMErrors++
+			saveLog.Println("Ошибка получения данных виртуальной машины ", vmk.Key, err)
 			continue
 		}
 		if vm.Cluster == "не в кластере" && vm.Datacenter == "нет данных" { //пропускаем vm без заполненных данных (возникает при длительной потере связи с vcenter)
+			skippedNoData++
 			continue
 		}
 
 		if vm.Template { //пропускаем шаблоны
+			skippedTemplate++
 			continue
 		}
 		// Служебные ВМ vSphere Cluster Services (vCLS-...) в учёте не нужны:
 		// ни справочники, ни vm_record/insight_vm по ним не пишем.
 		if IsVCLSVM(vm.Name) {
+			skippedVCLS++
 			continue
 		}
 
@@ -94,18 +100,18 @@ func SaveVMRecord(cl *vsphere.Cluster, clusterId int64, currentTime time.Time) {
 			insightVm.Time = time.Now().Local()
 			num, err := o.Insert(&insightVm)
 			if err != nil {
-				log.Println("Ошибка вставки записи в таблицу insight_vm", err, num)
+				saveLog.Println("Ошибка вставки записи в таблицу insight_vm", err, num)
 			}
 		} else {
 			num, err := o.Update(&insightVm)
 			if err != nil {
-				log.Println("Ошибка обновления записи в таблице insight_vm", err, num)
+				saveLog.Println("Ошибка обновления записи в таблице insight_vm", err, num)
 			}
 		}
 
 		for _, perf := range vm.Perf {
 			if perf == nil {
-				log.Println("Ошибка в метриках perf == nil")
+				saveLog.Println("Ошибка в метриках perf == nil")
 				continue
 			}
 			insightPerf := models.InsightVmPerf{Vcenter: vm.Vcenter,
@@ -124,7 +130,7 @@ func SaveVMRecord(cl *vsphere.Cluster, clusterId int64, currentTime time.Time) {
 			// ночном сохранении.
 			num, err := o.Insert(&insightPerf)
 			if err != nil {
-				log.Println("Ошибка вставки записи в таблицу insight_vm_perf", err, num)
+				saveLog.Println("Ошибка вставки записи в таблицу insight_vm_perf", err, num)
 			}
 		}
 		// конец блока записи для Игоря Титова
@@ -146,37 +152,39 @@ func SaveVMRecord(cl *vsphere.Cluster, clusterId int64, currentTime time.Time) {
 		importVMRecord(&vm, &rec)                                       //копируем данные по виртуальной машине
 
 		if rec.Cpu_usage_maximum == 0.0 && rec.Mem_usage_maximum == 0.0 { //пропускаем записи с пустыми метриками
+			skippedNoMetrics++
+			saveLog.Printf("SaveVMRecord %s: VM %s пропущена: пустые CPU/RAM метрики", cl.Name, vm.Name)
 			continue
 		}
 
 		if rec.Cpu_usage_maximum < rec.Cpu_usage_average {
-			fmt.Println("rec.Cpu_usage_maximum < rec.Cpu_usage_average", vm.Name, vm.HostName)
+			saveLog.Println("rec.Cpu_usage_maximum < rec.Cpu_usage_average", vm.Name, vm.HostName)
 		}
 		if rec.Mem_usage_maximum < rec.Mem_usage_average {
-			fmt.Println("rec.Mem_usage_maximum < rec.Mem_usage_average", vm.Name, vm.HostName)
+			saveLog.Println("rec.Mem_usage_maximum < rec.Mem_usage_average", vm.Name, vm.HostName)
 		}
 		if rec.Cpu_usage_maximum > 100.0 {
-			fmt.Println("rec.Cpu_usage_maximum > 100.0", vm.Name, vm.HostName)
+			saveLog.Println("rec.Cpu_usage_maximum > 100.0", vm.Name, vm.HostName)
 		}
 
 		if rec.Cpu_usage_average > 100.0 {
-			fmt.Println("rec.Cpu_usage_average > 100.0", vm.Name, vm.HostName)
+			saveLog.Println("rec.Cpu_usage_average > 100.0", vm.Name, vm.HostName)
 		}
 
 		if rec.Cpu_usage_minimum > 100.0 {
-			fmt.Println("rec.Cpu_usage_minimum > 100.0", vm.Name, vm.HostName)
+			saveLog.Println("rec.Cpu_usage_minimum > 100.0", vm.Name, vm.HostName)
 		}
 
 		if rec.Mem_usage_maximum > 100.0 {
-			fmt.Println("rec.Mem_usage_maximum > 100.0", vm.Name, vm.HostName)
+			saveLog.Println("rec.Mem_usage_maximum > 100.0", vm.Name, vm.HostName)
 		}
 
 		if rec.Mem_usage_average > 100.0 {
-			fmt.Println("rec.Mem_usage_average > 100.0", vm.Name, vm.HostName)
+			saveLog.Println("rec.Mem_usage_average > 100.0", vm.Name, vm.HostName)
 		}
 
 		if rec.Mem_usage_minimum > 100.0 {
-			fmt.Println("rec.Mem_usage_minimum > 100.0", vm.Name, vm.HostName)
+			saveLog.Println("rec.Mem_usage_minimum > 100.0", vm.Name, vm.HostName)
 		}
 
 		vmSpr := models.VMSprRecord{Vcenter: vm.Vcenter, Vm_Uuid: vm.UUID, Vm_InstanceUuid: vm.InstanceUUID}
@@ -201,7 +209,7 @@ func SaveVMRecord(cl *vsphere.Cluster, clusterId int64, currentTime time.Time) {
 			vmSpr.ClusterId = cl.ClusterID
 			VMSprId, err = trn.Insert(&vmSpr) //вставляем новую запись в справочник
 			if err != nil {                   //ошибка вставки новой записи, видимо она уже есть
-				fmt.Println("Ошибка сохранения в справочник виртуальных машин: ", err)
+				saveLog.Println("Ошибка сохранения в справочник виртуальных машин: ", err)
 				trn.Rollback()
 				continue
 			}
@@ -220,14 +228,14 @@ func SaveVMRecord(cl *vsphere.Cluster, clusterId int64, currentTime time.Time) {
 			srvSpr.CreatorUser = 10002
 			serverId, err = trn.Insert(&srvSpr)
 			if err != nil {
-				fmt.Println("Ошибка вставки в справочник серверов: ", err)
+				saveLog.Println("Ошибка вставки в справочник серверов: ", err)
 				trn.Rollback()
 				continue
 			}
 			vmSpr.Id = VMSprId
 			err = trn.Read(&vmSpr, "Id") //читаем запись в справочнике по id сервера
 			if err != nil {
-				fmt.Println("Ошибка чтения из справочника виртуальных машин: ", err)
+				saveLog.Println("Ошибка чтения из справочника виртуальных машин: ", err)
 				trn.Rollback()
 				continue
 			}
@@ -236,7 +244,7 @@ func SaveVMRecord(cl *vsphere.Cluster, clusterId int64, currentTime time.Time) {
 			vmSpr.WorkStation = vm.WorkStation
 			_, err = trn.Update(&vmSpr)
 			if err != nil {
-				fmt.Println("Ошибка обновления справочника виртуальных машин: ", err)
+				saveLog.Println("Ошибка обновления справочника виртуальных машин: ", err)
 				trn.Rollback()
 				continue
 			}
@@ -250,7 +258,7 @@ func SaveVMRecord(cl *vsphere.Cluster, clusterId int64, currentTime time.Time) {
 			_, err = trn.Update(&vmSpr) //обновляем запись в справочнике
 			VMSprId = vmSpr.Id
 			if err != nil { //ошибка обновления записи, видимо она уже есть
-				fmt.Println("Ошибка обновления в справочнике виртуальных машин: ", err)
+				saveLog.Println("Ошибка обновления в справочнике виртуальных машин: ", err)
 				trn.Rollback()
 				continue
 			}
@@ -261,7 +269,7 @@ func SaveVMRecord(cl *vsphere.Cluster, clusterId int64, currentTime time.Time) {
 				err = fmt.Errorf("запись помечена к уничтожению (Stat=%d)", models.ServerSprStatDestroy)
 			}
 			if err != nil {
-				fmt.Println("Ошибка чтения в справочнике серверов: ", err, "по Id: ", serverId)
+				saveLog.Println("Ошибка чтения в справочнике серверов: ", err, "по Id: ", serverId)
 				trn.Rollback()
 				continue
 			}
@@ -274,14 +282,14 @@ func SaveVMRecord(cl *vsphere.Cluster, clusterId int64, currentTime time.Time) {
 			_, err = trn.Update(&srvSpr) //обновление справочника серверов
 
 			if err != nil {
-				fmt.Println("Ошибка вставки в справочник серверов: ", err)
+				saveLog.Println("Ошибка вставки в справочник серверов: ", err)
 				trn.Rollback()
 				continue
 			}
 			vmSpr.Id = VMSprId
 			err = trn.Read(&vmSpr, "Id") //читаем запись в справочнике по id сервера
 			if err != nil {
-				fmt.Println("Ошибка чтения из справочника виртуальных машин: ", err)
+				saveLog.Println("Ошибка чтения из справочника виртуальных машин: ", err)
 				trn.Rollback()
 				continue
 			}
@@ -292,7 +300,7 @@ func SaveVMRecord(cl *vsphere.Cluster, clusterId int64, currentTime time.Time) {
 			vmSpr.ClusterId = cl.ClusterID
 			_, err = trn.Update(&vmSpr)
 			if err != nil {
-				fmt.Println("Ошибка обновления справочника виртуальных машин: ", err)
+				saveLog.Println("Ошибка обновления справочника виртуальных машин: ", err)
 				trn.Rollback()
 				continue
 			}
@@ -303,7 +311,7 @@ func SaveVMRecord(cl *vsphere.Cluster, clusterId int64, currentTime time.Time) {
 		err = o.Read(&vmSpr, "Id") //читаем запись в справочнике по id виртуальной машины
 
 		if err != nil {
-			fmt.Println("Ошибка поиска виртуальной машины с Id=", VMSprId, "в справочнике виртуальных машин: ", err)
+			saveLog.Println("Ошибка поиска виртуальной машины с Id=", VMSprId, "в справочнике виртуальных машин: ", err)
 			continue
 		}
 		srvSpr.Id = vmSpr.ServerId
@@ -320,11 +328,11 @@ func SaveVMRecord(cl *vsphere.Cluster, clusterId int64, currentTime time.Time) {
 		srvSpr.Datacenter = vm.Datacenter
 		srvSpr.Cluster = vm.Cluster
 		if err != nil {
-			fmt.Println("Ошибка поиска сервера Id=", vmSpr.ServerId, "в справочнике серверов: ", err)
+			saveLog.Println("Ошибка поиска сервера Id=", vmSpr.ServerId, "в справочнике серверов: ", err)
 			srvSpr.VMSprId = VMSprId
 			err = models.ServerSprQS(o).Filter("VMSprId", srvSpr.VMSprId).Limit(1).One(&srvSpr) //читаем запись в справочнике по serverid сервера
 			if err != nil {
-				fmt.Println("Ошибка поиска сервера VMSprId=", VMSprId, "в справочнике серверов: ", err)
+				saveLog.Println("Ошибка поиска сервера VMSprId=", VMSprId, "в справочнике серверов: ", err)
 			} else {
 				o.Read(&vmSpr, "Id")
 				vmSpr.ServerId = srvSpr.Id
@@ -349,9 +357,11 @@ func SaveVMRecord(cl *vsphere.Cluster, clusterId int64, currentTime time.Time) {
 		vmRecordId, err := o.Insert(&rec) //добавляем запись по виртуальной машине в переменной vmRecordId запоминаем номер записи по виртуальной машине по нему будет строиться связь с зависимыми данными
 
 		if err != nil {
-			fmt.Println("Ошибка записи данных по виртуальной машине: ", err)
+			insertErrors++
+			saveLog.Println("Ошибка записи данных по виртуальной машине: ", err)
 			continue
 		}
+		saved++
 
 		// Stage 1 доработки хранения сетевых интерфейсов (см. CHANGELOG.md,
 		// запись про ServerNetworkInterface): дополнительно, не заменяя
@@ -379,7 +389,7 @@ func SaveVMRecord(cl *vsphere.Cluster, clusterId int64, currentTime time.Time) {
 				})
 			}
 			if err := models.ReplaceServerNetworkInterfaces(context.Background(), o, serverId, "vmware_vm_guest", ifaceRows); err != nil {
-				fmt.Println("Ошибка записи models.ServerNetworkInterface (vmware_vm_guest)", vm.Name, err)
+				saveLog.Println("Ошибка записи models.ServerNetworkInterface (vmware_vm_guest)", vm.Name, err)
 			}
 		}
 
@@ -407,7 +417,7 @@ func SaveVMRecord(cl *vsphere.Cluster, clusterId int64, currentTime time.Time) {
 				// Построчная запись, как в рабочем варианте: пик памяти
 				// ограничен одним снимком perf, а не всем рядом VM.
 				if _, err := o.Insert(&vmperf); err != nil {
-					fmt.Println("Ошибка записи детальных метрик по виртуальной машине: ", vm.Name, err)
+					saveLog.Println("Ошибка записи детальных метрик по виртуальной машине: ", vm.Name, err)
 					continue
 				}
 			}
@@ -434,7 +444,7 @@ func SaveVMRecord(cl *vsphere.Cluster, clusterId int64, currentTime time.Time) {
 						usd.PercentAllocateStorage = st.PercentAllocateStorage
 						count, err := o.Update(&usd)
 						if err != nil || count < 1 {
-							fmt.Println("Ошибка обновления данных по хранилищам vm", vm.Name, err)
+							saveLog.Println("Ошибка обновления данных по хранилищам vm", vm.Name, err)
 						}
 					} else {
 
@@ -452,7 +462,7 @@ func SaveVMRecord(cl *vsphere.Cluster, clusterId int64, currentTime time.Time) {
 						usd.PercentAllocateStorage = st.PercentAllocateStorage
 						count, err := o.Insert(&usd)
 						if err != nil || count < 1 {
-							fmt.Println("Ошибка вставки данных по хранилищам vm", vm.Name, err)
+							saveLog.Println("Ошибка вставки данных по хранилищам vm", vm.Name, err)
 						}
 					}
 
@@ -493,7 +503,7 @@ func SaveVMRecord(cl *vsphere.Cluster, clusterId int64, currentTime time.Time) {
 						volume.Time_Mfy = time.Now().Local()
 						_, err = o.Update(&volume)
 						if err != nil {
-							fmt.Println("Ошибка обновления записи тома:", volume.StorageName, volume.VirtualName, ds.UID)
+							saveLog.Println("Ошибка обновления записи тома:", volume.StorageName, volume.VirtualName, ds.UID)
 						}
 					} else { //записи нет вставляем новую
 						volume.Status = 1
@@ -505,7 +515,7 @@ func SaveVMRecord(cl *vsphere.Cluster, clusterId int64, currentTime time.Time) {
 						volume.Time_Mfy = time.Now().Local()
 						_, err = o.Insert(&volume)
 						if err != nil {
-							fmt.Println("Ошибка вставки записи тома:", volume.StorageName, volume.VirtualName, ds.UID)
+							saveLog.Println("Ошибка вставки записи тома:", volume.StorageName, volume.VirtualName, ds.UID)
 						}
 					}
 					qs := o.QueryTable("datastore")
@@ -518,12 +528,12 @@ func SaveVMRecord(cl *vsphere.Cluster, clusterId int64, currentTime time.Time) {
 					} else { //нужно вставить запись по хранилищу
 						datastoreId, err = o.Insert(&dsRecord)
 						if err != nil {
-							fmt.Println("Ошибка вставки записи харнилища", err)
+							saveLog.Println("Ошибка вставки записи харнилища", err)
 						}
 					}
 				} else {
 					// Хранилище не найдено вставить обработку записи RDM дисков
-					fmt.Println("Хранилище", st.Datastore, "не найдено") // добавить создание записи о хранилище
+					saveLog.Println("Хранилище", st.Datastore, "не найдено") // добавить создание записи о хранилище
 					dsRecord := models.Datastore{ClusterId: clusterId,
 						ShortName:   strings.ToUpper(st.UID), //временно
 						StorageName: st.StorageName,
@@ -558,7 +568,7 @@ func SaveVMRecord(cl *vsphere.Cluster, clusterId int64, currentTime time.Time) {
 						volume.Time_Mfy = time.Now().Local()
 						_, err = o.Update(&volume)
 						if err != nil {
-							fmt.Println("Ошибка обновления записи тома:", volume.StorageName, volume.VirtualName, st.UID)
+							saveLog.Println("Ошибка обновления записи тома:", volume.StorageName, volume.VirtualName, st.UID)
 						}
 					} else { //записи нет вставляем новую
 						volume.Status = 1
@@ -568,7 +578,7 @@ func SaveVMRecord(cl *vsphere.Cluster, clusterId int64, currentTime time.Time) {
 						volume.Time_Mfy = time.Now().Local()
 						_, err = o.Insert(&volume)
 						if err != nil {
-							fmt.Println("Ошибка вставки записи тома:", volume.StorageName, volume.VirtualName, st.UID)
+							saveLog.Println("Ошибка вставки записи тома:", volume.StorageName, volume.VirtualName, st.UID)
 						}
 					}
 					qs := o.QueryTable("datastore")
@@ -581,7 +591,7 @@ func SaveVMRecord(cl *vsphere.Cluster, clusterId int64, currentTime time.Time) {
 					} else { //нужно вставить запись по хранилищу
 						datastoreId, err = o.Insert(&dsRecord)
 						if err != nil {
-							fmt.Println("Ошибка вставки записи харнилища", err)
+							saveLog.Println("Ошибка вставки записи харнилища", err)
 						}
 					}
 				}
@@ -594,7 +604,7 @@ func SaveVMRecord(cl *vsphere.Cluster, clusterId int64, currentTime time.Time) {
 					PercentAllocateStorage: st.PercentAllocateStorage}
 				_, err := o.Insert(&usageDatastore)
 				if err != nil {
-					fmt.Println("Ошибка вставки записи по использованию хранилища", err)
+					saveLog.Println("Ошибка вставки записи по использованию хранилища", err)
 				}
 			}
 		}
@@ -605,18 +615,19 @@ func SaveVMRecord(cl *vsphere.Cluster, clusterId int64, currentTime time.Time) {
 				discRecord := models.VMRecordGuestDiskInfo{VMRecordId: vmRecordId, DiskPath: disk.DiskPath, CapacityGb: disk.CapacityGb, FreeSpaceGb: disk.FreeSpaceGb, PercentUsed: disk.PercentUsed}
 				_, err := o.Insert(&discRecord)
 				if err != nil {
-					fmt.Println("Ошибка вставки записей по дискам гостевой системы", err)
+					saveLog.Println("Ошибка вставки записей по дискам гостевой системы", err)
 
 					return
 				}
 
 				num, err = o.InsertMulti(len(disk_data), disk_data)
 				if err != nil {
-					fmt.Println(vm.Name, "Ошибка записи данных по дискам: записано ", num, "из", len(disk_data), err)
+					saveLog.Println(vm.Name, "Ошибка записи данных по дискам: записано ", num, "из", len(disk_data), err)
 					return
 				}
 			}
 		}
 		*/
 	}
+	saveLog.Printf("SaveVMRecord %s: завершено: сохранено=%d, шаблоны=%d, vCLS=%d, без данных=%d, без метрик=%d, ошибок GetVM=%d, ошибок вставки=%d", cl.Name, saved, skippedTemplate, skippedVCLS, skippedNoData, skippedNoMetrics, getVMErrors, insertErrors)
 }
