@@ -272,9 +272,7 @@ func buildUtil3DITSystems(o orm.Ormer, payload *util3DPayload, from, to time.Tim
 		sys.Servers = append(sys.Servers, srv)
 	}
 
-	if payload.Mode != "current" {
-		loadUtil3DITSeries(o, payload.Mode, from, to, systems)
-	}
+	loadUtil3DITSeries(o, payload.Mode, from, to, systems)
 	out := make([]util3DITSystem, 0, len(systems))
 	for _, sys := range systems {
 		sort.Slice(sys.Servers, func(i, j int) bool { return sys.Servers[i].Name < sys.Servers[j].Name })
@@ -348,13 +346,22 @@ func loadUtil3DITSeries(o orm.Ormer, mode string, from, to time.Time, systems ma
 	if mode == "3d" {
 		bucket = "hour"
 	}
+	// В режиме «Сейчас» график строится за сегодня: 0:00 — текущий момент.
+	// VM берём из vm_perf, аппаратные — из server_metric.
+	seriesFrom, seriesTo := from, to
+	if mode == "current" {
+		now := time.Now().Local()
+		seriesFrom = time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
+		seriesTo = now
+		bucket = "hour"
+	}
 	type agg struct {
 		cpu, mem, disk, n, diskN float64
 	}
 	bySystem := map[string]map[int64]*agg{}
 	addRows := func(sql string, useDisk bool) {
 		var rows []orm.Params
-		if _, err := o.Raw(sql, from, to).Values(&rows); err != nil {
+		if _, err := o.Raw(sql, seriesFrom, seriesTo).Values(&rows); err != nil {
 			return
 		}
 		for _, r := range rows {
