@@ -45,10 +45,12 @@ func (infra *VMInfrastructure) LoadDatastoreMetricN(ctx context.Context, vc VCen
 	}
 
 	perfManager := performance.NewManager(c.Client)
+	// Для Datastore vCenter не принимает IntervalId=20 (как у Host/VM):
+	// на реальных vCenter это даёт ServerFaultCode "querySpec.interval".
+	// 0 (не задавать интервал) — использовать штатный интервал vCenter.
 	spec := types.PerfQuerySpec{
-		MaxSample:  2,
-		MetricId:   []types.PerfMetricId{{Instance: "*"}},
-		IntervalId: 20,
+		MaxSample: 2,
+		MetricId:  []types.PerfMetricId{{Instance: "*"}},
 	}
 	sample, err := perfManager.SampleByName(ctx, spec, []string{
 		"datastore.numberReadAveraged.average",
