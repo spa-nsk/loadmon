@@ -210,6 +210,18 @@ func buildUtil3DITSystems(o orm.Ormer, payload *util3DPayload, from, to time.Tim
 		return nil
 	}
 
+	// Fallback для старых ServerSprRecords без VMSprId: ищем VM в
+	// справочнике vm_spr_record по составному ключу размещения.
+	vmSprIDByKey := map[string]int64{}
+	var vmSprs []models.VMSprRecord
+	if _, err := o.QueryTable(new(models.VMSprRecord)).All(&vmSprs, "Id", "Vcenter", "Datacenter", "Cluster", "Vm_Name"); err == nil {
+		for i := range vmSprs {
+			v := &vmSprs[i]
+			key := v.Vcenter + "\x00" + v.Datacenter + "\x00" + v.Cluster + "\x00" + v.Vm_Name
+			vmSprIDByKey[key] = v.Id
+		}
+	}
+
 	// В режиме «Сейчас» метрики VM берём напрямую через gRPC-снимок
 	// vspheremetrics (не полагаемся только на уже собранный 3D-payload,
 	// где VM может отсутствовать из-за привязки к хосту/кластеру).
@@ -252,9 +264,13 @@ func buildUtil3DITSystems(o orm.Ormer, payload *util3DPayload, from, to time.Tim
 			if strings.Trim(composite, "/") == "" {
 				name = firstNonEmpty(spr.NameFQDN, fmt.Sprintf("vm-%d", spr.Id))
 			}
+			vmsprID := spr.VMSprId
+			if vmsprID == 0 {
+				vmsprID = vmSprIDByKey[spr.Vcenter+"\x00"+spr.Datacenter+"\x00"+spr.Cluster+"\x00"+spr.Name]
+			}
 			srv := util3DITServer{Id: spr.Id, Name: name, Kind: "vm", Type: spr.Type,
 				Vcenter: spr.Vcenter, Datacenter: spr.Datacenter, Cluster: spr.Cluster,
-				VmName: spr.Name, VMSprId: spr.VMSprId, Source: "нет данных"}
+				VmName: spr.Name, VMSprId: vmsprID, Source: "нет данных"}
 			var vm util3DVM
 			var ok bool
 			if payload.Mode == "current" {
