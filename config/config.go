@@ -884,14 +884,17 @@ func pollVCenter(vc *vspheremetrics.VCenter) {
 	if err := infra.UpdateListCluster(ctx, *vc); err != nil {
 		log.Printf("UpdateListCluster %s: %v", vc.Hostname, err)
 	}
+	// Датасторы собираем сразу после инвентаризации, до тяжёлого обхода
+	// хостов/VM: иначе на больших vCenter свежие метрики датасторов
+	// появляются только в конце многодесятисекундного цикла.
+	if err := infra.LoadDatastoreMetricN(ctx, *vc); err != nil {
+		log.Printf("LoadDatastoreMetricN %s: %v", vc.Hostname, err)
+	}
 	if err := infra.LoadHostMetricN(ctx, *vc); err != nil {
 		log.Printf("LoadHostMetricN %s: %v", vc.Hostname, err)
 	}
 	if err := infra.LoadVmMetricV4(ctx, *vc); err != nil {
 		log.Printf("LoadVmMetricV4 %s: %v", vc.Hostname, err)
-	}
-	if err := infra.LoadDatastoreMetricN(ctx, *vc); err != nil {
-		log.Printf("LoadDatastoreMetricN %s: %v", vc.Hostname, err)
 	}
 	// Сверка пула в памяти с фактическим состоянием vCenter и удаление
 	// объектов (ВМ/хостов/кластеров), которых там больше нет - см.

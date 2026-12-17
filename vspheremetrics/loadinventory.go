@@ -134,6 +134,21 @@ func (infra *VMInfrastructure) UpdateClusterInfo(ctx context.Context, vc VCenter
 			// кластера записи о нём ещё не было (foundInCluster ниже отличает
 			// эти два случая).
 			lun2, ok := infra.DataStoreMapList.Get(cl.Vcenter + "/" + ref.Value)
+			if ok && lun2 != nil {
+				// Инвентаризация пересоздаёт объект Datastore. Сохраняем
+				// последние собранные метрики, иначе в окне между
+				// UpdateListCluster и LoadDatastoreMetricN (особенно на
+				// больших vCenter, где обход VM занимает десятки секунд)
+				// IOPS/МБ/с на страницах то появляются, то исчезают.
+				lun.ReadIops = lun2.ReadIops
+				lun.WriteIops = lun2.WriteIops
+				lun.ReadMBps = lun2.ReadMBps
+				lun.WriteMBps = lun2.WriteMBps
+				lun.ReadLatencyMs = lun2.ReadLatencyMs
+				lun.WriteLatencyMs = lun2.WriteLatencyMs
+				lun.HasPerf = lun2.HasPerf
+				lun.PerfAt = lun2.PerfAt
+			}
 			foundInCluster := false
 			if ok {
 				for ind, lunTmp := range cl.Storage {
