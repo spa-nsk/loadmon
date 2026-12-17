@@ -1020,6 +1020,28 @@ func (idx *util3DVolumeIndex) lookup(ds *vsphere.Datastore, vcenter, cluster str
 	return nil
 }
 
+// util3DDatastoreFrom преобразует gRPC-снимок датастора в элемент карточки
+// (ёмкость/занятость, метрики vSphere и привязку к СХД по storage_volumes).
+func util3DDatastoreFrom(ds *vsphere.Datastore, idx *util3DVolumeIndex, vcenter, cluster string) util3DDatastore {
+	if ds == nil {
+		return util3DDatastore{}
+	}
+	item := util3DDatastore{
+		Id: ds.ID, Name: ds.StorageName, UID: ds.UID, Type: ds.Type,
+		CapacityGb: ds.CapacityGb, FreeSpaceGb: ds.FreeSpaceGb,
+		PercentUsed: ds.PercentUsed, VMCount: ds.VMCount,
+		ReadIops: ds.ReadIops, WriteIops: ds.WriteIops,
+		ReadMBps: ds.ReadMBps, WriteMBps: ds.WriteMBps,
+		ReadLatencyMs: ds.ReadLatencyMs, WriteLatencyMs: ds.WriteLatencyMs,
+		HasPerf: ds.HasPerf,
+	}
+	if vol := idx.lookup(ds, vcenter, cluster); vol != nil && vol.StorageSystemsId > 0 {
+		item.StorageSystemsId = vol.StorageSystemsId
+		item.StorageSystem = firstNonEmpty(idx.sysName[vol.StorageSystemsId], vol.ShortName, vol.StorageName)
+	}
+	return item
+}
+
 // applyUtil3DDatastores подтягивает к кластерам датасторы, подключённые к
 // кластеру и реально используемые (есть ВМ), с привязкой к СХД по
 // storage_volumes. Данные датасторов берутся из текущего gRPC-снимка vSphere.
@@ -1038,20 +1060,7 @@ func applyUtil3DDatastores(o orm.Ormer, clusters []*util3DCluster) {
 			if ds == nil || strings.TrimSpace(ds.StorageName) == "" || (ds.CapacityGb <= 0 && ds.VMCount == 0 && len(ds.VM) == 0) {
 				continue
 			}
-			item := util3DDatastore{
-				Id: ds.ID, Name: ds.StorageName, UID: ds.UID, Type: ds.Type,
-				CapacityGb: ds.CapacityGb, FreeSpaceGb: ds.FreeSpaceGb,
-				PercentUsed: ds.PercentUsed, VMCount: ds.VMCount,
-				ReadIops: ds.ReadIops, WriteIops: ds.WriteIops,
-				ReadMBps: ds.ReadMBps, WriteMBps: ds.WriteMBps,
-				ReadLatencyMs: ds.ReadLatencyMs, WriteLatencyMs: ds.WriteLatencyMs,
-				HasPerf: ds.HasPerf,
-			}
-			if vol := idx.lookup(ds, cl.Vcenter, cl.Name); vol != nil && vol.StorageSystemsId > 0 {
-				item.StorageSystemsId = vol.StorageSystemsId
-				item.StorageSystem = firstNonEmpty(idx.sysName[vol.StorageSystemsId], vol.ShortName, vol.StorageName)
-			}
-			dsOut = append(dsOut, item)
+			dsOut = append(dsOut, util3DDatastoreFrom(ds, idx, cl.Vcenter, cl.Name))
 		}
 		sort.Slice(dsOut, func(i, j int) bool { return dsOut[i].Name < dsOut[j].Name })
 		cl.Datastores = dsOut
