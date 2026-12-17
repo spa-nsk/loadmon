@@ -71,26 +71,40 @@ type util3DHost struct {
 	VMs           []util3DVM `json:"vms"`
 }
 
+type util3DDatastore struct {
+	Id               int64   `json:"id"`
+	Name             string  `json:"name"`
+	UID              string  `json:"uid,omitempty"`
+	Type             string  `json:"type,omitempty"`
+	CapacityGb       float64 `json:"capacityGb"`
+	FreeSpaceGb      float64 `json:"freeSpaceGb"`
+	PercentUsed      float64 `json:"percentUsed"`
+	VMCount          int64   `json:"vmCount"`
+	StorageSystemsId int64   `json:"storageSystemsId,omitempty"`
+	StorageSystem    string  `json:"storageSystem,omitempty"`
+}
+
 type util3DCluster struct {
-	Id                 int64        `json:"id"`
-	Name               string       `json:"name"`
-	Vcenter            string       `json:"vcenter"`
-	Datacenter         string       `json:"datacenter"`
-	SiteId             int64        `json:"siteId"`
-	Cores              int          `json:"cores"`
-	RamGb              float64      `json:"ramGb"`
-	DiskGb             float64      `json:"diskGb"`
-	DiskReadMb         float64      `json:"diskReadMb"`
-	DiskWriteMb        float64      `json:"diskWriteMb"`
-	DiskReadIops       float64      `json:"diskReadIops"`
-	DiskWriteIops      float64      `json:"diskWriteIops"`
-	NetMb              float64      `json:"netMb"`
-	CpuPct             float64      `json:"cpuPct"`
-	MemPct             float64      `json:"memPct"`
-	DiskPct            float64      `json:"diskPct"`
-	AlarmCount         int          `json:"alarmCount"`
-	CriticalAlarmCount int          `json:"criticalAlarmCount"`
-	Hosts              []util3DHost `json:"hosts"`
+	Id                 int64             `json:"id"`
+	Name               string            `json:"name"`
+	Vcenter            string            `json:"vcenter"`
+	Datacenter         string            `json:"datacenter"`
+	SiteId             int64             `json:"siteId"`
+	Cores              int               `json:"cores"`
+	RamGb              float64           `json:"ramGb"`
+	DiskGb             float64           `json:"diskGb"`
+	DiskReadMb         float64           `json:"diskReadMb"`
+	DiskWriteMb        float64           `json:"diskWriteMb"`
+	DiskReadIops       float64           `json:"diskReadIops"`
+	DiskWriteIops      float64           `json:"diskWriteIops"`
+	NetMb              float64           `json:"netMb"`
+	CpuPct             float64           `json:"cpuPct"`
+	MemPct             float64           `json:"memPct"`
+	DiskPct            float64           `json:"diskPct"`
+	AlarmCount         int               `json:"alarmCount"`
+	CriticalAlarmCount int               `json:"criticalAlarmCount"`
+	Hosts              []util3DHost      `json:"hosts"`
+	Datastores         []util3DDatastore `json:"datastores,omitempty"`
 }
 
 type util3DSite struct {
@@ -444,6 +458,12 @@ func buildUtil3DData(o orm.Ormer, mode string, from, to, now time.Time) (*util3D
 		}
 	}
 
+	clustersForDS := make([]*util3DCluster, 0, len(clusterIndex))
+	for _, cl := range clusterIndex {
+		clustersForDS = append(clustersForDS, cl)
+	}
+	applyUtil3DDatastores(o, clustersForDS)
+
 	// Физический слой: все шкафы площадок, попавших в результат.
 	payload := &util3DPayload{
 		Mode: mode, From: from.Format(time.RFC3339), To: to.Format(time.RFC3339),
@@ -709,6 +729,12 @@ func buildUtil3DCurrentData(o orm.Ormer, now time.Time) (*util3DPayload, error) 
 		}
 	}
 
+	clustersForDS := make([]*util3DCluster, 0, len(clusterIndex))
+	for _, cl := range clusterIndex {
+		clustersForDS = append(clustersForDS, cl)
+	}
+	applyUtil3DDatastores(o, clustersForDS)
+
 	payload := &util3DPayload{Mode: "current", From: now.Format(time.RFC3339), To: now.Format(time.RFC3339), Generated: now.Format(time.RFC3339)}
 	for siteID, site := range siteOut {
 		for _, r := range racks {
@@ -916,4 +942,107 @@ func clusterSeriesKey(vcenter, datacenter, name string, clusterCatalogId int64) 
 		return fmt.Sprintf("id:%d", clusterCatalogId)
 	}
 	return fmt.Sprintf("key:%s/%s/%s", vcenter, datacenter, name)
+}
+
+// util3DVolumeIndex — индекс томов СХД для быстрого поиска StorageSystemsId
+// по UID/имени датастора, без запроса к БД на каждый датастор.
+type util3DVolumeIndex struct {
+	byUID   map[string]models.StorageVolumes
+	byName  map[string][]models.StorageVolumes
+	sysName map[int64]string
+}
+
+func loadUtil3DVolumeIndex(o orm.Ormer) *util3DVolumeIndex {
+	idx := &util3DVolumeIndex{
+		byUID:   map[string]models.StorageVolumes{},
+		byName:  map[string][]models.StorageVolumes{},
+		sysName: map[int64]string{},
+	}
+	var vols []models.StorageVolumes
+	if _, err := o.QueryTable("storage_volumes").All(&vols); err == nil {
+		for _, v := range vols {
+			if u := strings.ToUpper(strings.TrimSpace(v.UID)); u != "" {
+				idx.byUID[u] = v
+			}
+			names := []string{v.VirtualName, v.ShortName, v.StorageName}
+			seen := map[string]bool{}
+			for _, raw := range names {
+				for _, part := range strings.Split(raw, ",") {
+					n := strings.ToLower(strings.TrimSpace(part))
+					if n == "" || seen[n] {
+						continue
+					}
+					seen[n] = true
+					idx.byName[n] = append(idx.byName[n], v)
+				}
+			}
+		}
+	}
+	var systems []models.StorageSystems
+	if _, err := o.QueryTable("storage_systems").All(&systems); err == nil {
+		for _, s := range systems {
+			idx.sysName[s.Id] = s.ShortName
+		}
+	}
+	return idx
+}
+
+func (idx *util3DVolumeIndex) lookup(ds *vsphere.Datastore, vcenter, cluster string) *models.StorageVolumes {
+	if idx == nil || ds == nil {
+		return nil
+	}
+	if u := strings.ToUpper(strings.TrimSpace(ds.UID)); u != "" {
+		if v, ok := idx.byUID[u]; ok {
+			return &v
+		}
+	}
+	list := idx.byName[strings.ToLower(strings.TrimSpace(ds.StorageName))]
+	if len(list) == 0 {
+		return nil
+	}
+	for i := range list {
+		if list[i].StorageSystemsId > 0 && strings.EqualFold(list[i].Vcenter, vcenter) && strings.EqualFold(list[i].Cluster, cluster) {
+			return &list[i]
+		}
+	}
+	for i := range list {
+		if list[i].StorageSystemsId > 0 {
+			return &list[i]
+		}
+	}
+	return nil
+}
+
+// applyUtil3DDatastores подтягивает к кластерам датасторы, подключённые к
+// кластеру и реально используемые (есть ВМ), с привязкой к СХД по
+// storage_volumes. Данные датасторов берутся из текущего gRPC-снимка vSphere.
+func applyUtil3DDatastores(o orm.Ormer, clusters []*util3DCluster) {
+	if len(clusters) == 0 {
+		return
+	}
+	idx := loadUtil3DVolumeIndex(o)
+	for _, cl := range clusters {
+		if cl == nil {
+			continue
+		}
+		storages := grpcclient.GetClusterStorages(cl.Vcenter, cl.Datacenter, cl.Name)
+		dsOut := make([]util3DDatastore, 0, len(storages))
+		for _, ds := range storages {
+			if ds == nil || strings.TrimSpace(ds.StorageName) == "" || (ds.CapacityGb <= 0 && ds.VMCount == 0 && len(ds.VM) == 0) {
+				continue
+			}
+			item := util3DDatastore{
+				Id: ds.ID, Name: ds.StorageName, UID: ds.UID, Type: ds.Type,
+				CapacityGb: ds.CapacityGb, FreeSpaceGb: ds.FreeSpaceGb,
+				PercentUsed: ds.PercentUsed, VMCount: ds.VMCount,
+			}
+			if vol := idx.lookup(ds, cl.Vcenter, cl.Name); vol != nil && vol.StorageSystemsId > 0 {
+				item.StorageSystemsId = vol.StorageSystemsId
+				item.StorageSystem = firstNonEmpty(idx.sysName[vol.StorageSystemsId], vol.ShortName, vol.StorageName)
+			}
+			dsOut = append(dsOut, item)
+		}
+		sort.Slice(dsOut, func(i, j int) bool { return dsOut[i].Name < dsOut[j].Name })
+		cl.Datastores = dsOut
+	}
 }

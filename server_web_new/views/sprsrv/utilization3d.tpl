@@ -167,6 +167,7 @@
 </div>
 <div class="u3d-clusters" id="u3dClusterList"></div>
 <div class="u3d-cards-view" id="u3dCards" hidden></div>
+<div id="u3dDsMenu" class="ctx-menu d-none"></div>
 <div id="u3dEquipView" hidden>
     <div class="d-flex justify-content-end gap-2 mb-1">
         <a class="btn btn-sm btn-outline-primary" id="u3dEquipOpen" href="/sprsrv/datacenterequipview/0" target="_blank" rel="noopener">Открыть в новой вкладке</a>
@@ -1173,6 +1174,51 @@
         return '';
     }
 
+    function datastoreMetricsMenu() {
+        var menu = document.getElementById('u3dDsMenu');
+        if (!menu) return;
+        menu.innerHTML = '';
+        menu.classList.add('d-none');
+    }
+    function storagePeriodQuery() {
+        var to = state.toDate, from = state.fromDate;
+        if (!from || !to) {
+            var d = new Date(), f = new Date(d);
+            f.setDate(f.getDate() - 6);
+            from = ymdDate(f); to = ymdDate(d);
+        }
+        return '?from=' + encodeURIComponent(from) + '&to=' + encodeURIComponent(to);
+    }
+    function showDatastoreMenu(tr, x, y) {
+        var menu = document.getElementById('u3dDsMenu');
+        if (!menu) return;
+        var sid = tr.getAttribute('data-storage-id') || '';
+        var today = ymdDate(new Date());
+        var html = '';
+        if (sid && sid !== '0') {
+            html += '<a class="ctx-menu-item" href="/sprsrv/storagesystemmetricsview/' + encodeURIComponent(sid) +
+                '?from=' + encodeURIComponent(today) + '&to=' + encodeURIComponent(today) + '" target="_blank" rel="noopener">Метрики СХД: сейчас</a>';
+            html += '<a class="ctx-menu-item" href="/sprsrv/storagesystemmetricsrecent/' + encodeURIComponent(sid) +
+                '" target="_blank" rel="noopener">Метрики СХД: за 3 суток</a>';
+            html += '<a class="ctx-menu-item" href="/sprsrv/storagesystemmetricsview/' + encodeURIComponent(sid) +
+                storagePeriodQuery() + '" target="_blank" rel="noopener">Метрики СХД: посуточно</a>';
+        } else {
+            html += '<span class="ctx-menu-item text-muted" style="display:block;padding:.4rem 1rem">Метрики СХД: СХД не определена</span>';
+        }
+        menu.innerHTML = html;
+        menu.style.left = x + 'px';
+        menu.style.top = y + 'px';
+        menu.classList.remove('d-none');
+        requestAnimationFrame(function () {
+            var r = menu.getBoundingClientRect();
+            var nx = x, ny = y;
+            if (r.right > window.innerWidth) nx = Math.max(0, window.innerWidth - r.width - 4);
+            if (r.bottom > window.innerHeight) ny = Math.max(0, window.innerHeight - r.height - 4);
+            menu.style.left = nx + 'px';
+            menu.style.top = ny + 'px';
+        });
+    }
+
     function renderCards(site, append) {
         var host = document.getElementById('u3dCards');
         if (!host) return;
@@ -1187,6 +1233,10 @@
             var q = state.search.toLowerCase();
             clusters = clusters.filter(function (c) {
                 if (String(c.name).toLowerCase().indexOf(q) >= 0) return true;
+                if ((c.datastores || []).some(function (d) {
+                    return String(d.name || '').toLowerCase().indexOf(q) >= 0 ||
+                        String(d.storageSystem || '').toLowerCase().indexOf(q) >= 0;
+                })) return true;
                 return (c.hosts || []).some(function (h) {
                     if (String(h.name).toLowerCase().indexOf(q) >= 0) return true;
                     return (h.vms || []).some(function (v) { return String(v.name || '').toLowerCase().indexOf(q) >= 0; });
@@ -1265,6 +1315,21 @@
             html += '<div class="u3d-meter-row"><span>IOPS</span><span class="u3d-meter"><i style="width:' + iopsW + '%;background:#8b5cf6"></i></span><span>' + fmt(iops, 0) + '</span></div>' +
                 '<div class="u3d-meter-row"><span>сеть</span><span class="u3d-meter"><i style="width:' + netW + '%;background:#38bdf8"></i></span><span>' + fmt(cl.netMb) + ' МБ/с</span></div>' +
                 '<div class="sub">диск: чтение ' + fmt(cl.diskReadMb) + ' МБ/с · запись ' + fmt(cl.diskWriteMb) + ' МБ/с</div>';
+            var datastores = cl.datastores || [];
+            if (datastores.length) {
+                var dskey = site.name + '|' + cl.name + '|datastores';
+                var dsopen = (state.expandAll || state.openDetails[dskey]) ? ' open' : '';
+                html += '<details data-key="datastores" data-site="' + site.name + '" data-cluster="' + cl.name + '"' + dsopen + '><summary>датасторы (' + datastores.length + ')</summary>' +
+                    '<table><tr><th>датастор</th><th>СХД</th><th class="u3d-num">ёмкость, ГБ</th><th class="u3d-num">свободно, ГБ</th><th class="u3d-num">занято, %</th><th class="u3d-num">VM</th></tr>';
+                datastores.forEach(function (ds) {
+                    html += '<tr class="u3d-ds-row" data-storage-id="' + (ds.storageSystemsId || 0) + '" data-storage-name="' + (ds.storageSystem || '') + '">' +
+                        '<td>' + (ds.name || ds.uid || '—') + '</td><td>' + (ds.storageSystem || '—') + '</td>' +
+                        '<td class="u3d-num">' + fmt(ds.capacityGb, 0) + '</td><td class="u3d-num">' + fmt(ds.freeSpaceGb, 0) + '</td>' +
+                        '<td class="u3d-num' + problemCellClass(ds.percentUsed) + '">' + fmt(ds.percentUsed) + '</td>' +
+                        '<td class="u3d-num">' + (ds.vmCount || 0) + '</td></tr>';
+                });
+                html += '</table></details>';
+            }
             var hkey = site.name + '|' + cl.name + '|hosts';
             var hopen = (state.expandAll || state.openDetails[hkey]) ? ' open' : '';
             html += '<details data-key="hosts" data-site="' + site.name + '" data-cluster="' + cl.name + '"' + hopen + '><summary>хосты (' + hosts.length + ')</summary><table><tr><th>хост</th><th class="u3d-num">CPU, %</th><th class="u3d-num">RAM, %</th><th class="u3d-num">ready, мс</th></tr>';
@@ -1729,6 +1794,20 @@
     var tiEl = document.getElementById('u3dTo');
     if (fiEl) fiEl.addEventListener('change', onDateRangeChange);
     if (tiEl) tiEl.addEventListener('change', onDateRangeChange);
+    document.getElementById('u3dCards').addEventListener('contextmenu', function (e) {
+        var tr = e.target.closest('tr.u3d-ds-row');
+        if (!tr) return;
+        e.preventDefault();
+        showDatastoreMenu(tr, e.clientX, e.clientY);
+    });
+    document.addEventListener('click', datastoreMetricsMenu);
+    document.addEventListener('scroll', datastoreMetricsMenu, true);
+    window.addEventListener('resize', datastoreMetricsMenu);
+    document.addEventListener('contextmenu', function (e) {
+        if (!e.target.closest('tr.u3d-ds-row') && !e.target.closest('#u3dDsMenu')) datastoreMetricsMenu();
+    });
+    document.getElementById('u3dDsMenu').addEventListener('click', function (e) { e.stopPropagation(); });
+
     loadViewPrefs();
     loadThresholds();
     initDateRange();
