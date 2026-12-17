@@ -890,6 +890,9 @@ func pollVCenter(vc *vspheremetrics.VCenter) {
 	if err := infra.LoadVmMetricV4(ctx, *vc); err != nil {
 		log.Printf("LoadVmMetricV4 %s: %v", vc.Hostname, err)
 	}
+	if err := infra.LoadDatastoreMetricN(ctx, *vc); err != nil {
+		log.Printf("LoadDatastoreMetricN %s: %v", vc.Hostname, err)
+	}
 	// Сверка пула в памяти с фактическим состоянием vCenter и удаление
 	// объектов (ВМ/хостов/кластеров), которых там больше нет - см.
 	// комментарий к vspheremetrics.PruneStaleObjects.

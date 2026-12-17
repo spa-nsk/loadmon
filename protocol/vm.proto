@@ -449,6 +449,13 @@ message Datastore {
   double FreeSpaceGb = 5;
   double PercentUsed = 6;
   VMListKey VmKeys = 7;
+  double ReadIops = 8;
+  double WriteIops = 9;
+  double ReadMBps = 10;
+  double WriteMBps = 11;
+  double ReadLatencyMs = 12;
+  double WriteLatencyMs = 13;
+  bool HasPerf = 14;
 }
 
 //

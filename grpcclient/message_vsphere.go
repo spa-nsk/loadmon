@@ -394,11 +394,18 @@ func MessageToClusterFull(in *pb.ClusterFull, cl *vsphere.Cluster) {
 	}
 	for _, s := range in.Storages {
 		ds := vsphere.Datastore{ID: s.Id,
-			UID:         s.UID,
-			StorageName: s.StorageName,
-			CapacityGb:  s.CapacityGb,
-			FreeSpaceGb: s.FreeSpaceGb,
-			PercentUsed: s.PercentUsed}
+			UID:            s.UID,
+			StorageName:    s.StorageName,
+			CapacityGb:     s.CapacityGb,
+			FreeSpaceGb:    s.FreeSpaceGb,
+			PercentUsed:    s.PercentUsed,
+			ReadIops:       s.ReadIops,
+			WriteIops:      s.WriteIops,
+			ReadMBps:       s.ReadMBps,
+			WriteMBps:      s.WriteMBps,
+			ReadLatencyMs:  s.ReadLatencyMs,
+			WriteLatencyMs: s.WriteLatencyMs,
+			HasPerf:        s.HasPerf}
 		for _, vmk := range s.VmKeys.KeyRecs {
 			vm := vsphere.VMPoint{Name: vmk.VMName, KeyName: vmk.Key}
 			ds.VMCount++
@@ -420,6 +427,13 @@ func MessageToClusterStorages(in *pb.Datastore, out *vsphere.Datastore) {
 	out.CapacityGb = in.CapacityGb
 	out.FreeSpaceGb = in.FreeSpaceGb
 	out.PercentUsed = in.PercentUsed
+	out.ReadIops = in.ReadIops
+	out.WriteIops = in.WriteIops
+	out.ReadMBps = in.ReadMBps
+	out.WriteMBps = in.WriteMBps
+	out.ReadLatencyMs = in.ReadLatencyMs
+	out.WriteLatencyMs = in.WriteLatencyMs
+	out.HasPerf = in.HasPerf
 	for _, vmk := range in.VmKeys.KeyRecs {
 		vm := vsphere.VMPoint{Name: vmk.VMName, KeyName: vmk.Key}
 		out.VMCount++

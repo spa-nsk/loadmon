@@ -462,16 +462,27 @@ type VMPoint struct {
 // и список размещённых на нём виртуальных машин.
 type Datastore struct {
 	LockFlag
-	ID          int64      `form:"ID"`
-	Type        string     `form:"Type"`
-	UID         string     `form:"UID"` //уникальный идентификатор LUN
-	StorageName string     `form:"StorageName"`
-	CapacityGb  float64    `form:"CapacityGb"`
-	FreeSpaceGb float64    `form:"FreeSpaceGb"`
-	PercentUsed float64    `form:"PercentUsed"`
-	VM          []*VMPoint `form:"VM"`
-	VMCount     int64      `form:"VMCount"`
-	vmnames     []types.ManagedObjectReference
+	ID          int64   `form:"ID"`
+	Type        string  `form:"Type"`
+	UID         string  `form:"UID"` //уникальный идентификатор LUN
+	StorageName string  `form:"StorageName"`
+	CapacityGb  float64 `form:"CapacityGb"`
+	FreeSpaceGb float64 `form:"FreeSpaceGb"`
+	PercentUsed float64 `form:"PercentUsed"`
+	// Последние метрики производительности датастора из vSphere
+	// PerformanceManager (datastore.*). HasPerf=false, если vCenter счётчики
+	// не вернул (например, выключен сбор статистики).
+	ReadIops       float64    `form:"ReadIops"`
+	WriteIops      float64    `form:"WriteIops"`
+	ReadMBps       float64    `form:"ReadMBps"`
+	WriteMBps      float64    `form:"WriteMBps"`
+	ReadLatencyMs  float64    `form:"ReadLatencyMs"`
+	WriteLatencyMs float64    `form:"WriteLatencyMs"`
+	HasPerf        bool       `form:"HasPerf"`
+	PerfAt         time.Time  `form:"PerfAt"`
+	VM             []*VMPoint `form:"VM"`
+	VMCount        int64      `form:"VMCount"`
+	vmnames        []types.ManagedObjectReference
 }
 
 // Cluster описывает кластер vSphere (или отдельный хост при HostFlag=true):

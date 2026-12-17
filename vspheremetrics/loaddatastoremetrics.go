@@ -1,0 +1,129 @@
+package vspheremetrics
+
+import (
+	"fmt"
+	"log"
+	"time"
+
+	"github.com/vmware/govmomi/performance"
+	"github.com/vmware/govmomi/view"
+	"github.com/vmware/govmomi/vim25/types"
+
+	"golang.org/x/net/context"
+)
+
+// LoadDatastoreMetricN собирает последние метрики производительности
+// датасторов из vCenter: IOPS и скорость чтения/записи по счётчикам
+// datastore.numberReadAveraged.average / datastore.numberWriteAveraged.average
+// и datastore.read.average / datastore.write.average (КБ/с). Работает и для
+// общих, и для локальных датасторов ESXi. Значения кладутся в объекты
+// DataStoreMapList; историю/суточную агрегацию можно добавить отдельно.
+func (infra *VMInfrastructure) LoadDatastoreMetricN(ctx context.Context, vc VCenter) error {
+	if infra == nil || infra.IsLockGetMetric() {
+		return nil
+	}
+	begin := time.Now().Local()
+	c, err := vc.Connect()
+	if err != nil {
+		log.Printf("LoadDatastoreMetricN: подключение %s: %v", vc.Hostname, err)
+		return err
+	}
+	defer c.Logout(ctx)
+
+	m := view.NewManager(c.Client)
+	v, err := m.CreateContainerView(ctx, c.Client.ServiceContent.RootFolder, []string{"Datastore"}, true)
+	if err != nil {
+		return err
+	}
+	defer v.Destroy(ctx)
+	refs, err := v.Find(ctx, []string{"Datastore"}, nil)
+	if err != nil {
+		return err
+	}
+	if len(refs) == 0 {
+		return nil
+	}
+
+	perfManager := performance.NewManager(c.Client)
+	spec := types.PerfQuerySpec{
+		MaxSample:  2,
+		MetricId:   []types.PerfMetricId{{Instance: "*"}},
+		IntervalId: 20,
+	}
+	sample, err := perfManager.SampleByName(ctx, spec, []string{
+		"datastore.numberReadAveraged.average",
+		"datastore.numberWriteAveraged.average",
+		"datastore.read.average",
+		"datastore.write.average",
+		"datastore.totalReadLatency.average",
+		"datastore.totalWriteLatency.average",
+	}, refs)
+	if err != nil {
+		log.Printf("LoadDatastoreMetricN %s: SampleByName: %v", vc.Hostname, err)
+		return err
+	}
+	result, err := perfManager.ToMetricSeries(ctx, sample)
+	if err != nil {
+		log.Printf("LoadDatastoreMetricN %s: ToMetricSeries: %v", vc.Hostname, err)
+		return err
+	}
+	updated := 0
+	for _, metric := range result {
+		ds, ok := infra.DataStoreMapList.Get(vc.Hostname + "/" + metric.Entity.Value)
+		if !ok || ds == nil {
+			continue
+		}
+		var readIops, writeIops, readKBps, writeKBps, readLatency, writeLatency float64
+		hasAny := false
+		for _, series := range metric.Value {
+			if len(series.Value) == 0 {
+				continue
+			}
+			v := float64(series.Value[len(series.Value)-1])
+			switch series.Name {
+			case "datastore.numberReadAveraged.average":
+				readIops = v
+				hasAny = true
+			case "datastore.numberWriteAveraged.average":
+				writeIops = v
+				hasAny = true
+			case "datastore.read.average":
+				readKBps = v
+				hasAny = true
+			case "datastore.write.average":
+				writeKBps = v
+				hasAny = true
+			case "datastore.totalReadLatency.average":
+				readLatency = v
+			case "datastore.totalWriteLatency.average":
+				writeLatency = v
+			}
+		}
+		if !hasAny {
+			continue
+		}
+		var perfAt time.Time
+		if n := len(metric.SampleInfo); n > 0 {
+			perfAt = metric.SampleInfo[n-1].Timestamp.Local()
+		}
+		ds.LockObject()
+		ds.ReadIops = readIops
+		ds.WriteIops = writeIops
+		// vSphere отдаёт скорость в КБ/с, в карточке показываем МБ/с.
+		ds.ReadMBps = readKBps / 1024.0
+		ds.WriteMBps = writeKBps / 1024.0
+		ds.ReadLatencyMs = readLatency
+		ds.WriteLatencyMs = writeLatency
+		ds.HasPerf = true
+		ds.PerfAt = perfAt
+		ds.UnLockObject()
+		updated++
+	}
+	if updated > 0 {
+		log.Printf("LoadDatastoreMetricN %s: обновлено датасторов=%d за %s (%s)",
+			vc.Hostname, updated, time.Since(begin).Round(time.Millisecond), time.Now().Local().Format("2006-01-02 15:04:05"))
+	} else {
+		log.Printf("LoadDatastoreMetricN %s: метрики не обновлены (refs=%d) %s", vc.Hostname, len(refs), fmt.Sprint(err))
+	}
+	return nil
+}
