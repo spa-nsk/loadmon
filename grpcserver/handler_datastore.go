@@ -58,6 +58,13 @@ func (p *server) GetDSData(_ context.Context, in *pb.KeyString) (*pb.Datastore, 
 		s.CapacityGb = ds.CapacityGb
 		s.FreeSpaceGb = ds.FreeSpaceGb
 		s.PercentUsed = ds.PercentUsed
+		s.ReadIops = ds.ReadIops
+		s.WriteIops = ds.WriteIops
+		s.ReadMBps = ds.ReadMBps
+		s.WriteMBps = ds.WriteMBps
+		s.ReadLatencyMs = ds.ReadLatencyMs
+		s.WriteLatencyMs = ds.WriteLatencyMs
+		s.HasPerf = ds.HasPerf
 		s.VmKeys = &pb.VMListKey{}
 		for _, vm := range ds.VM {
 			s.VmKeys.Count++
@@ -116,6 +123,13 @@ func (p *server) GetAllDSData(in *pb.KeyString, stream grpc.ServerStreamingServe
 		s.CapacityGb = ds.CapacityGb
 		s.FreeSpaceGb = ds.FreeSpaceGb
 		s.PercentUsed = ds.PercentUsed
+		s.ReadIops = ds.ReadIops
+		s.WriteIops = ds.WriteIops
+		s.ReadMBps = ds.ReadMBps
+		s.WriteMBps = ds.WriteMBps
+		s.ReadLatencyMs = ds.ReadLatencyMs
+		s.WriteLatencyMs = ds.WriteLatencyMs
+		s.HasPerf = ds.HasPerf
 		s.VmKeys = &pb.VMListKey{}
 		for _, vm := range ds.VM {
 			s.VmKeys.Count++

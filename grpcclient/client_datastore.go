@@ -61,11 +61,18 @@ func GetDSData(key string) (*vsphere.Datastore, bool) {
 	s, err := c.GetDSData(ctx, &pb.KeyString{Key: key})
 	if err == nil {
 		ds := vsphere.Datastore{ID: s.Id,
-			UID:         s.UID,
-			StorageName: s.StorageName,
-			CapacityGb:  s.CapacityGb,
-			FreeSpaceGb: s.FreeSpaceGb,
-			PercentUsed: s.PercentUsed}
+			UID:            s.UID,
+			StorageName:    s.StorageName,
+			CapacityGb:     s.CapacityGb,
+			FreeSpaceGb:    s.FreeSpaceGb,
+			PercentUsed:    s.PercentUsed,
+			ReadIops:       s.ReadIops,
+			WriteIops:      s.WriteIops,
+			ReadMBps:       s.ReadMBps,
+			WriteMBps:      s.WriteMBps,
+			ReadLatencyMs:  s.ReadLatencyMs,
+			WriteLatencyMs: s.WriteLatencyMs,
+			HasPerf:        s.HasPerf}
 		for _, vmk := range s.VmKeys.KeyRecs {
 			vm := vsphere.VMPoint{Name: vmk.VMName, KeyName: vmk.Key}
 			ds.VMCount++
@@ -100,11 +107,18 @@ func GetAllDSData(key string) []*vsphere.Datastore {
 				break
 			}
 			ds := vsphere.Datastore{ID: pbds.Id,
-				UID:         pbds.UID,
-				StorageName: pbds.StorageName,
-				CapacityGb:  pbds.CapacityGb,
-				FreeSpaceGb: pbds.FreeSpaceGb,
-				PercentUsed: pbds.PercentUsed}
+				UID:            pbds.UID,
+				StorageName:    pbds.StorageName,
+				CapacityGb:     pbds.CapacityGb,
+				FreeSpaceGb:    pbds.FreeSpaceGb,
+				PercentUsed:    pbds.PercentUsed,
+				ReadIops:       pbds.ReadIops,
+				WriteIops:      pbds.WriteIops,
+				ReadMBps:       pbds.ReadMBps,
+				WriteMBps:      pbds.WriteMBps,
+				ReadLatencyMs:  pbds.ReadLatencyMs,
+				WriteLatencyMs: pbds.WriteLatencyMs,
+				HasPerf:        pbds.HasPerf}
 
 			allds = append(allds, &ds)
 		}

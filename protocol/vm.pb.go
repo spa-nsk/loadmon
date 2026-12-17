@@ -2784,16 +2784,23 @@ func (x *VMFileSlice) GetVMFiles() []*VMFile {
 }
 
 type Datastore struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            int64                  `protobuf:"varint,1,opt,name=Id,proto3" json:"Id,omitempty"`
-	UID           string                 `protobuf:"bytes,2,opt,name=UID,proto3" json:"UID,omitempty"`
-	StorageName   string                 `protobuf:"bytes,3,opt,name=StorageName,proto3" json:"StorageName,omitempty"`
-	CapacityGb    float64                `protobuf:"fixed64,4,opt,name=CapacityGb,proto3" json:"CapacityGb,omitempty"`
-	FreeSpaceGb   float64                `protobuf:"fixed64,5,opt,name=FreeSpaceGb,proto3" json:"FreeSpaceGb,omitempty"`
-	PercentUsed   float64                `protobuf:"fixed64,6,opt,name=PercentUsed,proto3" json:"PercentUsed,omitempty"`
-	VmKeys        *VMListKey             `protobuf:"bytes,7,opt,name=VmKeys,proto3" json:"VmKeys,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	Id             int64                  `protobuf:"varint,1,opt,name=Id,proto3" json:"Id,omitempty"`
+	UID            string                 `protobuf:"bytes,2,opt,name=UID,proto3" json:"UID,omitempty"`
+	StorageName    string                 `protobuf:"bytes,3,opt,name=StorageName,proto3" json:"StorageName,omitempty"`
+	CapacityGb     float64                `protobuf:"fixed64,4,opt,name=CapacityGb,proto3" json:"CapacityGb,omitempty"`
+	FreeSpaceGb    float64                `protobuf:"fixed64,5,opt,name=FreeSpaceGb,proto3" json:"FreeSpaceGb,omitempty"`
+	PercentUsed    float64                `protobuf:"fixed64,6,opt,name=PercentUsed,proto3" json:"PercentUsed,omitempty"`
+	VmKeys         *VMListKey             `protobuf:"bytes,7,opt,name=VmKeys,proto3" json:"VmKeys,omitempty"`
+	ReadIops       float64                `protobuf:"fixed64,8,opt,name=ReadIops,proto3" json:"ReadIops,omitempty"`
+	WriteIops      float64                `protobuf:"fixed64,9,opt,name=WriteIops,proto3" json:"WriteIops,omitempty"`
+	ReadMBps       float64                `protobuf:"fixed64,10,opt,name=ReadMBps,proto3" json:"ReadMBps,omitempty"`
+	WriteMBps      float64                `protobuf:"fixed64,11,opt,name=WriteMBps,proto3" json:"WriteMBps,omitempty"`
+	ReadLatencyMs  float64                `protobuf:"fixed64,12,opt,name=ReadLatencyMs,proto3" json:"ReadLatencyMs,omitempty"`
+	WriteLatencyMs float64                `protobuf:"fixed64,13,opt,name=WriteLatencyMs,proto3" json:"WriteLatencyMs,omitempty"`
+	HasPerf        bool                   `protobuf:"varint,14,opt,name=HasPerf,proto3" json:"HasPerf,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *Datastore) Reset() {
@@ -2873,6 +2880,55 @@ func (x *Datastore) GetVmKeys() *VMListKey {
 		return x.VmKeys
 	}
 	return nil
+}
+
+func (x *Datastore) GetReadIops() float64 {
+	if x != nil {
+		return x.ReadIops
+	}
+	return 0
+}
+
+func (x *Datastore) GetWriteIops() float64 {
+	if x != nil {
+		return x.WriteIops
+	}
+	return 0
+}
+
+func (x *Datastore) GetReadMBps() float64 {
+	if x != nil {
+		return x.ReadMBps
+	}
+	return 0
+}
+
+func (x *Datastore) GetWriteMBps() float64 {
+	if x != nil {
+		return x.WriteMBps
+	}
+	return 0
+}
+
+func (x *Datastore) GetReadLatencyMs() float64 {
+	if x != nil {
+		return x.ReadLatencyMs
+	}
+	return 0
+}
+
+func (x *Datastore) GetWriteLatencyMs() float64 {
+	if x != nil {
+		return x.WriteLatencyMs
+	}
+	return 0
+}
+
+func (x *Datastore) GetHasPerf() bool {
+	if x != nil {
+		return x.HasPerf
+	}
+	return false
 }
 
 type DatastoreSlice struct {
@@ -12067,7 +12123,7 @@ const file_vm_proto_rawDesc = "" +
 	"UniqueSize\"O\n" +
 	"\vVMFileSlice\x12\x14\n" +
 	"\x05Count\x18\x01 \x01(\x03R\x05Count\x12*\n" +
-	"\aVMFiles\x18\x02 \x03(\v2\x10.protocol.VMFileR\aVMFiles\"\xe0\x01\n" +
+	"\aVMFiles\x18\x02 \x03(\v2\x10.protocol.VMFileR\aVMFiles\"\xbc\x03\n" +
 	"\tDatastore\x12\x0e\n" +
 	"\x02Id\x18\x01 \x01(\x03R\x02Id\x12\x10\n" +
 	"\x03UID\x18\x02 \x01(\tR\x03UID\x12 \n" +
@@ -12077,7 +12133,15 @@ const file_vm_proto_rawDesc = "" +
 	"CapacityGb\x12 \n" +
 	"\vFreeSpaceGb\x18\x05 \x01(\x01R\vFreeSpaceGb\x12 \n" +
 	"\vPercentUsed\x18\x06 \x01(\x01R\vPercentUsed\x12+\n" +
-	"\x06VmKeys\x18\a \x01(\v2\x13.protocol.VMListKeyR\x06VmKeys\"[\n" +
+	"\x06VmKeys\x18\a \x01(\v2\x13.protocol.VMListKeyR\x06VmKeys\x12\x1a\n" +
+	"\bReadIops\x18\b \x01(\x01R\bReadIops\x12\x1c\n" +
+	"\tWriteIops\x18\t \x01(\x01R\tWriteIops\x12\x1a\n" +
+	"\bReadMBps\x18\n" +
+	" \x01(\x01R\bReadMBps\x12\x1c\n" +
+	"\tWriteMBps\x18\v \x01(\x01R\tWriteMBps\x12$\n" +
+	"\rReadLatencyMs\x18\f \x01(\x01R\rReadLatencyMs\x12&\n" +
+	"\x0eWriteLatencyMs\x18\r \x01(\x01R\x0eWriteLatencyMs\x12\x18\n" +
+	"\aHasPerf\x18\x0e \x01(\bR\aHasPerf\"[\n" +
 	"\x0eDatastoreSlice\x12\x14\n" +
 	"\x05Count\x18\x01 \x01(\x03R\x05Count\x123\n" +
 	"\n" +

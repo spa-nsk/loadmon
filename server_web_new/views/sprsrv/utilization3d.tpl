@@ -1320,13 +1320,21 @@
                 var dskey = site.name + '|' + cl.name + '|datastores';
                 var dsopen = (state.expandAll || state.openDetails[dskey]) ? ' open' : '';
                 html += '<details data-key="datastores" data-site="' + site.name + '" data-cluster="' + cl.name + '"' + dsopen + '><summary>датасторы (' + datastores.length + ')</summary>' +
-                    '<table><tr><th>датастор</th><th>СХД</th><th class="u3d-num">ёмкость, ГБ</th><th class="u3d-num">свободно, ГБ</th><th class="u3d-num">занято, %</th><th class="u3d-num" title="Сумма IOPS виртуальных машин на датасторе">IOPS</th></tr>';
+                    '<table><tr><th>датастор</th><th>СХД</th><th class="u3d-num">ёмкость, ГБ</th><th class="u3d-num">свободно, ГБ</th><th class="u3d-num">занято, %</th>' +
+                    '<th class="u3d-num" title="IOPS чтения по данным vSphere PerformanceManager">IOPS чт.</th>' +
+                    '<th class="u3d-num" title="IOPS записи по данным vSphere PerformanceManager">IOPS зап.</th>' +
+                    '<th class="u3d-num" title="Скорость чтения по данным vSphere PerformanceManager">чтение, МБ/с</th>' +
+                    '<th class="u3d-num" title="Скорость записи по данным vSphere PerformanceManager">запись, МБ/с</th></tr>';
                 datastores.forEach(function (ds) {
+                    var hp = !!ds.hasPerf;
                     html += '<tr class="u3d-ds-row" data-storage-id="' + (ds.storageSystemsId || 0) + '" data-storage-name="' + (ds.storageSystem || '') + '">' +
                         '<td>' + (ds.name || ds.uid || '—') + '</td><td>' + (ds.storageSystem || '—') + '</td>' +
                         '<td class="u3d-num">' + fmt(ds.capacityGb, 0) + '</td><td class="u3d-num">' + fmt(ds.freeSpaceGb, 0) + '</td>' +
                         '<td class="u3d-num' + problemCellClass(ds.percentUsed) + '">' + fmt(ds.percentUsed) + '</td>' +
-                        '<td class="u3d-num">' + fmt(ds.iops, 0) + '</td></tr>';
+                        '<td class="u3d-num">' + (hp ? fmt(ds.readIops, 0) : '—') + '</td>' +
+                        '<td class="u3d-num">' + (hp ? fmt(ds.writeIops, 0) : '—') + '</td>' +
+                        '<td class="u3d-num">' + (hp ? fmt(ds.readMBps, 1) : '—') + '</td>' +
+                        '<td class="u3d-num">' + (hp ? fmt(ds.writeMBps, 1) : '—') + '</td></tr>';
                 });
                 html += '</table></details>';
             }
