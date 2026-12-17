@@ -21,7 +21,30 @@ func (this *MainController) SprUtilizationItSystems() {
 	RegisterRequest(this, LogTypeViewLoadTable)
 	this.activeContent("sprsrv/utilizationitsystems")
 	this.Data["Title"] = "Утилизация ИТ системы"
-	this.Data["ITSystemSpr"] = itsystem.ImportITSystemSpr()
+	itSpr := itsystem.ImportITSystemSpr()
+	// Справочник Jira может быть недоступен/ещё не загружен (особенно на
+	// тестовом стенде). Чтобы выбор ИТ-системы не был пустым, добавляем
+	// ключи, реально встречающиеся у активных ServerSprRecords.
+	known := make(map[string]bool, len(itSpr))
+	for i := range itSpr {
+		known[strings.TrimSpace(itSpr[i].ObjectKey)] = true
+	}
+	var dbKeys []models.ServerSprRecords
+	if _, err := models.ServerSprQS(orm.NewOrm()).
+		Filter("Active", 1).Exclude("ITSystemKey", "").
+		All(&dbKeys, "ITSystemKey"); err == nil {
+		seen := map[string]bool{}
+		for i := range dbKeys {
+			key := strings.TrimSpace(dbKeys[i].ITSystemKey)
+			if key == "" || known[key] || seen[key] {
+				continue
+			}
+			seen[key] = true
+			itSpr = append(itSpr, models.ItSystemRecord{ObjectKey: key, Label: key, FullName: key})
+			known[key] = true
+		}
+	}
+	this.Data["ITSystemSpr"] = itSpr
 	this.TplName = "sprsrv/utilizationitsystems.tpl"
 }
 
