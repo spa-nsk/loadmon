@@ -60,6 +60,11 @@ func TestEffectiveNightlyAndBatch(t *testing.T) {
 		t.Errorf("NightlySaveWorkers: %d, ожидалось 6", got)
 	}
 
+	cfg = &JsonConfig{NightlySaveWorkers: 40}
+	if got := cfg.EffectiveNightlySaveWorkers(); got != 32 {
+		t.Errorf("NightlySaveWorkers должен ограничиваться 32: %d", got)
+	}
+
 	if got := (&JsonConfig{}).EffectiveOneViewCommitBatch(); got != 20 {
 		t.Errorf("OneViewCommitBatch по умолчанию: %d, ожидалось 20", got)
 	}

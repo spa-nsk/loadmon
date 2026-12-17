@@ -208,7 +208,7 @@ type JsonConfig struct {
 	StorageMetricKpiIntervalSec int // период тяжёлых KPI СХД, с; 0 -> 300
 	StorageMetricWorkers        int // параллельных СХД в цикле; 0 -> 2
 	StorageMetricStaggerSec     int // пауза между СХД в воркере, с; 0 -> 2
-	NightlySaveWorkers          int // воркеры ночного сохранения кластеров; 0 -> 4 (2-8)
+	NightlySaveWorkers          int // воркеры ночного сохранения кластеров; 0 -> 4 (2-32)
 	OneViewCommitBatch          int // серверов OneView на один commit; 0 -> 20 (1-100)
 	WorkMode                    string
 	AuthMode                    string // режим авторизации пользователей веб-интерфейса: "domain" - Kerberos/SPNEGO (Active Directory), "local" - логин/пароль по локальной таблице models.AuthUser. Пусто или неизвестное значение трактуется как "domain" (поведение по умолчанию, сохраняет совместимость)
@@ -799,8 +799,8 @@ func (s *JsonConfig) EffectiveNightlySaveWorkers() int {
 	if s.NightlySaveWorkers < 2 {
 		return 2
 	}
-	if s.NightlySaveWorkers > 8 {
-		return 8
+	if s.NightlySaveWorkers > 32 {
+		return 32
 	}
 	return s.NightlySaveWorkers
 }

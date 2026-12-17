@@ -26,6 +26,14 @@ var (
 // запускались две горутины, что давало неограниченный параллелизм.
 var NightlySaveWorkers = 4
 
+// saveMetricMu не даёт ночной очистке ClearMetricData сработать, пока
+// SaveMetricData ещё пишет вчерашние данные. Раньше ClearMetricData
+// запускалась в 02:59 независимо от сохранения и очищала in-memory Perf
+// за вчера, пока ночное сохранение ещё работало: кластеры, до которых
+// очередь не дошла, теряли данные, а параллельное чтение/очистка могли
+// привести к падению процесса. Очистка теперь ждёт завершения записи.
+var saveMetricMu sync.Mutex
+
 var (
 	nightlyPoolOnce sync.Once
 	nightlyPool     chan func()
@@ -176,6 +184,8 @@ func ClearOldMetric() {
 
 // SaveClusterInfo() функция для сохранения данных по кластерам, хостам и виртуальным машинам
 func SaveMetricData() {
+	saveMetricMu.Lock()
+	defer saveMetricMu.Unlock()
 	logPath, closeSaveLog := beginSaveMetricLog()
 	defer closeSaveLog()
 	fmtdate := "02.01.2006 15:04:05.000"
@@ -385,6 +395,17 @@ func ClearMetricData() {
 		endTime = time.Date(now.Year(), now.Month(), now.Day(), 23, 59, 59, 59, time.Local)
 	}
 
+	// Цель очистки фиксируем до ожидания: если ночное сохранение идёт
+	// дольше 4 утра, нельзя после его завершения вдруг очистить уже
+	// сегодняшние данные (режим определяется по времени старта очистки).
+	// Ждём завершения SaveMetricData, чтобы не удалить Perf, которое
+	// запись ещё не успела прочитать.
+	if !saveMetricMu.TryLock() {
+		saveLog.Printf("ClearMetricData: ожидаю завершения ночного сохранения, очистка периода %s — %s",
+			firstTime.Format("02.01.2006 15:04:05"), endTime.Format("02.01.2006 15:04:05"))
+		saveMetricMu.Lock()
+	}
+	defer saveMetricMu.Unlock()
 	InitPerfMetricPeriodAndReloadConfig(mode, firstTime, endTime) //очистка метрик
 }
 
