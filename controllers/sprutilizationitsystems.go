@@ -3,7 +3,6 @@ package controllers
 import (
 	"fmt"
 	"math"
-	"net/http"
 	"sort"
 	"strconv"
 	"strings"
@@ -54,15 +53,8 @@ func (this *MainController) SprUtilizationItSystemsData() {
 		to = from.Add(24 * time.Hour)
 	}
 	o := orm.NewOrm()
-	payload, err := buildUtil3DData(o, mode, from, to, now)
-	if err != nil {
-		this.Ctx.Output.SetStatus(http.StatusInternalServerError)
-		this.Data["json"] = map[string]string{"error": err.Error()}
-		this.ServeJSON()
-		return
-	}
 	itKey := strings.TrimSpace(this.GetString("it"))
-	itSystems := buildUtil3DITSystems(o, payload, from, to, itKey)
+	itSystems := buildUtil3DITSystems(o, mode, from, to, itKey)
 	isAdmin := false
 	if sess, ok := this.GetSession("loadmon").(models.LoadFilter); ok {
 		priv, _ := sess.Map["privilage"].(int)
@@ -76,7 +68,7 @@ func (this *MainController) SprUtilizationItSystemsData() {
 		IsAdmin   bool             `json:"isAdmin"`
 		ITSystems []util3DITSystem `json:"itSystems"`
 	}{
-		Mode: mode, From: payload.From, To: payload.To, Generated: payload.Generated,
+		Mode: mode, From: from.Format(time.RFC3339), To: to.Format(time.RFC3339), Generated: now.Format(time.RFC3339),
 		IsAdmin: isAdmin, ITSystems: itSystems,
 	}
 	this.ServeJSON()
@@ -161,30 +153,15 @@ type util3DITSystem struct {
 }
 
 // buildUtil3DITSystems собирает карточки ИТ-систем по ServerSprRecords.ITSystemKey.
-// Метрики VM берутся из уже построенного payload (тот же источник, что у
-// карточек кластеров/3D), аппаратных серверов — из последнего ServerMetric
-// в выбранном диапазоне (Zabbix/SCOM).
-func buildUtil3DITSystems(o orm.Ormer, payload *util3DPayload, from, to time.Time, itKey string) []util3DITSystem {
-	if payload == nil {
-		return nil
+// Для выбранной ИТ-системы читает только её VM (VMRecord/VMPerfRecord или
+// точечные gRPC-запросы GetVM в режиме «Сейчас»), без построения полного
+// 3D-payload. Аппаратные серверы — из последнего ServerMetric в диапазоне.
+func buildUtil3DITSystems(o orm.Ormer, mode string, from, to time.Time, itKey string) []util3DITSystem {
+	if mode == "" {
+		mode = "daily"
 	}
 	vmByID := map[int64]util3DVM{}
 	vmByKey := map[string]util3DVM{}
-	for si := range payload.Sites {
-		for ci := range payload.Sites[si].Clusters {
-			cl := &payload.Sites[si].Clusters[ci]
-			for hi := range cl.Hosts {
-				for vi := range cl.Hosts[hi].VMs {
-					v := cl.Hosts[hi].VMs[vi]
-					if v.Id > 0 && v.Source != "current" {
-						vmByID[v.Id] = v
-					}
-					key := cl.Vcenter + "/" + cl.Datacenter + "/" + cl.Name + "/" + v.Name
-					vmByKey[key] = v
-				}
-			}
-		}
-	}
 
 	names := map[string]string{}
 	for _, rec := range itsystem.ImportITSystemSpr() {
@@ -222,21 +199,76 @@ func buildUtil3DITSystems(o orm.Ormer, payload *util3DPayload, from, to time.Tim
 		}
 	}
 
-	// В режиме «Сейчас» метрики VM берём напрямую через gRPC-снимок
-	// vspheremetrics (не полагаемся только на уже собранный 3D-payload,
-	// где VM может отсутствовать из-за привязки к хосту/кластеру).
-	var currentVMs map[string]*vsphere.VMPoint
-	loadCurrentVMs := func() {
-		if currentVMs != nil {
-			return
+	// Список VM-серверов ИТ-системы (включая fallback VMSprId по имени).
+	vmSprIDs := make([]int64, 0)
+	seenVMID := map[int64]bool{}
+	for i := range sprs {
+		spr := &sprs[i]
+		if spr.Type != 1 {
+			continue
 		}
-		currentVMs = map[string]*vsphere.VMPoint{}
-		for _, vp := range grpcclient.LoadVMListFull("all", "all", "all", "all") {
-			if vp == nil {
-				continue
+		id := spr.VMSprId
+		if id == 0 {
+			id = vmSprIDByKey[spr.Vcenter+"\x00"+spr.Datacenter+"\x00"+spr.Cluster+"\x00"+spr.Name]
+		}
+		if id > 0 && !seenVMID[id] {
+			seenVMID[id] = true
+			vmSprIDs = append(vmSprIDs, id)
+		}
+	}
+	var loadCurrentVM func(string) *vsphere.VMPoint
+	if mode == "current" {
+		// В «Сейчас» запрашиваем gRPC только по конкретным VM системы,
+		// а не LoadVMListFull по всем VM vCenter.
+		currentVMCache := map[string]*vsphere.VMPoint{}
+		currentVMChecked := map[string]bool{}
+		loadCurrentVM = func(key string) *vsphere.VMPoint {
+			if vp, ok := currentVMCache[key]; ok {
+				return vp
 			}
-			key := vp.Vcenter + "/" + vp.Datacenter + "/" + vp.Cluster + "/" + vp.Name
-			currentVMs[key] = vp
+			if currentVMChecked[key] {
+				return nil
+			}
+			currentVMChecked[key] = true
+			vp, err := grpcclient.GetVM(key)
+			if err != nil {
+				return nil
+			}
+			currentVMCache[key] = &vp
+			return &vp
+		}
+	} else if len(vmSprIDs) > 0 {
+		// Суточный/3-суточный режим: читаем VMRecord только по VMSprId
+		// выбранной ИТ-системы, а не по всем VM.
+		var vmRecs []models.VMRecord
+		if _, err := o.QueryTable(new(models.VMRecord)).
+			Filter("VMSprId__in", vmSprIDs).
+			Filter("Date__gte", from).Filter("Date__lt", to).All(&vmRecs); err == nil {
+			latest := latestByGroup(vmRecs, func(r models.VMRecord) int64 { return r.VMSprId }, func(r models.VMRecord) time.Time { return r.Date })
+			vmPerfByID := map[int64]models.VMPerfRecord{}
+			if mode == "3d" {
+				latestIDs := make([]int64, 0, len(latest))
+				for _, v := range latest {
+					if v.Id > 0 {
+						latestIDs = append(latestIDs, v.Id)
+					}
+				}
+				if len(latestIDs) > 0 {
+					var vps []models.VMPerfRecord
+					if _, err := o.QueryTable(new(models.VMPerfRecord)).
+						Filter("VMId__in", latestIDs).
+						Filter("Start__gte", time.Now().Add(-20*time.Minute)).All(&vps); err == nil {
+						vmPerfByID = latestByGroup(vps, func(r models.VMPerfRecord) int64 { return r.VMId }, func(r models.VMPerfRecord) time.Time { return r.Start })
+					}
+				}
+			}
+			for id, v := range latest {
+				var vp *models.VMPerfRecord
+				if p, ok := vmPerfByID[v.Id]; ok {
+					vp = &p
+				}
+				vmByID[id] = util3DVMFromITRecord(v, vp)
+			}
 		}
 	}
 
@@ -273,15 +305,14 @@ func buildUtil3DITSystems(o orm.Ormer, payload *util3DPayload, from, to time.Tim
 				VmName: spr.Name, VMSprId: vmsprID, Source: "нет данных"}
 			var vm util3DVM
 			var ok bool
-			if payload.Mode == "current" {
-				loadCurrentVMs()
-				if vp := currentVMs[composite]; vp != nil {
+			if mode == "current" && loadCurrentVM != nil {
+				if vp := loadCurrentVM(composite); vp != nil {
 					vm = util3DVMFromPoint(vp)
 					ok = true
 				}
 			}
 			if !ok {
-				vm, ok = vmByID[spr.VMSprId]
+				vm, ok = vmByID[vmsprID]
 			}
 			if !ok {
 				vm, ok = vmByKey[composite]
@@ -353,7 +384,7 @@ func buildUtil3DITSystems(o orm.Ormer, payload *util3DPayload, from, to time.Tim
 
 	attachUtil3DITDatastores(o, systems)
 	attachUtil3DITLUNs(o, systems, hwAliases)
-	loadUtil3DITSeries(o, payload.Mode, from, to, systems)
+	loadUtil3DITSeries(o, mode, from, to, systems, itKey)
 	out := make([]util3DITSystem, 0, len(systems))
 	for _, sys := range systems {
 		sort.Slice(sys.Servers, func(i, j int) bool { return sys.Servers[i].Name < sys.Servers[j].Name })
@@ -443,9 +474,43 @@ func util3DVMFromPoint(vp *vsphere.VMPoint) util3DVM {
 	}
 }
 
+// util3DVMFromITRecord преобразует суточную VMRecord (и опциональный
+// VMPerfRecord за 3 суток) в метрики для карточки ИТ-системы.
+func util3DVMFromITRecord(v models.VMRecord, vp *models.VMPerfRecord) util3DVM {
+	vcpu := int(v.Vm_NumCores)
+	if vcpu <= 0 {
+		vcpu = int(v.Vm_NumCPU)
+	}
+	vm := util3DVM{
+		Id: v.VMSprId, Name: vmDisplayName(v), VCpu: vcpu,
+		RamGb: v.Vm_MemorySizeGB, DiskGb: v.Vm_CapacityGb,
+		DiskReadMb: v.Disk_read_average, DiskWriteMb: v.Disk_write_average,
+		DiskReadIops: v.Disk_read_iops_average, DiskWriteIops: v.Disk_write_iops_average,
+		NetMb:  v.Net_usage_average,
+		CpuPct: utilDcPct(v.Cpu_usage_average), MemPct: utilDcPct(v.Mem_usage_average),
+		DiskPct:    utilDcPct(v.Vm_PercentUsed),
+		CpuReadyMs: v.Cpu_ready_average, BalloonMb: v.Mem_balloon_average_mb, SwapMb: v.Mem_swap_average_mb,
+		Source: "daily",
+	}
+	if vp != nil {
+		vm.CpuPct = utilDcPct(vp.Cpu_usage)
+		vm.MemPct = utilDcPct(vp.Mem_usage)
+		vm.DiskReadMb = vp.Disk_read
+		vm.DiskWriteMb = vp.Disk_write
+		vm.DiskReadIops = vp.Disk_read_iops
+		vm.DiskWriteIops = vp.Disk_write_iops
+		vm.NetMb = vp.Net_usage
+		vm.CpuReadyMs = vp.Cpu_ready_ms
+		vm.BalloonMb = vp.Mem_balloon_kb / 1024.0
+		vm.SwapMb = vp.Mem_swap_kb / 1024.0
+		vm.Source = "3d"
+	}
+	return vm
+}
+
 // loadUtil3DITSeries строит агрегированные точки CPU/RAM/диск по каждой
 // ИТ-системе из суточных VMRecord / VMPerfRecord и ServerMetric.
-func loadUtil3DITSeries(o orm.Ormer, mode string, from, to time.Time, systems map[string]*util3DITSystem) {
+func loadUtil3DITSeries(o orm.Ormer, mode string, from, to time.Time, systems map[string]*util3DITSystem, filterKey string) {
 	if len(systems) == 0 {
 		return
 	}
@@ -467,8 +532,13 @@ func loadUtil3DITSeries(o orm.Ormer, mode string, from, to time.Time, systems ma
 	}
 	bySystem := map[string]map[int64]*agg{}
 	addRows := func(sql string, useDisk bool) {
+		args := []any{seriesFrom, seriesTo}
+		if filterKey != "" {
+			sql = strings.Replace(sql, "GROUP BY", "AND s.i_t_system_key = ? GROUP BY", 1)
+			args = append(args, filterKey)
+		}
 		var rows []orm.Params
-		if _, err := o.Raw(sql, seriesFrom, seriesTo).Values(&rows); err != nil {
+		if _, err := o.Raw(sql, args...).Values(&rows); err != nil {
 			return
 		}
 		for _, r := range rows {
@@ -687,38 +757,7 @@ func attachUtil3DITLUNs(o orm.Ormer, systems map[string]*util3DITSystem, hwAlias
 	if len(systems) == 0 || len(hwAliases) == 0 {
 		return
 	}
-	var vols []models.StorageVolumes
-	if _, err := o.QueryTable("storage_volumes").All(&vols); err != nil {
-		return
-	}
-	var metrics []models.StorageLunMetric
-	_, _ = o.Raw(`SELECT DISTINCT ON (storage_systems_id, vendor_lun_id) *
-		FROM storage_lun_metric
-		ORDER BY storage_systems_id, vendor_lun_id, collected_at DESC`).QueryRows(&metrics)
-	metricIdx := map[int64]*util3DITLunMetricIndex{}
-	for i := range metrics {
-		m := &metrics[i]
-		if m.StorageSystemsId <= 0 {
-			continue
-		}
-		mi := metricIdx[m.StorageSystemsId]
-		if mi == nil {
-			mi = &util3DITLunMetricIndex{
-				byUID: map[string]*models.StorageLunMetric{}, byName: map[string]*models.StorageLunMetric{},
-				byVendor: map[string]*models.StorageLunMetric{},
-			}
-			metricIdx[m.StorageSystemsId] = mi
-		}
-		if u := strings.ToUpper(strings.TrimSpace(m.UID)); u != "" {
-			mi.byUID[u] = m
-		}
-		if n := strings.ToLower(strings.TrimSpace(m.LunName)); n != "" {
-			mi.byName[n] = m
-		}
-		if v := strings.ToLower(strings.TrimSpace(m.VendorLunId)); v != "" {
-			mi.byVendor[v] = m
-		}
-	}
+
 	// Аппаратный сервер может одновременно быть ESXi-хостом (та же
 	// запись ServerHardware/HWSprId, но другой ServerSprRecords Type=2).
 	// LUN'ы СХД в StorageVolumes.Server обычно привязаны к имени
@@ -772,6 +811,73 @@ func attachUtil3DITLUNs(o orm.Ormer, systems map[string]*util3DITSystem, hwAlias
 		}
 	}
 
+	// Не читаем все StorageVolumes: ищем только по именам аппаратных
+	// серверов/их ESXi-хостов выбранных ИТ-систем.
+	var vols []models.StorageVolumes
+	seenVol := map[int64]bool{}
+	for _, aliases := range hwAliases {
+		for alias := range aliases {
+			var found []models.StorageVolumes
+			if _, err := o.QueryTable(new(models.StorageVolumes)).
+				Filter("Server__icontains", alias).Limit(-1).All(&found); err != nil {
+				continue
+			}
+			for i := range found {
+				if !seenVol[found[i].Id] {
+					seenVol[found[i].Id] = true
+					vols = append(vols, found[i])
+				}
+			}
+		}
+	}
+	if len(vols) == 0 {
+		return
+	}
+	ssIDs := make([]int64, 0)
+	seenSS := map[int64]bool{}
+	for i := range vols {
+		if id := vols[i].StorageSystemsId; id > 0 && !seenSS[id] {
+			seenSS[id] = true
+			ssIDs = append(ssIDs, id)
+		}
+	}
+	var metrics []models.StorageLunMetric
+	if len(ssIDs) > 0 {
+		args := make([]any, len(ssIDs))
+		marks := make([]string, len(ssIDs))
+		for i, id := range ssIDs {
+			marks[i] = "?"
+			args[i] = id
+		}
+		_, _ = o.Raw(`SELECT DISTINCT ON (storage_systems_id, vendor_lun_id) *
+			FROM storage_lun_metric
+			WHERE storage_systems_id IN (`+strings.Join(marks, ",")+`)
+			ORDER BY storage_systems_id, vendor_lun_id, collected_at DESC`, args...).QueryRows(&metrics)
+	}
+	metricIdx := map[int64]*util3DITLunMetricIndex{}
+	for i := range metrics {
+		m := &metrics[i]
+		if m.StorageSystemsId <= 0 {
+			continue
+		}
+		mi := metricIdx[m.StorageSystemsId]
+		if mi == nil {
+			mi = &util3DITLunMetricIndex{
+				byUID: map[string]*models.StorageLunMetric{}, byName: map[string]*models.StorageLunMetric{},
+				byVendor: map[string]*models.StorageLunMetric{},
+			}
+			metricIdx[m.StorageSystemsId] = mi
+		}
+		if u := strings.ToUpper(strings.TrimSpace(m.UID)); u != "" {
+			mi.byUID[u] = m
+		}
+		if n := strings.ToLower(strings.TrimSpace(m.LunName)); n != "" {
+			mi.byName[n] = m
+		}
+		if v := strings.ToLower(strings.TrimSpace(m.VendorLunId)); v != "" {
+			mi.byVendor[v] = m
+		}
+	}
 	sysNames := map[int64]string{}
 	sysApiType := map[int64]int{}
 	var storageSystems []models.StorageSystems
