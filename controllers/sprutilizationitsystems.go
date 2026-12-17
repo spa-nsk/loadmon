@@ -703,6 +703,59 @@ func attachUtil3DITLUNs(o orm.Ormer, systems map[string]*util3DITSystem, hwAlias
 			mi.byVendor[v] = m
 		}
 	}
+	// Аппаратный сервер может одновременно быть ESXi-хостом (та же
+	// запись ServerHardware/HWSprId, но другой ServerSprRecords Type=2).
+	// LUN'ы СХД в StorageVolumes.Server обычно привязаны к имени
+	// гипервизора, поэтому добавляем его имя как алиас аппаратного сервера.
+	type hwHostAlias struct {
+		sysKey  string
+		display string
+	}
+	hwByHWSpr := map[int64][]hwHostAlias{}
+	sysKeys := make([]string, 0, len(systems))
+	for key := range systems {
+		sysKeys = append(sysKeys, key)
+	}
+	var iTServers []models.ServerSprRecords
+	if len(sysKeys) > 0 {
+		if _, err := models.ServerSprQS(o).Filter("ITSystemKey__in", sysKeys).Filter("Active", 1).
+			Exclude("Type", 1).All(&iTServers); err == nil {
+			for i := range iTServers {
+				s := &iTServers[i]
+				if s.HWSprId <= 0 {
+					continue
+				}
+				disp := firstNonEmpty(s.NameFQDN, s.Name)
+				hwByHWSpr[s.HWSprId] = append(hwByHWSpr[s.HWSprId], hwHostAlias{
+					sysKey: strings.TrimSpace(s.ITSystemKey), display: disp,
+				})
+			}
+		}
+	}
+	if len(hwByHWSpr) > 0 {
+		ids := make([]int64, 0, len(hwByHWSpr))
+		for id := range hwByHWSpr {
+			ids = append(ids, id)
+		}
+		var hosts []models.ServerSprRecords
+		if _, err := models.ServerSprQS(o).Filter("Type", 2).Filter("Active", 1).
+			Filter("HWSprId__in", ids).All(&hosts); err == nil {
+			for i := range hosts {
+				h := &hosts[i]
+				for _, info := range hwByHWSpr[h.HWSprId] {
+					if hwAliases[info.sysKey] == nil {
+						hwAliases[info.sysKey] = map[string]string{}
+					}
+					for _, alias := range []string{h.Name, h.NameFQDN} {
+						if a := strings.ToLower(strings.TrimSpace(alias)); a != "" {
+							hwAliases[info.sysKey][a] = info.display
+						}
+					}
+				}
+			}
+		}
+	}
+
 	sysNames := map[int64]string{}
 	sysApiType := map[int64]int{}
 	var storageSystems []models.StorageSystems
