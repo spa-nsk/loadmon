@@ -273,6 +273,7 @@ func buildUtil3DITSystems(o orm.Ormer, mode string, from, to time.Time, itKey st
 	}
 
 	systems := map[string]*util3DITSystem{}
+	currentVMPerfBySystem := map[string][]*vsphere.VMPerf{}
 	hwAliases := map[string]map[string]string{}
 	getSystem := func(key string) *util3DITSystem {
 		sys, ok := systems[key]
@@ -309,6 +310,7 @@ func buildUtil3DITSystems(o orm.Ormer, mode string, from, to time.Time, itKey st
 				if vp := loadCurrentVM(composite); vp != nil {
 					vm = util3DVMFromPoint(vp)
 					ok = true
+					currentVMPerfBySystem[key] = append(currentVMPerfBySystem[key], vp.Perf...)
 				}
 			}
 			if !ok {
@@ -384,7 +386,7 @@ func buildUtil3DITSystems(o orm.Ormer, mode string, from, to time.Time, itKey st
 
 	attachUtil3DITDatastores(o, systems)
 	attachUtil3DITLUNs(o, systems, hwAliases)
-	loadUtil3DITSeries(o, mode, from, to, systems, itKey)
+	loadUtil3DITSeries(o, mode, from, to, systems, itKey, currentVMPerfBySystem)
 	out := make([]util3DITSystem, 0, len(systems))
 	for _, sys := range systems {
 		sort.Slice(sys.Servers, func(i, j int) bool { return sys.Servers[i].Name < sys.Servers[j].Name })
@@ -510,7 +512,7 @@ func util3DVMFromITRecord(v models.VMRecord, vp *models.VMPerfRecord) util3DVM {
 
 // loadUtil3DITSeries строит агрегированные точки CPU/RAM/диск по каждой
 // ИТ-системе из суточных VMRecord / VMPerfRecord и ServerMetric.
-func loadUtil3DITSeries(o orm.Ormer, mode string, from, to time.Time, systems map[string]*util3DITSystem, filterKey string) {
+func loadUtil3DITSeries(o orm.Ormer, mode string, from, to time.Time, systems map[string]*util3DITSystem, filterKey string, currentVMPerf map[string][]*vsphere.VMPerf) {
 	if len(systems) == 0 {
 		return
 	}
@@ -583,7 +585,7 @@ func loadUtil3DITSeries(o orm.Ormer, mode string, from, to time.Time, systems ma
 			FROM vm_record r JOIN server_spr_records s ON s.id = r.server_id
 			WHERE r.date >= ? AND r.date < ? AND s.active = 1 AND s.type = 1 AND s.i_t_system_key <> ''
 			GROUP BY 1, 2`, bucket), true)
-	} else {
+	} else if mode != "current" {
 		addRows(fmt.Sprintf(`SELECT EXTRACT(EPOCH FROM date_trunc('%s', p.start)) AS t, s.i_t_system_key AS syskey,
 			AVG(p.cpu_usage) AS cpu, AVG(p.mem_usage) AS mem, AVG(r.vm__percent_used) AS disk, COUNT(*) AS cnt
 			FROM vm_perf p JOIN vm_record r ON r.id = p.v_m_id
@@ -599,6 +601,39 @@ func loadUtil3DITSeries(o orm.Ormer, mode string, from, to time.Time, systems ma
 		  OR (s.zabbix_host_id = 0 AND s.scom_host_id > 0 AND m.source = 1 AND m.host_id = s.scom_host_id))
 		WHERE m.collected_at >= ? AND m.collected_at < ?
 		GROUP BY 1, 2`, bucket), false)
+	if mode == "current" && len(currentVMPerf) > 0 {
+		// В «Сейчас» график VM строим из уже запрошенных gRPC-снимков
+		// (VMPoint.Perf), не ожидая записи vm_perf/VMRecord в суточную БД.
+		const bucketSec = int64(3600)
+		for key, vps := range currentVMPerf {
+			sys := systems[key]
+			if sys == nil {
+				continue
+			}
+			for _, vp := range vps {
+				if vp == nil || vp.Start.Before(seriesFrom) || !vp.Start.Before(seriesTo) {
+					continue
+				}
+				t := vp.Start.Unix()
+				b := t - t%bucketSec
+				m := bySystem[key]
+				if m == nil {
+					m = map[int64]*agg{}
+					bySystem[key] = m
+				}
+				a := m[b]
+				if a == nil {
+					a = &agg{}
+					m[b] = a
+				}
+				a.cpu += utilDcPct(vp.CPUUsage)
+				a.mem += utilDcPct(vp.MemUsage)
+				a.disk += sys.DiskPct
+				a.n++
+				a.diskN++
+			}
+		}
+	}
 	for key, buckets := range bySystem {
 		sys := systems[key]
 		if sys == nil {
