@@ -109,32 +109,55 @@ type util3DITServer struct {
 	HasData       bool    `json:"hasData"`
 	HasDisk       bool    `json:"hasDisk"`
 	VmName        string  `json:"vmName,omitempty"`
+	VMSprId       int64   `json:"vmSprId,omitempty"`
 	ZabbixHostId  int64   `json:"zabbixHostId,omitempty"`
 	Source        string  `json:"source,omitempty"`
 }
 
+// util3DITLun — LUN СХД, подключённый к аппаратному серверу ИТ-системы.
+type util3DITLun struct {
+	Id               int64    `json:"id"`
+	Name             string   `json:"name"`
+	UID              string   `json:"uid,omitempty"`
+	StorageSystemsId int64    `json:"storageSystemsId,omitempty"`
+	StorageSystem    string   `json:"storageSystem,omitempty"`
+	Servers          []string `json:"servers,omitempty"`
+	CapacityGb       float64  `json:"capacityGb"`
+	FreeSpaceGb      float64  `json:"freeSpaceGb"`
+	PercentUsed      float64  `json:"percentUsed"`
+	ReadIops         float64  `json:"readIops"`
+	WriteIops        float64  `json:"writeIops"`
+	ReadMBps         float64  `json:"readMBps"`
+	WriteMBps        float64  `json:"writeMBps"`
+	ReadLatencyMs    float64  `json:"readLatencyMs"`
+	WriteLatencyMs   float64  `json:"writeLatencyMs"`
+	HasPerf          bool     `json:"hasPerf"`
+}
+
 // util3DITSystem — карточка одной ИТ-системы со всеми её серверами.
 type util3DITSystem struct {
-	Key           string           `json:"key"`
-	Name          string           `json:"name"`
-	ServerCount   int              `json:"serverCount"`
-	VMCount       int              `json:"vmCount"`
-	HWCount       int              `json:"hwCount"`
-	Cores         int              `json:"cores"`
-	RamGb         float64          `json:"ramGb"`
-	DiskGb        float64          `json:"diskGb"`
-	CpuPct        float64          `json:"cpuPct"`
-	MemPct        float64          `json:"memPct"`
-	DiskPct       float64          `json:"diskPct"`
-	DiskKnown     bool             `json:"diskKnown"`
-	DiskReadMb    float64          `json:"diskReadMb"`
-	DiskWriteMb   float64          `json:"diskWriteMb"`
-	DiskReadIops  float64          `json:"diskReadIops"`
-	DiskWriteIops float64          `json:"diskWriteIops"`
-	NetMb         float64          `json:"netMb"`
-	HasData       bool             `json:"hasData"`
-	Points        []util3DPoint    `json:"points,omitempty"`
-	Servers       []util3DITServer `json:"servers"`
+	Key           string            `json:"key"`
+	Name          string            `json:"name"`
+	ServerCount   int               `json:"serverCount"`
+	VMCount       int               `json:"vmCount"`
+	HWCount       int               `json:"hwCount"`
+	Cores         int               `json:"cores"`
+	RamGb         float64           `json:"ramGb"`
+	DiskGb        float64           `json:"diskGb"`
+	CpuPct        float64           `json:"cpuPct"`
+	MemPct        float64           `json:"memPct"`
+	DiskPct       float64           `json:"diskPct"`
+	DiskKnown     bool              `json:"diskKnown"`
+	DiskReadMb    float64           `json:"diskReadMb"`
+	DiskWriteMb   float64           `json:"diskWriteMb"`
+	DiskReadIops  float64           `json:"diskReadIops"`
+	DiskWriteIops float64           `json:"diskWriteIops"`
+	NetMb         float64           `json:"netMb"`
+	HasData       bool              `json:"hasData"`
+	Points        []util3DPoint     `json:"points,omitempty"`
+	Servers       []util3DITServer  `json:"servers"`
+	Datastores    []util3DDatastore `json:"datastores,omitempty"`
+	LUNs          []util3DITLun     `json:"luns,omitempty"`
 }
 
 // buildUtil3DITSystems собирает карточки ИТ-систем по ServerSprRecords.ITSystemKey.
@@ -206,6 +229,7 @@ func buildUtil3DITSystems(o orm.Ormer, payload *util3DPayload, from, to time.Tim
 	}
 
 	systems := map[string]*util3DITSystem{}
+	hwAliases := map[string]map[string]string{}
 	getSystem := func(key string) *util3DITSystem {
 		sys, ok := systems[key]
 		if !ok {
@@ -230,7 +254,7 @@ func buildUtil3DITSystems(o orm.Ormer, payload *util3DPayload, from, to time.Tim
 			}
 			srv := util3DITServer{Id: spr.Id, Name: name, Kind: "vm", Type: spr.Type,
 				Vcenter: spr.Vcenter, Datacenter: spr.Datacenter, Cluster: spr.Cluster,
-				VmName: spr.Name, Source: "нет данных"}
+				VmName: spr.Name, VMSprId: spr.VMSprId, Source: "нет данных"}
 			var vm util3DVM
 			var ok bool
 			if payload.Mode == "current" {
@@ -276,6 +300,14 @@ func buildUtil3DITSystems(o orm.Ormer, payload *util3DPayload, from, to time.Tim
 		if spr.Type == 2 {
 			kind = "host"
 		}
+		if hwAliases[key] == nil {
+			hwAliases[key] = map[string]string{}
+		}
+		for _, alias := range []string{spr.Name, spr.NameFQDN} {
+			if a := strings.ToLower(strings.TrimSpace(alias)); a != "" {
+				hwAliases[key][a] = name
+			}
+		}
 		srv := util3DITServer{Id: spr.Id, Name: name, Kind: kind, Type: spr.Type,
 			Cores: int(spr.CPULogical), RamGb: spr.MemSize, DiskGb: spr.DiskSize,
 			ZabbixHostId: spr.ZabbixHostId, Source: "нет данных"}
@@ -303,6 +335,8 @@ func buildUtil3DITSystems(o orm.Ormer, payload *util3DPayload, from, to time.Tim
 		sys.Servers = append(sys.Servers, srv)
 	}
 
+	attachUtil3DITDatastores(o, systems)
+	attachUtil3DITLUNs(o, systems, hwAliases)
 	loadUtil3DITSeries(o, payload.Mode, from, to, systems)
 	out := make([]util3DITSystem, 0, len(systems))
 	for _, sys := range systems {
@@ -504,5 +538,262 @@ func loadUtil3DITSeries(o orm.Ormer, mode string, from, to time.Time, systems ma
 		if len(pts) > 1 {
 			sys.Points = pts
 		}
+	}
+}
+
+// attachUtil3DITDatastores находит датасторы, на которых размещены VM
+// ИТ-системы. Список берётся из текущего gRPC-снимка vSphere по кластерам,
+// где состоят VM; в карточку попадают только датасторы с VM этой системы.
+func attachUtil3DITDatastores(o orm.Ormer, systems map[string]*util3DITSystem) {
+	if len(systems) == 0 {
+		return
+	}
+	idx := loadUtil3DVolumeIndex(o)
+	cache := map[string][]*vsphere.Datastore{}
+	// VMUsageDatastore — суточная привязка VM к датасторам (VMSprId -> UID/
+	// StorageName), заполняется ночным сохранением. В vSphere Datastore.VM
+	// сейчас не заполняется, поэтому это основной источник привязки.
+	vmSprIds := []int64{}
+	for _, sys := range systems {
+		if sys == nil {
+			continue
+		}
+		for _, srv := range sys.Servers {
+			if srv.Kind == "vm" && srv.VMSprId > 0 {
+				vmSprIds = append(vmSprIds, srv.VMSprId)
+			}
+		}
+	}
+	usageByVM := map[int64][]models.VMUsageDatastore{}
+	if len(vmSprIds) > 0 {
+		var usages []models.VMUsageDatastore
+		if _, err := o.QueryTable("vm_usage_datastore").Filter("VMSprId__in", vmSprIds).All(&usages); err == nil {
+			for _, u := range usages {
+				usageByVM[u.VMSprId] = append(usageByVM[u.VMSprId], u)
+			}
+		}
+	}
+	for _, sys := range systems {
+		if sys == nil {
+			continue
+		}
+		vmNames := map[string]bool{}
+		dsUsage := map[string]bool{}
+		clusterKeys := map[string]bool{}
+		for _, srv := range sys.Servers {
+			if srv.Kind != "vm" || strings.TrimSpace(srv.VmName) == "" {
+				continue
+			}
+			vmNames[strings.ToLower(strings.TrimSpace(srv.VmName))] = true
+			clusterKeys[srv.Vcenter+"\x00"+srv.Datacenter+"\x00"+srv.Cluster] = true
+			for _, u := range usageByVM[srv.VMSprId] {
+				if uid := strings.ToUpper(strings.TrimSpace(u.UID)); uid != "" {
+					dsUsage["uid:"+uid] = true
+				}
+				if name := strings.ToLower(strings.TrimSpace(u.StorageName)); name != "" {
+					dsUsage["name:"+name] = true
+				}
+			}
+		}
+		if len(vmNames) == 0 || len(clusterKeys) == 0 {
+			continue
+		}
+		byKey := map[string]util3DDatastore{}
+		for ck := range clusterKeys {
+			parts := strings.Split(ck, "\x00")
+			if len(parts) != 3 {
+				continue
+			}
+			vc, dc, cl := parts[0], parts[1], parts[2]
+			storages, ok := cache[ck]
+			if !ok {
+				storages = grpcclient.GetClusterStorages(vc, dc, cl)
+				cache[ck] = storages
+			}
+			for _, ds := range storages {
+				if ds == nil {
+					continue
+				}
+				used := false
+				if len(dsUsage) > 0 {
+					if uid := strings.ToUpper(strings.TrimSpace(ds.UID)); uid != "" && dsUsage["uid:"+uid] {
+						used = true
+					}
+					if !used {
+						if name := strings.ToLower(strings.TrimSpace(ds.StorageName)); name != "" && dsUsage["name:"+name] {
+							used = true
+						}
+					}
+				}
+				if !used {
+					for _, vm := range ds.VM {
+						if vm != nil && vmNames[strings.ToLower(strings.TrimSpace(vm.Name))] {
+							used = true
+							break
+						}
+					}
+				}
+				if !used {
+					continue
+				}
+				item := util3DDatastoreFrom(ds, idx, vc, cl)
+				key := "uid:" + strings.ToUpper(strings.TrimSpace(item.UID))
+				if strings.TrimSpace(item.UID) == "" {
+					key = "name:" + vc + "\x00" + dc + "\x00" + cl + "\x00" + strings.ToLower(item.Name)
+				}
+				if _, exists := byKey[key]; !exists {
+					byKey[key] = item
+				}
+			}
+		}
+		if len(byKey) == 0 {
+			continue
+		}
+		list := make([]util3DDatastore, 0, len(byKey))
+		for _, item := range byKey {
+			list = append(list, item)
+		}
+		sort.Slice(list, func(i, j int) bool { return list[i].Name < list[j].Name })
+		sys.Datastores = list
+	}
+}
+
+type util3DITLunMetricIndex struct {
+	byUID    map[string]*models.StorageLunMetric
+	byName   map[string]*models.StorageLunMetric
+	byVendor map[string]*models.StorageLunMetric
+}
+
+// attachUtil3DITLUNs подтягивает LUN СХД, подключённые к аппаратным серверам
+// ИТ-системы. Связь берётся из StorageVolumes.Server (список имён хостов
+// вендора/среды), метрики — из последних строк storage_lun_metric.
+func attachUtil3DITLUNs(o orm.Ormer, systems map[string]*util3DITSystem, hwAliases map[string]map[string]string) {
+	if len(systems) == 0 || len(hwAliases) == 0 {
+		return
+	}
+	var vols []models.StorageVolumes
+	if _, err := o.QueryTable("storage_volumes").All(&vols); err != nil {
+		return
+	}
+	var metrics []models.StorageLunMetric
+	_, _ = o.Raw(`SELECT DISTINCT ON (storage_systems_id, vendor_lun_id) *
+		FROM storage_lun_metric
+		ORDER BY storage_systems_id, vendor_lun_id, collected_at DESC`).QueryRows(&metrics)
+	metricIdx := map[int64]*util3DITLunMetricIndex{}
+	for i := range metrics {
+		m := &metrics[i]
+		if m.StorageSystemsId <= 0 {
+			continue
+		}
+		mi := metricIdx[m.StorageSystemsId]
+		if mi == nil {
+			mi = &util3DITLunMetricIndex{
+				byUID: map[string]*models.StorageLunMetric{}, byName: map[string]*models.StorageLunMetric{},
+				byVendor: map[string]*models.StorageLunMetric{},
+			}
+			metricIdx[m.StorageSystemsId] = mi
+		}
+		if u := strings.ToUpper(strings.TrimSpace(m.UID)); u != "" {
+			mi.byUID[u] = m
+		}
+		if n := strings.ToLower(strings.TrimSpace(m.LunName)); n != "" {
+			mi.byName[n] = m
+		}
+		if v := strings.ToLower(strings.TrimSpace(m.VendorLunId)); v != "" {
+			mi.byVendor[v] = m
+		}
+	}
+	sysNames := map[int64]string{}
+	sysApiType := map[int64]int{}
+	var storageSystems []models.StorageSystems
+	if _, err := o.QueryTable("storage_systems").All(&storageSystems); err == nil {
+		for _, s := range storageSystems {
+			sysNames[s.Id] = firstNonEmpty(s.ShortName, s.IpAddress)
+			sysApiType[s.Id] = s.ApiType
+		}
+	}
+	for sysKey, sys := range systems {
+		aliases := hwAliases[sysKey]
+		if sys == nil || len(aliases) == 0 {
+			continue
+		}
+		byVol := map[int64]util3DITLun{}
+		for _, vol := range vols {
+			if vol.Status == 0 || strings.TrimSpace(vol.Server) == "" {
+				continue
+			}
+			if sysApiType[vol.StorageSystemsId] == 1 {
+				continue // VNX CLI в per-LUN метриках не участвует
+			}
+			var matched []string
+			seen := map[string]bool{}
+			for _, part := range strings.Split(vol.Server, ";") {
+				token := strings.ToLower(strings.TrimSpace(part))
+				if token == "" {
+					continue
+				}
+				if display, ok := aliases[token]; ok && !seen[display] {
+					seen[display] = true
+					matched = append(matched, display)
+				}
+			}
+			if len(matched) == 0 {
+				continue
+			}
+			lun := util3DITLun{
+				Id: vol.Id, Name: firstNonEmpty(vol.VirtualName, vol.StorageName, vol.ShortName, vol.UID),
+				UID: vol.UID, StorageSystemsId: vol.StorageSystemsId,
+				StorageSystem: firstNonEmpty(vol.ShortName, sysNames[vol.StorageSystemsId], vol.StorageName),
+				Servers:       matched, CapacityGb: vol.CapacityGb, FreeSpaceGb: vol.FreeSpaceGb, PercentUsed: vol.PercentUsed,
+			}
+			if mi := metricIdx[vol.StorageSystemsId]; mi != nil {
+				var m *models.StorageLunMetric
+				if u := strings.ToUpper(strings.TrimSpace(vol.UID)); u != "" {
+					m = mi.byUID[u]
+				}
+				if m == nil {
+					for _, name := range []string{vol.VirtualName, vol.StorageName, vol.ShortName} {
+						if n := strings.ToLower(strings.TrimSpace(name)); n != "" {
+							if m = mi.byName[n]; m != nil {
+								break
+							}
+						}
+					}
+				}
+				if m == nil {
+					for _, name := range []string{vol.VirtualName, vol.StorageName, vol.ShortName} {
+						if n := strings.ToLower(strings.TrimSpace(name)); n != "" {
+							if m = mi.byVendor[n]; m != nil {
+								break
+							}
+						}
+					}
+				}
+				if m != nil {
+					lun.ReadIops = m.ReadIOPS
+					lun.WriteIops = m.WriteIOPS
+					lun.ReadMBps = m.ReadMBps
+					lun.WriteMBps = m.WriteMBps
+					lun.ReadLatencyMs = m.ReadLatencyMs
+					lun.WriteLatencyMs = m.WriteLatencyMs
+					lun.HasPerf = m.PollOK
+				}
+			}
+			byVol[vol.Id] = lun
+		}
+		if len(byVol) == 0 {
+			continue
+		}
+		list := make([]util3DITLun, 0, len(byVol))
+		for _, lun := range byVol {
+			list = append(list, lun)
+		}
+		sort.Slice(list, func(i, j int) bool {
+			if list[i].StorageSystem != list[j].StorageSystem {
+				return list[i].StorageSystem < list[j].StorageSystem
+			}
+			return list[i].Name < list[j].Name
+		})
+		sys.LUNs = list
 	}
 }

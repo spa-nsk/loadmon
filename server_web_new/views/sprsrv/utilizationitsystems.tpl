@@ -230,6 +230,44 @@
         }
         sc.scrollTop = view.scrollTop;
     }
+    function itDatastoreTableHtml(list) {
+        if (!list || !list.length) return '';
+        var html = '<table><tr><th>датастор</th><th>СХД</th>' +
+            '<th class="u3d-num">ёмкость, ГБ</th><th class="u3d-num">свободно, ГБ</th><th class="u3d-num">занято, %</th>' +
+            '<th class="u3d-num">IOPS чт.</th><th class="u3d-num">IOPS зап.</th>' +
+            '<th class="u3d-num">чтение, МБ/с</th><th class="u3d-num">запись, МБ/с</th></tr>';
+        list.forEach(function (d) {
+            var hp = !!d.hasPerf;
+            html += '<tr><td>' + (d.name || d.uid || '—') + '</td><td>' + (d.storageSystem || '—') + '</td>' +
+                '<td class="u3d-num">' + fmt(d.capacityGb, 0) + '</td><td class="u3d-num">' + fmt(d.freeSpaceGb, 0) + '</td>' +
+                '<td class="u3d-num' + problemCellClass(d.percentUsed) + '">' + fmt(d.percentUsed) + '</td>' +
+                '<td class="u3d-num">' + (hp ? fmt(d.readIops, 0) : '—') + '</td>' +
+                '<td class="u3d-num">' + (hp ? fmt(d.writeIops, 0) : '—') + '</td>' +
+                '<td class="u3d-num">' + (hp ? fmt(d.readMBps, 1) : '—') + '</td>' +
+                '<td class="u3d-num">' + (hp ? fmt(d.writeMBps, 1) : '—') + '</td></tr>';
+        });
+        return html + '</table>';
+    }
+    function itLunTableHtml(list) {
+        if (!list || !list.length) return '';
+        var html = '<table><tr><th>LUN</th><th>СХД</th><th>сервер</th>' +
+            '<th class="u3d-num">ёмкость, ГБ</th><th class="u3d-num">свободно, ГБ</th><th class="u3d-num">занято, %</th>' +
+            '<th class="u3d-num">IOPS чт.</th><th class="u3d-num">IOPS зап.</th>' +
+            '<th class="u3d-num">чтение, МБ/с</th><th class="u3d-num">запись, МБ/с</th></tr>';
+        list.forEach(function (l) {
+            var hp = !!l.hasPerf;
+            html += '<tr><td>' + (l.name || l.uid || '—') + '</td><td>' + (l.storageSystem || '—') + '</td>' +
+                '<td>' + ((l.servers || []).join('; ') || '—') + '</td>' +
+                '<td class="u3d-num">' + fmt(l.capacityGb, 0) + '</td><td class="u3d-num">' + fmt(l.freeSpaceGb, 0) + '</td>' +
+                '<td class="u3d-num' + problemCellClass(l.percentUsed) + '">' + fmt(l.percentUsed) + '</td>' +
+                '<td class="u3d-num">' + (hp ? fmt(l.readIops, 0) : '—') + '</td>' +
+                '<td class="u3d-num">' + (hp ? fmt(l.writeIops, 0) : '—') + '</td>' +
+                '<td class="u3d-num">' + (hp ? fmt(l.readMBps, 1) : '—') + '</td>' +
+                '<td class="u3d-num">' + (hp ? fmt(l.writeMBps, 1) : '—') + '</td></tr>';
+        });
+        return html + '</table>';
+    }
+
     function sparkline(it) {
         var pts = it.points || [];
         if (pts.length < 2) return '';
@@ -393,10 +431,22 @@
                 html += '<details data-it-key="' + escapeItHtml(it.key) + '" data-group="hw"' + hwOpen + '><summary>аппаратные серверы (' + hwServers.length + ')</summary>' +
                     serverTableHtml(hwServers) + '</details>';
             }
+            var luns = it.luns || [];
+            if (luns.length) {
+                var lunOpen = state.openDetails[it.key + '|luns'] ? ' open' : '';
+                html += '<details data-it-key="' + escapeItHtml(it.key) + '" data-group="luns"' + lunOpen + '><summary>LUN СХД (' + luns.length + ')</summary>' +
+                    itLunTableHtml(luns) + '</details>';
+            }
             if (vmServers.length) {
                 var vmOpen = state.openDetails[it.key + '|vm'] ? ' open' : '';
                 html += '<details data-it-key="' + escapeItHtml(it.key) + '" data-group="vm"' + vmOpen + '><summary>виртуальные машины (' + vmServers.length + ')</summary>' +
                     serverTableHtml(vmServers) + '</details>';
+            }
+            var datastores = it.datastores || [];
+            if (datastores.length) {
+                var dsOpen = state.openDetails[it.key + '|datastores'] ? ' open' : '';
+                html += '<details data-it-key="' + escapeItHtml(it.key) + '" data-group="datastores"' + dsOpen + '><summary>датасторы VM (' + datastores.length + ')</summary>' +
+                    itDatastoreTableHtml(datastores) + '</details>';
             }
             card.innerHTML = html;
             host.appendChild(card);
