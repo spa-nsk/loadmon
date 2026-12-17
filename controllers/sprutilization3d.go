@@ -80,6 +80,7 @@ type util3DDatastore struct {
 	FreeSpaceGb      float64 `json:"freeSpaceGb"`
 	PercentUsed      float64 `json:"percentUsed"`
 	VMCount          int64   `json:"vmCount"`
+	IOPS             float64 `json:"iops"`
 	StorageSystemsId int64   `json:"storageSystemsId,omitempty"`
 	StorageSystem    string  `json:"storageSystem,omitempty"`
 }
@@ -1026,15 +1027,29 @@ func applyUtil3DDatastores(o orm.Ormer, clusters []*util3DCluster) {
 			continue
 		}
 		storages := grpcclient.GetClusterStorages(cl.Vcenter, cl.Datacenter, cl.Name)
+		// Отдельных метрик IOPS по LUN/датастору в БД сейчас нет; для
+		// датастора суммируем IOPS виртуальных машин, которые на нём лежат.
+		vmIOPS := map[string]float64{}
+		for _, h := range cl.Hosts {
+			for _, vm := range h.VMs {
+				vmIOPS[vm.Name] += vm.DiskReadIops + vm.DiskWriteIops
+			}
+		}
 		dsOut := make([]util3DDatastore, 0, len(storages))
 		for _, ds := range storages {
 			if ds == nil || strings.TrimSpace(ds.StorageName) == "" || (ds.CapacityGb <= 0 && ds.VMCount == 0 && len(ds.VM) == 0) {
 				continue
 			}
+			var iops float64
+			for _, vm := range ds.VM {
+				if vm != nil {
+					iops += vmIOPS[vm.Name]
+				}
+			}
 			item := util3DDatastore{
 				Id: ds.ID, Name: ds.StorageName, UID: ds.UID, Type: ds.Type,
 				CapacityGb: ds.CapacityGb, FreeSpaceGb: ds.FreeSpaceGb,
-				PercentUsed: ds.PercentUsed, VMCount: ds.VMCount,
+				PercentUsed: ds.PercentUsed, VMCount: ds.VMCount, IOPS: iops,
 			}
 			if vol := idx.lookup(ds, cl.Vcenter, cl.Name); vol != nil && vol.StorageSystemsId > 0 {
 				item.StorageSystemsId = vol.StorageSystemsId
