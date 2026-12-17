@@ -61,6 +61,7 @@ const aggregationCatchUpDays = 3
 // Ошибки/паника одной агрегации не мешают другой.
 func aggregateMetricsForDay(t time.Time) {
 	safeAggregation("SaveStorageMetricRecord", func() { SaveStorageMetricRecord(t) })
+	safeAggregation("SaveStorageLunMetricRecord", func() { SaveStorageLunMetricRecord(t) })
 	safeAggregation("SaveServerMetricRecord", func() { SaveServerMetricRecord(t) })
 }
 
