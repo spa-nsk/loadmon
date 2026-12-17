@@ -1,7 +1,6 @@
 package vspheremetrics
 
 import (
-	"fmt"
 	"log"
 	"time"
 
@@ -52,28 +51,19 @@ func (infra *VMInfrastructure) LoadDatastoreMetricN(ctx context.Context, vc VCen
 		MaxSample: 2,
 		MetricId:  []types.PerfMetricId{{Instance: "*"}},
 	}
-	sample, err := perfManager.SampleByName(ctx, spec, []string{
+	metricNames := []string{
 		"datastore.numberReadAveraged.average",
 		"datastore.numberWriteAveraged.average",
 		"datastore.read.average",
 		"datastore.write.average",
 		"datastore.totalReadLatency.average",
 		"datastore.totalWriteLatency.average",
-	}, refs)
-	if err != nil {
-		log.Printf("LoadDatastoreMetricN %s: SampleByName: %v", vc.Hostname, err)
-		return err
-	}
-	result, err := perfManager.ToMetricSeries(ctx, sample)
-	if err != nil {
-		log.Printf("LoadDatastoreMetricN %s: ToMetricSeries: %v", vc.Hostname, err)
-		return err
 	}
 	updated := 0
-	for _, metric := range result {
+	applyMetric := func(metric performance.EntityMetric) bool {
 		ds, ok := infra.DataStoreMapList.Get(vc.Hostname + "/" + metric.Entity.Value)
 		if !ok || ds == nil {
-			continue
+			return false
 		}
 		var readIops, writeIops, readKBps, writeKBps, readLatency, writeLatency float64
 		hasAny := false
@@ -102,7 +92,7 @@ func (infra *VMInfrastructure) LoadDatastoreMetricN(ctx context.Context, vc VCen
 			}
 		}
 		if !hasAny {
-			continue
+			return false
 		}
 		var perfAt time.Time
 		if n := len(metric.SampleInfo); n > 0 {
@@ -119,13 +109,54 @@ func (infra *VMInfrastructure) LoadDatastoreMetricN(ctx context.Context, vc VCen
 		ds.HasPerf = true
 		ds.PerfAt = perfAt
 		ds.UnLockObject()
-		updated++
+		return true
+	}
+
+	// vpxd.stats.maxQueryMetrics ограничивает число метрик в одном запросе
+	// (на реальных vCenter при большом числе датасторов запрос всех сразу
+	// падает с ServerFaultCode maxQueryMetrics). Опрашиваем пачками; если
+	// пачка всё равно не проходит — делим её пополам, вплоть до одного
+	// датастора.
+	const datastoreBatchSize = 8
+	var fetch func(batch []types.ManagedObjectReference)
+	fetch = func(batch []types.ManagedObjectReference) {
+		if len(batch) == 0 {
+			return
+		}
+		sample, err := perfManager.SampleByName(ctx, spec, metricNames, batch)
+		if err != nil {
+			if len(batch) > 1 {
+				mid := len(batch) / 2
+				fetch(batch[:mid])
+				fetch(batch[mid:])
+				return
+			}
+			log.Printf("LoadDatastoreMetricN %s: SampleByName: %v", vc.Hostname, err)
+			return
+		}
+		result, err := perfManager.ToMetricSeries(ctx, sample)
+		if err != nil {
+			log.Printf("LoadDatastoreMetricN %s: ToMetricSeries: %v", vc.Hostname, err)
+			return
+		}
+		for _, metric := range result {
+			if applyMetric(metric) {
+				updated++
+			}
+		}
+	}
+	for start := 0; start < len(refs); start += datastoreBatchSize {
+		end := start + datastoreBatchSize
+		if end > len(refs) {
+			end = len(refs)
+		}
+		fetch(refs[start:end])
 	}
 	if updated > 0 {
 		log.Printf("LoadDatastoreMetricN %s: обновлено датасторов=%d за %s (%s)",
 			vc.Hostname, updated, time.Since(begin).Round(time.Millisecond), time.Now().Local().Format("2006-01-02 15:04:05"))
 	} else {
-		log.Printf("LoadDatastoreMetricN %s: метрики не обновлены (refs=%d) %s", vc.Hostname, len(refs), fmt.Sprint(err))
+		log.Printf("LoadDatastoreMetricN %s: метрики не обновлены (refs=%d)", vc.Hostname, len(refs))
 	}
 	return nil
 }
