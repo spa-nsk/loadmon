@@ -363,6 +363,19 @@
             menu.style.top = ny + 'px';
         });
     }
+    function showItPrompt(text) {
+        var host = document.getElementById('u3dItCards');
+        if (host) {
+            host.innerHTML = '<div class="alert alert-secondary">' +
+                (text || 'Выберите ИТ-систему и нажмите «Показать».') + '</div>';
+        }
+        var status = document.getElementById('u3dStatus');
+        if (status) {
+            status.classList.remove('u3d-status-loading');
+            status.textContent = 'выберите ИТ-систему и нажмите «Показать»';
+        }
+    }
+
     function renderItCards() {
         var host = document.getElementById('u3dItCards');
         if (!host) return;
@@ -382,7 +395,7 @@
             var empty = document.createElement('div');
             empty.className = 'alert alert-secondary';
             empty.style.gridColumn = '1/-1';
-            empty.textContent = 'Нет ИТ-систем с серверами по выбранному фильтру.';
+            empty.textContent = state.itKey ? 'Нет ИТ-систем с серверами по выбранному фильтру.' : 'Выберите ИТ-систему и нажмите «Показать».';
             host.appendChild(empty);
             restoreItView(savedView);
             return;
@@ -481,6 +494,12 @@
     }
     function load() {
         var status = document.getElementById('u3dStatus');
+        if (!state.itKey) {
+            state.reqSeq++;
+            state.itData = null;
+            showItPrompt();
+            return;
+        }
         var seq = ++state.reqSeq;
         showLoading(true);
         var q = '?mode=' + encodeURIComponent(state.mode);
@@ -615,7 +634,8 @@
                 var hint = document.getElementById('u3dItHint');
                 if (hint) hint.textContent = it.label ? (it.key + ' — ' + it.label) : it.key;
                 hideItResults();
-                load();
+                state.itData = null;
+                showItPrompt('Выбрана ИТ-система ' + it.key + ' — нажмите «Показать».');
             });
             results.appendChild(row);
         });
@@ -678,7 +698,9 @@
         state.itKey = '';
         var hint = document.getElementById('u3dItHint');
         if (hint) hint.textContent = '';
-        load();
+        state.itData = null;
+        state.reqSeq++;
+        showItPrompt();
     });
     document.getElementById('u3dItSearch').addEventListener('keydown', function (e) {
         if (e.key === 'Enter') { e.preventDefault(); applyItFilter(); hideItResults(); }
