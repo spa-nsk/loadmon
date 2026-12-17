@@ -15,6 +15,7 @@ import (
 	"loadmon/storagepower"
 	"loadmon/storages"
 	datamap "loadmon/utilities"
+	vspheremetrics "loadmon/vspheremetrics"
 
 	"github.com/beego/beego/v2/client/orm"
 	"github.com/lovi-cloud/go-dorado-sdk/dorado"
@@ -142,6 +143,34 @@ func storageApplyKPI(id int64, row *models.StorageMetric) {
 	row.WriteLatencyMs = k.WriteLatencyMs
 }
 
+// storageLunRow создаёт нормализованную строку метрик одного LUN.
+func storageLunRow(shd *models.StorageSystems, collectedAt time.Time, vendorID, name, uid string,
+	readIops, writeIops, readMBps, writeMBps, readLat, writeLat float64) *models.StorageLunMetric {
+	if shd == nil {
+		return nil
+	}
+	row := &models.StorageLunMetric{
+		StorageSystemsId: shd.Id,
+		VendorLunId:      strings.TrimSpace(vendorID),
+		LunName:          strings.TrimSpace(name),
+		UID:              strings.ToUpper(strings.TrimSpace(uid)),
+		ShortName:        shd.ShortName,
+		CollectedAt:      collectedAt,
+		ReadIOPS:         readIops,
+		WriteIOPS:        writeIops,
+		TotalIOPS:        readIops + writeIops,
+		ReadMBps:         readMBps,
+		WriteMBps:        writeMBps,
+		ReadLatencyMs:    readLat,
+		WriteLatencyMs:   writeLat,
+		PollOK:           true,
+	}
+	if row.VendorLunId == "" {
+		row.VendorLunId = row.LunName
+	}
+	return row
+}
+
 // CollectStorageMetrics собирает поминутные метрики всех активных СХД -
 // обязательно по КАЖДОЙ записи справочника storage_systems (Power==1),
 // вне зависимости от вендора/ApiType (см. collectStorageMetricForSystem -
@@ -201,6 +230,7 @@ func CollectStorageMetrics() {
 		heavy bool
 	}
 	rows := make([]*models.StorageMetric, 0, len(systems))
+	lunRows := make([]*models.StorageLunMetric, 0)
 	powerRows := make([]*models.StoragePowerMetric, 0, len(systems))
 	heavyCount := 0
 	var (
@@ -220,7 +250,7 @@ func CollectStorageMetrics() {
 					time.Sleep(CollectStorageMetricsStagger)
 				}
 				first = false
-				row := safeCollectStorageMetricForSystem(job.shd, collectedAt, job.heavy)
+				row, luns := safeCollectStorageMetricForSystem(job.shd, collectedAt, job.heavy)
 				if row != nil {
 					if job.heavy {
 						storageRememberKPI(job.shd.Id, row)
@@ -229,6 +259,7 @@ func CollectStorageMetrics() {
 					}
 					mu.Lock()
 					rows = append(rows, row)
+					lunRows = append(lunRows, luns...)
 					mu.Unlock()
 				}
 				// Мощность собираем в этом же проходе (4.4): отдельный
@@ -296,7 +327,12 @@ func CollectStorageMetrics() {
 			storagepower.ApplyInitialPower(o, systems, powerRows)
 		}
 	}
-	log.Printf("cmdb.CollectStorageMetrics: записано %d строк в storage_metric и %d строк мощности за %s (СХД с Power=1: %d, тяжёлых KPI: %d, воркеров: %d), цикл занял %s", len(rows), len(powerRows), collectedAt.Format("2006-01-02 15:04:05"), len(systems), heavyCount, workers, time.Since(started).Round(time.Second))
+	if len(lunRows) > 0 {
+		if err := models.ReplaceStorageLunMetrics(writeCtx, lunRows); err != nil {
+			log.Println("cmdb.CollectStorageMetrics: ошибка записи storage_lun_metric:", err)
+		}
+	}
+	log.Printf("cmdb.CollectStorageMetrics: записано %d строк в storage_metric, %d строк LUN и %d строк мощности за %s (СХД с Power=1: %d, тяжёлых KPI: %d, воркеров: %d), цикл занял %s", len(rows), len(lunRows), len(powerRows), collectedAt.Format("2006-01-02 15:04:05"), len(systems), heavyCount, workers, time.Since(started).Round(time.Second))
 }
 
 // safeCollectStorageMetricForSystem оборачивает collectStorageMetricForSystem
@@ -313,7 +349,7 @@ func CollectStorageMetrics() {
 // диагностируемый, так как трассировка уходит вглубь чужой библиотеки).
 // Теперь паника при опросе ОДНОЙ СХД лишь логируется (с Id/ShortName/
 // ApiType и текстом паники в PollError) и не мешает опросу остальных.
-func safeCollectStorageMetricForSystem(shd *models.StorageSystems, collectedAt time.Time, heavy bool) (row *models.StorageMetric) {
+func safeCollectStorageMetricForSystem(shd *models.StorageSystems, collectedAt time.Time, heavy bool) (row *models.StorageMetric, luns []*models.StorageLunMetric) {
 	defer func() {
 		if r := recover(); r != nil {
 			log.Printf("cmdb.CollectStorageMetrics: ПАНИКА при опросе СХД Id=%d ShortName=%s ApiType=%d: %v", shd.Id, shd.ShortName, shd.ApiType, r)
@@ -325,6 +361,7 @@ func safeCollectStorageMetricForSystem(shd *models.StorageSystems, collectedAt t
 				PollOK:           false,
 				PollError:        fmt.Sprintf("паника при опросе: %v", r),
 			}
+			luns = nil
 		}
 	}()
 	return collectStorageMetricForSystem(shd, collectedAt, heavy)
@@ -341,7 +378,7 @@ func safeCollectStorageMetricForSystem(shd *models.StorageSystems, collectedAt t
 // фиксируется, что живого API метрик для этого вендора в проекте пока нет
 // (row.PollError, row.PollOK=true - это не ошибка опроса, а
 // задокументированное ограничение).
-func collectStorageMetricForSystem(shd *models.StorageSystems, collectedAt time.Time, heavy bool) *models.StorageMetric {
+func collectStorageMetricForSystem(shd *models.StorageSystems, collectedAt time.Time, heavy bool) (*models.StorageMetric, []*models.StorageLunMetric) {
 	row := &models.StorageMetric{
 		StorageSystemsId: shd.Id,
 		CollectedAt:      collectedAt,
@@ -349,6 +386,7 @@ func collectStorageMetricForSystem(shd *models.StorageSystems, collectedAt time.
 		UsedPercent:      shd.UsedPercent, // дефолт - статическое значение из справочника, ниже может быть заменено живым
 		PollOK:           true,
 	}
+	var lunRows []*models.StorageLunMetric
 
 	switch shd.ApiType {
 	case 1: // VNX CLI - в проекте нет клиента для VNX KPI/performance API,
@@ -403,7 +441,9 @@ func collectStorageMetricForSystem(shd *models.StorageSystems, collectedAt time.
 		}
 		if heavy {
 			log.Println("cmdb.collectStorageMetricForSystem: опрос живых KPI Unity", shd.ShortName, shd.IpAddress)
-			if err := collectUnityKpi(shd, row); err != nil {
+			luns, err := collectUnityKpi(shd, row)
+			lunRows = append(lunRows, luns...)
+			if err != nil {
 				row.PollOK = false
 				if row.PollError != "" {
 					row.PollError += "; "
@@ -432,7 +472,9 @@ func collectStorageMetricForSystem(shd *models.StorageSystems, collectedAt time.
 		// huawei-api.md"). Раньше здесь не было вообще ничего, кроме
 		// UsedPercent - см. комментарий у collectHuaweiKpi ниже.
 		if heavy {
-			if err := collectHuaweiKpi(shd, row); err != nil {
+			luns, err := collectHuaweiKpi(shd, row)
+			lunRows = append(lunRows, luns...)
+			if err != nil {
 				row.PollOK = false
 				if row.PollError != "" {
 					row.PollError += "; "
@@ -457,7 +499,9 @@ func collectStorageMetricForSystem(shd *models.StorageSystems, collectedAt time.
 		// этих методов не было вовсе - см. комментарий выше у case 5 в
 		// прежней редакции.
 		if heavy {
-			if err := collectLenovoKpi(shd, row); err != nil {
+			luns, err := collectLenovoKpi(shd, row)
+			lunRows = append(lunRows, luns...)
+			if err != nil {
 				row.PollOK = false
 				if row.PollError != "" {
 					row.PollError += "; "
@@ -473,7 +517,7 @@ func collectStorageMetricForSystem(shd *models.StorageSystems, collectedAt time.
 		log.Println("cmdb.collectStorageMetricForSystem: неизвестный ApiType у СХД", shd.ShortName, shd.ApiType)
 	}
 
-	return row
+	return row, lunRows
 }
 
 // collectHuaweiUsedPercent возвращает средний % использования пулов СХД
@@ -586,7 +630,7 @@ const (
 // подтверждённые раздельные индикаторы 384 (Avg. Read I/O Response Time) и
 // 385 (Avg. Write I/O Response Time) - см. комментарий у констант выше.
 // Теперь ReadLatencyMs/WriteLatencyMs считаются раздельно, как у Unity/Lenovo.
-func collectHuaweiKpi(shd *models.StorageSystems, row *models.StorageMetric) error {
+func collectHuaweiKpi(shd *models.StorageSystems, row *models.StorageMetric) ([]*models.StorageLunMetric, error) {
 	key := "spaview"
 	keypass := datamap.GetKeyData(key)
 	remoteIps := []string{fmt.Sprintf("https://%s:8088", shd.IpAddress)}
@@ -594,16 +638,16 @@ func collectHuaweiKpi(shd *models.StorageSystems, row *models.StorageMetric) err
 
 	client, err := dorado.NewClient(localIps, remoteIps, key, keypass, "", nil)
 	if err != nil {
-		return fmt.Errorf("подключение: %w", err)
+		return nil, fmt.Errorf("подключение: %w", err)
 	}
 
 	ctx := context.Background()
 	controllers, err := client.LocalDevice.GetControllers(ctx)
 	if err != nil {
-		return fmt.Errorf("список контроллеров: %w", err)
+		return nil, fmt.Errorf("список контроллеров: %w", err)
 	}
 	if len(controllers) == 0 {
-		return fmt.Errorf("СХД не вернула ни одного контроллера")
+		return nil, fmt.Errorf("СХД не вернула ни одного контроллера")
 	}
 
 	var errs []string
@@ -686,10 +730,80 @@ func collectHuaweiKpi(shd *models.StorageSystems, row *models.StorageMetric) err
 		}
 	}
 
-	if len(errs) > 0 {
-		return fmt.Errorf("%s", strings.Join(errs, "; "))
+	var lunRows []*models.StorageLunMetric
+	luns, lerr := client.LocalDevice.GetLUNs(ctx, nil)
+	if lerr != nil {
+		errs = append(errs, "LUN: "+lerr.Error())
+	} else {
+		var lunErrs int
+		for _, l := range luns {
+			entries, serr := client.LocalDevice.GetCurStatisticData(ctx,
+				fmt.Sprintf("%d:%d", dorado.TypeLUN, l.ID), dataIDList)
+			if serr != nil {
+				lunErrs++
+				continue
+			}
+			if lr := huaweiLunRowFromEntries(shd, row.CollectedAt, l, entries); lr != nil {
+				lunRows = append(lunRows, lr)
+			}
+		}
+		if lunErrs > 0 && lunErrs == len(luns) {
+			errs = append(errs, fmt.Sprintf("performace_statistic по LUN: не удалось получить данные ни у одного из %d LUN", len(luns)))
+		} else if lunErrs > 0 {
+			errs = append(errs, fmt.Sprintf("performace_statistic по LUN: не удалось у %d из %d LUN", lunErrs, len(luns)))
+		}
 	}
-	return nil
+	if len(errs) > 0 {
+		return lunRows, fmt.Errorf("%s", strings.Join(errs, "; "))
+	}
+	return lunRows, nil
+}
+
+// huaweiLunRowFromEntries разбирает ответ cur_statistic_data одного LUN
+// Huawei Dorado/OceanStor в нормализованную строку storage_lun_metric.
+func huaweiLunRowFromEntries(shd *models.StorageSystems, collectedAt time.Time, l dorado.LUN, entries []dorado.CurStatisticDataEntry) *models.StorageLunMetric {
+	var readIops, writeIops, readMBps, writeMBps, readLatUs, writeLatUs float64
+	var readLatN, writeLatN int
+	hasAny := false
+	for _, e := range entries {
+		vals := e.Values()
+		if v, ok := vals[huaweiPerfIndicatorReadMBps]; ok {
+			readMBps += v
+			hasAny = true
+		}
+		if v, ok := vals[huaweiPerfIndicatorReadIOPS]; ok {
+			readIops += v
+			hasAny = true
+		}
+		if v, ok := vals[huaweiPerfIndicatorWriteMBps]; ok {
+			writeMBps += v
+			hasAny = true
+		}
+		if v, ok := vals[huaweiPerfIndicatorWriteIOPS]; ok {
+			writeIops += v
+			hasAny = true
+		}
+		if v, ok := vals[huaweiPerfIndicatorReadLatencyUs]; ok {
+			readLatUs += v
+			readLatN++
+		}
+		if v, ok := vals[huaweiPerfIndicatorWriteLatencyUs]; ok {
+			writeLatUs += v
+			writeLatN++
+		}
+	}
+	if !hasAny {
+		return nil
+	}
+	var readLat, writeLat float64
+	if readLatN > 0 {
+		readLat = (readLatUs / float64(readLatN)) / 1000
+	}
+	if writeLatN > 0 {
+		writeLat = (writeLatUs / float64(writeLatN)) / 1000
+	}
+	return storageLunRow(shd, collectedAt, strconv.Itoa(l.ID), l.NAME, l.WWN,
+		readIops, writeIops, readMBps, writeMBps, readLat, writeLat)
 }
 
 // DumpHuaweiRawRequest выполняет произвольный GET/POST-запрос к REST API
@@ -795,7 +909,7 @@ func collectUnityUsedPercent(shd *models.StorageSystems) (float64, error) {
 // цикле - нужно минимум 2 отсчёта тиков CPU для дельты. При большом числе
 // Unity-массивов это стоит учитывать (общее время цикла
 // cmdb.CollectStorageMetrics растёт линейно с числом Unity СХД).
-func collectUnityKpi(shd *models.StorageSystems, row *models.StorageMetric) error {
+func collectUnityKpi(shd *models.StorageSystems, row *models.StorageMetric) ([]*models.StorageLunMetric, error) {
 	// 2026-09-23: GetUnityLiveKpi теперь делает ДВА независимых real-time
 	// запроса (LUN IOPS/bandwidth/responseTime и CPU busyTicks/idleTicks
 	// отдельно, см. комментарий там же - были объединены в один запрос,
@@ -805,7 +919,7 @@ func collectUnityKpi(shd *models.StorageSystems, row *models.StorageMetric) erro
 	// случае, когда он не nil - ошибка ниже лишь ДОБАВЛЯЕТСЯ к тексту.
 	kpi, err := storages.GetUnityLiveKpi(shd.IpAddress)
 	if kpi == nil {
-		return fmt.Errorf("real-time KPI: %w", err)
+		return nil, fmt.Errorf("real-time KPI: %w", err)
 	}
 
 	row.ReadIOPS = kpi.ReadIOPS
@@ -822,10 +936,22 @@ func collectUnityKpi(shd *models.StorageSystems, row *models.StorageMetric) erro
 		row.CPUUtilPercent = kpi.CPUUtilPercent
 	}
 
-	if err != nil {
-		return err
+	var lunRows []*models.StorageLunMetric
+	for id, lk := range kpi.Luns {
+		if lk == nil {
+			continue
+		}
+		lat := 0.0
+		if lk.ResponseTimeN > 0 {
+			lat = lk.ResponseTimeUs / float64(lk.ResponseTimeN) / 1000
+		}
+		lunRows = append(lunRows, storageLunRow(shd, row.CollectedAt, id, lk.Name, lk.Wwn,
+			lk.ReadIOPS, lk.WriteIOPS, lk.ReadMBps, lk.WriteMBps, lat, lat))
 	}
-	return nil
+	if err != nil {
+		return lunRows, err
+	}
+	return lunRows, nil
 }
 
 // collectLenovoUsedPercent возвращает % использования СХД Lenovo как
@@ -877,16 +1003,32 @@ func collectLenovoUsedPercent(shd *models.StorageSystems) (float64, error) {
 // потребности" - раньше в пакете loadmon/lenovostorage не было ни одного
 // метода, дающего живые KPI, только статический % использования пулов
 // (collectLenovoUsedPercent).
-func collectLenovoKpi(shd *models.StorageSystems, row *models.StorageMetric) error {
+func collectLenovoKpi(shd *models.StorageSystems, row *models.StorageMetric) ([]*models.StorageLunMetric, error) {
 	key := "monitor"
 	session, err := lenovostorage.NewSession(shd.IpAddress, true, key, datamap.GetKeyData(key))
 	if err != nil {
-		return fmt.Errorf("авторизация: %w", err)
+		return nil, fmt.Errorf("авторизация: %w", err)
 	}
 
 	var errs []string
+	lunRows := make([]*models.StorageLunMetric, 0)
 
 	if vols, verr := session.GetAnalysedVolumeStatistics(); verr == nil {
+		volumeInfo := map[string]lenovostorage.Volume{}
+		if list, lerr := session.GetVolumes(); lerr == nil {
+			for _, v := range list {
+				if v.VolumeRef != "" {
+					volumeInfo[v.VolumeRef] = v
+				}
+				if v.Label != "" {
+					volumeInfo[v.Label] = v
+				}
+				if v.WorldWideName != "" {
+					volumeInfo[v.WorldWideName] = v
+				}
+				volumeInfo[strconv.Itoa(v.VolumeHandle)] = v
+			}
+		}
 		var readIOPS, writeIOPS, readBps, writeBps, readLatSum, writeLatSum float64
 		var readLatN, writeLatN int
 		for _, v := range vols {
@@ -902,6 +1044,15 @@ func collectLenovoKpi(shd *models.StorageSystems, row *models.StorageMetric) err
 				writeLatSum += v.WriteResponseTime
 				writeLatN++
 			}
+			info := volumeInfo[v.VolumeId]
+			name := firstNonEmpty(info.Label, v.VolumeId)
+			uid := ""
+			if info.WorldWideName != "" {
+				uid = vspheremetrics.VmfsStrLunToUID(info.WorldWideName)
+			}
+			lunRows = append(lunRows, storageLunRow(shd, row.CollectedAt, v.VolumeId, name, uid,
+				v.ReadIOps, v.WriteIOps, v.ReadThroughput/(1000*1000), v.WriteThroughput/(1000*1000),
+				v.ReadResponseTime, v.WriteResponseTime))
 		}
 		row.ReadIOPS = readIOPS
 		row.WriteIOPS = writeIOPS
@@ -933,9 +1084,9 @@ func collectLenovoKpi(shd *models.StorageSystems, row *models.StorageMetric) err
 	}
 
 	if len(errs) > 0 {
-		return fmt.Errorf("%s", strings.Join(errs, "; "))
+		return lunRows, fmt.Errorf("%s", strings.Join(errs, "; "))
 	}
-	return nil
+	return lunRows, nil
 }
 
 // ClearOldStorageMetric удаляет поминутные метрики СХД старше storageMetricRetention.
@@ -962,5 +1113,24 @@ func ClearOldStorageMetric() {
 	}
 	if count > 0 {
 		fmt.Println("Удалено:", count, "записей старее", storageMetricRetention.String(), "из таблицы storage_metric")
+	}
+	count = 0
+	for {
+		res, err := o.Raw(
+			"DELETE FROM storage_lun_metric WHERE id IN (SELECT id FROM storage_lun_metric WHERE collected_at <= ? LIMIT 1000)",
+			cutoff,
+		).Exec()
+		if err != nil {
+			fmt.Println("Ошибка удаления старых записей из таблицы storage_lun_metric", err)
+			break
+		}
+		num, _ := res.RowsAffected()
+		count += num
+		if num == 0 {
+			break
+		}
+	}
+	if count > 0 {
+		fmt.Println("Удалено:", count, "записей старее", storageMetricRetention.String(), "из таблицы storage_lun_metric")
 	}
 }

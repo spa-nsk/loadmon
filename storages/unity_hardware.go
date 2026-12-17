@@ -601,6 +601,18 @@ const (
 
 // UnityLiveKpi - агрегированные (по всем LUN/SP массива) живые KPI Unity,
 // см. GetUnityLiveKpi.
+type UnityLunKpi struct {
+	ID, Name, Wwn  string
+	ReadIOPS       float64
+	WriteIOPS      float64
+	TotalIOPS      float64
+	ReadMBps       float64
+	WriteMBps      float64
+	TotalMBps      float64
+	ResponseTimeUs float64
+	ResponseTimeN  int
+}
+
 type UnityLiveKpi struct {
 	ReadIOPS, WriteIOPS, TotalIOPS float64
 	ReadMBps, WriteMBps, TotalMBps float64
@@ -608,6 +620,7 @@ type UnityLiveKpi struct {
 	ResponseTimeOK                 bool
 	CPUUtilPercent                 float64
 	CPUUtilOK                      bool
+	Luns                           map[string]*UnityLunKpi
 }
 
 // sumFloatOrValueMap рекурсивно суммирует все числовые листья значения
@@ -716,16 +729,19 @@ func GetUnityLiveKpi(address string) (*UnityLiveKpi, error) {
 		log.Printf("storages.GetUnityLiveKpi(%s): список LUN пуст (нет блочных LUN - вероятно, файловый/NAS-массив) - IOPS/bandwidth/latency недоступны, это не ошибка", address)
 	} else {
 		var allPaths []string
+		lunById := map[string]*UnityLunKpi{}
 		for _, l := range lunList {
 			if l == nil || l.ID == "" {
 				continue
 			}
+			lunById[l.ID] = &UnityLunKpi{ID: l.ID, Name: l.Name, Wwn: l.Wwn}
 			for _, sp := range unitySPNames {
 				for _, suffix := range unityLunMetricSuffixes {
 					allPaths = append(allPaths, fmt.Sprintf("kpi.lun.%s.sp.%s.%s", l.ID, sp, suffix))
 				}
 			}
 		}
+		lunOut := map[string]*UnityLunKpi{}
 
 		latestByPath := map[string]float64{}
 		latestTimeByPath := map[string]time.Time{}
@@ -772,7 +788,37 @@ func GetUnityLiveKpi(address string) (*UnityLiveKpi, error) {
 			suffix := parts[len(parts)-1]
 			sums[suffix] += v
 			counts[suffix]++
+			if len(parts) >= 6 && parts[0] == "kpi" && parts[1] == "lun" {
+				id := parts[2]
+				lk := lunOut[id]
+				if lk == nil {
+					lk = &UnityLunKpi{ID: id}
+					if fromList := lunById[id]; fromList != nil {
+						lk.Name = fromList.Name
+						lk.Wwn = fromList.Wwn
+					}
+					lunOut[id] = lk
+				}
+				switch suffix {
+				case "readIOPS":
+					lk.ReadIOPS += v
+				case "writeIOPS":
+					lk.WriteIOPS += v
+				case "totalIOPS":
+					lk.TotalIOPS += v
+				case "readBandwidth":
+					lk.ReadMBps += v / 1000
+				case "writeBandwidth":
+					lk.WriteMBps += v / 1000
+				case "totalBandwidth":
+					lk.TotalMBps += v / 1000
+				case "responseTime":
+					lk.ResponseTimeUs += v
+					lk.ResponseTimeN++
+				}
+			}
 		}
+		out.Luns = lunOut
 		haveAny := false
 		if counts["readIOPS"] > 0 {
 			out.ReadIOPS = sums["readIOPS"]
