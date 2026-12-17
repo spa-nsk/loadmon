@@ -46,10 +46,29 @@ func (infra *VMInfrastructure) LoadDatastoreMetricN(ctx context.Context, vc VCen
 	perfManager := performance.NewManager(c.Client)
 	// Для Datastore vCenter не принимает IntervalId=20 (как у Host/VM):
 	// на реальных vCenter это даёт ServerFaultCode "querySpec.interval".
-	// 0 (не задавать интервал) — использовать штатный интервал vCenter.
+	// Берём минимальный доступный исторический интервал (обычно 300 с,
+	// Past Day): запрос без IntervalId (real-time) на реальных vCenter
+	// возвращает пустой набор по части массивов. Если исторический не дал
+	// данных, ниже пробуем штатный интервал как fallback.
+	intervalID := int32(300)
+	if ints, err := perfManager.HistoricalInterval(ctx); err == nil {
+		var best int32
+		for _, in := range ints {
+			if !in.Enabled || in.SamplingPeriod < 60 {
+				continue
+			}
+			if best == 0 || in.SamplingPeriod < best {
+				best = in.SamplingPeriod
+			}
+		}
+		if best > 0 {
+			intervalID = best
+		}
+	}
 	spec := types.PerfQuerySpec{
-		MaxSample: 2,
-		MetricId:  []types.PerfMetricId{{Instance: "*"}},
+		MaxSample:  2,
+		MetricId:   []types.PerfMetricId{{Instance: "*"}},
+		IntervalId: intervalID,
 	}
 	metricNames := []string{
 		"datastore.numberReadAveraged.average",
@@ -152,11 +171,23 @@ func (infra *VMInfrastructure) LoadDatastoreMetricN(ctx context.Context, vc VCen
 		}
 		fetch(refs[start:end])
 	}
+	if updated == 0 && intervalID != 0 {
+		// Исторический интервал не дал данных — пробуем штатный real-time/
+		// default-интервал vCenter.
+		spec.IntervalId = 0
+		for start := 0; start < len(refs); start += datastoreBatchSize {
+			end := start + datastoreBatchSize
+			if end > len(refs) {
+				end = len(refs)
+			}
+			fetch(refs[start:end])
+		}
+	}
 	if updated > 0 {
 		log.Printf("LoadDatastoreMetricN %s: обновлено датасторов=%d за %s (%s)",
 			vc.Hostname, updated, time.Since(begin).Round(time.Millisecond), time.Now().Local().Format("2006-01-02 15:04:05"))
 	} else {
-		log.Printf("LoadDatastoreMetricN %s: метрики не обновлены (refs=%d)", vc.Hostname, len(refs))
+		log.Printf("LoadDatastoreMetricN %s: метрики не обновлены (refs=%d, intervalId=%d)", vc.Hostname, len(refs), intervalID)
 	}
 	return nil
 }
