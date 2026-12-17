@@ -297,6 +297,8 @@ func runAggregate(dateStr string) {
 	}
 	log.Printf("storagemetrics: -aggregate: запуск суточной агрегации storage_metric -> storage_metric_record за %s", target.Format("2006-01-02"))
 	cmdb.SaveStorageMetricRecord(target)
+	log.Printf("storagemetrics: -aggregate: запуск суточной агрегации storage_lun_metric -> storage_lun_metric_record за %s", target.Format("2006-01-02"))
+	cmdb.SaveStorageLunMetricRecord(target)
 	log.Println("storagemetrics: -aggregate: завершено")
 }
 
