@@ -261,7 +261,11 @@
             '<th class="u3d-num">чтение, МБ/с</th><th class="u3d-num">запись, МБ/с</th></tr>';
         list.forEach(function (l) {
             var hp = !!l.hasPerf;
-            html += '<tr><td>' + (l.name || l.uid || '—') + '</td><td>' + (l.storageSystem || '—') + '</td>' +
+            var lunAttrs = ' class="u3d-it-lun-row"' +
+                ' data-storage-id="' + escapeItHtml(l.storageSystemsId || 0) + '"' +
+                ' data-vendor-lun-id="' + escapeItHtml(l.vendorLunId || '') + '"' +
+                ' data-lun-name="' + escapeItHtml(l.name || '') + '"';
+            html += '<tr' + lunAttrs + '><td>' + (l.name || l.uid || '—') + '</td><td>' + (l.storageSystem || '—') + '</td>' +
                 '<td>' + ((l.servers || []).join('; ') || '—') + '</td>' +
                 '<td class="u3d-num">' + fmt(l.capacityGb, 0) + '</td><td class="u3d-num">' + fmt(l.freeSpaceGb, 0) + '</td>' +
                 '<td class="u3d-num' + problemCellClass(l.percentUsed) + '">' + fmt(l.percentUsed) + '</td>' +
@@ -388,6 +392,40 @@
                 '" target="_blank" rel="noopener">Метрики датастора: посуточно</a>';
         } else {
             html += '<span class="ctx-menu-item text-muted" style="display:block;padding:.4rem 1rem">Нет идентификатора датастора</span>';
+        }
+        menu.innerHTML = html;
+        menu.style.left = x + 'px';
+        menu.style.top = y + 'px';
+        menu.classList.remove('d-none');
+        requestAnimationFrame(function () {
+            var r = menu.getBoundingClientRect();
+            var nx = x, ny = y;
+            if (r.right > window.innerWidth) nx = Math.max(0, window.innerWidth - r.width - 4);
+            if (r.bottom > window.innerHeight) ny = Math.max(0, window.innerHeight - r.height - 4);
+            menu.style.left = nx + 'px';
+            menu.style.top = ny + 'px';
+        });
+    }
+
+    function showItLunMenu(row, x, y) {
+        var menu = document.getElementById('u3dItServerMenu');
+        if (!menu) return;
+        var sid = row.getAttribute('data-storage-id') || '';
+        var vid = row.getAttribute('data-vendor-lun-id') || '';
+        if (!vid) vid = row.getAttribute('data-lun-name') || '';
+        var html = '';
+        if (sid && sid !== '0' && vid) {
+            var path = '/' + encodeURIComponent(sid) + '/' + encodeURIComponent(vid);
+            var today = ymdDate(new Date());
+            html += '<a class="ctx-menu-item" href="/sprsrv/lunmetricsview' + path +
+                '?from=' + encodeURIComponent(today) + '&to=' + encodeURIComponent(today) +
+                '" target="_blank" rel="noopener">Метрики LUN: сейчас</a>';
+            html += '<a class="ctx-menu-item" href="/sprsrv/lunmetricsrecent' + path +
+                '" target="_blank" rel="noopener">Метрики LUN: за 3 суток</a>';
+            html += '<a class="ctx-menu-item" href="/sprsrv/lunmetricsview' + path + itPeriodQuery() +
+                '" target="_blank" rel="noopener">Метрики LUN: посуточно</a>';
+        } else {
+            html += '<span class="ctx-menu-item text-muted" style="display:block;padding:.4rem 1rem">Метрики LUN: нет данных</span>';
         }
         menu.innerHTML = html;
         menu.style.left = x + 'px';
@@ -777,6 +815,12 @@
     });
 
     document.getElementById('u3dItCards').addEventListener('contextmenu', function (e) {
+        var lunTr = e.target.closest('tr.u3d-it-lun-row');
+        if (lunTr) {
+            e.preventDefault();
+            showItLunMenu(lunTr, e.clientX, e.clientY);
+            return;
+        }
         var dsTr = e.target.closest('tr.u3d-it-ds-row');
         if (dsTr) {
             e.preventDefault();
@@ -792,7 +836,7 @@
     document.addEventListener('scroll', hideItServerMenu, true);
     window.addEventListener('resize', hideItServerMenu);
     document.addEventListener('contextmenu', function (e) {
-        if (!e.target.closest('tr.u3d-it-server-row') && !e.target.closest('tr.u3d-it-ds-row') && !e.target.closest('#u3dItServerMenu')) hideItServerMenu();
+        if (!e.target.closest('tr.u3d-it-server-row') && !e.target.closest('tr.u3d-it-ds-row') && !e.target.closest('tr.u3d-it-lun-row') && !e.target.closest('#u3dItServerMenu')) hideItServerMenu();
     });
     document.getElementById('u3dItServerMenu').addEventListener('click', function (e) { e.stopPropagation(); });
 

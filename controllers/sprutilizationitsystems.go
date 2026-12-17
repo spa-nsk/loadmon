@@ -134,6 +134,7 @@ type util3DITLun struct {
 	Id               int64    `json:"id"`
 	Name             string   `json:"name"`
 	UID              string   `json:"uid,omitempty"`
+	VendorLunId      string   `json:"vendorLunId,omitempty"`
 	StorageSystemsId int64    `json:"storageSystemsId,omitempty"`
 	StorageSystem    string   `json:"storageSystem,omitempty"`
 	Servers          []string `json:"servers,omitempty"`
@@ -1003,6 +1004,7 @@ func attachUtil3DITLUNs(o orm.Ormer, systems map[string]*util3DITSystem, hwAlias
 					}
 				}
 				if m != nil {
+					lun.VendorLunId = m.VendorLunId
 					lun.ReadIops = m.ReadIOPS
 					lun.WriteIops = m.WriteIOPS
 					lun.ReadMBps = m.ReadMBps
