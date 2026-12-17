@@ -86,6 +86,10 @@ func WaitNightlyTasks() {
 // единообразной выгрузки метрик опирается на эту же границу в 3 суток.
 const vmPerfRetention = time.Hour * 24 * 3
 
+// datastorePerfRetention - срок хранения сырых снимков метрик датасторов
+// (datastore_perf) для отчётов «за 3 суток» и «посуточно».
+const datastorePerfRetention = time.Hour * 24 * 30
+
 // serverMetricRetention - срок хранения поминутных снимков server_metric
 // (models.ServerMetric, "сырые" детальные метрики аппаратных серверов из
 // Zabbix, заполняется пакетом zabbixmetrics) - по требованию 1 месяц (30
@@ -134,6 +138,20 @@ func ClearOldMetric() {
 		}
 	}
 	fmt.Println("Удалено :", count, "записей старее", vmPerfRetention.String(), "из таблицы vm_perf")
+	count = int64(0)
+	for {
+		res, err := o.Raw("DELETE FROM datastore_perf WHERE id IN (SELECT id FROM datastore_perf WHERE start <= ? LIMIT 1000)", currentTime.Add(-datastorePerfRetention)).Exec()
+		if err != nil {
+			fmt.Println("Ошибка удаления старых записей из таблицы datastore_perf", err)
+			break
+		}
+		num, _ := res.RowsAffected()
+		count += num
+		if num == 0 {
+			break
+		}
+	}
+	fmt.Println("Удалено :", count, "записей старее", datastorePerfRetention.String(), "из таблицы datastore_perf")
 	count = int64(0)
 	for {
 		res, err := o.Raw("DELETE FROM server_metric WHERE id IN (SELECT id FROM server_metric WHERE collected_at <=? LIMIT 1000)", currentTime.Add(-serverMetricRetention)).Exec()

@@ -2,6 +2,7 @@ package cmdb
 
 import (
 	"log"
+	"strings"
 	"time"
 
 	"github.com/beego/beego/v2/client/orm"
@@ -72,6 +73,43 @@ func SaveUtil3DObjectSnapshot() {
 			Filter("Datacenter", cl.Datacenter).
 			OrderBy("-Date").One(&rec); err != nil {
 			continue
+		}
+
+		// Снимок метрик датасторов для отчётов страницы ИТ-систем.
+		if len(cl.Storage) > 0 {
+			var existingDS []models.DatastorePerf
+			if _, qerr := o.QueryTable(new(models.DatastorePerf)).
+				Filter("Vcenter", cl.Vcenter).Filter("Datacenter", cl.Datacenter).
+				Filter("Cluster", cl.Name).Filter("Start", bucket).All(&existingDS); qerr == nil {
+				seenDS := map[string]bool{}
+				for i := range existingDS {
+					seenDS[existingDS[i].DatastoreName] = true
+				}
+				for _, ds := range cl.Storage {
+					if ds == nil {
+						continue
+					}
+					ds.LockObject()
+					name := strings.TrimSpace(ds.StorageName)
+					if !ds.HasPerf || name == "" || seenDS[name] {
+						ds.UnLockObject()
+						continue
+					}
+					row := models.DatastorePerf{
+						Vcenter: cl.Vcenter, Datacenter: cl.Datacenter, Cluster: cl.Name,
+						DatastoreName: name, UID: ds.UID, Start: bucket,
+						ReadIops: ds.ReadIops, WriteIops: ds.WriteIops,
+						ReadMBps: ds.ReadMBps, WriteMBps: ds.WriteMBps,
+						ReadLatencyMs: ds.ReadLatencyMs, WriteLatencyMs: ds.WriteLatencyMs,
+					}
+					ds.UnLockObject()
+					if _, ierr := o.Insert(&row); ierr != nil {
+						log.Println("cmdb.SaveUtil3DObjectSnapshot: datastore_perf", name, ierr)
+					} else {
+						seenDS[name] = true
+					}
+				}
+			}
 		}
 
 		hosts, err := infraHostsByCluster(cl.Vcenter, cl.Datacenter, cl.Name)

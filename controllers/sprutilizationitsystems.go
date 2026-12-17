@@ -757,7 +757,7 @@ func attachUtil3DITDatastores(o orm.Ormer, systems map[string]*util3DITSystem) {
 				if !used {
 					continue
 				}
-				item := util3DDatastoreFrom(ds, idx, vc, cl)
+				item := util3DDatastoreFrom(ds, idx, vc, dc, cl)
 				key := "uid:" + strings.ToUpper(strings.TrimSpace(item.UID))
 				if strings.TrimSpace(item.UID) == "" {
 					key = "name:" + vc + "\x00" + dc + "\x00" + cl + "\x00" + strings.ToLower(item.Name)
