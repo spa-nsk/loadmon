@@ -89,6 +89,9 @@ type util3DDatastore struct {
 	HasPerf          bool    `json:"hasPerf"`
 	StorageSystemsId int64   `json:"storageSystemsId,omitempty"`
 	StorageSystem    string  `json:"storageSystem,omitempty"`
+	Vcenter          string  `json:"vcenter,omitempty"`
+	Datacenter       string  `json:"datacenter,omitempty"`
+	Cluster          string  `json:"cluster,omitempty"`
 }
 
 type util3DCluster struct {
@@ -1022,7 +1025,7 @@ func (idx *util3DVolumeIndex) lookup(ds *vsphere.Datastore, vcenter, cluster str
 
 // util3DDatastoreFrom преобразует gRPC-снимок датастора в элемент карточки
 // (ёмкость/занятость, метрики vSphere и привязку к СХД по storage_volumes).
-func util3DDatastoreFrom(ds *vsphere.Datastore, idx *util3DVolumeIndex, vcenter, cluster string) util3DDatastore {
+func util3DDatastoreFrom(ds *vsphere.Datastore, idx *util3DVolumeIndex, vcenter, datacenter, cluster string) util3DDatastore {
 	if ds == nil {
 		return util3DDatastore{}
 	}
@@ -1034,6 +1037,7 @@ func util3DDatastoreFrom(ds *vsphere.Datastore, idx *util3DVolumeIndex, vcenter,
 		ReadMBps: ds.ReadMBps, WriteMBps: ds.WriteMBps,
 		ReadLatencyMs: ds.ReadLatencyMs, WriteLatencyMs: ds.WriteLatencyMs,
 		HasPerf: ds.HasPerf,
+		Vcenter: vcenter, Datacenter: datacenter, Cluster: cluster,
 	}
 	if vol := idx.lookup(ds, vcenter, cluster); vol != nil && vol.StorageSystemsId > 0 {
 		item.StorageSystemsId = vol.StorageSystemsId
@@ -1060,7 +1064,7 @@ func applyUtil3DDatastores(o orm.Ormer, clusters []*util3DCluster) {
 			if ds == nil || strings.TrimSpace(ds.StorageName) == "" || (ds.CapacityGb <= 0 && ds.VMCount == 0 && len(ds.VM) == 0) {
 				continue
 			}
-			dsOut = append(dsOut, util3DDatastoreFrom(ds, idx, cl.Vcenter, cl.Name))
+			dsOut = append(dsOut, util3DDatastoreFrom(ds, idx, cl.Vcenter, cl.Datacenter, cl.Name))
 		}
 		sort.Slice(dsOut, func(i, j int) bool { return dsOut[i].Name < dsOut[j].Name })
 		cl.Datastores = dsOut
