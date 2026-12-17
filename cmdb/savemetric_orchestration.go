@@ -213,6 +213,16 @@ func SaveMetricData() {
 		// оставались в памяти (Stale) - теперь их история записана, можно
 		// удалять до следующего дня.
 		vsphere.GetGlobalVMInfrastructure().PruneStaleClustersNow()
+
+		// Подстраховка: после обхода всех кластеров ещё раз полностью чистим
+		// in-memory Perf за сохранённые сутки. Обычно кластеры уже очищены
+		// по одному сразу после записи (см. clearClusterMetricDataRange);
+		// полный проход нужен на случай, если какой-то кластер не попал в
+		// список или его точечная очистка не удалась.
+		dayStart, dayEnd := metricDayRange(currentTime)
+		saveLog.Printf("cmdb.SaveMetricData: итоговая полная очистка in-memory Perf за %s — %s",
+			dayStart.Format("02.01.2006 15:04:05"), dayEnd.Format("02.01.2006 15:04:05"))
+		InitPerfMetricPeriodAndReloadConfig(1, dayStart, dayEnd)
 	}
 
 	// Суточная агрегация server_metric/storage_metric отсюда УБРАНА
@@ -227,6 +237,31 @@ func SaveMetricData() {
 	//  }
 
 	saveLog.Printf("%s Запись данных завершена.", time.Now().Local().Format(fmtdate))
+}
+
+// metricDayRange возвращает границы суток для момента t (локальное время).
+func metricDayRange(t time.Time) (time.Time, time.Time) {
+	start := time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, t.Location())
+	return start, start.Add(24*time.Hour - time.Nanosecond)
+}
+
+// clearClusterMetricDataRange освобождает in-memory Perf одного кластера
+// (хосты и ВМ этого кластера) за уже сохранённые сутки. Вызывается сразу
+// после SaveClusterData, чтобы не держать историю до конца ночного цикла.
+// Используется точный ключ vcenter/datacenter/cluster — при одинаковых
+// именах кластеров в разных vCenter чужие данные не затрагиваются.
+func clearClusterMetricDataRange(cl *vsphere.Cluster, firstTime, endTime time.Time) {
+	if cl == nil {
+		return
+	}
+	start := time.Now()
+	saveLog.Printf("Очистка in-memory Perf кластера %s за %s — %s",
+		cl.Name, firstTime.Format("02.01.2006 15:04:05"), endTime.Format("02.01.2006 15:04:05"))
+	if err := grpcclient.ClearAllMetricByKey(cl.Vcenter, cl.Datacenter, cl.Name, "all", firstTime, endTime); err != nil {
+		saveLog.Printf("Очистка in-memory Perf кластера %s завершилась с ошибкой: %v", cl.Name, err)
+		return
+	}
+	saveLog.Printf("In-memory Perf кластера %s очищен за %s", cl.Name, time.Since(start).Round(time.Millisecond))
 }
 
 // saveVMwareMetricData выполняет vSphere-часть SaveMetricData - загрузку
@@ -292,6 +327,7 @@ func saveVMwareMetricData(currentTime time.Time) (completed bool) {
 		count, len(clusterSpr), len(currentByKey), workers)
 
 	startAll := time.Now()
+	dayStart, dayEnd := metricDayRange(currentTime)
 	sem := make(chan struct{}, workers)
 	var wg sync.WaitGroup
 	for i, key := range ordered {
@@ -334,12 +370,13 @@ func saveVMwareMetricData(currentTime time.Time) (completed bool) {
 			notData := "нет данных"
 			if cl.Datacenter == notData || cl.Name == notData || cl.HostFlag {
 				saveLog.Printf("Пропускаем одиночный хост или если данные не заполнены: %d/%d %s", idx+1, count, cl.Name)
-				ClearClusterMetricData(cl.Name)
+				clearClusterMetricDataRange(cl, dayStart, dayEnd)
 				return
 			}
 			saveLog.Printf("запись кластера: %d/%d %s (старт, %.2fs ожидания)", idx+1, count, cl.Name, time.Since(start).Seconds())
 			SaveClusterData(cl, clusterSpr, currentTime)
 			saveLog.Printf("кластер %s сохранён за %s", cl.Name, time.Since(start).Round(time.Millisecond))
+			clearClusterMetricDataRange(cl, dayStart, dayEnd)
 		}(i, key)
 	}
 	wg.Wait()
