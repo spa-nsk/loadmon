@@ -40,15 +40,15 @@ var (
 	nightlyPoolWG   sync.WaitGroup
 )
 
-// nightlySubmit ставит задачу в пул ночного сохранения (2-4 воркера).
+// nightlySubmit ставит задачу в пул ночного сохранения (2-32 воркера).
 func nightlySubmit(f func()) {
 	nightlyPoolOnce.Do(func() {
 		n := NightlySaveWorkers
 		if n <= 0 {
 			n = 2
 		}
-		if n > 8 {
-			n = 8
+		if n > 32 {
+			n = 32
 		}
 		nightlyPool = make(chan func(), 256)
 		for i := 0; i < n; i++ {
@@ -284,8 +284,8 @@ func saveVMwareMetricData(currentTime time.Time) (completed bool) {
 	if workers <= 0 {
 		workers = 2
 	}
-	if workers > 8 {
-		workers = 8
+	if workers > 32 {
+		workers = 32
 	}
 	var failed atomic.Bool
 	saveLog.Printf("cmdb.SaveMetricData: vSphere-часть: кластеров=%d (справочник=%d, текущих=%d), воркеров=%d, параллельное сохранение",
@@ -544,7 +544,7 @@ func SaveClusterData(cl *vsphere.Cluster, clusterSpr map[string]*models.ClusterS
 	// параллельного вызова.
 	// ПЕРЕИМЕНОВАНО (2026-09-30) из UpdateVMDatastoreNames - опечатка.
 	// 2026-12-06 (4.3): не безлимитные горутины на каждый кластер, а пул
-	// NightlySaveWorkers (2-4).
+	// NightlySaveWorkers (2-32).
 	nightlySubmit(func() { UpdateVMDatacenterNames(cl) })
 
 	// UpdateClusterDatacenterNames (ClusterSprRecords.DatacenterName -
