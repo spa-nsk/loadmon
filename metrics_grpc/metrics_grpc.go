@@ -293,9 +293,9 @@ func main() {
 		newDailyJob("save-metric-data", 23*time.Hour+59*time.Minute+59*time.Second, func(context.Context) {
 			cmdb.SaveMetricData()
 		}),
-		// Ночная очистка метрик (была через 3 часа после сохранения и далее
-		// каждые 24 часа; здесь - ежедневно в 02:59:59).
-		newDailyJob("clear-metric-data", 2*time.Hour+59*time.Minute+59*time.Second, func(context.Context) {
+		// Ночная очистка метрик: перенесена с 02:59 на 06:00, чтобы дать
+		// ночному сохранению больше времени завершиться до очистки.
+		newDailyJob("clear-metric-data", 6*time.Hour, func(context.Context) {
 			cmdb.ClearMetricData()
 			cmdb.ClearOldMetric()
 			cmdb.ClearOldStorageEventLog()

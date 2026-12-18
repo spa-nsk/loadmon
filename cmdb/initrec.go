@@ -1032,6 +1032,13 @@ func ImportHWSprRecord(o orm.QueryExecutor, h *models.ServerHardware, srv *onevi
 	if isBlade {
 		h.FormFactor = 2
 		h.BladeNum = bladeNum
+		// Записи справочника корзин (BladeSystems) пишем отдельным
+		// соединением, а не транзакцией вызывающего кода (UpdateHostSprRecord
+		// и UpdateHWSpr). Иначе гонка при одновременном создании одной
+		// корзины несколькими воркерами ночного сохранения делает ошибку
+		// INSERT, PostgreSQL помечает транзакцию aborted, и все следующие
+		// операции хоста падают с "current transaction is aborted".
+		bladeOrm := orm.NewOrm()
 
 		// Данные о состоянии корзины (health-статус/state ресурса) сначала
 		// берём из агрегата ov.EnclosureByName (собран по ВСЕМ серверам
@@ -1053,7 +1060,7 @@ func ImportHWSprRecord(o orm.QueryExecutor, h *models.ServerHardware, srv *onevi
 		newPowerState, newActive := bladeSystemPowerActiveFromEnclosure(encStatus, encState)
 
 		bls := models.BladeSystems{Name: chassisName}
-		found := chassisName != "" && o.Read(&bls, "Name") == nil
+		found := chassisName != "" && bladeOrm.Read(&bls, "Name") == nil
 		if found {
 			h.BladeSystemId = bls.Id
 			// ИЗМЕНЕНО (2026-09-08): models.BladeSystems лишился текстовых
@@ -1091,12 +1098,12 @@ func ImportHWSprRecord(o orm.QueryExecutor, h *models.ServerHardware, srv *onevi
 					cols = append(cols, "Active")
 				}
 				if len(cols) > 0 {
-					if _, err := o.Update(&bls, cols...); err != nil {
+					if _, err := bladeOrm.Update(&bls, cols...); err != nil {
 						fmt.Println("Ошибка обновления статуса корзины.", err)
 					}
 				}
 			}
-			MaybeUpdateBladeSystemPowerFromServer(o, &bls, srv.ChassisPower)
+			MaybeUpdateBladeSystemPowerFromServer(bladeOrm, &bls, srv.ChassisPower)
 		} else if chassisName != "" { //добавить запись в справочник корзин
 			// Данные о самой корзине (серийный номер/модель/тип) сначала
 			// берём из агрегата ov.EnclosureByName (Infrastructure, см.
@@ -1139,12 +1146,20 @@ func ImportHWSprRecord(o orm.QueryExecutor, h *models.ServerHardware, srv *onevi
 			// записи (см. фикс от 2026-09-07 в CHANGELOG (31)) - сервер, из-за
 			// которого корзина заводится впервые, не остаётся без ссылки на
 			// неё до следующего цикла синхронизации.
-			if id, err := o.Insert(&bls); err != nil {
-				fmt.Println("Ошибка записи данных в справочник корзин.", err)
+			if id, err := bladeOrm.Insert(&bls); err != nil {
+				// Параллельный воркер мог успеть создать эту же корзину;
+				// не считаем это ошибкой и не даём SQL-ошибке отравить
+				// транзакцию сохраняемого хоста.
+				var existing models.BladeSystems
+				if e := bladeOrm.Read(&existing, "Name"); e == nil {
+					h.BladeSystemId = existing.Id
+				} else {
+					fmt.Println("Ошибка записи данных в справочник корзин.", err)
+				}
 			} else {
 				bls.Id = id
 				h.BladeSystemId = bls.Id
-				MaybeUpdateBladeSystemPowerFromServer(o, &bls, srv.ChassisPower)
+				MaybeUpdateBladeSystemPowerFromServer(bladeOrm, &bls, srv.ChassisPower)
 			}
 		}
 	}

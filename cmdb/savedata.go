@@ -127,6 +127,15 @@ func UpdateHostSprRecord(hs vsphere.HostInfo, cl *vsphere.Cluster) (int64, error
 			srvspr.CreatorUser = 10002
 			srvId, errS = trn.Insert(&srvspr)
 		}
+		if errH != nil || errS != nil {
+			// Не продолжаем в уже aborted транзакции: иначе ошибка
+			// маскируется сообщением "current transaction is aborted".
+			trn.Rollback()
+			if errH != nil {
+				return 0, errH
+			}
+			return 0, errS
+		}
 		hwspr.Id = hwId
 		err2 := trn.Read(&hwspr, "Id")
 		if err2 == nil {
