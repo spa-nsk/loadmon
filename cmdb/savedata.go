@@ -734,7 +734,7 @@ func SaveVMCMDBData(cl *vsphere.Cluster, clusterId int64, currentTime time.Time,
 					}
 					volume := models.StorageVolumes{}
 					if ds.UID != "" { //если хранилище на СХД
-						volume.UID = ds.UID
+						volume.UID = strings.ToUpper(ds.UID)
 						err = o.Read(&volume, "UID") //Ищем запись в базе по UID (Предварительно все записи с СХД перенесены в базу и обновлены)
 					} else {
 						volume.VirtualName = ds.StorageName //если хранилище не на СХД ищем по имени хранилища в виртуальной структуре (могут различаться с именами LUN)
@@ -748,7 +748,7 @@ func SaveVMCMDBData(cl *vsphere.Cluster, clusterId int64, currentTime time.Time,
 					volume.Cluster = vm.Cluster
 
 					if err == nil { //есть такая запись в списке томов
-						volume.UID = ds.UID
+						volume.UID = strings.ToUpper(ds.UID)
 						volume.Status = 1
 						volume.CapacityGb = ds.CapacityGb
 						volume.FreeSpaceGb = ds.FreeSpaceGb
@@ -761,7 +761,7 @@ func SaveVMCMDBData(cl *vsphere.Cluster, clusterId int64, currentTime time.Time,
 						}
 					} else { //записи нет вставляем новую
 						volume.Status = 1
-						volume.UID = ds.UID
+						volume.UID = strings.ToUpper(ds.UID)
 						volume.CapacityGb = ds.CapacityGb
 						volume.FreeSpaceGb = ds.FreeSpaceGb
 						volume.PercentUsed = ds.PercentUsed
@@ -774,25 +774,30 @@ func SaveVMCMDBData(cl *vsphere.Cluster, clusterId int64, currentTime time.Time,
 					}
 
 				} else {
-					// Хранилище не найдено вставить обработку записи RDM дисков
-					fmt.Println("Хранилище", st.Datastore, "не найдено") // добавить создание записи о хранилище
+					// RDM/внешний LUN: Datastore здесь — vcenter/canonical LUN,
+					// а не ключ DataStoreMapList; ищем том по UID ниже.
+					if st.UID == "" {
+						fmt.Println("Хранилище", st.Datastore, "не найдено") // добавить создание записи о хранилище
+					}
 
 					volume := models.StorageVolumes{}
-					if st.UID != "" { //если хранилище на СХД
-						volume.UID = st.UID
+					if st.UID != "" { // RDM/внешний LUN
+						volume.UID = strings.ToUpper(st.UID)
 						err = o.Read(&volume, "UID") //Ищем запись в базе по UID (Предварительно все записи с СХД перенесены в базу и обновлены)
 					} else {
 						volume.VirtualName = st.StorageName //если хранилище не на СХД ищем по имени хранилища в виртуальной структуре (могут различаться с именами LUN)
 						err = o.Read(&volume, "VirtualName")
 					}
-					volume.VirtualName = st.StorageName
+					if err != nil || volume.VirtualName == "" {
+						volume.VirtualName = st.StorageName
+					}
 					volume.ShortName = st.StorageName
 					volume.Vcenter = vm.Vcenter
 					volume.Datacenter = vm.Datacenter
 					volume.Cluster = vm.Cluster
 
 					if err == nil { //есть такая запись в списке томов
-						volume.UID = st.UID
+						volume.UID = strings.ToUpper(st.UID)
 						volume.Status = 1
 						volume.CapacityGb = st.CommittedGb
 						volume.Id_User = int64(0)
@@ -803,7 +808,7 @@ func SaveVMCMDBData(cl *vsphere.Cluster, clusterId int64, currentTime time.Time,
 						}
 					} else { //записи нет вставляем новую
 						volume.Status = 1
-						volume.UID = st.UID
+						volume.UID = strings.ToUpper(st.UID)
 						volume.CapacityGb = st.CommittedGb
 						volume.Id_User = int64(0)
 						volume.Time_Mfy = time.Now().Local()

@@ -532,8 +532,11 @@ func SaveVMRecord(cl *vsphere.Cluster, clusterId int64, currentTime time.Time) {
 						}
 					}
 				} else {
-					// Хранилище не найдено вставить обработку записи RDM дисков
-					saveLog.Println("Хранилище", st.Datastore, "не найдено") // добавить создание записи о хранилище
+					// RDM/внешний LUN: Datastore здесь — vcenter/canonical LUN,
+					// а не ключ DataStoreMapList; ищем том по UID ниже.
+					if st.UID == "" {
+						saveLog.Println("Хранилище", st.Datastore, "не найдено") // добавить создание записи о хранилище
+					}
 					dsRecord := models.Datastore{ClusterId: clusterId,
 						ShortName:   strings.ToUpper(st.UID), //временно
 						StorageName: st.StorageName,
@@ -542,14 +545,18 @@ func SaveVMRecord(cl *vsphere.Cluster, clusterId int64, currentTime time.Time) {
 						PercentUsed: 0}
 
 					volume := models.StorageVolumes{}
-					if st.UID != "" { //если хранилище на СХД
-						strings.ToUpper(st.UID)
+					if st.UID != "" { // RDM/внешний LUN: Datastore в этом пути — vcenter/canonical LUN, а не ключ DataStoreMapList
+						volume.UID = strings.ToUpper(st.UID)
 						err = o.Read(&volume, "UID") //Ищем запись в базе по UID (Предварительно все записи с СХД перенесены в Базу и обновлены)
 					} else {
 						volume.VirtualName = st.StorageName //если хранилище не на СХД ищем по имени хранилища в виртуальной структуре (могут различаться с именами LUN)
 						err = o.Read(&volume, "VirtualName")
 					}
-					volume.VirtualName = st.StorageName
+					// Для уже существующего тома (UID найден) не затираем его
+					// VirtualName именем RDM-диска вида "VM/Hard disk N".
+					if err != nil || volume.VirtualName == "" {
+						volume.VirtualName = st.StorageName
+					}
 					//volume.StorageName = st.StorageName
 					volume.Vcenter = vm.Vcenter
 					volume.Datacenter = vm.Datacenter

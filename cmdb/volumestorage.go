@@ -650,7 +650,7 @@ func UpdateVirtualStorage() {
 					if ds != nil && ok {
 						volume := models.StorageVolumes{}
 						if ds.UID != "" { //если хранилище на СХД
-							volume.UID = ds.UID
+							volume.UID = strings.ToUpper(ds.UID)
 							err = o.Read(&volume, "UID") //Ищем запись в базе по UID (Предварительно все записи с СХД перенесены в базу и обновлены)
 						} else {
 							volume.VirtualName = ds.StorageName //если хранилище не на СХД ищем по имени хранилища в виртуальной структуре (могут различаться с именами L
@@ -665,7 +665,7 @@ func UpdateVirtualStorage() {
 						volume.Cluster = vm.Cluster
 
 						if err == nil { //есть такая запись в списке томов
-							volume.UID = ds.UID
+							volume.UID = strings.ToUpper(ds.UID)
 							volume.Status = 1
 							volume.CapacityGb = ds.CapacityGb
 							volume.FreeSpaceGb = ds.FreeSpaceGb
@@ -678,7 +678,7 @@ func UpdateVirtualStorage() {
 							}
 						} else { //записи нет вставляем новую
 							volume.Status = 1
-							volume.UID = ds.UID
+							volume.UID = strings.ToUpper(ds.UID)
 							volume.CapacityGb = ds.CapacityGb
 							volume.FreeSpaceGb = ds.FreeSpaceGb
 							volume.PercentUsed = ds.PercentUsed
@@ -694,7 +694,7 @@ func UpdateVirtualStorage() {
 						fmt.Println("RDM диск", st.Vcenter, st.Datacenter, st.Cluster, "\""+st.StorageName+"\"", st.Datastore) // добавить создание записи о хранилище
 						volume := models.StorageVolumes{}
 						if st.UID != "" { //если хранилище на СХД
-							volume.UID = st.UID
+							volume.UID = strings.ToUpper(st.UID)
 							err = o.Read(&volume, "UID") //Ищем запись в базе по UID (Предварительно все записи с СХД перенесены в базу и обновлены)
 						} else {
 							volume.VirtualName = st.StorageName //если хранилище не на СХД ищем по имени хранилища в виртуальной структуре (могут различаться с именами L
@@ -721,7 +721,7 @@ func UpdateVirtualStorage() {
 						}
 
 						if err == nil { //есть такая запись в списке томов
-							volume.UID = st.UID
+							volume.UID = strings.ToUpper(st.UID)
 							volume.Status = 1
 							volume.CapacityGb = st.CommittedGb
 							volume.Id_User = int64(0)
@@ -732,7 +732,7 @@ func UpdateVirtualStorage() {
 							}
 						} else { //записи нет вставляем новую
 							volume.Status = 1
-							volume.UID = st.UID
+							volume.UID = strings.ToUpper(st.UID)
 							volume.CapacityGb = st.CommittedGb
 							volume.Id_User = int64(0)
 							volume.Time_Mfy = time.Now().Local()
