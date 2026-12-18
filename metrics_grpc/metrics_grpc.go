@@ -293,16 +293,18 @@ func main() {
 		newDailyJob("save-metric-data", 23*time.Hour+59*time.Minute+59*time.Second, func(context.Context) {
 			cmdb.SaveMetricData()
 		}),
-		// Ночная очистка метрик: перенесена с 02:59 на 06:00, чтобы дать
-		// ночному сохранению больше времени завершиться до очистки.
-		newDailyJob("clear-metric-data", 6*time.Hour, func(context.Context) {
-			cmdb.ClearMetricData()
-			cmdb.ClearOldMetric()
-			cmdb.ClearOldStorageEventLog()
-			cmdb.ClearOldHardwareEventLog()
-			cmdb.ClearOldVCenterAlarms()
-			auditlog.ClearOldServerSprEventLog()
-		}),
+		// ВРЕМЕННО ОТКЛЮЧЕНО (2026-12-18): глобальная очистка в 06:00
+		// отключена по просьбе пользователя. Очистка in-memory Perf
+		// выполняется после завершения записи каждого кластера; retention
+		// остаётся только при старте metrics_grpc.
+		// newDailyJob("clear-metric-data", 6*time.Hour, func(context.Context) {
+		// 	cmdb.ClearMetricData()
+		// 	cmdb.ClearOldMetric()
+		// 	cmdb.ClearOldStorageEventLog()
+		// 	cmdb.ClearOldHardwareEventLog()
+		// 	cmdb.ClearOldVCenterAlarms()
+		// 	auditlog.ClearOldServerSprEventLog()
+		// }),
 	}
 	for _, j := range dailyJobs {
 		j.start(ctx)
