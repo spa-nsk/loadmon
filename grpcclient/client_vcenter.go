@@ -123,6 +123,43 @@ func LoadClusterList(vcenter, datacenter string) []*vsphere.ClusterShort {
 	return out
 }
 
+// LoadClusterSortSizeList запрашивает краткий список кластеров
+// (vcenter/datacenter/name) по убыванию числа хостов, затем ВМ, затем
+// точек метрик всего кластера. Сигнатура и фильтры — как у LoadClusterList.
+// При ошибке подключения или RPC возвращает пустой (не nil) срез.
+func LoadClusterSortSizeList(vcenter, datacenter string) []*vsphere.ClusterShort {
+	out := make([]*vsphere.ClusterShort, 0)
+	c, conn, ctx, cancel, err := dialAPI()
+	if err != nil {
+		return out
+	}
+	defer conn.Close()
+	defer cancel()
+
+	stream, err := c.GetClusterSortSize(ctx, &pb.CLReq{Vcenter: vcenter, Datacenter: datacenter})
+	if err == nil {
+		for {
+			pbcl, err := stream.Recv()
+			if err == io.EOF {
+				break
+			}
+			if err != nil {
+				log.Printf("GetClusterSortSize: ошибка чтения потока: %v", err)
+				break
+			}
+			out = append(out, &vsphere.ClusterShort{
+				Vcenter:     pbcl.Vcenter,
+				Datacenter:  pbcl.Datacenter,
+				Name:        pbcl.Name,
+				HostCount:   pbcl.HostCount,
+				VMCount:     pbcl.VMCount,
+				MetricCount: pbcl.MetricCount,
+			})
+		}
+	}
+	return out
+}
+
 // LoadClusterListMedium запрашивает список кластеров со средним уровнем
 // детализации (без полного списка метрик и хранилищ). При ошибке подключения
 // возвращает пустой (не nil) срез; отдельные повреждённые записи потока

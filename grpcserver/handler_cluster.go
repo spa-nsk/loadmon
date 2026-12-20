@@ -83,6 +83,99 @@ func (s *server) GetCluster(in *pb.CLReq, stream grpc.ServerStreamingServer[pb.C
 	return nil
 }
 
+// GetClusterSortSize отдаёт краткий список кластеров по убыванию числа
+// хостов, затем ВМ, затем точек метрик всего кластера. В режиме GRPCSwitch
+// ответы обработчиков склеиваются и сортируются заново.
+func (s *server) GetClusterSortSize(in *pb.CLReq, stream grpc.ServerStreamingServer[pb.ClusterShort]) error {
+	if config.Switch.Endpoint.Count() > 0 {
+		merged := make([]*pb.ClusterShort, 0)
+		for _, key := range config.Switch.Endpoint.Keys() {
+			endpoint, ok := config.Switch.Endpoint.Get(key)
+			if !ok {
+				continue
+			}
+			conn, err := grpc.NewClient(endpoint.GetSrvApiAddr(), grpc.WithTransportCredentials(insecure.NewCredentials()))
+			if err != nil {
+				log.Printf("did not connect: %v\n", err)
+				return err
+			}
+			c := pb.NewLoadmonClient(conn)
+			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+			streamcl, err := c.GetClusterSortSize(ctx, in)
+			if err != nil {
+				cancel()
+				conn.Close()
+				return err
+			}
+			for {
+				pbcl, err := streamcl.Recv()
+				if err == io.EOF {
+					break
+				}
+				if err != nil {
+					cancel()
+					conn.Close()
+					return err
+				}
+				merged = append(merged, pbcl)
+			}
+			cancel()
+			conn.Close()
+		}
+		sortClusterShortPB(merged)
+		for _, clsh := range merged {
+			if err := stream.Send(clsh); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	infra := vsphere.GetGlobalVMInfrastructure()
+	for _, cl := range infra.ListClustersSortedBySize(in.GetVcenter(), in.GetDatacenter()) {
+		out := pb.ClusterShort{
+			Vcenter:     cl.Vcenter,
+			Datacenter:  cl.Datacenter,
+			Name:        cl.Name,
+			HostCount:   cl.HostCount,
+			VMCount:     cl.VMCount,
+			MetricCount: cl.MetricCount,
+		}
+		if err := stream.Send(&out); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func sortClusterShortPB(list []*pb.ClusterShort) {
+	short := make([]*vsphere.ClusterShort, len(list))
+	for i, cl := range list {
+		if cl == nil {
+			continue
+		}
+		short[i] = &vsphere.ClusterShort{
+			Vcenter: cl.Vcenter, Datacenter: cl.Datacenter, Name: cl.Name,
+			HostCount: cl.HostCount, VMCount: cl.VMCount, MetricCount: cl.MetricCount,
+		}
+	}
+	vsphere.SortClusterShortBySize(short)
+	// Переставить исходные pb в том же порядке по ключу vcenter/datacenter/name.
+	byKey := make(map[string]*pb.ClusterShort, len(list))
+	for _, cl := range list {
+		if cl == nil {
+			continue
+		}
+		byKey[cl.Vcenter+"\x00"+cl.Datacenter+"\x00"+cl.Name] = cl
+	}
+	for i, cl := range short {
+		if cl == nil {
+			list[i] = nil
+			continue
+		}
+		list[i] = byKey[cl.Vcenter+"\x00"+cl.Datacenter+"\x00"+cl.Name]
+	}
+}
+
 // GetClusterFull отдаёт клиенту потоком полную информацию о кластерах (включая хосты и хранилища), отфильтрованную по vCenter/датацентру/имени кластера. Если сконфигурированы удалённые обработчики (config.Switch.Endpoint), запрос ретранслируется на каждый из них через gRPC-клиент, иначе данные берутся из локальной инфраструктуры vsphere.GetGlobalVMInfrastructure().
 func (s *server) GetClusterFull(in *pb.CLReq, stream grpc.ServerStreamingServer[pb.ClusterFull]) error {
 	if config.Switch.Endpoint.Count() > 0 {

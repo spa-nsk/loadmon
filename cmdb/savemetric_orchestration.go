@@ -308,30 +308,42 @@ func saveVMwareMetricData(currentTime time.Time) (completed bool) {
 		return false
 	}
 
-	clList := grpcclient.LoadClusterList("all", "all")
+	// LoadClusterSortSizeList отдаёт текущие кластеры по убыванию числа
+	// хостов, затем ВМ, затем точек метрик. Порядок сохраняем: воркеры
+	// берут задачи с начала списка, поэтому самые большие кластеры
+	// стартуют первыми.
+	clList := grpcclient.LoadClusterSortSizeList("all", "all")
 	currentByKey := make(map[string]*vsphere.ClusterShort, len(clList))
+	ordered := make([]string, 0, len(clusterSpr)+len(clList))
+	seen := make(map[string]struct{}, len(clList))
 	for _, clShort := range clList {
-		currentByKey[fmt.Sprintf("%s/%s/%s", clShort.Vcenter, clShort.Datacenter, clShort.Name)] = clShort
+		if clShort == nil {
+			continue
+		}
+		key := fmt.Sprintf("%s/%s/%s", clShort.Vcenter, clShort.Datacenter, clShort.Name)
+		if _, dup := seen[key]; dup {
+			continue
+		}
+		seen[key] = struct{}{}
+		currentByKey[key] = clShort
+		ordered = append(ordered, key)
 	}
 
 	// Сохраняем не только текущий снимок, но и активные кластеры из
 	// справочника: кластер мог исчезнуть из vCenter уже после того, как
 	// накопил метрики за записываемые сутки. Его история всё равно должна
-	// попасть в cluster_record.
-	keys := make(map[string]struct{}, len(clusterSpr)+len(clList))
+	// попасть в cluster_record. Таких кластеров нет в отсортированном
+	// снимке, поэтому они идут после текущих, в порядке ключа.
+	extra := make([]string, 0)
 	for key, spr := range clusterSpr {
 		if spr != nil && spr.Stat == 1 {
-			keys[key] = struct{}{}
+			if _, ok := seen[key]; !ok {
+				extra = append(extra, key)
+			}
 		}
 	}
-	for key := range currentByKey {
-		keys[key] = struct{}{}
-	}
-	ordered := make([]string, 0, len(keys))
-	for key := range keys {
-		ordered = append(ordered, key)
-	}
-	sort.Strings(ordered)
+	sort.Strings(extra)
+	ordered = append(ordered, extra...)
 	count := len(ordered)
 	workers := NightlySaveWorkers
 	if workers <= 0 {
