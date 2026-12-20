@@ -278,8 +278,8 @@ func main() {
 		newPeriodicJob("vcenter-alarms", 2*time.Minute, 10*time.Second, true, func(ctx context.Context) {
 			cmdb.SyncVCenterAlarms(ctx)
 		}),
-		// Снимки HostPerf/VMPerfRecord для 3D-дерева хостов/VM.
-		newPeriodicJob("util3d-object-snapshot", time.Minute, 10*time.Second, true, func(context.Context) {
+		// Снимки HostPerf/VMPerfRecord для 3D-дерева хостов/VM — раз в 5 минут.
+		newPeriodicJob("util3d-object-snapshot", 5*time.Minute, 10*time.Second, true, func(context.Context) {
 			cmdb.SaveUtil3DObjectSnapshot()
 		}),
 	}
@@ -293,18 +293,18 @@ func main() {
 		newDailyJob("save-metric-data", 23*time.Hour+59*time.Minute+59*time.Second, func(context.Context) {
 			cmdb.SaveMetricData()
 		}),
-		// ВРЕМЕННО ОТКЛЮЧЕНО (2026-12-18): глобальная очистка в 06:00
+		// ВРЕМЕННО ОТКЛЮЧЕНО (2026-12-18) cmdb.ClearMetricData(): глобальная очистка в 06:00
 		// отключена по просьбе пользователя. Очистка in-memory Perf
 		// выполняется после завершения записи каждого кластера; retention
 		// остаётся только при старте metrics_grpc.
-		// newDailyJob("clear-metric-data", 6*time.Hour, func(context.Context) {
-		// 	cmdb.ClearMetricData()
-		// 	cmdb.ClearOldMetric()
-		// 	cmdb.ClearOldStorageEventLog()
-		// 	cmdb.ClearOldHardwareEventLog()
-		// 	cmdb.ClearOldVCenterAlarms()
-		// 	auditlog.ClearOldServerSprEventLog()
-		// }),
+		newDailyJob("clear-metric-data", 6*time.Hour, func(context.Context) {
+			// 	cmdb.ClearMetricData()
+			cmdb.ClearOldMetric()
+			cmdb.ClearOldStorageEventLog()
+			cmdb.ClearOldHardwareEventLog()
+			cmdb.ClearOldVCenterAlarms()
+			auditlog.ClearOldServerSprEventLog()
+		}),
 	}
 	for _, j := range dailyJobs {
 		j.start(ctx)

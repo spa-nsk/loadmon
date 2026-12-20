@@ -7,11 +7,11 @@ import (
 
 // TestEffectiveStorageMetricSettings: периоды и число воркеров опроса СХД
 // берутся из app2.json (JsonConfig), без переменных окружения; значения по
-// умолчанию — 60 с / 300 с / 2 воркера (2026-12-06).
+// умолчанию — 300 с / 300 с / 2 воркера.
 func TestEffectiveStorageMetricSettings(t *testing.T) {
 	cfg := &JsonConfig{}
-	if got := cfg.EffectiveStorageMetricInterval(); got != 60*time.Second {
-		t.Errorf("StorageMetricInterval по умолчанию: %s, ожидалось 60s", got)
+	if got := cfg.EffectiveStorageMetricInterval(); got != 300*time.Second {
+		t.Errorf("StorageMetricInterval по умолчанию: %s, ожидалось 300s", got)
 	}
 	if got := cfg.EffectiveStorageKpiInterval(); got != 300*time.Second {
 		t.Errorf("StorageKpiInterval по умолчанию: %s, ожидалось 300s", got)

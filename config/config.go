@@ -204,7 +204,7 @@ type JsonConfig struct {
 	// запросы пачками с ожиданием ~11 с, Huawei/Lenovo KPI) выполняются реже
 	// лёгкого опроса пулов/использования, чтобы не нагружать процесс и не
 	// задерживать сбор метрик VMware.
-	StorageMetricIntervalSec    int // период лёгкого опроса СХД, с; 0 -> 60
+	StorageMetricIntervalSec    int // период лёгкого опроса СХД, с; 0 -> 300
 	StorageMetricKpiIntervalSec int // период тяжёлых KPI СХД, с; 0 -> 300
 	StorageMetricWorkers        int // параллельных СХД в цикле; 0 -> 2
 	StorageMetricStaggerSec     int // пауза между СХД в воркере, с; 0 -> 2
@@ -760,10 +760,10 @@ func (s *JsonConfig) EffectivePGLockTimeoutMs() (int, bool) {
 }
 
 // EffectiveStorageMetricInterval - период лёгкого опроса метрик СХД (0/не
-// задано -> 60 с).
+// задано -> 300 с).
 func (s *JsonConfig) EffectiveStorageMetricInterval() time.Duration {
 	if s == nil || s.StorageMetricIntervalSec <= 0 {
-		return 60 * time.Second
+		return 300 * time.Second
 	}
 	return time.Duration(s.StorageMetricIntervalSec) * time.Second
 }
