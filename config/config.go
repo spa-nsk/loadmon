@@ -195,6 +195,8 @@ type JsonConfig struct {
 	PGConnectTimeoutSec  int    // 0 -> 10
 	PGStatementTimeoutMs *int   // не задано -> 900000; 0 -> не задавать (выключить statement_timeout)
 	PGLockTimeoutMs      *int   // не задано/0 -> не задавать
+	PGIdleInTxTimeoutMs  *int   // idle_in_transaction_session_timeout; не задано -> 300000; 0 -> не задавать
+	PGTxLockTimeoutMs    *int   // SET LOCAL lock_timeout в транзакциях ночного сохранения/OneView; не задано -> 30000; 0 -> не задавать
 	DBConvertMode        bool   // подключать default-add для разовой конвертации баз
 	DBMigrate            bool   // выполнять RunSyncdb/миграции в не-api процессе (web/утилиты)
 	// DBConvert - параметры второй базы для разовой конвертации
@@ -208,7 +210,7 @@ type JsonConfig struct {
 	StorageMetricKpiIntervalSec int // период тяжёлых KPI СХД, с; 0 -> 300
 	StorageMetricWorkers        int // параллельных СХД в цикле; 0 -> 2
 	StorageMetricStaggerSec     int // пауза между СХД в воркере, с; 0 -> 2
-	NightlySaveWorkers          int // воркеры ночного сохранения кластеров; 0 -> 4 (2-32)
+	NightlySaveWorkers          int // воркеры ночного сохранения кластеров; 0 -> 2 (2-32); временно 2 с 2026-12-20
 	OneViewCommitBatch          int // серверов OneView на один commit; 0 -> 20 (1-100)
 	WorkMode                    string
 	AuthMode                    string // режим авторизации пользователей веб-интерфейса: "domain" - Kerberos/SPNEGO (Active Directory), "local" - логин/пароль по локальной таблице models.AuthUser. Пусто или неизвестное значение трактуется как "domain" (поведение по умолчанию, сохраняет совместимость)
@@ -759,6 +761,30 @@ func (s *JsonConfig) EffectivePGLockTimeoutMs() (int, bool) {
 	return 0, false
 }
 
+// EffectivePGIdleInTxTimeoutMs - idle_in_transaction_session_timeout в
+// миллисекундах и признак «задавать параметр». nil -> 300000/true;
+// 0 или отрицательное -> не задавать.
+func (s *JsonConfig) EffectivePGIdleInTxTimeoutMs() (int, bool) {
+	return optionalPositiveMs(s, func(c *JsonConfig) *int { return c.PGIdleInTxTimeoutMs }, 300000)
+}
+
+// EffectivePGTxLockTimeoutMs - lock_timeout для транзакций ночного
+// сохранения и OneView-батчей (SET LOCAL). nil -> 30000/true;
+// 0 или отрицательное -> не задавать.
+func (s *JsonConfig) EffectivePGTxLockTimeoutMs() (int, bool) {
+	return optionalPositiveMs(s, func(c *JsonConfig) *int { return c.PGTxLockTimeoutMs }, 30000)
+}
+
+func optionalPositiveMs(s *JsonConfig, field func(*JsonConfig) *int, def int) (int, bool) {
+	if s == nil || field(s) == nil {
+		return def, true
+	}
+	if v := *field(s); v > 0 {
+		return v, true
+	}
+	return 0, false
+}
+
 // EffectiveStorageMetricInterval - период лёгкого опроса метрик СХД (0/не
 // задано -> 300 с).
 func (s *JsonConfig) EffectiveStorageMetricInterval() time.Duration {
@@ -791,10 +817,12 @@ func (s *JsonConfig) EffectiveStorageMetricWorkers() int {
 }
 
 // EffectiveNightlySaveWorkers - число воркеров ночного сохранения
-// кластеров/хостов/ВМ (0/не задано -> 4, 2-8).
+// кластеров/хостов/ВМ (0/не задано -> 2, диапазон 2-32). Временно 2
+// (2026-12-20): параллельная запись кластеров совпала с зависаниями
+// транзакций PostgreSQL; после разбора можно вернуть 4 явным полем.
 func (s *JsonConfig) EffectiveNightlySaveWorkers() int {
 	if s == nil || s.NightlySaveWorkers <= 0 {
-		return 4
+		return 2
 	}
 	if s.NightlySaveWorkers < 2 {
 		return 2

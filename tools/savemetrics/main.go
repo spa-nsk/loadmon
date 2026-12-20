@@ -26,6 +26,7 @@ func main() {
 	config.ConfigData.DBMigrate = false
 	config.ConfigData.DBConvertMode = false
 	config.DBInit()
+	cmdb.NightlySaveWorkers = config.ConfigData.EffectiveNightlySaveWorkers()
 
 	log.Println("savemetrics: запускаю cmdb.SaveMetricData()")
 	cmdb.SaveMetricData()

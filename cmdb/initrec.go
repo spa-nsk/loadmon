@@ -963,7 +963,192 @@ func bladeSystemPowerActiveFromEnclosure(status, state string) (powerState, acti
 	return powerState, active
 }
 
+// BladeLink - результат поиска/создания корзины блейд-сервера в blade_systems
+// (resolveBladeSystem), применяется к ServerHardware в ImportHWSprRecordWithBlade.
+type BladeLink struct {
+	IsBlade       bool
+	BladeNum      int
+	BladeSystemId int64
+	// Found - корзина уже была в справочнике: блейд наследует её шкаф/юнит.
+	Found         bool
+	RackCabinetId int64
+	StartUnitPos  int
+}
+
+// ImportHWSprRecord - ImportHWSprRecordWithBlade с поиском корзины здесь же.
+// Корзину пишет отдельное соединение из пула, поэтому вызывать только вне
+// транзакции; код с открытой транзакцией вызывает resolveBladeSystem до
+// Begin и передаёт результат в ImportHWSprRecordWithBlade.
 func ImportHWSprRecord(o orm.QueryExecutor, h *models.ServerHardware, srv *oneview.Server, ov *oneview.Infrastructure) {
+	if o == nil || h == nil || srv == nil || ov == nil {
+		return
+	}
+	ImportHWSprRecordWithBlade(o, h, srv, ov, resolveBladeSystem(srv, ov))
+}
+
+// resolveBladeSystem определяет, блейд ли сервер, и находит/создаёт запись
+// его корзины в blade_systems (плюс статус и мощность корзины) собственным
+// соединением с автокоммитом. Не вызывать при открытой транзакции: соединение
+// берётся из общего пула и при его исчерпании ждёт бесконечно, держа
+// блокировки транзакции.
+func resolveBladeSystem(srv *oneview.Server, ov *oneview.Infrastructure) BladeLink {
+	var bl BladeLink
+	if srv == nil || ov == nil {
+		return bl
+	}
+	identity := srv.Identity
+	// Определение "это блейд-сервер, в какой корзине, в каком отсеке" -
+	// ИЗМЕНЕНО (2026-09-07, по наблюдению пользователя): ПЕРВИЧНЫЙ источник
+	// теперь - разбор srv.Identity.Name (oneview2.ParseBladeNameBay).
+	// HPE OneView сам называет ресурс blade server-hardware в формате
+	// "c7000-9, bay 15" - это поле приходит в ТОМ ЖЕ ответе
+	// /rest/server-hardware, что список серверов, БЕЗ дополнительного
+	// запроса, и поэтому не подвержено сбоям отдельного вызова
+	// GetEnclosure(hw.LocationURI) (см. exportHardware в oneview2/export.go),
+	// от которого зависят identity.Position/srv.EnclosureInfo - именно
+	// пустой srv.EnclosureInfo из-за сбоя этого вызова был основной причиной
+	// того, что часть блейд-серверов не привязывалась к корзине (см.
+	// CHANGELOG (31)/(32) про историю этого разбора).
+	//
+	// ЗАПАСНОЙ источник (если Name почему-то не в этом формате, например
+	// нестандартное именование ресурса на конкретной инсталляции) -
+	// старая связка identity.Position + srv.EnclosureInfo.Name.
+	chassisName, bladeNum, isBlade := oneview.ParseBladeNameBay(identity.Name)
+	if !isBlade && identity.Position > 0 {
+		isBlade = true
+		bladeNum = identity.Position
+		chassisName = oneview.NormalizeEnclosureName(srv.EnclosureInfo.Name)
+	}
+	if !isBlade {
+		return bl
+	}
+	bl.IsBlade = true
+	bl.BladeNum = bladeNum
+
+	// Записи справочника корзин (BladeSystems) пишем отдельным соединением с
+	// автокоммитом: гонка при одновременном создании одной корзины
+	// несколькими воркерами даёт ошибку INSERT, которая в транзакции
+	// вызывающего пометила бы её aborted.
+	bladeOrm := orm.NewOrm()
+
+	// Данные о состоянии корзины (health-статус/state ресурса) сначала
+	// берём из агрегата ov.EnclosureByName (собран по ВСЕМ серверам
+	// корзины, не зависит от того, отработал ли GetEnclosure именно для
+	// ЭТОГО сервера), запасной источник - srv.EnclosureInfo этого
+	// сервера. См. bladeSystemPowerActiveFromEnclosure ниже.
+	encStatus := srv.EnclosureInfo.Status
+	encState := srv.EnclosureInfo.State
+	if ov.EnclosureByName != nil {
+		if es, ok := ov.EnclosureByName[chassisName]; ok && es != nil {
+			if es.Status != "" {
+				encStatus = es.Status
+			}
+			if es.State != "" {
+				encState = es.State
+			}
+		}
+	}
+	newPowerState, newActive := bladeSystemPowerActiveFromEnclosure(encStatus, encState)
+
+	bls := models.BladeSystems{Name: chassisName}
+	found := chassisName != "" && bladeOrm.Read(&bls, "Name") == nil
+	if found {
+		bl.BladeSystemId = bls.Id
+		bl.Found = true
+		bl.RackCabinetId = bls.RackCabinetId
+		bl.StartUnitPos = bls.StartUnitPos
+
+		// ДОБАВЛЕНО (2026-09-08, по запросу пользователя): простановка
+		// PowerState/Active корзины по её состоянию в OneView при каждой
+		// синхронизации. Пишем только когда получили ОПРЕДЕЛЁННОЕ
+		// (ненулевое) значение - если OneView сейчас не отдал статус
+		// (например, GetEnclosure не отработал ни для одного сервера
+		// корзины), не затираем ранее известное/вручную выставленное
+		// значение нулём ("не указано").
+		if newPowerState != 0 || newActive != 0 {
+			cols := make([]string, 0, 2)
+			if newPowerState != 0 && bls.PowerState != newPowerState {
+				bls.PowerState = newPowerState
+				cols = append(cols, "PowerState")
+			}
+			if newActive != 0 && bls.Active != newActive {
+				bls.Active = newActive
+				cols = append(cols, "Active")
+			}
+			if len(cols) > 0 {
+				if _, err := bladeOrm.Update(&bls, cols...); err != nil {
+					fmt.Println("Ошибка обновления статуса корзины.", err)
+				}
+			}
+		}
+		MaybeUpdateBladeSystemPowerFromServer(bladeOrm, &bls, srv.ChassisPower)
+	} else if chassisName != "" { //добавить запись в справочник корзин
+		// Данные о самой корзине (серийный номер/модель/тип) сначала
+		// берём из агрегата ov.EnclosureByName (Infrastructure, см.
+		// oneview2/global.go) - он собран по ВСЕМ серверам корзины
+		// сразу и не зависит от того, отработал ли GetEnclosure именно
+		// для ЭТОГО сервера; srv.EnclosureInfo этого сервера -
+		// запасной источник, если агрегата нет или он тоже пуст.
+		serialNum := srv.EnclosureInfo.SerialNumber
+		model := srv.EnclosureInfo.Model
+		encType := srv.EnclosureInfo.EnclosureType
+		if ov.EnclosureByName != nil {
+			if es, ok := ov.EnclosureByName[chassisName]; ok && es != nil {
+				if es.SerialNumber != "" {
+					serialNum = es.SerialNumber
+				}
+				if es.Model != "" {
+					model = es.Model
+				}
+				if es.EnclosureType != "" {
+					encType = es.EnclosureType
+				}
+			}
+		}
+		bls.SerialNum = serialNum
+		bls.PartNum = srv.EnclosureInfo.PartNumber
+		bls.Model = model
+		bls.Type = encType
+		bls.Size = srv.EnclosureInfo.DeviceBayCount
+		bls.PowerState = newPowerState
+		bls.Active = newActive
+		// Примечание про oneview2: EnclosureInfo на уровне отдельного
+		// Server хранит только общее количество отсеков (DeviceBayCount),
+		// а не список занятых/свободных отсеков, как старый
+		// ov.Enclosure.DeviceBays - поэтому bls.Used посчитать сейчас
+		// нельзя и он остаётся нулевым.
+		bls.Used = 0
+		bls.Time_Mfy = time.Now().Local()
+		bls.Anotation = fmt.Sprintf("%s Данные добавлены из HP One View", serialNum)
+		// Ссылка проставляется сразу по возвращённому Id вставленной
+		// записи (см. фикс от 2026-09-07 в CHANGELOG (31)) - сервер, из-за
+		// которого корзина заводится впервые, не остаётся без ссылки на
+		// неё до следующего цикла синхронизации.
+		if id, err := bladeOrm.Insert(&bls); err != nil {
+			// Параллельный воркер мог успеть создать эту же корзину.
+			var existing models.BladeSystems
+			existing.Name = chassisName
+			if e := bladeOrm.Read(&existing, "Name"); e == nil {
+				bl.BladeSystemId = existing.Id
+				bl.Found = true
+				bl.RackCabinetId = existing.RackCabinetId
+				bl.StartUnitPos = existing.StartUnitPos
+			} else {
+				fmt.Println("Ошибка записи данных в справочник корзин.", err)
+			}
+		} else {
+			bls.Id = id
+			bl.BladeSystemId = bls.Id
+			MaybeUpdateBladeSystemPowerFromServer(bladeOrm, &bls, srv.ChassisPower)
+		}
+	}
+	return bl
+}
+
+// ImportHWSprRecordWithBlade заполняет ServerHardware из данных HP OneView;
+// корзина блейда уже найдена resolveBladeSystem, поэтому функция работает
+// только через переданный o и безопасна внутри транзакции.
+func ImportHWSprRecordWithBlade(o orm.QueryExecutor, h *models.ServerHardware, srv *oneview.Server, ov *oneview.Infrastructure, bl BladeLink) {
 	if o == nil || h == nil || srv == nil || ov == nil {
 		return
 	}
@@ -1006,161 +1191,23 @@ func ImportHWSprRecord(o orm.QueryExecutor, h *models.ServerHardware, srv *onevi
 	h.Model = identity.Model
 	h.FormFactor = 1
 
-	// Определение "это блейд-сервер, в какой корзине, в каком отсеке" -
-	// ИЗМЕНЕНО (2026-09-07, по наблюдению пользователя): ПЕРВИЧНЫЙ источник
-	// теперь - разбор srv.Identity.Name (oneview2.ParseBladeNameBay).
-	// HPE OneView сам называет ресурс blade server-hardware в формате
-	// "c7000-9, bay 15" - это поле приходит в ТОМ ЖЕ ответе
-	// /rest/server-hardware, что список серверов, БЕЗ дополнительного
-	// запроса, и поэтому не подвержено сбоям отдельного вызова
-	// GetEnclosure(hw.LocationURI) (см. exportHardware в oneview2/export.go),
-	// от которого зависят identity.Position/srv.EnclosureInfo - именно
-	// пустой srv.EnclosureInfo из-за сбоя этого вызова был основной причиной
-	// того, что часть блейд-серверов не привязывалась к корзине (см.
-	// CHANGELOG (31)/(32) про историю этого разбора).
-	//
-	// ЗАПАСНОЙ источник (если Name почему-то не в этом формате, например
-	// нестандартное именование ресурса на конкретной инсталляции) -
-	// старая связка identity.Position + srv.EnclosureInfo.Name.
-	chassisName, bladeNum, isBlade := oneview.ParseBladeNameBay(identity.Name)
-	if !isBlade && identity.Position > 0 {
-		isBlade = true
-		bladeNum = identity.Position
-		chassisName = oneview.NormalizeEnclosureName(srv.EnclosureInfo.Name)
-	}
-
-	if isBlade {
+	if bl.IsBlade {
 		h.FormFactor = 2
-		h.BladeNum = bladeNum
-		// Записи справочника корзин (BladeSystems) пишем отдельным
-		// соединением, а не транзакцией вызывающего кода (UpdateHostSprRecord
-		// и UpdateHWSpr). Иначе гонка при одновременном создании одной
-		// корзины несколькими воркерами ночного сохранения делает ошибку
-		// INSERT, PostgreSQL помечает транзакцию aborted, и все следующие
-		// операции хоста падают с "current transaction is aborted".
-		bladeOrm := orm.NewOrm()
-
-		// Данные о состоянии корзины (health-статус/state ресурса) сначала
-		// берём из агрегата ov.EnclosureByName (собран по ВСЕМ серверам
-		// корзины, не зависит от того, отработал ли GetEnclosure именно для
-		// ЭТОГО сервера), запасной источник - srv.EnclosureInfo этого
-		// сервера. См. bladeSystemPowerActiveFromEnclosure ниже.
-		encStatus := srv.EnclosureInfo.Status
-		encState := srv.EnclosureInfo.State
-		if ov != nil && ov.EnclosureByName != nil {
-			if es, ok := ov.EnclosureByName[chassisName]; ok && es != nil {
-				if es.Status != "" {
-					encStatus = es.Status
-				}
-				if es.State != "" {
-					encState = es.State
-				}
-			}
+		h.BladeNum = bl.BladeNum
+		if bl.BladeSystemId != 0 {
+			h.BladeSystemId = bl.BladeSystemId
 		}
-		newPowerState, newActive := bladeSystemPowerActiveFromEnclosure(encStatus, encState)
-
-		bls := models.BladeSystems{Name: chassisName}
-		found := chassisName != "" && bladeOrm.Read(&bls, "Name") == nil
-		if found {
-			h.BladeSystemId = bls.Id
-			// ИЗМЕНЕНО (2026-09-08): models.BladeSystems лишился текстовых
-			// DatacenterRoom/RackNum/StartUnit - расположение корзины теперь
-			// описывается только RackCabinetId (FK на справочник шкафов) и
-			// StartUnitPos (юнит), см. models_add.go. Переносим их на сервер
-			// той же логикой "если у сервера не указано - берём из данных
-			// корзины".
+		if bl.Found {
+			// ИЗМЕНЕНО (2026-09-08): расположение корзины описывается только
+			// RackCabinetId (FK на справочник шкафов) и StartUnitPos (юнит).
 			// Блейд физически находится в шкафу своей корзины: шкаф корзины
 			// имеет приоритет (иначе блейд с RackCabinetId из другого
 			// источника, например "вне шкафа" из Итиллиум, расходится с
 			// корзиной), шкаф сервера используется, только если у корзины его нет.
-			if bls.RackCabinetId != 0 {
-				h.RackCabinetId = bls.RackCabinetId
-			} else if h.RackCabinetId == 0 {
-				h.RackCabinetId = bls.RackCabinetId
+			if bl.RackCabinetId != 0 {
+				h.RackCabinetId = bl.RackCabinetId
 			}
-			h.StartUnitPos = bls.StartUnitPos
-
-			// ДОБАВЛЕНО (2026-09-08, по запросу пользователя): простановка
-			// PowerState/Active корзины по её состоянию в OneView при каждой
-			// синхронизации. Пишем только когда получили ОПРЕДЕЛЁННОЕ
-			// (ненулевое) значение - если OneView сейчас не отдал статус
-			// (например, GetEnclosure не отработал ни для одного сервера
-			// корзины), не затираем ранее известное/вручную выставленное
-			// значение нулём ("не указано").
-			if newPowerState != 0 || newActive != 0 {
-				cols := make([]string, 0, 2)
-				if newPowerState != 0 && bls.PowerState != newPowerState {
-					bls.PowerState = newPowerState
-					cols = append(cols, "PowerState")
-				}
-				if newActive != 0 && bls.Active != newActive {
-					bls.Active = newActive
-					cols = append(cols, "Active")
-				}
-				if len(cols) > 0 {
-					if _, err := bladeOrm.Update(&bls, cols...); err != nil {
-						fmt.Println("Ошибка обновления статуса корзины.", err)
-					}
-				}
-			}
-			MaybeUpdateBladeSystemPowerFromServer(bladeOrm, &bls, srv.ChassisPower)
-		} else if chassisName != "" { //добавить запись в справочник корзин
-			// Данные о самой корзине (серийный номер/модель/тип) сначала
-			// берём из агрегата ov.EnclosureByName (Infrastructure, см.
-			// oneview2/global.go) - он собран по ВСЕМ серверам корзины
-			// сразу и не зависит от того, отработал ли GetEnclosure именно
-			// для ЭТОГО сервера; srv.EnclosureInfo этого сервера -
-			// запасной источник, если агрегата нет или он тоже пуст.
-			serialNum := srv.EnclosureInfo.SerialNumber
-			model := srv.EnclosureInfo.Model
-			encType := srv.EnclosureInfo.EnclosureType
-			if ov != nil && ov.EnclosureByName != nil {
-				if es, ok := ov.EnclosureByName[chassisName]; ok && es != nil {
-					if es.SerialNumber != "" {
-						serialNum = es.SerialNumber
-					}
-					if es.Model != "" {
-						model = es.Model
-					}
-					if es.EnclosureType != "" {
-						encType = es.EnclosureType
-					}
-				}
-			}
-			bls.SerialNum = serialNum
-			bls.PartNum = srv.EnclosureInfo.PartNumber
-			bls.Model = model
-			bls.Type = encType
-			bls.Size = srv.EnclosureInfo.DeviceBayCount
-			bls.PowerState = newPowerState
-			bls.Active = newActive
-			// Примечание про oneview2: EnclosureInfo на уровне отдельного
-			// Server хранит только общее количество отсеков (DeviceBayCount),
-			// а не список занятых/свободных отсеков, как старый
-			// ov.Enclosure.DeviceBays - поэтому bls.Used посчитать сейчас
-			// нельзя и он остаётся нулевым.
-			bls.Used = 0
-			bls.Time_Mfy = time.Now().Local()
-			bls.Anotation = fmt.Sprintf("%s Данные добавлены из HP One View", serialNum)
-			// Ссылка проставляется сразу по возвращённому Id вставленной
-			// записи (см. фикс от 2026-09-07 в CHANGELOG (31)) - сервер, из-за
-			// которого корзина заводится впервые, не остаётся без ссылки на
-			// неё до следующего цикла синхронизации.
-			if id, err := bladeOrm.Insert(&bls); err != nil {
-				// Параллельный воркер мог успеть создать эту же корзину;
-				// не считаем это ошибкой и не даём SQL-ошибке отравить
-				// транзакцию сохраняемого хоста.
-				var existing models.BladeSystems
-				if e := bladeOrm.Read(&existing, "Name"); e == nil {
-					h.BladeSystemId = existing.Id
-				} else {
-					fmt.Println("Ошибка записи данных в справочник корзин.", err)
-				}
-			} else {
-				bls.Id = id
-				h.BladeSystemId = bls.Id
-				MaybeUpdateBladeSystemPowerFromServer(bladeOrm, &bls, srv.ChassisPower)
-			}
+			h.StartUnitPos = bl.StartUnitPos
 		}
 	}
 	if len(srv.Processors) > 0 {

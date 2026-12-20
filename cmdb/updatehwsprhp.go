@@ -399,10 +399,17 @@ func UpdateHwSprHPServers(ov *oneview.Infrastructure) {
 	// SAVEPOINT на каждый сервер - меньше коммитов, но ошибка одного сервера
 	// откатывает только его.
 	var trn orm.TxOrmer
+	defer func() {
+		if trn != nil {
+			_ = trn.Rollback()
+		}
+	}()
 	pending := 0
 	srvIndex := 0
 	batchSize := oneViewBatchSize()
-	for _, srv := range ov.Servers { //проходим по списку всех серверов
+	servers := ov.Servers
+	blades := resolveBladeSystems(servers, ov)
+	for i, srv := range servers { //проходим по списку всех серверов
 
 		hw := models.ServerHardware{SerialNum: srv.Identity.SerialNumber}
 		srvspr := models.ServerSprRecords{}
@@ -417,8 +424,10 @@ func UpdateHwSprHPServers(ov *oneview.Infrastructure) {
 			trn, err = o.Begin()
 			if err != nil {
 				fmt.Println("Ошибка начала транзакции ", err)
+				trn = nil
 				return
 			}
+			ApplyTxLockTimeout(trn)
 		}
 		sp := oneViewSavepointName(srvIndex)
 		if !savepointBegin(trn, sp) {
@@ -432,7 +441,7 @@ func UpdateHwSprHPServers(ov *oneview.Infrastructure) {
 			foundHwBySN = true
 		}
 
-		ImportHWSprRecord(trn, &hw, srv, ov) //заполняем данные в models.ServerHardware
+		ImportHWSprRecordWithBlade(trn, &hw, srv, ov, blades[i]) //заполняем данные в models.ServerHardware
 		hw.SourceUpdateType = models.SourceUpdateOneView
 		// 2026-09-14, по запросу пользователя - фиксируем время создания и источник
 		// (10003 - HPE OneView) для новой записи ServerHardware (если foundHwBySN
@@ -592,7 +601,19 @@ func UpdateHwSprHPServers(ov *oneview.Infrastructure) {
 		if err := trn.Commit(); err != nil {
 			fmt.Println("cmdb.UpdateHwSprHPServers: ошибка commit последнего батча:", err)
 		}
+		trn = nil
 	}
+}
+
+// resolveBladeSystems находит/создаёт корзины всех серверов OneView до
+// открытия батч-транзакции (см. resolveBladeSystem). Индекс результата
+// совпадает с индексом в servers.
+func resolveBladeSystems(servers []*oneview.Server, ov *oneview.Infrastructure) []BladeLink {
+	res := make([]BladeLink, len(servers))
+	for i, srv := range servers {
+		res[i] = resolveBladeSystem(srv, ov)
+	}
+	return res
 }
 
 // UpdateHwSprHPServersInfra — самостоятельная переписанная версия
@@ -621,10 +642,17 @@ func UpdateHwSprHPServersInfra(ov *oneview.Infrastructure, infra *vsphere.VMInfr
 	o := orm.NewOrm()
 	// 2026-12-06 (4.3): батч-коммит по OneViewCommitBatch с savepoint на сервер.
 	var trn orm.TxOrmer
+	defer func() {
+		if trn != nil {
+			_ = trn.Rollback()
+		}
+	}()
 	pending := 0
 	srvIndex := 0
 	batchSize := oneViewBatchSize()
-	for _, srv := range ov.Servers { //проходим по списку всех серверов
+	servers := ov.Servers
+	blades := resolveBladeSystems(servers, ov)
+	for i, srv := range servers { //проходим по списку всех серверов
 
 		hw := models.ServerHardware{SerialNum: srv.Identity.SerialNumber}
 		srvspr := models.ServerSprRecords{}
@@ -639,8 +667,10 @@ func UpdateHwSprHPServersInfra(ov *oneview.Infrastructure, infra *vsphere.VMInfr
 			trn, err = o.Begin()
 			if err != nil {
 				fmt.Println("Ошибка начала транзакции ", err)
+				trn = nil
 				return
 			}
+			ApplyTxLockTimeout(trn)
 		}
 		sp := oneViewSavepointName(srvIndex)
 		if !savepointBegin(trn, sp) {
@@ -654,7 +684,7 @@ func UpdateHwSprHPServersInfra(ov *oneview.Infrastructure, infra *vsphere.VMInfr
 			foundHwBySN = true
 		}
 
-		ImportHWSprRecord(trn, &hw, srv, ov) //заполняем данные в models.ServerHardware
+		ImportHWSprRecordWithBlade(trn, &hw, srv, ov, blades[i]) //заполняем данные в models.ServerHardware
 		hw.SourceUpdateType = models.SourceUpdateOneView
 		// 2026-09-14, по запросу пользователя - фиксируем время создания и источник
 		// (10003 - HPE OneView) для новой записи ServerHardware (если foundHwBySN
@@ -806,6 +836,7 @@ func UpdateHwSprHPServersInfra(ov *oneview.Infrastructure, infra *vsphere.VMInfr
 		if err := trn.Commit(); err != nil {
 			fmt.Println("cmdb.UpdateHwSprHPServersInfra: ошибка commit последнего батча:", err)
 		}
+		trn = nil
 	}
 }
 

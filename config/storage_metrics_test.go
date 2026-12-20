@@ -46,8 +46,8 @@ func TestEffectiveStorageMetricSettings(t *testing.T) {
 // батча OneView (4.3, 2026-12-06; партиционирование откатано).
 func TestEffectiveNightlyAndBatch(t *testing.T) {
 	cfg := &JsonConfig{}
-	if got := cfg.EffectiveNightlySaveWorkers(); got != 4 {
-		t.Errorf("NightlySaveWorkers по умолчанию: %d, ожидалось 4", got)
+	if got := cfg.EffectiveNightlySaveWorkers(); got != 2 {
+		t.Errorf("NightlySaveWorkers по умолчанию: %d, ожидалось 2", got)
 	}
 
 	cfg = &JsonConfig{NightlySaveWorkers: 1}

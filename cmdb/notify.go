@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/smtp"
 	"strings"
+	"sync"
 
 	"loadmon/config"
 
@@ -71,18 +72,46 @@ func SendNotificationEmail(subject, body string) error {
 	return nil
 }
 
+type notifyMail struct {
+	subject, body string
+}
+
+const notifyQueueSize = 256
+
+var (
+	notifyQueue     chan notifyMail
+	notifyQueueOnce sync.Once
+)
+
 // notifyHardwareEvent - best-effort отправка email-уведомления об одной
 // записи журнала изменений аппаратной конфигурации (models.HardwareEventLog,
 // см. cmdb/hardwareeventlog.go). Вызывается из logHardwareEvent сразу после
-// записи строки в БД. Ошибки отправки только логируются в консоль -
-// недоступность/неверные настройки SMTP не должны прерывать синхронизацию
-// конфигурации из OneView.
+// записи строки в БД, обычно внутри транзакции, поэтому письмо только
+// ставится в очередь: SMTP (таймауты до минут) не должен держать транзакцию
+// и её блокировки. Отправляет одна фоновая горутина; при переполнении
+// очереди письмо отбрасывается с записью в лог. Ошибки отправки только
+// логируются.
 func notifyHardwareEvent(entry *models.HardwareEventLog) {
 	if entry == nil || !config.ConfigData.NotifyOnHardwareChange {
 		return
 	}
-	subject := fmt.Sprintf("loadmon: изменение конфигурации оборудования (%s)", entry.EntityKind)
-	if err := SendNotificationEmail(subject, entry.Message); err != nil {
-		fmt.Println("notifyHardwareEvent: ошибка отправки email-уведомления:", err)
+	notifyQueueOnce.Do(func() {
+		notifyQueue = make(chan notifyMail, notifyQueueSize)
+		go func() {
+			for m := range notifyQueue {
+				if err := SendNotificationEmail(m.subject, m.body); err != nil {
+					fmt.Println("notifyHardwareEvent: ошибка отправки email-уведомления:", err)
+				}
+			}
+		}()
+	})
+	m := notifyMail{
+		subject: fmt.Sprintf("loadmon: изменение конфигурации оборудования (%s)", entry.EntityKind),
+		body:    entry.Message,
+	}
+	select {
+	case notifyQueue <- m:
+	default:
+		fmt.Println("notifyHardwareEvent: очередь email-уведомлений переполнена, письмо пропущено:", m.subject)
 	}
 }
