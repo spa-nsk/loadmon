@@ -55,6 +55,9 @@ service Loadmon {
   rpc GetVCenters (VCReq) returns (stream VCenter){} //
   rpc GetDatacenter(DCReq) returns (stream Datacenter){} //
   rpc GetCluster(CLReq) returns (stream ClusterShort){} //
+  // Краткий список кластеров по убыванию числа хостов, затем ВМ, затем
+  // точек метрик всего кластера (Perf кластера + хостов + ВМ).
+  rpc GetClusterSortSize(CLReq) returns (stream ClusterShort){} //
   rpc GetClusterMedium(CLReq) returns (stream Cluster){} //
   rpc GetClusterMetrics(CLReq) returns (stream CLPerf){} //
   rpc GetClusterFull(CLReq) returns (stream ClusterFull){} //
@@ -1055,6 +1058,11 @@ message ClusterShort {
   string Vcenter = 1;
   string Datacenter = 2;
   string Name = 3;
+  // Заполняются GetClusterSortSize; GetCluster оставляет нули.
+  int64 HostCount = 4;
+  int64 VMCount = 5;
+  // Точки метрик к записи по кластеру: Perf кластера, его хостов и ВМ.
+  int64 MetricCount = 6;
 }
 
 // OneView interface

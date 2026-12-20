@@ -36,6 +36,7 @@ const (
 	Loadmon_GetVCenters_FullMethodName                  = "/protocol.Loadmon/GetVCenters"
 	Loadmon_GetDatacenter_FullMethodName                = "/protocol.Loadmon/GetDatacenter"
 	Loadmon_GetCluster_FullMethodName                   = "/protocol.Loadmon/GetCluster"
+	Loadmon_GetClusterSortSize_FullMethodName           = "/protocol.Loadmon/GetClusterSortSize"
 	Loadmon_GetClusterMedium_FullMethodName             = "/protocol.Loadmon/GetClusterMedium"
 	Loadmon_GetClusterMetrics_FullMethodName            = "/protocol.Loadmon/GetClusterMetrics"
 	Loadmon_GetClusterFull_FullMethodName               = "/protocol.Loadmon/GetClusterFull"
@@ -123,6 +124,9 @@ type LoadmonClient interface {
 	GetVCenters(ctx context.Context, in *VCReq, opts ...grpc.CallOption) (grpc.ServerStreamingClient[VCenter], error)
 	GetDatacenter(ctx context.Context, in *DCReq, opts ...grpc.CallOption) (grpc.ServerStreamingClient[Datacenter], error)
 	GetCluster(ctx context.Context, in *CLReq, opts ...grpc.CallOption) (grpc.ServerStreamingClient[ClusterShort], error)
+	// Краткий список кластеров по убыванию числа хостов, затем ВМ, затем
+	// точек метрик всего кластера (Perf кластера + хостов + ВМ).
+	GetClusterSortSize(ctx context.Context, in *CLReq, opts ...grpc.CallOption) (grpc.ServerStreamingClient[ClusterShort], error)
 	GetClusterMedium(ctx context.Context, in *CLReq, opts ...grpc.CallOption) (grpc.ServerStreamingClient[Cluster], error)
 	GetClusterMetrics(ctx context.Context, in *CLReq, opts ...grpc.CallOption) (grpc.ServerStreamingClient[CLPerf], error)
 	GetClusterFull(ctx context.Context, in *CLReq, opts ...grpc.CallOption) (grpc.ServerStreamingClient[ClusterFull], error)
@@ -253,9 +257,28 @@ func (c *loadmonClient) GetCluster(ctx context.Context, in *CLReq, opts ...grpc.
 // This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
 type Loadmon_GetClusterClient = grpc.ServerStreamingClient[ClusterShort]
 
+func (c *loadmonClient) GetClusterSortSize(ctx context.Context, in *CLReq, opts ...grpc.CallOption) (grpc.ServerStreamingClient[ClusterShort], error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	stream, err := c.cc.NewStream(ctx, &Loadmon_ServiceDesc.Streams[3], Loadmon_GetClusterSortSize_FullMethodName, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	x := &grpc.GenericClientStream[CLReq, ClusterShort]{ClientStream: stream}
+	if err := x.ClientStream.SendMsg(in); err != nil {
+		return nil, err
+	}
+	if err := x.ClientStream.CloseSend(); err != nil {
+		return nil, err
+	}
+	return x, nil
+}
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type Loadmon_GetClusterSortSizeClient = grpc.ServerStreamingClient[ClusterShort]
+
 func (c *loadmonClient) GetClusterMedium(ctx context.Context, in *CLReq, opts ...grpc.CallOption) (grpc.ServerStreamingClient[Cluster], error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	stream, err := c.cc.NewStream(ctx, &Loadmon_ServiceDesc.Streams[3], Loadmon_GetClusterMedium_FullMethodName, cOpts...)
+	stream, err := c.cc.NewStream(ctx, &Loadmon_ServiceDesc.Streams[4], Loadmon_GetClusterMedium_FullMethodName, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -274,7 +297,7 @@ type Loadmon_GetClusterMediumClient = grpc.ServerStreamingClient[Cluster]
 
 func (c *loadmonClient) GetClusterMetrics(ctx context.Context, in *CLReq, opts ...grpc.CallOption) (grpc.ServerStreamingClient[CLPerf], error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	stream, err := c.cc.NewStream(ctx, &Loadmon_ServiceDesc.Streams[4], Loadmon_GetClusterMetrics_FullMethodName, cOpts...)
+	stream, err := c.cc.NewStream(ctx, &Loadmon_ServiceDesc.Streams[5], Loadmon_GetClusterMetrics_FullMethodName, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -293,7 +316,7 @@ type Loadmon_GetClusterMetricsClient = grpc.ServerStreamingClient[CLPerf]
 
 func (c *loadmonClient) GetClusterFull(ctx context.Context, in *CLReq, opts ...grpc.CallOption) (grpc.ServerStreamingClient[ClusterFull], error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	stream, err := c.cc.NewStream(ctx, &Loadmon_ServiceDesc.Streams[5], Loadmon_GetClusterFull_FullMethodName, cOpts...)
+	stream, err := c.cc.NewStream(ctx, &Loadmon_ServiceDesc.Streams[6], Loadmon_GetClusterFull_FullMethodName, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -312,7 +335,7 @@ type Loadmon_GetClusterFullClient = grpc.ServerStreamingClient[ClusterFull]
 
 func (c *loadmonClient) GetClusterStorages(ctx context.Context, in *CLReq, opts ...grpc.CallOption) (grpc.ServerStreamingClient[Datastore], error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	stream, err := c.cc.NewStream(ctx, &Loadmon_ServiceDesc.Streams[6], Loadmon_GetClusterStorages_FullMethodName, cOpts...)
+	stream, err := c.cc.NewStream(ctx, &Loadmon_ServiceDesc.Streams[7], Loadmon_GetClusterStorages_FullMethodName, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -331,7 +354,7 @@ type Loadmon_GetClusterStoragesClient = grpc.ServerStreamingClient[Datastore]
 
 func (c *loadmonClient) GetClusterHost(ctx context.Context, in *CLReq, opts ...grpc.CallOption) (grpc.ServerStreamingClient[Host], error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	stream, err := c.cc.NewStream(ctx, &Loadmon_ServiceDesc.Streams[7], Loadmon_GetClusterHost_FullMethodName, cOpts...)
+	stream, err := c.cc.NewStream(ctx, &Loadmon_ServiceDesc.Streams[8], Loadmon_GetClusterHost_FullMethodName, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -350,7 +373,7 @@ type Loadmon_GetClusterHostClient = grpc.ServerStreamingClient[Host]
 
 func (c *loadmonClient) GetHostFull(ctx context.Context, in *HSReq, opts ...grpc.CallOption) (grpc.ServerStreamingClient[HostFull], error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	stream, err := c.cc.NewStream(ctx, &Loadmon_ServiceDesc.Streams[8], Loadmon_GetHostFull_FullMethodName, cOpts...)
+	stream, err := c.cc.NewStream(ctx, &Loadmon_ServiceDesc.Streams[9], Loadmon_GetHostFull_FullMethodName, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -399,7 +422,7 @@ func (c *loadmonClient) GetVMsSliceByKeyList(ctx context.Context, in *VMListKey,
 
 func (c *loadmonClient) GetVMStreamByKeyList(ctx context.Context, in *VMListKey, opts ...grpc.CallOption) (grpc.ServerStreamingClient[VMPoint], error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	stream, err := c.cc.NewStream(ctx, &Loadmon_ServiceDesc.Streams[9], Loadmon_GetVMStreamByKeyList_FullMethodName, cOpts...)
+	stream, err := c.cc.NewStream(ctx, &Loadmon_ServiceDesc.Streams[10], Loadmon_GetVMStreamByKeyList_FullMethodName, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -538,7 +561,7 @@ func (c *loadmonClient) GetVMUsageOnDatastore(ctx context.Context, in *VMReqKey,
 
 func (c *loadmonClient) GetHostPerf(ctx context.Context, in *HSReqKey, opts ...grpc.CallOption) (grpc.ServerStreamingClient[HSPerf], error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	stream, err := c.cc.NewStream(ctx, &Loadmon_ServiceDesc.Streams[10], Loadmon_GetHostPerf_FullMethodName, cOpts...)
+	stream, err := c.cc.NewStream(ctx, &Loadmon_ServiceDesc.Streams[11], Loadmon_GetHostPerf_FullMethodName, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -627,7 +650,7 @@ func (c *loadmonClient) GetDSData(ctx context.Context, in *KeyString, opts ...gr
 
 func (c *loadmonClient) GetAllDSData(ctx context.Context, in *KeyString, opts ...grpc.CallOption) (grpc.ServerStreamingClient[Datastore], error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	stream, err := c.cc.NewStream(ctx, &Loadmon_ServiceDesc.Streams[11], Loadmon_GetAllDSData_FullMethodName, cOpts...)
+	stream, err := c.cc.NewStream(ctx, &Loadmon_ServiceDesc.Streams[12], Loadmon_GetAllDSData_FullMethodName, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -706,7 +729,7 @@ func (c *loadmonClient) GetServerHardwareByVirtualSN(ctx context.Context, in *Se
 
 func (c *loadmonClient) GetServerHardwareList(ctx context.Context, in *HWReq, opts ...grpc.CallOption) (grpc.ServerStreamingClient[ServerHardware], error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	stream, err := c.cc.NewStream(ctx, &Loadmon_ServiceDesc.Streams[12], Loadmon_GetServerHardwareList_FullMethodName, cOpts...)
+	stream, err := c.cc.NewStream(ctx, &Loadmon_ServiceDesc.Streams[13], Loadmon_GetServerHardwareList_FullMethodName, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -775,7 +798,7 @@ func (c *loadmonClient) RegisterWorkProcess(ctx context.Context, in *RegisterEnd
 
 func (c *loadmonClient) GetClusterSprRecords(ctx context.Context, in *EndpointReq, opts ...grpc.CallOption) (grpc.ServerStreamingClient[RegisterEndpoint], error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	stream, err := c.cc.NewStream(ctx, &Loadmon_ServiceDesc.Streams[13], Loadmon_GetClusterSprRecords_FullMethodName, cOpts...)
+	stream, err := c.cc.NewStream(ctx, &Loadmon_ServiceDesc.Streams[14], Loadmon_GetClusterSprRecords_FullMethodName, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -833,6 +856,9 @@ type LoadmonServer interface {
 	GetVCenters(*VCReq, grpc.ServerStreamingServer[VCenter]) error
 	GetDatacenter(*DCReq, grpc.ServerStreamingServer[Datacenter]) error
 	GetCluster(*CLReq, grpc.ServerStreamingServer[ClusterShort]) error
+	// Краткий список кластеров по убыванию числа хостов, затем ВМ, затем
+	// точек метрик всего кластера (Perf кластера + хостов + ВМ).
+	GetClusterSortSize(*CLReq, grpc.ServerStreamingServer[ClusterShort]) error
 	GetClusterMedium(*CLReq, grpc.ServerStreamingServer[Cluster]) error
 	GetClusterMetrics(*CLReq, grpc.ServerStreamingServer[CLPerf]) error
 	GetClusterFull(*CLReq, grpc.ServerStreamingServer[ClusterFull]) error
@@ -914,6 +940,9 @@ func (UnimplementedLoadmonServer) GetDatacenter(*DCReq, grpc.ServerStreamingServ
 }
 func (UnimplementedLoadmonServer) GetCluster(*CLReq, grpc.ServerStreamingServer[ClusterShort]) error {
 	return status.Error(codes.Unimplemented, "method GetCluster not implemented")
+}
+func (UnimplementedLoadmonServer) GetClusterSortSize(*CLReq, grpc.ServerStreamingServer[ClusterShort]) error {
+	return status.Error(codes.Unimplemented, "method GetClusterSortSize not implemented")
 }
 func (UnimplementedLoadmonServer) GetClusterMedium(*CLReq, grpc.ServerStreamingServer[Cluster]) error {
 	return status.Error(codes.Unimplemented, "method GetClusterMedium not implemented")
@@ -1100,6 +1129,17 @@ func _Loadmon_GetCluster_Handler(srv interface{}, stream grpc.ServerStream) erro
 
 // This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
 type Loadmon_GetClusterServer = grpc.ServerStreamingServer[ClusterShort]
+
+func _Loadmon_GetClusterSortSize_Handler(srv interface{}, stream grpc.ServerStream) error {
+	m := new(CLReq)
+	if err := stream.RecvMsg(m); err != nil {
+		return err
+	}
+	return srv.(LoadmonServer).GetClusterSortSize(m, &grpc.GenericServerStream[CLReq, ClusterShort]{ServerStream: stream})
+}
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type Loadmon_GetClusterSortSizeServer = grpc.ServerStreamingServer[ClusterShort]
 
 func _Loadmon_GetClusterMedium_Handler(srv interface{}, stream grpc.ServerStream) error {
 	m := new(CLReq)
@@ -1970,6 +2010,11 @@ var Loadmon_ServiceDesc = grpc.ServiceDesc{
 		{
 			StreamName:    "GetCluster",
 			Handler:       _Loadmon_GetCluster_Handler,
+			ServerStreams: true,
+		},
+		{
+			StreamName:    "GetClusterSortSize",
+			Handler:       _Loadmon_GetClusterSortSize_Handler,
 			ServerStreams: true,
 		},
 		{

@@ -105,6 +105,11 @@ type ClusterShort struct {
 	Vcenter    string `form:"Vcenter"`
 	Datacenter string `form:"Datacenter"`
 	Name       string `form:"Name"`
+	// HostCount, VMCount и MetricCount заполняет ListClustersSortedBySize
+	// (gRPC GetClusterSortSize). LoadClusterList их не заполняет.
+	HostCount   int64 `form:"HostCount"`
+	VMCount     int64 `form:"VMCount"`
+	MetricCount int64 `form:"MetricCount"`
 }
 
 // VMInfrastructure — корневая структура доменной модели: глобальное потокобезопасное
