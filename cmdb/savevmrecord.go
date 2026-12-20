@@ -208,119 +208,10 @@ func SaveVMRecord(cl *vsphere.Cluster, clusterId int64, currentTime time.Time) {
 		VMSprId := int64(0)
 		serverId := int64(0)
 
-		//поиск в справочнике виртуальных машин
-		trn, _ := o.Begin()
-		//defer trn.RollbackUnlessCommit()
-
-		err = trn.Read(&vmSpr, "Vcenter", "Vm_Uuid")
-		// обработка для виртуалок с одним полным именем и разными UUID
-		if err != nil {
-			vmSpr.KeyName = fmt.Sprintf("%s/%s/%s/%s", vm.Vcenter, vm.Datacenter, vm.Cluster, vm.Name)
-			err = trn.Read(&vmSpr, "KeyName")
-		}
-		//
-		if err != nil { //Новая виртуальная машина
-			CopyVmToSprVm(vm, &vmSpr)      //копируем данные в структуру записи справочника VM !!! нет привязки к справочнику серверов
-			vmSpr.Production = cl.TypeWork //наследуем из clusterspr
-			vmSpr.ClusterId = cl.ClusterID
-			VMSprId, err = trn.Insert(&vmSpr) //вставляем новую запись в справочник
-			if err != nil {                   //ошибка вставки новой записи, видимо она уже есть
-				saveLog.Println("\t\t\t\tОшибка сохранения в справочник виртуальных машин: ", err)
-				trn.Rollback()
-				continue
-			}
-			CopyVmToSprSrv(vm, &srvSpr) //копируем данные в структуру о сервере
-			srvSpr.ClusterId = cl.ClusterID
-
-			srvSpr.Type = 1
-			srvSpr.Stat = 1
-			srvSpr.Details = "Добавлен из Vsphere, требуется правка"
-			srvSpr.VMSprId = VMSprId
-			srvSpr.Time_Mfy = time.Now().Local() // время модификации
-			srvSpr.SourceUpdateType = models.SourceUpdateVMware
-			// 2026-09-14, по запросу пользователя - фиксируем время создания и источник
-			// (10002 - VMware/vSphere) для новой записи ServerSprRecords.
-			srvSpr.TimeCreate = time.Now().Local()
-			srvSpr.CreatorUser = 10002
-			serverId, err = trn.Insert(&srvSpr)
-			if err != nil {
-				saveLog.Println("\t\t\t\tОшибка вставки в справочник серверов: ", err)
-				trn.Rollback()
-				continue
-			}
-			vmSpr.Id = VMSprId
-			err = trn.Read(&vmSpr, "Id") //читаем запись в справочнике по id сервера
-			if err != nil {
-				saveLog.Println("\t\t\t\tОшибка чтения из справочника виртуальных машин: ", err)
-				trn.Rollback()
-				continue
-			}
-			vmSpr.ServerId = serverId
-			vmSpr.Production = cl.TypeWork
-			vmSpr.WorkStation = vm.WorkStation
-			_, err = trn.Update(&vmSpr)
-			if err != nil {
-				saveLog.Println("\t\t\t\tОшибка обновления справочника виртуальных машин: ", err)
-				trn.Rollback()
-				continue
-			}
-			trn.Commit()
-		} else { //обновление существующей
-
-			CopyVmToSprVm(vm, &vmSpr)      //копируем данные в структуру записи справочника VM !!! нет привязки к справочнику серверов
-			vmSpr.Production = cl.TypeWork //наследуем из clusterspr
-			vmSpr.TypeWork = cl.TypeWork
-			vmSpr.ClusterId = cl.ClusterID
-			_, err = trn.Update(&vmSpr) //обновляем запись в справочнике
-			VMSprId = vmSpr.Id
-			if err != nil { //ошибка обновления записи, видимо она уже есть
-				saveLog.Println("\t\t\t\tОшибка обновления в справочнике виртуальных машин: ", err)
-				trn.Rollback()
-				continue
-			}
-			serverId = vmSpr.ServerId
-			srvSpr.Id = serverId
-			err = trn.Read(&srvSpr, "Id")
-			if err == nil && models.IsServerSprDestroyed(&srvSpr) {
-				err = fmt.Errorf("запись помечена к уничтожению (Stat=%d)", models.ServerSprStatDestroy)
-			}
-			if err != nil {
-				saveLog.Println("\t\t\t\tОшибка чтения в справочнике серверов: ", err, "по Id: ", serverId)
-				trn.Rollback()
-				continue
-			}
-			CopyVmToSprSrv(vm, &srvSpr) //копируем данные в структуру о сервере
-			srvSpr.ClusterId = cl.ClusterID
-			srvSpr.Type = 1
-			srvSpr.VMSprId = VMSprId
-			srvSpr.Time_Mfy = time.Now().Local() // время модификации
-			srvSpr.SourceUpdateType = models.SourceUpdateVMware
-			_, err = trn.Update(&srvSpr) //обновление справочника серверов
-
-			if err != nil {
-				saveLog.Println("\t\t\t\tОшибка вставки в справочник серверов: ", err)
-				trn.Rollback()
-				continue
-			}
-			vmSpr.Id = VMSprId
-			err = trn.Read(&vmSpr, "Id") //читаем запись в справочнике по id сервера
-			if err != nil {
-				saveLog.Println("\t\t\t\tОшибка чтения из справочника виртуальных машин: ", err)
-				trn.Rollback()
-				continue
-			}
-			vmSpr.ServerId = serverId
-			vmSpr.Production = cl.TypeWork
-			vmSpr.WorkStation = vm.WorkStation
-			vmSpr.TypeWork = cl.TypeWork
-			vmSpr.ClusterId = cl.ClusterID
-			_, err = trn.Update(&vmSpr)
-			if err != nil {
-				saveLog.Println("\t\t\t\tОшибка обновления справочника виртуальных машин: ", err)
-				trn.Rollback()
-				continue
-			}
-			trn.Commit()
+		var ok bool
+		VMSprId, serverId, ok = saveVMSprTx(o, vm, cl, &vmSpr, &srvSpr)
+		if !ok {
+			continue
 		}
 
 		vmSpr.Id = VMSprId
@@ -664,4 +555,126 @@ func SaveVMRecord(cl *vsphere.Cluster, clusterId int64, currentTime time.Time) {
 		*/
 	}
 	saveLog.Printf("\t\t\tSaveVMRecord %s: завершено: сохранено=%d, шаблоны=%d, vCLS=%d, без данных=%d, без метрик=%d, ошибок GetVM=%d, ошибок вставки=%d", cl.Name, saved, skippedTemplate, skippedVCLS, skippedNoData, skippedNoMetrics, getVMErrors, insertErrors)
+}
+
+// saveVMSprTx в одной транзакции создаёт либо обновляет связанные записи
+// справочника ВМ (vmSpr) и справочника серверов (srvSpr) для ВМ vm.
+// Возвращает Id записи VMSprRecord, Id записи ServerSprRecords и false, если
+// транзакция откатилась.
+func saveVMSprTx(o orm.Ormer, vm vsphere.VMPoint, cl *vsphere.Cluster, vmSpr *models.VMSprRecord, srvSpr *models.ServerSprRecords) (int64, int64, bool) {
+	VMSprId := int64(0)
+	serverId := int64(0)
+
+	//поиск в справочнике виртуальных машин
+	trn, err := beginNightlyTx(o)
+	if err != nil {
+		saveLog.Println("\t\t\t\tОшибка начала транзакции справочника виртуальных машин: ", vm.Name, err)
+		return 0, 0, false
+	}
+	defer trn.RollbackUnlessCommit()
+
+	err = trn.Read(vmSpr, "Vcenter", "Vm_Uuid")
+	// обработка для виртуалок с одним полным именем и разными UUID
+	if err != nil {
+		vmSpr.KeyName = fmt.Sprintf("%s/%s/%s/%s", vm.Vcenter, vm.Datacenter, vm.Cluster, vm.Name)
+		err = trn.Read(vmSpr, "KeyName")
+	}
+	//
+	if err != nil { //Новая виртуальная машина
+		CopyVmToSprVm(vm, vmSpr)       //копируем данные в структуру записи справочника VM !!! нет привязки к справочнику серверов
+		vmSpr.Production = cl.TypeWork //наследуем из clusterspr
+		vmSpr.ClusterId = cl.ClusterID
+		VMSprId, err = trn.Insert(vmSpr) //вставляем новую запись в справочник
+		if err != nil {                  //ошибка вставки новой записи, видимо она уже есть
+			saveLog.Println("\t\t\t\tОшибка сохранения в справочник виртуальных машин: ", err)
+			return 0, 0, false
+		}
+		CopyVmToSprSrv(vm, srvSpr) //копируем данные в структуру о сервере
+		srvSpr.ClusterId = cl.ClusterID
+
+		srvSpr.Type = 1
+		srvSpr.Stat = 1
+		srvSpr.Details = "Добавлен из Vsphere, требуется правка"
+		srvSpr.VMSprId = VMSprId
+		srvSpr.Time_Mfy = time.Now().Local() // время модификации
+		srvSpr.SourceUpdateType = models.SourceUpdateVMware
+		// 2026-09-14, по запросу пользователя - фиксируем время создания и источник
+		// (10002 - VMware/vSphere) для новой записи ServerSprRecords.
+		srvSpr.TimeCreate = time.Now().Local()
+		srvSpr.CreatorUser = 10002
+		serverId, err = trn.Insert(srvSpr)
+		if err != nil {
+			saveLog.Println("\t\t\t\tОшибка вставки в справочник серверов: ", err)
+			return 0, 0, false
+		}
+		vmSpr.Id = VMSprId
+		err = trn.Read(vmSpr, "Id") //читаем запись в справочнике по id сервера
+		if err != nil {
+			saveLog.Println("\t\t\t\tОшибка чтения из справочника виртуальных машин: ", err)
+			return 0, 0, false
+		}
+		vmSpr.ServerId = serverId
+		vmSpr.Production = cl.TypeWork
+		vmSpr.WorkStation = vm.WorkStation
+		_, err = trn.Update(vmSpr)
+		if err != nil {
+			saveLog.Println("\t\t\t\tОшибка обновления справочника виртуальных машин: ", err)
+			return 0, 0, false
+		}
+	} else { //обновление существующей
+
+		CopyVmToSprVm(vm, vmSpr)       //копируем данные в структуру записи справочника VM !!! нет привязки к справочнику серверов
+		vmSpr.Production = cl.TypeWork //наследуем из clusterspr
+		vmSpr.TypeWork = cl.TypeWork
+		vmSpr.ClusterId = cl.ClusterID
+		_, err = trn.Update(vmSpr) //обновляем запись в справочнике
+		VMSprId = vmSpr.Id
+		if err != nil { //ошибка обновления записи, видимо она уже есть
+			saveLog.Println("\t\t\t\tОшибка обновления в справочнике виртуальных машин: ", err)
+			return 0, 0, false
+		}
+		serverId = vmSpr.ServerId
+		srvSpr.Id = serverId
+		err = trn.Read(srvSpr, "Id")
+		if err == nil && models.IsServerSprDestroyed(srvSpr) {
+			err = fmt.Errorf("запись помечена к уничтожению (Stat=%d)", models.ServerSprStatDestroy)
+		}
+		if err != nil {
+			saveLog.Println("\t\t\t\tОшибка чтения в справочнике серверов: ", err, "по Id: ", serverId)
+			return 0, 0, false
+		}
+		CopyVmToSprSrv(vm, srvSpr) //копируем данные в структуру о сервере
+		srvSpr.ClusterId = cl.ClusterID
+		srvSpr.Type = 1
+		srvSpr.VMSprId = VMSprId
+		srvSpr.Time_Mfy = time.Now().Local() // время модификации
+		srvSpr.SourceUpdateType = models.SourceUpdateVMware
+		_, err = trn.Update(srvSpr) //обновление справочника серверов
+
+		if err != nil {
+			saveLog.Println("\t\t\t\tОшибка вставки в справочник серверов: ", err)
+			return 0, 0, false
+		}
+		vmSpr.Id = VMSprId
+		err = trn.Read(vmSpr, "Id") //читаем запись в справочнике по id сервера
+		if err != nil {
+			saveLog.Println("\t\t\t\tОшибка чтения из справочника виртуальных машин: ", err)
+			return 0, 0, false
+		}
+		vmSpr.ServerId = serverId
+		vmSpr.Production = cl.TypeWork
+		vmSpr.WorkStation = vm.WorkStation
+		vmSpr.TypeWork = cl.TypeWork
+		vmSpr.ClusterId = cl.ClusterID
+		_, err = trn.Update(vmSpr)
+		if err != nil {
+			saveLog.Println("\t\t\t\tОшибка обновления справочника виртуальных машин: ", err)
+			return 0, 0, false
+		}
+	}
+	if err = trn.Commit(); err != nil {
+		saveLog.Println("\t\t\t\tОшибка commit справочника виртуальных машин: ", vm.Name, err)
+		return 0, 0, false
+	}
+	return VMSprId, serverId, true
 }

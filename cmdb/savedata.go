@@ -38,15 +38,20 @@ func UpdateHostSprRecord(hs vsphere.HostInfo, cl *vsphere.Cluster) (int64, error
 	ov := oneview.GetGlobalOVInfrastructure()
 	o := orm.NewOrm()
 
-	trn, err := o.Begin()
+	// gRPC в HP OneView и запись корзины в blade_systems - до Begin: внутри
+	// транзакции они держали бы её блокировки и второе соединение пула.
+	hw, sn, snEnc := GetHostData(hs.SerialNumber) //проверяем серийный номер в hp one view
+	_ = snEnc
+	var blade BladeLink
+	if hw != nil {
+		blade = resolveBladeSystem(hw, ov)
+	}
+
+	trn, err := beginNightlyTx(o)
 	if err != nil {
 		return 0, err
 	}
-	//defer trn.RollbackUnlessCommit()
-
-	hw, sn, snEnc := GetHostData(hs.SerialNumber) //проверяем серийный номер в hp one view
-	_ = snEnc
-	_ = sn
+	defer trn.RollbackUnlessCommit()
 
 	foundHWSpr := false
 	if !foundHWSpr {
@@ -89,7 +94,7 @@ func UpdateHostSprRecord(hs vsphere.HostInfo, cl *vsphere.Cluster) (int64, error
 	hwspr.SourceUpdateType = models.SourceUpdateVMware
 
 	if hw != nil {
-		ImportHWSprRecord(trn, &hwspr, hw, ov)
+		ImportHWSprRecordWithBlade(trn, &hwspr, hw, ov, blade)
 		srvspr.SerialNumber = sn
 		hwspr.SerialNum = sn
 		hwspr.SourceUpdateType = models.SourceUpdateOneView // данные оборудования уточнены из HP OneView - более авторитетный источник, чем голый ESXi
@@ -145,24 +150,18 @@ func UpdateHostSprRecord(hs vsphere.HostInfo, cl *vsphere.Cluster) (int64, error
 				trn.Rollback()
 				return 0, err2
 			}
-			if errH == nil && errS == nil {
-				trn.Commit()
-				return srvId, nil
-			} else {
-				trn.Rollback()
-				if errH != nil {
-					return srvId, errH
-				}
-				if errS != nil {
-					return srvId, errS
-				}
+			if err := trn.Commit(); err != nil {
+				return 0, err
 			}
+			return srvId, nil
 		} else {
 			trn.Rollback()
 			return 0, err2
 		}
 	}
-	trn.Commit()
+	if err := trn.Commit(); err != nil {
+		return 0, err
+	}
 	return 0, err
 }
 

@@ -159,8 +159,8 @@ func logHardwareFieldChange(o orm.QueryExecutor, entityKind string, serverId, bl
 }
 
 // logHardwareEvent - низкоуровневая запись строки в hardware_event_log +
-// (best-effort, не блокирует синхронизацию при ошибке SMTP) отправка
-// email-уведомления, если это включено в конфигурации
+// постановка email-уведомления в очередь (SMTP уходит фоновой горутиной и
+// не держит транзакцию вызывающего), если это включено в конфигурации
 // (config.ConfigData.NotifyOnHardwareChange, см. cmdb/notify.go).
 func logHardwareEvent(o orm.QueryExecutor, entry *models.HardwareEventLog) {
 	if _, err := o.Insert(entry); err != nil {

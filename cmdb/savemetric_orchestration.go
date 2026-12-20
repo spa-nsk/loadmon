@@ -21,10 +21,10 @@ var (
 )
 
 // NightlySaveWorkers - число воркеров ночного сохранения кластеров/хостов/ВМ.
-// Задаётся из app2.json (Storage/NightlySettings) в metrics_grpc; по
-// умолчанию 4 (2026-12-06, 4.3): раньше на каждый кластер безусловно
-// запускались две горутины, что давало неограниченный параллелизм.
-var NightlySaveWorkers = 4
+// Задаётся из app2.json в metrics_grpc; по умолчанию 2 (временно с
+// 2026-12-20, раньше 4 после 2026-12-06: на каждый кластер не запускаются
+// две безусловные горутины).
+var NightlySaveWorkers = 2
 
 // saveMetricMu не даёт ночной очистке ClearMetricData сработать, пока
 // SaveMetricData ещё пишет вчерашние данные. Раньше ClearMetricData
@@ -541,7 +541,7 @@ func InitPerfMetricPeriodAndReloadConfigByKey(mode int, key vsphere.ClusterShort
 // сохраняем данные кластера
 func SaveClusterData(cl *vsphere.Cluster, clusterSpr map[string]*models.ClusterSprRecords, currentTime time.Time) {
 	start := time.Now()
-	saveLog.Printf("SaveClusterData %s: старт (vcenter=%s, datacenter=%s)", cl.Name, cl.Vcenter, cl.Datacenter)
+	saveLog.Printf("\tSaveClusterData %s: старт (vcenter=%s, datacenter=%s)", cl.Name, cl.Vcenter, cl.Datacenter)
 	// поиск информации о кластере в справочнике кластеров
 	clId := int64(0)
 	//produtcion := int(0)
@@ -559,7 +559,7 @@ func SaveClusterData(cl *vsphere.Cluster, clusterSpr map[string]*models.ClusterS
 		// Через gRPC, как в рабочем варианте: справочник может обновляться
 		// отдельным процессом/сервисом БД, а не только этим.
 		if _, status := grpcclient.UpdateClusterSprRecord(cls); status != 1 {
-			saveLog.Println("cmdb.SaveClusterData: ошибка обновления cluster_spr_records:", cl.Name)
+			saveLog.Println("\t\tcmdb.SaveClusterData: ошибка обновления cluster_spr_records:", cl.Name)
 			// clId уже известен из справочника - историю всё равно пишем.
 		}
 
@@ -570,7 +570,7 @@ func SaveClusterData(cl *vsphere.Cluster, clusterSpr map[string]*models.ClusterS
 		var status int
 		clId, status = grpcclient.AddClusterSprRecord(&rec)
 		if status != 1 {
-			saveLog.Println("cmdb.SaveClusterData: ошибка вставки cluster_spr_records:", cl.Name)
+			saveLog.Println("\t\tcmdb.SaveClusterData: ошибка вставки cluster_spr_records:", cl.Name)
 			// Пишем историю с ClusterId=0: лучше сохранить метрики, чем
 			// потерять весь день из-за ошибки справочника.
 			clId = 0
@@ -578,9 +578,9 @@ func SaveClusterData(cl *vsphere.Cluster, clusterSpr map[string]*models.ClusterS
 	}
 	clusterId, err := SaveClusterRecord(cl, clId, currentTime)
 	if err != nil {
-		saveLog.Println("cmdb.SaveClusterData: ошибка записи cluster_record, история хостов/ВМ сохраняется с clusterId=0:", cl.Name, err)
+		saveLog.Println("\t\tcmdb.SaveClusterData: ошибка записи cluster_record, история хостов/ВМ сохраняется с clusterId=0:", cl.Name, err)
 	} else {
-		saveLog.Printf("SaveClusterData %s: cluster_record_id=%d", cl.Name, clusterId)
+		saveLog.Printf("\t\tSaveClusterData %s: cluster_record_id=%d", cl.Name, clusterId)
 	}
 	// Каждый шаг изолирован: ошибка/паника в одном не должна отменять
 	// остальные и терять уже собранные данные.
@@ -606,7 +606,7 @@ func SaveClusterData(cl *vsphere.Cluster, clusterSpr map[string]*models.ClusterS
 	// записи в cluster_spr_records, уже известный на этот момент выше.
 	// ПЕРЕИМЕНОВАНО (2026-09-30) из UpdateClusterDatastoreNames - опечатка.
 	nightlySubmit(func() { UpdateClusterDatacenterNames(cl, clId) })
-	saveLog.Printf("SaveClusterData %s: завершено за %s", cl.Name, time.Since(start).Round(time.Millisecond))
+	saveLog.Printf("\tSaveClusterData %s: завершено за %s", cl.Name, time.Since(start).Round(time.Millisecond))
 }
 
 // safeClusterStep выполняет шаг сохранения кластера, не давая панике
@@ -614,7 +614,7 @@ func SaveClusterData(cl *vsphere.Cluster, clusterSpr map[string]*models.ClusterS
 func safeClusterStep(cl *vsphere.Cluster, name string, f func()) {
 	defer func() {
 		if r := recover(); r != nil {
-			saveLog.Printf("cmdb.SaveClusterData: ПАНИКА в %s для кластера %s: %v", name, cl.Name, r)
+			saveLog.Printf("\t\tcmdb.SaveClusterData: ПАНИКА в %s для кластера %s: %v", name, cl.Name, r)
 		}
 	}()
 	f()

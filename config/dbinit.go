@@ -31,7 +31,10 @@ import (
 //   - statement_timeout=900000 мс (15 мин), 0 в конфиге — выключить;
 //   - lock_timeout не задаётся (0): DDL в RunSyncdb не должен падать из-за
 //     чужой транзакции на старте; при необходимости задаётся
-//     PGLockTimeoutMs в app2.json.
+//     PGLockTimeoutMs в app2.json;
+//   - idle_in_transaction_session_timeout=300000 мс (5 мин), 0 в конфиге —
+//     выключить: PostgreSQL сам закрывает сессию, забывшую про открытую
+//     транзакцию, и снимает её блокировки.
 func pgDataSource(userName, password, dbName, hostName string, port int, sslMode string) string {
 	parts := []string{
 		fmt.Sprintf("user=%s", userName),
@@ -50,6 +53,9 @@ func pgDataSource(userName, password, dbName, hostName string, port int, sslMode
 	}
 	if ms, ok := ConfigData.EffectivePGLockTimeoutMs(); ok && ms > 0 {
 		parts = append(parts, fmt.Sprintf("lock_timeout=%d", ms))
+	}
+	if ms, ok := ConfigData.EffectivePGIdleInTxTimeoutMs(); ok && ms > 0 {
+		parts = append(parts, fmt.Sprintf("idle_in_transaction_session_timeout=%d", ms))
 	}
 	return strings.Join(parts, " ")
 }

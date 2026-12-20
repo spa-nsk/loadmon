@@ -30,7 +30,7 @@
 	"StorageMetricKpiIntervalSec": 300,
 	"StorageMetricWorkers": 2,
 	"StorageMetricStaggerSec": 2,
-	"NightlySaveWorkers": 4,
+	"NightlySaveWorkers": 2,
 	"OneViewCommitBatch": 20,
 	"WorkMode": "api",
 	"AuthMode": "local",

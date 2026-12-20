@@ -20,6 +20,8 @@ alwaysApply: true
 - HTTP API 1С:ITILIUM / getCU → `kontext/19-itilium-api.md`;
 - поля КЕ / cuClass / `cu_fields_catalog.json` → `kontext/20-itilium-cu-fields.md`;
 - интеграции СХД/SCOM/OneView → `kontext/10`–`14`;
+- тестовый стенд, `deploy/test/`, `tools/testseed` → `kontext/21-test-environment.md`;
+- идентификация ВМ (BIOS UUID / Instance UUID) → `kontext/22-instance-uuid-migration.md`;
 - новый документ → добавить пункт в список `kontext/README.md`.
 
 Перед правкой кода сверяйся с `kontext/05-conventions-and-gotchas.md`.

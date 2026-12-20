@@ -1,6 +1,7 @@
 package cmdb
 
 import (
+	"errors"
 	"fmt"
 	"loadmon/grpcclient"
 	vsphere "loadmon/vspheremetrics"
@@ -67,53 +68,68 @@ func SaveStorageVolumes(cl *vsphere.Cluster) {
 	o := orm.NewOrm()
 
 	resetClusterStorageVolumesStatus(o, cl)
+	if len(ds) == 0 {
+		return
+	}
+	servers := clusterHostsServerField(cl)
 
 	for _, st := range ds {
-
-		trn, err := o.Begin()
-		//defer trn.RollbackUnlessCommit()
-		if err != nil {
-			saveLog.Println("Ошибка начала транзакции ", err)
-			return
-		}
-
-		volume := models.StorageVolumes{}
-		volume.UID = strings.ToUpper(st.UID)
-		foundVolume := false
-		err = trn.Read(&volume, "UID")
-		if err == nil {
-			foundVolume = true
-		}
-		if foundVolume && volume.SourceUpdateType == models.StorageSourceUpdateManual {
-			// запись заведена вручную - приоритет источников (2026-09-03):
-			// автообновление (в т.ч. приоритетное vSphere) её не трогает, см.
-			// kontext/05-conventions-and-gotchas.md, раздел про СХД
-			trn.Rollback()
-			continue
-		}
-		ImportStorageCL(cl, &volume)
-		ImportStorage(st, &volume)
-		if foundVolume {
-			_, err = trn.Update(&volume)
-			if err != nil {
-				saveLog.Println("Ошибка обновления записи StorageVolumes UID=", st.UID, err)
-				trn.Rollback()
-				continue
+		if err := saveStorageVolume(o, cl, st, servers); err != nil {
+			saveLog.Println("Ошибка сохранения StorageVolumes UID=", st.UID, err)
+			if errors.Is(err, errStorageBegin) {
+				return
 			}
-		} else {
-			_, err = trn.Insert(&volume)
-			if err != nil {
-				saveLog.Println("Ошибка вставки записи StorageVolumes UID=", st.UID, err)
-				trn.Rollback()
-				continue
-			}
-		}
-		err = trn.Commit()
-		if err != nil {
-			saveLog.Println("Ошибка завершения транзакции", err)
-			trn.Rollback()
 		}
 	}
+}
+
+var errStorageBegin = errors.New("ошибка начала транзакции")
+
+// saveStorageVolume сохраняет один датастор кластера в своей транзакции.
+func saveStorageVolume(o orm.Ormer, cl *vsphere.Cluster, st *vsphere.Datastore, servers string) error {
+	trn, err := beginNightlyTx(o)
+	if err != nil {
+		return fmt.Errorf("%w: %v", errStorageBegin, err)
+	}
+	defer trn.RollbackUnlessCommit()
+
+	volume := models.StorageVolumes{}
+	volume.UID = strings.ToUpper(st.UID)
+	foundVolume := trn.Read(&volume, "UID") == nil
+	if foundVolume && volume.SourceUpdateType == models.StorageSourceUpdateManual {
+		// запись заведена вручную - приоритет источников (2026-09-03):
+		// автообновление (в т.ч. приоритетное vSphere) её не трогает, см.
+		// kontext/05-conventions-and-gotchas.md, раздел про СХД
+		return nil
+	}
+	volume.Vcenter = cl.Vcenter
+	volume.Datacenter = cl.Datacenter
+	volume.Cluster = cl.Name
+	if servers != "" {
+		volume.Server = servers
+	}
+	ImportStorage(st, &volume)
+	if foundVolume {
+		if _, err = trn.Update(&volume); err != nil {
+			return fmt.Errorf("обновление: %w", err)
+		}
+	} else {
+		if _, err = trn.Insert(&volume); err != nil {
+			return fmt.Errorf("вставка: %w", err)
+		}
+	}
+	if err = trn.Commit(); err != nil {
+		return fmt.Errorf("commit: %w", err)
+	}
+	return nil
+}
+
+// clusterHostsServerField - короткие имена хостов кластера через ";" для
+// StorageVolumes.Server (gRPC GetClusterHost, вне транзакции).
+func clusterHostsServerField(cl *vsphere.Cluster) string {
+	var v models.StorageVolumes
+	ImportStorageCL(cl, &v)
+	return v.Server
 }
 
 // resetClusterStorageVolumesStatus сбрасывает Status=0 у vSphere-датасторов
