@@ -19,7 +19,7 @@
 	"DBConvertMode": false,
 	"DBMigrate": false,
 	"DBConvert": {"UserName":"work","Password":"change-me","DBName":"loadmonv","HostName":"127.0.0.1","Port":5432,"SSLmode":"disable"},
-	"StorageMetricIntervalSec": 60,
+	"StorageMetricIntervalSec": 300,
 	"StorageMetricKpiIntervalSec": 300,
 	"StorageMetricWorkers": 2,
 	"StorageMetricStaggerSec": 2,
