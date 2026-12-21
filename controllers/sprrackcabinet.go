@@ -343,10 +343,65 @@ func (this *MainController) SprRackCabinetEdit() {
 	this.Data["RC"] = rec
 }
 
-// SprRackCabinetDelete - удаление шкафа администратором. Перед удалением
-// в одной транзакции отвязывает всё оборудование, привязанное к шкафу:
-// серверы, блейд-корзины, сетевое оборудование, ленточные библиотеки и
-// размещения СХД. Само оборудование не удаляется.
+// deleteRackCabinet отвязывает от шкафа всё оборудование и удаляет сам шкаф
+// одной транзакцией. Возвращает имя удалённого шкафа и число отвязанных
+// записей оборудования. Используется и из списка шкафов, и из 3D-редактора
+// размещения /sprsrv/datacentersiterackmap.
+func deleteRackCabinet(o orm.Ormer, id int64) (string, int64, error) {
+	trn, err := o.Begin()
+	if err != nil {
+		return "", 0, fmt.Errorf("ошибка начала транзакции: %v", err)
+	}
+	fail := func(err error) (string, int64, error) {
+		_ = trn.Rollback()
+		return "", 0, err
+	}
+
+	var rec models.RackCabinet
+	if err := trn.QueryTable("cmdb_rack_cabinet").Filter("Id", id).One(&rec); err != nil {
+		return fail(fmt.Errorf("шкаф с Id=%d не найден: %v", id, err))
+	}
+
+	// Сначала отвязываем оборудование от шкафа и обнуляем позиции в юнитах.
+	// DatacenterSiteId у коммутаторов/размещений СХД не трогаем: он может
+	// содержать самостоятельную привязку к площадке.
+	updates := []struct {
+		name   string
+		model  interface{}
+		params orm.Params
+	}{
+		{"серверы", new(models.ServerHardware), orm.Params{"RackCabinetId": 0, "StartUnitPos": 0, "SizeUnit": 0}},
+		{"блейд-корзины", new(models.BladeSystems), orm.Params{"RackCabinetId": 0, "StartUnitPos": 0, "EndUnitPos": 0, "SizeUnit": 0}},
+		{"сетевое оборудование", new(models.SwitchSprRecords), orm.Params{"RackCabinetId": 0, "StartUnitPos": 0, "SizeUnit": 0}},
+		{"ленточные библиотеки", new(models.TapeLibrary), orm.Params{"RackCabinetId": 0, "StartUnitPos": 0, "SizeUnit": 0}},
+		{"размещения СХД", new(models.StorageSystemPlacement), orm.Params{"RackCabinetId": 0, "StartUnitPos": 0, "EndUnitPos": 0, "SizeUnit": 0}},
+	}
+	var unlinked int64
+	for _, up := range updates {
+		n, err := trn.QueryTable(up.model).Filter("RackCabinetId", id).Update(up.params)
+		if err != nil {
+			return fail(fmt.Errorf("ошибка отвязки оборудования (%s): %v", up.name, err))
+		}
+		unlinked += n
+	}
+
+	// История мощности удалённого шкафа больше не имеет объекта привязки.
+	if _, err := trn.QueryTable(new(models.RackPowerRecord)).Filter("RackCabinetId", id).Delete(); err != nil {
+		return fail(fmt.Errorf("ошибка удаления истории мощности шкафа: %v", err))
+	}
+
+	if _, err := trn.Delete(&rec); err != nil {
+		return fail(fmt.Errorf("ошибка удаления шкафа: %v", err))
+	}
+	if err := trn.Commit(); err != nil {
+		_ = trn.Rollback()
+		return "", 0, fmt.Errorf("ошибка фиксации удаления шкафа: %v", err)
+	}
+	return rec.Name, unlinked, nil
+}
+
+// SprRackCabinetDelete - удаление шкафа администратором из списка. Перед
+// удалением отвязывается всё оборудование (см. deleteRackCabinet).
 //
 // Маршрут: POST /sprsrv/rackcabinetdelete/:id
 func (this *MainController) SprRackCabinetDelete() {
@@ -369,68 +424,15 @@ func (this *MainController) SprRackCabinetDelete() {
 		return
 	}
 
-	o := orm.NewOrm()
-	trn, err := o.Begin()
+	name, unlinked, err := deleteRackCabinet(orm.NewOrm(), id)
 	if err != nil {
-		flash.Error("Ошибка начала транзакции: %v", err)
+		flash.Error("%v", err)
 		flash.Store(&this.Controller)
 		redirect()
-		return
-	}
-	fail := func(format string, args ...interface{}) {
-		_ = trn.Rollback()
-		flash.Error(format, args...)
-		flash.Store(&this.Controller)
-		redirect()
-	}
-
-	var rec models.RackCabinet
-	if err := trn.QueryTable("cmdb_rack_cabinet").Filter("Id", id).One(&rec); err != nil {
-		fail("Шкаф с Id=%d не найден: %v", id, err)
-		return
-	}
-
-	// Сначала отвязываем оборудование от шкафа и обнуляем позиции в юнитах.
-	// DatacenterSiteId у коммутаторов/размещений СХД не трогаем: он может
-	// содержать самостоятельную привязку к площадке.
-	updates := []struct {
-		name   string
-		model  interface{}
-		params orm.Params
-	}{
-		{"серверы", new(models.ServerHardware), orm.Params{"RackCabinetId": 0, "StartUnitPos": 0, "SizeUnit": 0}},
-		{"блейд-корзины", new(models.BladeSystems), orm.Params{"RackCabinetId": 0, "StartUnitPos": 0, "EndUnitPos": 0, "SizeUnit": 0}},
-		{"сетевое оборудование", new(models.SwitchSprRecords), orm.Params{"RackCabinetId": 0, "StartUnitPos": 0, "SizeUnit": 0}},
-		{"ленточные библиотеки", new(models.TapeLibrary), orm.Params{"RackCabinetId": 0, "StartUnitPos": 0, "SizeUnit": 0}},
-		{"размещения СХД", new(models.StorageSystemPlacement), orm.Params{"RackCabinetId": 0, "StartUnitPos": 0, "EndUnitPos": 0, "SizeUnit": 0}},
-	}
-	var unlinked int64
-	for _, up := range updates {
-		n, err := trn.QueryTable(up.model).Filter("RackCabinetId", id).Update(up.params)
-		if err != nil {
-			fail("Ошибка отвязки оборудования (%s): %v", up.name, err)
-			return
-		}
-		unlinked += n
-	}
-
-	// История мощности удалённого шкафа больше не имеет объекта привязки.
-	if _, err := trn.QueryTable(new(models.RackPowerRecord)).Filter("RackCabinetId", id).Delete(); err != nil {
-		fail("Ошибка удаления истории мощности шкафа: %v", err)
-		return
-	}
-
-	if _, err := trn.Delete(&rec); err != nil {
-		fail("Ошибка удаления шкафа: %v", err)
-		return
-	}
-	if err := trn.Commit(); err != nil {
-		fail("Ошибка фиксации удаления шкафа: %v", err)
 		return
 	}
 
 	RegisterRequest(this, LogTypeEditReference)
-	name := rec.Name
 	if strings.TrimSpace(name) == "" {
 		name = "#" + idStr
 	}
