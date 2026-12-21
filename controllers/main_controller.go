@@ -257,6 +257,34 @@ func (this *MainController) RequireLocalAuth() bool {
 	return false
 }
 
+// CanAdmin проверяет, что текущий пользователь — администратор
+// (privilage == 3). Используется для действий, доступных только
+// администраторам (например, удаление шкафа).
+func (this *MainController) CanAdmin() bool {
+	sess := this.GetSession("loadmon")
+	if sess == nil {
+		return false
+	}
+	filter, ok := sess.(models.LoadFilter)
+	if !ok {
+		return false
+	}
+	priv, _ := filter.Map["privilage"].(int)
+	return priv == 3
+}
+
+// RequireAdmin - CanAdmin с готовым отказом через flash. Вызывающий
+// обработчик обязан после false прервать действие до любых изменений БД.
+func (this *MainController) RequireAdmin() bool {
+	if this.CanAdmin() {
+		return true
+	}
+	flash := beego.NewFlash()
+	flash.Error("Недостаточно прав. Требуются права администратора.")
+	flash.Store(&this.Controller)
+	return false
+}
+
 func (this *MainController) SaveContent(name string, data interface{}) {
 	sess := this.GetSession("loadmon")
 	if sess != nil {
