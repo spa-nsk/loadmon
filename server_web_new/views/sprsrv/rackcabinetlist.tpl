@@ -89,6 +89,9 @@
                 <td id="rcRowMenu{{$rc.Id}}" class="d-none">
                     <a class="ctx-menu-item" href="/sprsrv/rackcabinetedit/{{$rc.Id}}" target="_blank">Редактировать</a>
                     <a class="ctx-menu-item" href="/sprsrv/rackcabinetview/{{$rc.Id}}" target="_blank">Вид шкафа с оборудованием</a>
+                    {{if eq $.Privilage 3}}
+                    <a class="ctx-menu-item text-danger" href="#" data-rack-delete-id="{{$rc.Id}}" data-rack-delete-name="{{$rc.Name}}">Удалить</a>
+                    {{end}}
                 </td>
             </tr>
             {{else}}
@@ -269,6 +272,23 @@
             menu.classList.add('d-none');
             menu.innerHTML = '';
         }
+
+        menu.addEventListener('click', function (evt) {
+            var deleteItem = evt.target.closest ? evt.target.closest('[data-rack-delete-id]') : null;
+            if (!deleteItem) return;
+            evt.preventDefault();
+            evt.stopPropagation();
+            var id = deleteItem.getAttribute('data-rack-delete-id');
+            var name = deleteItem.getAttribute('data-rack-delete-name') || ('#' + id);
+            if (!confirm('Удалить шкаф «' + name + '»? Всё оборудование будет отвязано от шкафа.')) return;
+            hideMenu();
+            var form = document.createElement('form');
+            form.method = 'POST';
+            form.action = '/sprsrv/rackcabinetdelete/' + encodeURIComponent(id);
+            form.style.display = 'none';
+            document.body.appendChild(form);
+            form.submit();
+        });
 
         document.querySelectorAll('.row-context-target').forEach(function (row) {
             row.addEventListener('contextmenu', function (evt) {

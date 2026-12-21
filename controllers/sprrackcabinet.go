@@ -64,7 +64,9 @@ func (this *MainController) SprRackCabinet() {
 	this.Data["ListId"] = Id
 
 	m := sess.(models.LoadFilter).Map
-	flash := beego.NewFlash()
+	// ReadFromRequest нужен для сообщений после редиректа (например, после
+	// удаления шкафа), а не только для ошибок в текущем POST фильтра.
+	flash := beego.ReadFromRequest(&this.Controller)
 
 	const keyFilter = "RackCabinetFilter"
 	filter, ok := m[keyFilter].(*RackCabinetFilter)
@@ -339,6 +341,102 @@ func (this *MainController) SprRackCabinetEdit() {
 	this.Data["DatacenterSites"] = sites
 
 	this.Data["RC"] = rec
+}
+
+// SprRackCabinetDelete - удаление шкафа администратором. Перед удалением
+// в одной транзакции отвязывает всё оборудование, привязанное к шкафу:
+// серверы, блейд-корзины, сетевое оборудование, ленточные библиотеки и
+// размещения СХД. Само оборудование не удаляется.
+//
+// Маршрут: POST /sprsrv/rackcabinetdelete/:id
+func (this *MainController) SprRackCabinetDelete() {
+	flash := beego.NewFlash()
+	redirect := func() {
+		this.Redirect("/sprsrv/rackcabinetlist/0", 302)
+	}
+
+	if !this.RequireAdmin() {
+		redirect()
+		return
+	}
+
+	idStr := this.Ctx.Input.Param(":id")
+	id, err := strconv.ParseInt(idStr, 10, 64)
+	if err != nil || id <= 0 {
+		flash.Error("Некорректный идентификатор шкафа: %s", idStr)
+		flash.Store(&this.Controller)
+		redirect()
+		return
+	}
+
+	o := orm.NewOrm()
+	trn, err := o.Begin()
+	if err != nil {
+		flash.Error("Ошибка начала транзакции: %v", err)
+		flash.Store(&this.Controller)
+		redirect()
+		return
+	}
+	fail := func(format string, args ...interface{}) {
+		_ = trn.Rollback()
+		flash.Error(format, args...)
+		flash.Store(&this.Controller)
+		redirect()
+	}
+
+	var rec models.RackCabinet
+	if err := trn.QueryTable("cmdb_rack_cabinet").Filter("Id", id).One(&rec); err != nil {
+		fail("Шкаф с Id=%d не найден: %v", id, err)
+		return
+	}
+
+	// Сначала отвязываем оборудование от шкафа и обнуляем позиции в юнитах.
+	// DatacenterSiteId у коммутаторов/размещений СХД не трогаем: он может
+	// содержать самостоятельную привязку к площадке.
+	updates := []struct {
+		name   string
+		model  interface{}
+		params orm.Params
+	}{
+		{"серверы", new(models.ServerHardware), orm.Params{"RackCabinetId": 0, "StartUnitPos": 0, "SizeUnit": 0}},
+		{"блейд-корзины", new(models.BladeSystems), orm.Params{"RackCabinetId": 0, "StartUnitPos": 0, "EndUnitPos": 0, "SizeUnit": 0}},
+		{"сетевое оборудование", new(models.SwitchSprRecords), orm.Params{"RackCabinetId": 0, "StartUnitPos": 0, "SizeUnit": 0}},
+		{"ленточные библиотеки", new(models.TapeLibrary), orm.Params{"RackCabinetId": 0, "StartUnitPos": 0, "SizeUnit": 0}},
+		{"размещения СХД", new(models.StorageSystemPlacement), orm.Params{"RackCabinetId": 0, "StartUnitPos": 0, "EndUnitPos": 0, "SizeUnit": 0}},
+	}
+	var unlinked int64
+	for _, up := range updates {
+		n, err := trn.QueryTable(up.model).Filter("RackCabinetId", id).Update(up.params)
+		if err != nil {
+			fail("Ошибка отвязки оборудования (%s): %v", up.name, err)
+			return
+		}
+		unlinked += n
+	}
+
+	// История мощности удалённого шкафа больше не имеет объекта привязки.
+	if _, err := trn.QueryTable(new(models.RackPowerRecord)).Filter("RackCabinetId", id).Delete(); err != nil {
+		fail("Ошибка удаления истории мощности шкафа: %v", err)
+		return
+	}
+
+	if _, err := trn.Delete(&rec); err != nil {
+		fail("Ошибка удаления шкафа: %v", err)
+		return
+	}
+	if err := trn.Commit(); err != nil {
+		fail("Ошибка фиксации удаления шкафа: %v", err)
+		return
+	}
+
+	RegisterRequest(this, LogTypeEditReference)
+	name := rec.Name
+	if strings.TrimSpace(name) == "" {
+		name = "#" + idStr
+	}
+	flash.Notice("Шкаф «%s» удалён. Отвязано записей оборудования: %d.", name, unlinked)
+	flash.Store(&this.Controller)
+	redirect()
 }
 
 // exportRackCabinetXLSX формирует и отдаёт клиенту XLSX-файл с записями

@@ -107,6 +107,7 @@ func init() {
 	// и с BladeSystems/ServerHardware (RackCabinetId на этих моделях).
 	beego.Router("/sprsrv/rackcabinetlist/:id([0-9]+)", &controllers.MainController{}, "get,post:SprRackCabinet")
 	beego.Router("/sprsrv/rackcabinetedit/:id([0-9]+)", &controllers.MainController{}, "get,post:SprRackCabinetEdit")
+	beego.Router("/sprsrv/rackcabinetdelete/:id([0-9]+)", &controllers.MainController{}, "post:SprRackCabinetDelete")      // удаление шкафа администратором с отвязкой оборудования
 	beego.Router("/sprsrv/datacentersitemap", &controllers.MainController{}, "get:SprDatacenterSiteMap")                   // карта всех площадок/ЦОД: города -> здания -> этажи -> комнаты
 	beego.Router("/sprsrv/datacentersiteview/:id([0-9]+)", &controllers.MainController{}, "get:SprDatacenterSiteView")     // просмотр оборудования ЦОД: изометрия зала + шкаф крупно
 	beego.Router("/sprsrv/datacenterequipview/:id([0-9]+)", &controllers.MainController{}, "get:SprDatacenterEquipView")   // визуализация оборудования площадки с фильтром населённый пункт / ЦОД
