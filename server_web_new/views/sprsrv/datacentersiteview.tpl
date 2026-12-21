@@ -150,6 +150,7 @@
     {{end}}
     {{end}}
 </div>
+{{if .EditMode}}<div id="dvRackMapMenu" class="ctx-menu d-none"></div>{{end}}
 {{if .ITMode}}
 <div id="dvEmpty" class="dv-empty d-none">{{if .HasSystem}}Для ИТ-системы не найдено оборудования с размещением{{else}}Выберите ИТ-систему и нажмите «Показать»{{end}}</div>
 {{else if .ShowEquipFilters}}
@@ -402,6 +403,7 @@
     // Режим редактирования размещения шкафов (/sprsrv/datacentersiterackmap):
     // та же 3D-сцена, но шкафы и точка входа перетаскиваются и сохраняются.
     var EDIT = {{if .EditMode}}true{{else}}false{{end}};
+    var IS_ADMIN = {{if eq .Privilage 3}}true{{else}}false{{end}};
     var entrance = { x: (DATA && DATA.entranceX) || 0, y: (DATA && DATA.entranceY) || 0 };
     var canvas = document.getElementById('dvCanvas');
     var emptyEl = document.getElementById('dvEmpty');
@@ -2197,6 +2199,70 @@
         });
         if (DATA.editAutoFilled) {
             editShowStatus('План был пуст — шкафы расставлены автоматически. Проверьте расположение и нажмите «Сохранить».', 'info');
+        }
+
+        // Правый клик по шкафу в редакторе: удаление (только администратор).
+        var rackMapMenu = document.getElementById('dvRackMapMenu');
+        function hideRackMapMenu() {
+            if (!rackMapMenu) return;
+            rackMapMenu.classList.add('d-none');
+            rackMapMenu.innerHTML = '';
+        }
+        if (rackMapMenu) {
+            canvas.addEventListener('contextmenu', function (evt) {
+                var rect = canvas.getBoundingClientRect();
+                var hit = pick(evt.clientX - rect.left, evt.clientY - rect.top);
+                hideRackMapMenu();
+                if (!hit || !hit.r || hit.r.shelf) return;
+                evt.preventDefault();
+                if (!IS_ADMIN) return;
+
+                var deleteItem = document.createElement('a');
+                deleteItem.className = 'ctx-menu-item text-danger';
+                deleteItem.href = '#';
+                deleteItem.textContent = 'Удалить';
+                deleteItem.addEventListener('click', function (e) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    hideRackMapMenu();
+                    var rackName = hit.r.name || ('#' + hit.r.id);
+                    if (!confirm('Удалить шкаф «' + rackName + '»? Всё оборудование будет отвязано от шкафа. Несохранённые перемещения плана будут потеряны.')) return;
+                    var deleteUrl = '/sprsrv/datacentersiterackmapdelete/{{.Id}}/' + encodeURIComponent(hit.r.id);
+                    fetch(deleteUrl, { method: 'POST', headers: { 'Accept': 'application/json' } })
+                        .then(function (resp) {
+                            return resp.json().catch(function () {
+                                return { ok: false, error: 'HTTP ' + resp.status };
+                            }).then(function (data) { return { status: resp.status, data: data }; });
+                        })
+                        .then(function (res) {
+                            if (res.data && res.data.ok) {
+                                window.location.reload();
+                                return;
+                            }
+                            editShowStatus('Не удалось удалить шкаф: ' + ((res.data && res.data.error) || ('HTTP ' + res.status)), 'danger');
+                        })
+                        .catch(function (err) {
+                            editShowStatus('Не удалось удалить шкаф: ' + err, 'danger');
+                        });
+                });
+                rackMapMenu.appendChild(deleteItem);
+                rackMapMenu.classList.remove('d-none');
+                var mx = evt.clientX, my = evt.clientY;
+                var maxX = window.innerWidth - rackMapMenu.offsetWidth - 8;
+                var maxY = window.innerHeight - rackMapMenu.offsetHeight - 8;
+                if (mx > maxX) mx = Math.max(8, maxX);
+                if (my > maxY) my = Math.max(8, maxY);
+                rackMapMenu.style.left = mx + 'px';
+                rackMapMenu.style.top = my + 'px';
+            });
+            document.addEventListener('click', function (evt) {
+                if (!rackMapMenu.contains(evt.target)) hideRackMapMenu();
+            });
+            document.addEventListener('scroll', hideRackMapMenu, true);
+            window.addEventListener('resize', hideRackMapMenu);
+            document.addEventListener('keydown', function (evt) {
+                if (evt.key === 'Escape') hideRackMapMenu();
+            });
         }
     }
 

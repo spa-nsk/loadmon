@@ -259,6 +259,49 @@ func (this *MainController) SprDatacenterSiteRackMapSave() {
 	this.ServeJSON()
 }
 
+// SprDatacenterSiteRackMapDelete - удаление шкафа из 3D-редактора
+// размещения /sprsrv/datacentersiterackmap. Доступно только администратору;
+// оборудование отвязывается тем же deleteRackCabinet, что и при удалении из
+// списка шкафов.
+//
+// Маршрут: POST /sprsrv/datacentersiterackmapdelete/:siteId/:rackId
+func (this *MainController) SprDatacenterSiteRackMapDelete() {
+	if !this.CanAdmin() {
+		this.jsonRackMapError(403, "Недостаточно прав. Требуются права администратора.")
+		return
+	}
+	siteId, err := strconv.ParseInt(this.Ctx.Input.Param(":siteId"), 10, 64)
+	if err != nil || siteId <= 0 {
+		this.jsonRackMapError(400, "Некорректный идентификатор площадки")
+		return
+	}
+	rackId, err := strconv.ParseInt(this.Ctx.Input.Param(":rackId"), 10, 64)
+	if err != nil || rackId <= 0 {
+		this.jsonRackMapError(400, "Некорректный идентификатор шкафа")
+		return
+	}
+
+	o := orm.NewOrm()
+	var rec models.RackCabinet
+	if err := o.QueryTable(new(models.RackCabinet)).Filter("Id", rackId).One(&rec); err != nil {
+		this.jsonRackMapError(404, fmt.Sprintf("Шкаф Id=%d не найден", rackId))
+		return
+	}
+	if rec.DatacenterSiteId != siteId {
+		this.jsonRackMapError(404, fmt.Sprintf("Шкаф Id=%d не принадлежит площадке Id=%d", rackId, siteId))
+		return
+	}
+
+	name, unlinked, err := deleteRackCabinet(o, rackId)
+	if err != nil {
+		this.jsonRackMapError(500, err.Error())
+		return
+	}
+	RegisterRequest(this, LogTypeEditReference)
+	this.Data["json"] = map[string]any{"ok": true, "id": rackId, "name": name, "unlinked": unlinked}
+	this.ServeJSON()
+}
+
 // jsonRackMapError отдаёт JSON-ошибку с HTTP-статусом (для fetch на странице).
 func (this *MainController) jsonRackMapError(status int, msg string) {
 	this.Ctx.Output.SetStatus(status)
