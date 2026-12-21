@@ -287,25 +287,29 @@ func main() {
 		j.start(ctx)
 	}
 
-	dailyJobs := []*dailyJob{
-		// Ночное сохранение метрик кластеров/хостов/ВМ (было 23:59:59 и далее
-		// каждые 24 часа через timer/ticker4).
-		newDailyJob("save-metric-data", 23*time.Hour+59*time.Minute+59*time.Second, func(context.Context) {
+	dailyJobs := make([]*dailyJob, 0, 2)
+	// Суточное сохранение внутри metrics_grpc включается флагом
+	// SaveDataScheduleEnabled. При запуске отдельного metrics_saver флаг
+	// должен быть false, чтобы не было двух писателей.
+	if config.ConfigData.EffectiveSaveDataScheduleEnabled() {
+		dailyJobs = append(dailyJobs, newDailyJob("save-metric-data", 23*time.Hour+59*time.Minute+59*time.Second, func(context.Context) {
 			cmdb.SaveMetricData()
-		}),
-		// ВРЕМЕННО ОТКЛЮЧЕНО (2026-12-18) cmdb.ClearMetricData(): глобальная очистка в 06:00
-		// отключена по просьбе пользователя. Очистка in-memory Perf
-		// выполняется после завершения записи каждого кластера; retention
-		// остаётся только при старте metrics_grpc.
-		newDailyJob("clear-metric-data", 6*time.Hour, func(context.Context) {
-			// 	cmdb.ClearMetricData()
-			cmdb.ClearOldMetric()
-			cmdb.ClearOldStorageEventLog()
-			cmdb.ClearOldHardwareEventLog()
-			cmdb.ClearOldVCenterAlarms()
-			auditlog.ClearOldServerSprEventLog()
-		}),
+		}))
+	} else {
+		log.Println("metrics_grpc: суточное сохранение VMware отключено (SaveDataScheduleEnabled=false)")
 	}
+	// ВРЕМЕННО ОТКЛЮЧЕНО (2026-12-18) cmdb.ClearMetricData(): глобальная очистка в 06:00
+	// отключена по просьбе пользователя. Очистка in-memory Perf
+	// выполняется после завершения записи каждого кластера; retention
+	// остаётся только при старте metrics_grpc.
+	dailyJobs = append(dailyJobs, newDailyJob("clear-metric-data", 6*time.Hour, func(context.Context) {
+		// 	cmdb.ClearMetricData()
+		cmdb.ClearOldMetric()
+		cmdb.ClearOldStorageEventLog()
+		cmdb.ClearOldHardwareEventLog()
+		cmdb.ClearOldVCenterAlarms()
+		auditlog.ClearOldServerSprEventLog()
+	}))
 	for _, j := range dailyJobs {
 		j.start(ctx)
 	}

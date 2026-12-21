@@ -71,6 +71,9 @@ const (
 	Loadmon_ClearMetric_FullMethodName                  = "/protocol.Loadmon/ClearMetric"
 	Loadmon_ClearMetricByKey_FullMethodName             = "/protocol.Loadmon/ClearMetricByKey"
 	Loadmon_ClearAllMetricByKey_FullMethodName          = "/protocol.Loadmon/ClearAllMetricByKey"
+	Loadmon_PruneStaleClusters_FullMethodName           = "/protocol.Loadmon/PruneStaleClusters"
+	Loadmon_GetSaveDataStatus_FullMethodName            = "/protocol.Loadmon/GetSaveDataStatus"
+	Loadmon_CheckHealth_FullMethodName                  = "/protocol.Loadmon/CheckHealth"
 	Loadmon_GetServerHardwareBySN_FullMethodName        = "/protocol.Loadmon/GetServerHardwareBySN"
 	Loadmon_GetServerHardwareByName_FullMethodName      = "/protocol.Loadmon/GetServerHardwareByName"
 	Loadmon_GetServerHardwareByVirtualSN_FullMethodName = "/protocol.Loadmon/GetServerHardwareByVirtualSN"
@@ -165,6 +168,13 @@ type LoadmonClient interface {
 	ClearMetric(ctx context.Context, in *Duration, opts ...grpc.CallOption) (*StatusWork, error)
 	ClearMetricByKey(ctx context.Context, in *ClearMetricKey, opts ...grpc.CallOption) (*StatusWork, error)
 	ClearAllMetricByKey(ctx context.Context, in *ClearMetricKey, opts ...grpc.CallOption) (*StatusWork, error)
+	// Удалить из памяти metrics_grpc кластеры, помеченные как исчезнувшие из
+	// vCenter (после успешного суточного сохранения).
+	PruneStaleClusters(ctx context.Context, in *Empty, opts ...grpc.CallOption) (*PruneResult, error)
+	// Статус флага суточного сохранения и активной записи (по advisory lock).
+	GetSaveDataStatus(ctx context.Context, in *Empty, opts ...grpc.CallOption) (*SaveDataStatus, error)
+	// Проверка доступности API gRPC (для metrics_saver).
+	CheckHealth(ctx context.Context, in *Empty, opts ...grpc.CallOption) (*HealthStatus, error)
 	//HP One View
 	GetServerHardwareBySN(ctx context.Context, in *SerialNumber, opts ...grpc.CallOption) (*ServerHardware, error)
 	GetServerHardwareByName(ctx context.Context, in *ServerName, opts ...grpc.CallOption) (*ServerHardware, error)
@@ -697,6 +707,36 @@ func (c *loadmonClient) ClearAllMetricByKey(ctx context.Context, in *ClearMetric
 	return out, nil
 }
 
+func (c *loadmonClient) PruneStaleClusters(ctx context.Context, in *Empty, opts ...grpc.CallOption) (*PruneResult, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PruneResult)
+	err := c.cc.Invoke(ctx, Loadmon_PruneStaleClusters_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *loadmonClient) GetSaveDataStatus(ctx context.Context, in *Empty, opts ...grpc.CallOption) (*SaveDataStatus, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SaveDataStatus)
+	err := c.cc.Invoke(ctx, Loadmon_GetSaveDataStatus_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *loadmonClient) CheckHealth(ctx context.Context, in *Empty, opts ...grpc.CallOption) (*HealthStatus, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(HealthStatus)
+	err := c.cc.Invoke(ctx, Loadmon_CheckHealth_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *loadmonClient) GetServerHardwareBySN(ctx context.Context, in *SerialNumber, opts ...grpc.CallOption) (*ServerHardware, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ServerHardware)
@@ -897,6 +937,13 @@ type LoadmonServer interface {
 	ClearMetric(context.Context, *Duration) (*StatusWork, error)
 	ClearMetricByKey(context.Context, *ClearMetricKey) (*StatusWork, error)
 	ClearAllMetricByKey(context.Context, *ClearMetricKey) (*StatusWork, error)
+	// Удалить из памяти metrics_grpc кластеры, помеченные как исчезнувшие из
+	// vCenter (после успешного суточного сохранения).
+	PruneStaleClusters(context.Context, *Empty) (*PruneResult, error)
+	// Статус флага суточного сохранения и активной записи (по advisory lock).
+	GetSaveDataStatus(context.Context, *Empty) (*SaveDataStatus, error)
+	// Проверка доступности API gRPC (для metrics_saver).
+	CheckHealth(context.Context, *Empty) (*HealthStatus, error)
 	//HP One View
 	GetServerHardwareBySN(context.Context, *SerialNumber) (*ServerHardware, error)
 	GetServerHardwareByName(context.Context, *ServerName) (*ServerHardware, error)
@@ -1045,6 +1092,15 @@ func (UnimplementedLoadmonServer) ClearMetricByKey(context.Context, *ClearMetric
 }
 func (UnimplementedLoadmonServer) ClearAllMetricByKey(context.Context, *ClearMetricKey) (*StatusWork, error) {
 	return nil, status.Error(codes.Unimplemented, "method ClearAllMetricByKey not implemented")
+}
+func (UnimplementedLoadmonServer) PruneStaleClusters(context.Context, *Empty) (*PruneResult, error) {
+	return nil, status.Error(codes.Unimplemented, "method PruneStaleClusters not implemented")
+}
+func (UnimplementedLoadmonServer) GetSaveDataStatus(context.Context, *Empty) (*SaveDataStatus, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetSaveDataStatus not implemented")
+}
+func (UnimplementedLoadmonServer) CheckHealth(context.Context, *Empty) (*HealthStatus, error) {
+	return nil, status.Error(codes.Unimplemented, "method CheckHealth not implemented")
 }
 func (UnimplementedLoadmonServer) GetServerHardwareBySN(context.Context, *SerialNumber) (*ServerHardware, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetServerHardwareBySN not implemented")
@@ -1690,6 +1746,60 @@ func _Loadmon_ClearAllMetricByKey_Handler(srv interface{}, ctx context.Context, 
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Loadmon_PruneStaleClusters_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(Empty)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(LoadmonServer).PruneStaleClusters(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Loadmon_PruneStaleClusters_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(LoadmonServer).PruneStaleClusters(ctx, req.(*Empty))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Loadmon_GetSaveDataStatus_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(Empty)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(LoadmonServer).GetSaveDataStatus(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Loadmon_GetSaveDataStatus_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(LoadmonServer).GetSaveDataStatus(ctx, req.(*Empty))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Loadmon_CheckHealth_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(Empty)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(LoadmonServer).CheckHealth(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Loadmon_CheckHealth_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(LoadmonServer).CheckHealth(ctx, req.(*Empty))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _Loadmon_GetServerHardwareBySN_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(SerialNumber)
 	if err := dec(in); err != nil {
@@ -1962,6 +2072,18 @@ var Loadmon_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ClearAllMetricByKey",
 			Handler:    _Loadmon_ClearAllMetricByKey_Handler,
+		},
+		{
+			MethodName: "PruneStaleClusters",
+			Handler:    _Loadmon_PruneStaleClusters_Handler,
+		},
+		{
+			MethodName: "GetSaveDataStatus",
+			Handler:    _Loadmon_GetSaveDataStatus_Handler,
+		},
+		{
+			MethodName: "CheckHealth",
+			Handler:    _Loadmon_CheckHealth_Handler,
 		},
 		{
 			MethodName: "GetServerHardwareBySN",

@@ -211,9 +211,14 @@ type JsonConfig struct {
 	StorageMetricWorkers        int // параллельных СХД в цикле; 0 -> 2
 	StorageMetricStaggerSec     int // пауза между СХД в воркере, с; 0 -> 2
 	NightlySaveWorkers          int // воркеры ночного сохранения кластеров; 0 -> 2 (2-32); временно 2 с 2026-12-20
-	OneViewCommitBatch          int // серверов OneView на один commit; 0 -> 20 (1-100)
-	WorkMode                    string
-	AuthMode                    string // режим авторизации пользователей веб-интерфейса: "domain" - Kerberos/SPNEGO (Active Directory), "local" - логин/пароль по локальной таблице models.AuthUser. Пусто или неизвестное значение трактуется как "domain" (поведение по умолчанию, сохраняет совместимость)
+	// SaveDataScheduleEnabled разрешает (true) или запрещает (false) запуск
+	// суточного сохранения save-metric-data внутри metrics_grpc. НЕ ЗАДАНО ->
+	// true (сохраняется прежнее поведение). При использовании отдельного
+	// metrics_saver выставлять false, чтобы не запускались две записи.
+	SaveDataScheduleEnabled *bool
+	OneViewCommitBatch      int // серверов OneView на один commit; 0 -> 20 (1-100)
+	WorkMode                string
+	AuthMode                string // режим авторизации пользователей веб-интерфейса: "domain" - Kerberos/SPNEGO (Active Directory), "local" - логин/пароль по локальной таблице models.AuthUser. Пусто или неизвестное значение трактуется как "domain" (поведение по умолчанию, сохраняет совместимость)
 	// PowerLight - вариант световых столбов мощности над шкафами на
 	// /sprsrv/datacentersiteview и /sprsrv/datacentersitemap:
 	//   "AnimatedFire"  - анимированное пламя (поведение по умолчанию);
@@ -783,6 +788,15 @@ func optionalPositiveMs(s *JsonConfig, field func(*JsonConfig) *int, def int) (i
 		return v, true
 	}
 	return 0, false
+}
+
+// EffectiveSaveDataScheduleEnabled - разрешён ли запуск суточного
+// save-metric-data внутри metrics_grpc (nil -> true).
+func (s *JsonConfig) EffectiveSaveDataScheduleEnabled() bool {
+	if s == nil || s.SaveDataScheduleEnabled == nil {
+		return true
+	}
+	return *s.SaveDataScheduleEnabled
 }
 
 // EffectiveStorageMetricInterval - период лёгкого опроса метрик СХД (0/не

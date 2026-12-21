@@ -96,6 +96,13 @@ service Loadmon {
   rpc ClearMetric(Duration) returns (StatusWork) {} //
   rpc ClearMetricByKey(ClearMetricKey) returns (StatusWork) {} //
   rpc ClearAllMetricByKey(ClearMetricKey) returns (StatusWork) {} //
+  // Удалить из памяти metrics_grpc кластеры, помеченные как исчезнувшие из
+  // vCenter (после успешного суточного сохранения).
+  rpc PruneStaleClusters(Empty) returns (PruneResult) {}
+  // Статус флага суточного сохранения и активной записи (по advisory lock).
+  rpc GetSaveDataStatus(Empty) returns (SaveDataStatus) {}
+  // Проверка доступности API gRPC (для metrics_saver).
+  rpc CheckHealth(Empty) returns (HealthStatus) {}
   //HP One View
   rpc GetServerHardwareBySN(SerialNumber) returns (ServerHardware) {} //
   rpc GetServerHardwareByName(ServerName) returns (ServerHardware) {} //
@@ -177,6 +184,27 @@ message Duration{
 //
 message StatusWork{
   int64 State=1;
+  string Details=2;
+}
+
+// PruneResult - результат удаления исчезнувших кластеров из памяти.
+message PruneResult{
+  int64 Removed=1;
+  string Details=2;
+}
+
+// SaveDataStatus - состояние суточного сохранения в metrics_grpc.
+message SaveDataStatus{
+  bool Ready=1;
+  string WorkMode=2;
+  bool ScheduleEnabled=3;
+  bool SaveActive=4;
+  string Details=5;
+}
+
+// HealthStatus - ответ health-методов API/DB gRPC.
+message HealthStatus{
+  bool Ready=1;
   string Details=2;
 }
 

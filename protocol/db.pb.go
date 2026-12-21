@@ -4301,7 +4301,7 @@ const file_db_proto_rawDesc = "" +
 	"\vMem_swap_kb\x18\x12 \x01(\x01R\tMemSwapKb\"U\n" +
 	"\x11VMPerfRecordSlice\x12\x14\n" +
 	"\x05Count\x18\x01 \x01(\x03R\x05Count\x12*\n" +
-	"\x04Perf\x18\x02 \x03(\v2\x16.protocol.VMPerfRecordR\x04Perf2\xd5\x05\n" +
+	"\x04Perf\x18\x02 \x03(\v2\x16.protocol.VMPerfRecordR\x04Perf2\x8f\x06\n" +
 	"\tLoadmonDB\x12@\n" +
 	"\tGetServer\x12\x15.protocol.DBKeyString\x1a\x1a.protocol.ServerSprRecords\"\x00\x12P\n" +
 	"\x14GetClusterSprRecords\x12\x18.protocol.ClusterSprKey1\x1a\x1a.protocol.ClusterSprRecord\"\x000\x01\x12K\n" +
@@ -4311,7 +4311,8 @@ const file_db_proto_rawDesc = "" +
 	"\vGetDBVMPerf\x12\x12.protocol.VMReqKey\x1a\x1b.protocol.VMPerfRecordSlice\"\x00\x12G\n" +
 	"\rGetDBVMRecord\x12\x1b.protocol.VMRecordPeriodReq\x1a\x17.protocol.VMRecordSlice\"\x00\x12[\n" +
 	"\x19UpdateVMSprDatacenterName\x12$.protocol.VMSprDatacenterNameRequest\x1a\x16.protocol.ClusterSprId\"\x00\x12e\n" +
-	"\x1eUpdateClusterSprDatacenterName\x12).protocol.ClusterSprDatacenterNameRequest\x1a\x16.protocol.ClusterSprId\"\x00B\x12Z\x10loadmon/protocolb\x06proto3"
+	"\x1eUpdateClusterSprDatacenterName\x12).protocol.ClusterSprDatacenterNameRequest\x1a\x16.protocol.ClusterSprId\"\x00\x128\n" +
+	"\vCheckHealth\x12\x0f.protocol.Empty\x1a\x16.protocol.HealthStatus\"\x00B\x12Z\x10loadmon/protocolb\x06proto3"
 
 var (
 	file_db_proto_rawDescOnce sync.Once
@@ -4347,6 +4348,8 @@ var file_db_proto_goTypes = []any{
 	(*VMPerfRecordSlice)(nil),               // 17: protocol.VMPerfRecordSlice
 	(*timestamppb.Timestamp)(nil),           // 18: google.protobuf.Timestamp
 	(*VMReqKey)(nil),                        // 19: protocol.VMReqKey
+	(*Empty)(nil),                           // 20: protocol.Empty
+	(*HealthStatus)(nil),                    // 21: protocol.HealthStatus
 }
 var file_db_proto_depIdxs = []int32{
 	18, // 0: protocol.ServerSprRecords.TimeActiveState:type_name -> google.protobuf.Timestamp
@@ -4422,17 +4425,19 @@ var file_db_proto_depIdxs = []int32{
 	10, // 70: protocol.LoadmonDB.GetDBVMRecord:input_type -> protocol.VMRecordPeriodReq
 	6,  // 71: protocol.LoadmonDB.UpdateVMSprDatacenterName:input_type -> protocol.VMSprDatacenterNameRequest
 	8,  // 72: protocol.LoadmonDB.UpdateClusterSprDatacenterName:input_type -> protocol.ClusterSprDatacenterNameRequest
-	4,  // 73: protocol.LoadmonDB.GetServer:output_type -> protocol.ServerSprRecords
-	7,  // 74: protocol.LoadmonDB.GetClusterSprRecords:output_type -> protocol.ClusterSprRecord
-	2,  // 75: protocol.LoadmonDB.AddClusterSprRecord:output_type -> protocol.ClusterSprId
-	2,  // 76: protocol.LoadmonDB.UpdateClusterSprRecord:output_type -> protocol.ClusterSprId
-	3,  // 77: protocol.LoadmonDB.AddClusterRecord:output_type -> protocol.ClusterRecordId
-	17, // 78: protocol.LoadmonDB.GetDBVMPerf:output_type -> protocol.VMPerfRecordSlice
-	11, // 79: protocol.LoadmonDB.GetDBVMRecord:output_type -> protocol.VMRecordSlice
-	2,  // 80: protocol.LoadmonDB.UpdateVMSprDatacenterName:output_type -> protocol.ClusterSprId
-	2,  // 81: protocol.LoadmonDB.UpdateClusterSprDatacenterName:output_type -> protocol.ClusterSprId
-	73, // [73:82] is the sub-list for method output_type
-	64, // [64:73] is the sub-list for method input_type
+	20, // 73: protocol.LoadmonDB.CheckHealth:input_type -> protocol.Empty
+	4,  // 74: protocol.LoadmonDB.GetServer:output_type -> protocol.ServerSprRecords
+	7,  // 75: protocol.LoadmonDB.GetClusterSprRecords:output_type -> protocol.ClusterSprRecord
+	2,  // 76: protocol.LoadmonDB.AddClusterSprRecord:output_type -> protocol.ClusterSprId
+	2,  // 77: protocol.LoadmonDB.UpdateClusterSprRecord:output_type -> protocol.ClusterSprId
+	3,  // 78: protocol.LoadmonDB.AddClusterRecord:output_type -> protocol.ClusterRecordId
+	17, // 79: protocol.LoadmonDB.GetDBVMPerf:output_type -> protocol.VMPerfRecordSlice
+	11, // 80: protocol.LoadmonDB.GetDBVMRecord:output_type -> protocol.VMRecordSlice
+	2,  // 81: protocol.LoadmonDB.UpdateVMSprDatacenterName:output_type -> protocol.ClusterSprId
+	2,  // 82: protocol.LoadmonDB.UpdateClusterSprDatacenterName:output_type -> protocol.ClusterSprId
+	21, // 83: protocol.LoadmonDB.CheckHealth:output_type -> protocol.HealthStatus
+	74, // [74:84] is the sub-list for method output_type
+	64, // [64:74] is the sub-list for method input_type
 	64, // [64:64] is the sub-list for extension type_name
 	64, // [64:64] is the sub-list for extension extendee
 	0,  // [0:64] is the sub-list for field type_name
