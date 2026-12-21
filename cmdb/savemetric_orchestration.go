@@ -1,9 +1,12 @@
 package cmdb
 
 import (
+	"context"
 	"fmt"
 	"loadmon/grpcclient"
+	"loadmon/savedatalock"
 	vsphere "loadmon/vspheremetrics"
+	"log"
 	"sort"
 
 	//"loadmon/itsystem"
@@ -204,6 +207,18 @@ func ClearOldMetric() {
 func SaveMetricData() {
 	saveMetricMu.Lock()
 	defer saveMetricMu.Unlock()
+
+	releaseLock, acquired, lockErr := savedatalock.Acquire(context.Background())
+	if lockErr != nil {
+		log.Printf("cmdb.SaveMetricData: не удалось взять advisory lock суточного сохранения: %v", lockErr)
+		return
+	}
+	if !acquired {
+		log.Printf("cmdb.SaveMetricData: суточное сохранение уже выполняется другим процессом — пропуск")
+		return
+	}
+	defer releaseLock()
+
 	logPath, closeSaveLog := beginSaveMetricLog()
 	defer closeSaveLog()
 	fmtdate := "02.01.2006 15:04:05.000"
@@ -229,8 +244,13 @@ func SaveMetricData() {
 	if saveVMwareMetricData(currentTime) {
 		// Кластеры, исчезнувшие из vCenter в течение дня, всё это время
 		// оставались в памяти (Stale) - теперь их история записана, можно
-		// удалять до следующего дня.
-		vsphere.GetGlobalVMInfrastructure().PruneStaleClustersNow()
+		// удалять до следующего дня. Вызываем через gRPC, чтобы код был
+		// общим для metrics_grpc и отдельного metrics_saver.
+		if removed, perr := grpcclient.PruneStaleClusters(); perr != nil {
+			saveLog.Printf("cmdb.SaveMetricData: ошибка PruneStaleClusters через gRPC: %v", perr)
+		} else {
+			saveLog.Printf("cmdb.SaveMetricData: удалено исчезнувших кластеров из памяти: %d", removed)
+		}
 
 		// Подстраховка: после обхода всех кластеров ещё раз полностью чистим
 		// in-memory Perf за сохранённые сутки. Обычно кластеры уже очищены

@@ -42,6 +42,7 @@ const (
 	LoadmonDB_GetDBVMRecord_FullMethodName                  = "/protocol.LoadmonDB/GetDBVMRecord"
 	LoadmonDB_UpdateVMSprDatacenterName_FullMethodName      = "/protocol.LoadmonDB/UpdateVMSprDatacenterName"
 	LoadmonDB_UpdateClusterSprDatacenterName_FullMethodName = "/protocol.LoadmonDB/UpdateClusterSprDatacenterName"
+	LoadmonDB_CheckHealth_FullMethodName                    = "/protocol.LoadmonDB/CheckHealth"
 )
 
 // LoadmonDBClient is the client API for LoadmonDB service.
@@ -108,6 +109,8 @@ type LoadmonDBClient interface {
 	// отдельной функцией, запускаемой параллельно с сохранением метрик (см.
 	// cmdb/clusterdatacentername.go, cmdb.UpdateClusterDatacenterNames).
 	UpdateClusterSprDatacenterName(ctx context.Context, in *ClusterSprDatacenterNameRequest, opts ...grpc.CallOption) (*ClusterSprId, error)
+	// Проверка доступности DB gRPC и подключения к PostgreSQL (metrics_saver).
+	CheckHealth(ctx context.Context, in *Empty, opts ...grpc.CallOption) (*HealthStatus, error)
 }
 
 type loadmonDBClient struct {
@@ -217,6 +220,16 @@ func (c *loadmonDBClient) UpdateClusterSprDatacenterName(ctx context.Context, in
 	return out, nil
 }
 
+func (c *loadmonDBClient) CheckHealth(ctx context.Context, in *Empty, opts ...grpc.CallOption) (*HealthStatus, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(HealthStatus)
+	err := c.cc.Invoke(ctx, LoadmonDB_CheckHealth_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // LoadmonDBServer is the server API for LoadmonDB service.
 // All implementations must embed UnimplementedLoadmonDBServer
 // for forward compatibility.
@@ -281,6 +294,8 @@ type LoadmonDBServer interface {
 	// отдельной функцией, запускаемой параллельно с сохранением метрик (см.
 	// cmdb/clusterdatacentername.go, cmdb.UpdateClusterDatacenterNames).
 	UpdateClusterSprDatacenterName(context.Context, *ClusterSprDatacenterNameRequest) (*ClusterSprId, error)
+	// Проверка доступности DB gRPC и подключения к PostgreSQL (metrics_saver).
+	CheckHealth(context.Context, *Empty) (*HealthStatus, error)
 	mustEmbedUnimplementedLoadmonDBServer()
 }
 
@@ -317,6 +332,9 @@ func (UnimplementedLoadmonDBServer) UpdateVMSprDatacenterName(context.Context, *
 }
 func (UnimplementedLoadmonDBServer) UpdateClusterSprDatacenterName(context.Context, *ClusterSprDatacenterNameRequest) (*ClusterSprId, error) {
 	return nil, status.Error(codes.Unimplemented, "method UpdateClusterSprDatacenterName not implemented")
+}
+func (UnimplementedLoadmonDBServer) CheckHealth(context.Context, *Empty) (*HealthStatus, error) {
+	return nil, status.Error(codes.Unimplemented, "method CheckHealth not implemented")
 }
 func (UnimplementedLoadmonDBServer) mustEmbedUnimplementedLoadmonDBServer() {}
 func (UnimplementedLoadmonDBServer) testEmbeddedByValue()                   {}
@@ -494,6 +512,24 @@ func _LoadmonDB_UpdateClusterSprDatacenterName_Handler(srv interface{}, ctx cont
 	return interceptor(ctx, in, info, handler)
 }
 
+func _LoadmonDB_CheckHealth_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(Empty)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(LoadmonDBServer).CheckHealth(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: LoadmonDB_CheckHealth_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(LoadmonDBServer).CheckHealth(ctx, req.(*Empty))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // LoadmonDB_ServiceDesc is the grpc.ServiceDesc for LoadmonDB service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -532,6 +568,10 @@ var LoadmonDB_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "UpdateClusterSprDatacenterName",
 			Handler:    _LoadmonDB_UpdateClusterSprDatacenterName_Handler,
+		},
+		{
+			MethodName: "CheckHealth",
+			Handler:    _LoadmonDB_CheckHealth_Handler,
 		},
 	},
 	Streams: []grpc.StreamDesc{

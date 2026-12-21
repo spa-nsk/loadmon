@@ -190,9 +190,10 @@ func (infra *VMInfrastructure) PruneStaleObjects(ctx context.Context, vc VCenter
 // PruneStaleClustersNow удаляет из ClusterMapList кластеры, помеченные
 // PruneStaleObjects как Stale. Вызывается только после успешного ночного
 // SaveMetricData: к этому моменту история кластера уже записана.
-func (infra *VMInfrastructure) PruneStaleClustersNow() {
+func (infra *VMInfrastructure) PruneStaleClustersNow() int {
+	removed := 0
 	if infra == nil {
-		return
+		return removed
 	}
 	for _, key := range infra.ClusterMapList.Keys() {
 		cl, ok := infra.ClusterMapList.Get(key)
@@ -203,8 +204,10 @@ func (infra *VMInfrastructure) PruneStaleClustersNow() {
 			continue
 		}
 		infra.ClusterMapList.Remove(key)
+		removed++
 		log.Println("PruneStaleClustersNow: удалён кластер, отсутствующий в VMware, после ночного сохранения:", key)
 	}
+	return removed
 }
 
 // buildLiveClusterKeySet обходит все датацентры vc и возвращает набор

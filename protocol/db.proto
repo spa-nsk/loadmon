@@ -79,6 +79,8 @@ service LoadmonDB {
   // отдельной функцией, запускаемой параллельно с сохранением метрик (см.
   // cmdb/clusterdatacentername.go, cmdb.UpdateClusterDatacenterNames).
   rpc UpdateClusterSprDatacenterName(ClusterSprDatacenterNameRequest) returns(ClusterSprId){}
+  // Проверка доступности DB gRPC и подключения к PostgreSQL (metrics_saver).
+  rpc CheckHealth(Empty) returns(HealthStatus){}
 }
 
 //

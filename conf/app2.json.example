@@ -26,6 +26,7 @@
 	"StorageMetricWorkers": 2,
 	"StorageMetricStaggerSec": 2,
 	"NightlySaveWorkers": 2,
+	"SaveDataScheduleEnabled": true,
 	"OneViewCommitBatch": 20,
 	"WorkMode": "web",
 	"AuthMode": "local",
