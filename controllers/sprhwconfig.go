@@ -33,15 +33,20 @@ import (
 // "0"/"" означает "фильтр по шкафу не применён" (см. RackCabinetId ниже),
 // по аналогии с "все" для select-фильтров выше.
 type HWConfigFilter struct {
-	PowerState        string `form:"PowerState"`
-	Active            string `form:"Active"`
-	ItiliumStatus     string `form:"ItiliumStatus"`
-	Vendor            string `form:"Vendor"`
-	Model             string `form:"Model"`
-	PartNum           string `form:"PartNum"`
-	FormFactor        string `form:"FormFactor"`
-	CPUModel          string `form:"CPUModel"`
-	SerialNum         string `form:"SerialNum"`
+	PowerState    string `form:"PowerState"`
+	Active        string `form:"Active"`
+	ItiliumStatus string `form:"ItiliumStatus"`
+	Vendor        string `form:"Vendor"`
+	Model         string `form:"Model"`
+	PartNum       string `form:"PartNum"`
+	FormFactor    string `form:"FormFactor"`
+	CPUModel      string `form:"CPUModel"`
+	SerialNum     string `form:"SerialNum"`
+	// Населённый пункт (ОКТМО) и ЦОД/площадка - как в /sprsrv/rackcabinetlist:
+	// населённый пункт сужает список площадок на клиенте, а на сервере оба
+	// фильтра отбирают серверы по шкафу -> площадке (RackCabinetId).
+	LocalityCode      string `form:"LocalityCode"`
+	DatacenterSiteId  string `form:"DatacenterSiteId"`
 	RackCabinetId     string `form:"RackCabinetId"`
 	ServerName        string `form:"ServerName"`
 	TechnicalNumberIT string `form:"TechnicalNumberIT"`
@@ -134,6 +139,8 @@ func (this *MainController) SprHwConfig() {
 		filter.SerialNum = this.GetString("SerialNum")
 		filter.ServerName = this.GetString("ServerName")
 		filter.TechnicalNumberIT = this.GetString("TechnicalNumberIT")
+		filter.LocalityCode = this.GetString("LocalityCode")
+		filter.DatacenterSiteId = this.GetString("DatacenterSiteId")
 
 		delete(m, keyFilter)
 		m[keyFilter] = filter
@@ -164,6 +171,12 @@ func (this *MainController) SprHwConfig() {
 	o.QueryTable("cmdb_datacenter_site").OrderBy("Name").All(&sites)
 	this.Data["DatacenterSites"] = sites
 	this.Data["ItiliumStatuses"] = models.ItiliumStatusList
+
+	filter.LocalityCode = strings.TrimSpace(filter.LocalityCode)
+	filter.DatacenterSiteId = strings.TrimSpace(filter.DatacenterSiteId)
+	if filter.LocalityCode != "" {
+		this.Data["FilterLocalityName"] = localityNamesByCode(o, []models.DatacenterSite{{LocalityCode: filter.LocalityCode}})[filter.LocalityCode]
+	}
 
 	var racks []models.RackCabinet
 	o.QueryTable("cmdb_rack_cabinet").OrderBy("Name").All(&racks)
@@ -213,6 +226,65 @@ func (this *MainController) SprHwConfig() {
 	}
 	if filter.TechnicalNumberIT != "" {
 		qs = qs.Filter("TechnicalNumberIT__icontains", filter.TechnicalNumberIT)
+	}
+
+	// Фильтры «Населённый пункт» и «ЦОД» отбирают серверы по шкафу, в
+	// котором они размещены: ServerHardware.RackCabinetId -> RackCabinet.
+	// Для блейд-серверов учитывается также шкаф их корзины
+	// (BladeSystemId -> BladeSystems.RackCabinetId). Несколько фильтров
+	// пересекаются; если размещения нет - сервер не попадает в выборку.
+	var placementIds []int64
+	placementFiltered := false
+	intersectPlacementIDs := func(ids []int64) {
+		if !placementFiltered {
+			placementIds = ids
+			placementFiltered = true
+			return
+		}
+		allowed := make(map[int64]bool, len(ids))
+		for _, id := range ids {
+			allowed[id] = true
+		}
+		filtered := make([]int64, 0, len(placementIds))
+		for _, id := range placementIds {
+			if allowed[id] {
+				filtered = append(filtered, id)
+			}
+		}
+		placementIds = filtered
+	}
+	if filter.LocalityCode != "" {
+		siteIds := make([]int64, 0)
+		for _, s := range sites {
+			if s.LocalityCode == filter.LocalityCode {
+				siteIds = append(siteIds, s.Id)
+			}
+		}
+		ids, err := hwConfigIdsBySiteIds(o, siteIds)
+		if err != nil {
+			flash.Error("Ошибка выборки размещения серверов по населённому пункту: %v", err)
+			flash.Store(&this.Controller)
+			return
+		}
+		intersectPlacementIDs(ids)
+	}
+	if filter.DatacenterSiteId != "" && filter.DatacenterSiteId != "0" {
+		if v, err := strconv.ParseInt(filter.DatacenterSiteId, 10, 64); err == nil && v > 0 {
+			ids, err := hwConfigIdsBySiteIds(o, []int64{v})
+			if err != nil {
+				flash.Error("Ошибка выборки размещения серверов по ЦОД: %v", err)
+				flash.Store(&this.Controller)
+				return
+			}
+			intersectPlacementIDs(ids)
+		}
+	}
+	if placementFiltered {
+		if len(placementIds) == 0 {
+			qs = qs.Filter("Id", int64(-1))
+		} else {
+			qs = qs.Filter("Id__in", placementIds)
+		}
 	}
 
 	// поиск по имени сервера ищет в связанном справочнике
@@ -326,6 +398,65 @@ func (this *MainController) SprHwConfig() {
 	this.Data["HWConfigPlacement"] = placementByCabinetId
 
 	this.renderHWConfigPage(rows, totalRecords, page, pageSize)
+}
+
+// hwConfigIdsBySiteIds возвращает Id серверов, размещённых в шкафах площадок
+// siteIds. Учитывается собственный RackCabinetId сервера, а для блейд-серверов
+// ещё и шкаф корзины (BladeSystemId -> BladeSystems.RackCabinetId).
+func hwConfigIdsBySiteIds(o orm.Ormer, siteIds []int64) ([]int64, error) {
+	if len(siteIds) == 0 {
+		return nil, nil
+	}
+	var racks []models.RackCabinet
+	if _, err := o.QueryTable(new(models.RackCabinet)).Filter("DatacenterSiteId__in", siteIds).All(&racks, "Id"); err != nil {
+		return nil, err
+	}
+	rackIds := make([]int64, 0, len(racks))
+	for _, r := range racks {
+		if r.Id > 0 {
+			rackIds = append(rackIds, r.Id)
+		}
+	}
+	if len(rackIds) == 0 {
+		return nil, nil
+	}
+	seen := map[int64]bool{}
+	ids := make([]int64, 0)
+	add := func(id int64) {
+		if id > 0 && !seen[id] {
+			seen[id] = true
+			ids = append(ids, id)
+		}
+	}
+
+	var direct []models.ServerHardware
+	if _, err := o.QueryTable(new(models.ServerHardware)).Filter("RackCabinetId__in", rackIds).All(&direct, "Id"); err != nil {
+		return nil, err
+	}
+	for _, h := range direct {
+		add(h.Id)
+	}
+
+	var blades []models.BladeSystems
+	if _, err := o.QueryTable(new(models.BladeSystems)).Filter("RackCabinetId__in", rackIds).All(&blades, "Id"); err != nil {
+		return nil, err
+	}
+	bladeIds := make([]int64, 0, len(blades))
+	for _, b := range blades {
+		if b.Id > 0 {
+			bladeIds = append(bladeIds, b.Id)
+		}
+	}
+	if len(bladeIds) > 0 {
+		var viaBlades []models.ServerHardware
+		if _, err := o.QueryTable(new(models.ServerHardware)).Filter("BladeSystemId__in", bladeIds).All(&viaBlades, "Id"); err != nil {
+			return nil, err
+		}
+		for _, h := range viaBlades {
+			add(h.Id)
+		}
+	}
+	return ids, nil
 }
 
 // hwConfigPlacementByCabinetId строит по списку записей models.ServerHardware
