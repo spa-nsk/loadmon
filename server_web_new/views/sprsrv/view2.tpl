@@ -447,7 +447,14 @@ document.addEventListener('DOMContentLoaded', function () {
              и /sprsrv/hwconflist (см. sprsrvview2.go:placementServerSprIds
              про правила определения размещения для разных типов записей). -->
         <div class="row">
-            <div class="form-group col-sm-6">
+            <div class="form-group col-sm-4 position-relative">
+                <label for="view2LocalitySearch">Населённый пункт</label>
+                <input type="text" id="view2LocalitySearch" class="form-control" autocomplete="off"
+                       placeholder="начните вводить название, например: Новосиб" value="{{.FilterLocalityName}}">
+                <input type="hidden" id="view2LocalityCode" name="LocalityCode" value="{{.FilterLocalityCode}}">
+                <div id="view2LocalityList" class="list-group position-absolute w-100 shadow d-none" style="z-index: 1050; max-height: 320px; overflow-y: auto;"></div>
+            </div>
+            <div class="form-group col-sm-4">
                 <label for="view2DatacenterSiteId">Площадка/ЦОД</label>
                 <!-- ИЗМЕНЕНО (2026-09-10, по запросу пользователя "фильтр по
                      Площадка/ЦОД и Шкаф не работает"): добавлен
@@ -459,11 +466,11 @@ document.addEventListener('DOMContentLoaded', function () {
                 <select id="view2DatacenterSiteId" name="DatacenterSiteId" class="form-control">
                     <option value="0">Все</option>
                     {{range $dc := .DatacenterSites}}
-                    <option value="{{$dc.Id}}" {{if eq $.FilterDatacenterSiteId (printf "%d" $dc.Id)}}selected{{end}}>{{$dc.Name}}</option>
+                    <option value="{{$dc.Id}}" data-locality="{{$dc.LocalityCode}}" {{if eq $.FilterDatacenterSiteId (printf "%d" $dc.Id)}}selected{{end}}>{{$dc.Name}}</option>
                     {{end}}
                 </select>
             </div>
-            <div class="form-group col-sm-6">
+            <div class="form-group col-sm-4">
                 <label for="RackCabinetId">Шкаф</label>
                 <select id="RackCabinetId" name="RackCabinetId" size="1" class="form-control">
                     <option value="0">Все</option>
@@ -474,28 +481,32 @@ document.addEventListener('DOMContentLoaded', function () {
             </div>
         </div>
         <script>
-            // Каскадный фильтр "ЦОД -> Шкаф" - select ЦОД
-            // (view2DatacenterSiteId, name="DatacenterSiteId" - с 2026-09-10
-            // тоже отправляется на сервер и используется КАК ЗАПАСНОЙ
-            // уровень фильтра, если "Шкаф" не выбран, см. sprsrvview2.go)
-            // ещё и сужает список опций select "Шкаф" (RackCabinetId - если
-            // выбран конкретный шкаф, он в приоритете) по атрибуту data-dc
-            // каждой опции - идентично /sprsrv/hwconflist и
-            // bladesystemsedit.tpl.
+            // Каскад "Населённый пункт → Площадка/ЦОД → Шкаф". Населенный
+            // пункт сужает опции площадок по data-locality, площадка - опции
+            // шкафов по data-dc; ЦОД и населённый пункт уходят в POST
+            // (DatacenterSiteId/LocalityCode), как в rackcabinetlist.tpl.
             (function () {
                 var dcSelect = document.getElementById('view2DatacenterSiteId');
                 var rackSelect = document.getElementById('RackCabinetId');
+                var localityCode = document.getElementById('view2LocalityCode');
                 if (!dcSelect || !rackSelect) return;
 
                 var allRackOptions = Array.prototype.slice.call(rackSelect.options);
+                var siteLocality = {};
+                Array.prototype.forEach.call(dcSelect.options, function (opt) {
+                    siteLocality[opt.value] = opt.getAttribute('data-locality') || '';
+                });
 
                 function applyFilter(preserveSelection) {
                     var dc = dcSelect.value;
+                    var loc = localityCode ? (localityCode.value || '') : '';
                     var currentValue = rackSelect.value;
                     rackSelect.innerHTML = '';
                     allRackOptions.forEach(function (opt) {
                         var optDc = opt.getAttribute('data-dc') || '0';
-                        if (opt.value === '0' || dc === '0' || optDc === dc) {
+                        var matchesDc = dc === '0' || optDc === dc;
+                        var matchesLoc = !loc || siteLocality[optDc] === loc;
+                        if (opt.value === '0' || (matchesDc && matchesLoc)) {
                             rackSelect.appendChild(opt);
                         }
                     });
@@ -514,6 +525,91 @@ document.addEventListener('DOMContentLoaded', function () {
                 applyFilter(true);
 
                 dcSelect.addEventListener('change', function () { applyFilter(true); });
+            })();
+
+            // Подсказка/выбор населённого пункта - тот же паттерн, что в
+            // /sprsrv/rackcabinetlist (sprsrv/localitysearch, data-locality у
+            // площадок).
+            (function () {
+                var search = document.getElementById('view2LocalitySearch');
+                var list = document.getElementById('view2LocalityList');
+                var code = document.getElementById('view2LocalityCode');
+                var siteSelect = document.getElementById('view2DatacenterSiteId');
+                if (!search || !list || !code || !siteSelect) return;
+
+                var timer = null, seq = 0;
+                var allSiteOptions = Array.prototype.slice.call(siteSelect.options);
+
+                function filterSitesByLocality() {
+                    var loc = code.value || '';
+                    var cur = siteSelect.value;
+                    siteSelect.innerHTML = '';
+                    allSiteOptions.forEach(function (opt) {
+                        if (opt.value === '0' || opt.value === '') {
+                            siteSelect.appendChild(opt.cloneNode(true));
+                            return;
+                        }
+                        if (!loc || opt.getAttribute('data-locality') === loc) {
+                            siteSelect.appendChild(opt.cloneNode(true));
+                        }
+                    });
+                    var still = false;
+                    Array.prototype.forEach.call(siteSelect.options, function (o) {
+                        if (o.value === cur) still = true;
+                    });
+                    siteSelect.value = still ? cur : '0';
+                    siteSelect.dispatchEvent(new Event('change'));
+                }
+
+                function hide() { list.classList.add('d-none'); list.innerHTML = ''; }
+
+                function pick(item) {
+                    code.value = item.oktmo;
+                    search.value = item.label;
+                    hide();
+                    filterSitesByLocality();
+                }
+
+                function render(items) {
+                    list.innerHTML = '';
+                    if (!items.length) {
+                        var empty = document.createElement('div');
+                        empty.className = 'list-group-item text-muted small';
+                        empty.textContent = 'Ничего не найдено';
+                        list.appendChild(empty);
+                    }
+                    items.forEach(function (it) {
+                        var a = document.createElement('button');
+                        a.type = 'button';
+                        a.className = 'list-group-item list-group-item-action small';
+                        a.textContent = it.label + '  [' + it.oktmo + ']';
+                        a.addEventListener('mousedown', function (e) { e.preventDefault(); pick(it); });
+                        list.appendChild(a);
+                    });
+                    list.classList.remove('d-none');
+                }
+
+                function query() {
+                    var q = search.value.trim();
+                    if (q.length < 2) { hide(); return; }
+                    var my = ++seq;
+                    fetch('/sprsrv/localitysearch?q=' + encodeURIComponent(q), { credentials: 'same-origin' })
+                        .then(function (r) { return r.json(); })
+                        .then(function (items) { if (my === seq) render(items); })
+                        .catch(function () { hide(); });
+                }
+
+                search.addEventListener('input', function () {
+                    if (search.value.trim() === '') {
+                        code.value = '';
+                        filterSitesByLocality();
+                    }
+                    clearTimeout(timer);
+                    timer = setTimeout(query, 200);
+                });
+                search.addEventListener('blur', function () { setTimeout(hide, 150); });
+                search.addEventListener('keydown', function (e) { if (e.key === 'Escape') hide(); });
+                filterSitesByLocality();
             })();
         </script>
 
