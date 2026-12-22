@@ -1441,8 +1441,10 @@
         ];
     }
     function rackTopCorner(r) {
-        var c = rackFootprint(r), best = c[0], bd = -1e9;
-        c.forEach(function (p) { var d = depthOf(p[0], p[1]); if (d > bd) { bd = d; best = p; } });
+        // Дальний верхний угол: маркер поворота над ним не наезжает на
+        // подпись шкафа, которая рисуется по центру верхней грани.
+        var c = rackFootprint(r), best = c[0], bd = 1e9;
+        c.forEach(function (p) { var d = depthOf(p[0], p[1]); if (d < bd) { bd = d; best = p; } });
         return best;
     }
     function rackHandleRadius() {
@@ -1456,10 +1458,11 @@
         var c = P(r.gi + 0.5, r.gj + 0.5, hz(r));
         var dx = p[0] - c[0], dy = p[1] - c[1];
         var len = Math.sqrt(dx * dx + dy * dy) || 1;
-        var off = Math.max(12, Math.min(G.s * 0.4, 18));
-        // Смещаем маркер от центра шкафа, а не только вверх: так он не
-        // наезжает на подпись по центру верхней грани.
-        return [p[0] + dx / len * off, p[1] + dy / len * off - 2];
+        var off = Math.max(8, Math.min(G.s * 0.25, 14));
+        // Небольшой вынос наружу и вверх от центра шкафа: маркер остаётся
+        // над верхним углом, но не перекрывает подпись.
+        return [p[0] + dx / len * off,
+                p[1] + dy / len * off - Math.max(6, Math.min(G.s * 0.2, 10))];
     }
     function drawRackRot(r) {
         var H = hz(r), c = rackFootprint(r), cx = r.gi + 0.5, cy = r.gj + 0.5;
