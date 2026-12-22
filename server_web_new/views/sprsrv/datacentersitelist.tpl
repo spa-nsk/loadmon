@@ -14,6 +14,13 @@
 
     <div class="hw-filter-bar mb-3 p-3 rounded border">
         <div class="row g-3 align-items-end">
+            <div class="col-12 col-md-3 position-relative">
+                <label for="LocalitySearch" class="form-label">Населённый пункт</label>
+                <input type="text" id="LocalitySearch" class="form-control" autocomplete="off"
+                       placeholder="начните вводить название, например: Новосиб" value="{{.FilterLocalityName}}">
+                <input type="hidden" id="LocalityCode" name="LocalityCode" value="{{.DatacenterSiteFilter.LocalityCode}}">
+                <div id="LocalityList" class="list-group position-absolute w-100 shadow d-none" style="z-index: 1050; max-height: 320px; overflow-y: auto;"></div>
+            </div>
             <div class="col-6 col-md-3">
                 <label for="Name" class="form-label">Наименование</label>
                 <input type="text" id="Name" name="Name" class="form-control" value="{{.DatacenterSiteFilter.Name}}">
@@ -25,13 +32,6 @@
             <div class="col-6 col-md-3">
                 <label for="CodeJira" class="form-label">Код Jira</label>
                 <input type="text" id="CodeJira" name="CodeJira" class="form-control" value="{{.DatacenterSiteFilter.CodeJira}}">
-            </div>
-            <div class="col-12 col-md-3 position-relative">
-                <label for="LocalitySearch" class="form-label">Населённый пункт</label>
-                <input type="text" id="LocalitySearch" class="form-control" autocomplete="off"
-                       placeholder="начните вводить название, например: Новосиб" value="{{.FilterLocalityName}}">
-                <input type="hidden" id="LocalityCode" name="LocalityCode" value="{{.DatacenterSiteFilter.LocalityCode}}">
-                <div id="LocalityList" class="list-group position-absolute w-100 shadow d-none" style="z-index: 1050; max-height: 320px; overflow-y: auto;"></div>
             </div>
         </div>
         <div class="row mt-3">
