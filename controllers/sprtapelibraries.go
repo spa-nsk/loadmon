@@ -21,7 +21,12 @@ type TapeLibrariesFilter struct {
 	SerialNum     string `form:"SerialNum"`
 	TechNumberIT  string `form:"TechNumberIT"` // технический номер ИТ
 	PcName        string `form:"PcName"`
-	RackCabinetId string `form:"RackCabinetId"`
+	// Населённый пункт (ОКТМО) и площадка/ЦОД - как в rackcabinetlist:
+	// населённый пункт сужает список площадок на клиенте, а на сервере оба
+	// фильтра отбирают библиотеки по шкафу (RackCabinetId -> площадка).
+	LocalityCode     string `form:"LocalityCode"`
+	DatacenterSiteId string `form:"DatacenterSiteId"`
+	RackCabinetId    string `form:"RackCabinetId"`
 }
 
 func defaultTapeLibrariesFilter() *TapeLibrariesFilter {
@@ -63,6 +68,11 @@ func (this *MainController) SprTapeLibraries() {
 			this.Data[keyFilter] = filter
 			return
 		}
+		// Строковые/скрытые поля читаем вручную: ParseForm пропускает
+		// пустые значения и не сбрасывает фильтр, сохранённый в сессии,
+		// если пользователь очистил поле.
+		filter.LocalityCode = this.GetString("LocalityCode")
+		filter.DatacenterSiteId = this.GetString("DatacenterSiteId")
 		delete(m, keyFilter)
 		m[keyFilter] = filter
 		if p, err := strconv.Atoi(this.GetString("page")); err == nil && p > 0 {
@@ -89,6 +99,12 @@ func (this *MainController) SprTapeLibraries() {
 	o.QueryTable("cmdb_rack_cabinet").OrderBy("Name").All(&racks)
 	this.Data["RackCabinets"] = racks
 
+	filter.LocalityCode = strings.TrimSpace(filter.LocalityCode)
+	filter.DatacenterSiteId = strings.TrimSpace(filter.DatacenterSiteId)
+	if filter.LocalityCode != "" {
+		this.Data["FilterLocalityName"] = localityNamesByCode(o, []models.DatacenterSite{{LocalityCode: filter.LocalityCode}})[filter.LocalityCode]
+	}
+
 	qs := o.QueryTable(new(models.TapeLibrary))
 	if filter.ItiliumStatus != "" && filter.ItiliumStatus != "all" {
 		if v, err := strconv.Atoi(filter.ItiliumStatus); err == nil {
@@ -112,6 +128,40 @@ func (this *MainController) SprTapeLibraries() {
 	}
 	if v, err := strconv.ParseInt(filter.RackCabinetId, 10, 64); err == nil && v > 0 {
 		qs = qs.Filter("RackCabinetId", v)
+	}
+	// Фильтр по площадке/ЦОД и населённому пункту: TapeLibrary размещается в
+	// одном шкафу (RackCabinetId), площадка вычисляется через
+	// RackCabinet.DatacenterSiteId. ЦОД имеет приоритет над населённым
+	// пунктом, как и в /sprsrv/rackcabinetlist; если выбран и шкаф, условия
+	// пересекаются (шкаф должен относиться к выбранной площадке/пункту).
+	siteIds := make([]int64, 0)
+	if filter.DatacenterSiteId != "" && filter.DatacenterSiteId != "0" {
+		if v, err := strconv.ParseInt(filter.DatacenterSiteId, 10, 64); err == nil && v > 0 {
+			siteIds = append(siteIds, v)
+		}
+	} else if filter.LocalityCode != "" {
+		for _, site := range dcSites {
+			if site.LocalityCode == filter.LocalityCode {
+				siteIds = append(siteIds, site.Id)
+			}
+		}
+	}
+	if len(siteIds) > 0 {
+		siteSet := make(map[int64]bool, len(siteIds))
+		for _, id := range siteIds {
+			siteSet[id] = true
+		}
+		rackIds := make([]int64, 0)
+		for _, rc := range racks {
+			if siteSet[rc.DatacenterSiteId] {
+				rackIds = append(rackIds, rc.Id)
+			}
+		}
+		if len(rackIds) == 0 {
+			qs = qs.Filter("Id", int64(-1))
+		} else {
+			qs = qs.Filter("RackCabinetId__in", rackIds)
+		}
 	}
 
 	total, err := qs.Count()
