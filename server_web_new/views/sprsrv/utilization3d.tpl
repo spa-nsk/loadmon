@@ -58,6 +58,9 @@
     .u3d-meter-row { display:grid; grid-template-columns:52px 1fr 52px; gap:.4rem; align-items:center; font-size:.78rem; margin:.25rem 0; }
     .u3d-meter { height:12px; background:var(--bs-secondary-bg); border-radius:6px; overflow:hidden; }
     .u3d-meter i { display:block; height:100%; border-radius:6px; }
+    .u3d-billing-row { display:flex; flex-wrap:wrap; gap:.25rem .55rem; align-items:center; font-size:.72rem; color:var(--bs-secondary-color); margin:.2rem 0 .15rem; }
+    .u3d-billing-row .u3d-billing-title { font-weight:600; }
+    .u3d-billing-row b { color:var(--bs-emphasis-color); }
     .u3d-card2 details { margin-top:.4rem; font-size:.75rem; color:var(--bs-secondary-color); max-width:100%; overflow-x:auto; }
     .u3d-card2 details table { width:100%; min-width:600px; border-collapse:collapse; margin-top:.25rem; }
     .u3d-card2 details table th, .u3d-card2 details table td { white-space:nowrap; }
@@ -241,6 +244,16 @@
         return 'критично';
     }
     function fmt(v, d) { return (Number.isFinite(Number(v)) ? Number(v).toFixed(d == null ? 1 : d) : '—'); }
+    function fmtBilling(v) {
+        var n = Number(v);
+        if (!Number.isFinite(n)) return '—';
+        if (n === 0) return '0';
+        var a = Math.abs(n);
+        if (a >= 1000) return fmt(n, 1);
+        if (a >= 1) return fmt(n, 2);
+        if (a >= 0.01) return fmt(n, 4);
+        return fmt(n, 6);
+    }
     function escAttr(v) {
         return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
             return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
@@ -1363,6 +1376,13 @@
                 var color = cssHex(tierColor(pct));
                 html += '<div class="u3d-meter-row"><span>' + m[0] + '</span><span class="u3d-meter"><i style="width:' + pct + '%;background:' + color + '"></i></span><span>' + fmt(pct) + '%</span></div>';
             });
+            html += '<div class="u3d-billing-row" title="Суммарный биллинг кластера за период">' +
+                '<span class="u3d-billing-title">Биллинг:</span>' +
+                '<span title="CPU, МГц·ч">CPU <b>' + fmtBilling(cl.cpuBilling) + '</b> МГц·ч</span>' +
+                '<span title="RAM, МБ·ч">RAM <b>' + fmtBilling(cl.memBilling) + '</b> МБ·ч</span>' +
+                '<span title="Диск, ГБ·ч">диск <b>' + fmtBilling(cl.diskBilling) + '</b> ГБ·ч</span>' +
+                '<span title="Сеть, МБ·ч">сеть <b>' + fmtBilling(cl.netBilling) + '</b> МБ·ч</span>' +
+                '</div>';
             html += sparkline(cl);
             var iops = (cl.diskReadIops || 0) + (cl.diskWriteIops || 0);
             var iopsW = Math.min(100, 100 * iops / maxIops);

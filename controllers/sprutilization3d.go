@@ -114,6 +114,10 @@ type util3DCluster struct {
 	CpuPct             float64           `json:"cpuPct"`
 	MemPct             float64           `json:"memPct"`
 	DiskPct            float64           `json:"diskPct"`
+	CpuBilling         float64           `json:"cpuBilling"`
+	MemBilling         float64           `json:"memBilling"`
+	DiskBilling        float64           `json:"diskBilling"`
+	NetBilling         float64           `json:"netBilling"`
 	AlarmCount         int               `json:"alarmCount"`
 	CriticalAlarmCount int               `json:"criticalAlarmCount"`
 	Hosts              []util3DHost      `json:"hosts"`
@@ -359,6 +363,8 @@ func buildUtil3DData(o orm.Ormer, mode string, from, to, now time.Time) (*util3D
 				NetMb:  cr.Net_usage_average,
 				CpuPct: utilDcPct(cr.Cpu_usage_average),
 				MemPct: utilDcPct(cr.Mem_usage_average), DiskPct: utilDcPct(cr.AllPercentUsed),
+				CpuBilling: cr.CpuBilling, MemBilling: cr.MemBilling,
+				DiskBilling: cr.DiskBilling, NetBilling: cr.NetBilling,
 			}
 			clusterIndex[cr.Id] = cl
 			site.Clusters = append(site.Clusters, *cl)
@@ -666,7 +672,9 @@ func buildUtil3DCurrentData(o orm.Ormer, now time.Time) (*util3DPayload, error) 
 			Cores: int(c.AllNumCPUCores), RamGb: c.AllMemorySizeGB,
 			DiskGb: c.AllCapacityGb, DiskReadMb: c.DiskReadAverage, DiskWriteMb: c.DiskWriteAverage,
 			NetMb: c.NetUsageAverage, CpuPct: utilDcPct(c.CPUUsageAverage), MemPct: utilDcPct(c.MemUsageAverage),
-			DiskPct: utilDcPct(c.AllPercentUsed),
+			DiskPct:    utilDcPct(c.AllPercentUsed),
+			CpuBilling: c.CPUBilling, MemBilling: c.MemBilling,
+			DiskBilling: c.DiskBilling, NetBilling: c.NetBilling,
 		}
 		clusterIndex[cKey] = cl
 		for hi, h := range hs {
