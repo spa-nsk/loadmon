@@ -1441,10 +1441,9 @@
         ];
     }
     function rackTopCorner(r) {
-        // Дальний верхний угол: маркер поворота над ним не наезжает на
-        // подпись шкафа, которая рисуется по центру верхней грани.
-        var c = rackFootprint(r), best = c[0], bd = 1e9;
-        c.forEach(function (p) { var d = depthOf(p[0], p[1]); if (d < bd) { bd = d; best = p; } });
+        // Ближайший к наблюдателю верхний угол: в нём рисуется маркер поворота.
+        var c = rackFootprint(r), best = c[0], bd = -1e9;
+        c.forEach(function (p) { var d = depthOf(p[0], p[1]); if (d > bd) { bd = d; best = p; } });
         return best;
     }
     function rackHandleRadius() {
@@ -1454,15 +1453,12 @@
     }
     function rackHandlePoint(r) {
         var w = rackTopCorner(r);
-        var p = P(w[0], w[1], hz(r));
-        var c = P(r.gi + 0.5, r.gj + 0.5, hz(r));
-        var dx = p[0] - c[0], dy = p[1] - c[1];
-        var len = Math.sqrt(dx * dx + dy * dy) || 1;
-        var off = Math.max(8, Math.min(G.s * 0.25, 14));
-        // Небольшой вынос наружу и вверх от центра шкафа: маркер остаётся
-        // над верхним углом, но не перекрывает подпись.
-        return [p[0] + dx / len * off,
-                p[1] + dy / len * off - Math.max(6, Math.min(G.s * 0.2, 10))];
+        var cx = r.gi + 0.5, cy = r.gj + 0.5;
+        // Небольшой отступ от ближайшего угла к центру крышки: иконка лежит
+        // на поверхности крышки, а не висит над шкафом.
+        var a = w[0] + (cx - w[0]) * 0.18;
+        var b = w[1] + (cy - w[1]) * 0.18;
+        return P(a, b, hz(r) + 0.01);
     }
     function drawRackRot(r) {
         var H = hz(r), c = rackFootprint(r), cx = r.gi + 0.5, cy = r.gj + 0.5;
@@ -1541,15 +1537,9 @@
     function drawRackRotHandles() {
         if (!EDIT) return;
         racks.forEach(function (r) {
-            var w = rackTopCorner(r);
-            var corner = P(w[0], w[1], hz(r));
             var p = rackHandlePoint(r);
             var rad = rackHandleRadius();
             ctx.save();
-            ctx.strokeStyle = PAL.sel; ctx.lineWidth = 1.2;
-            ctx.setLineDash([3, 2]);
-            ctx.beginPath(); ctx.moveTo(corner[0], corner[1]); ctx.lineTo(p[0], p[1]); ctx.stroke();
-            ctx.setLineDash([]);
             ctx.beginPath(); ctx.arc(p[0], p[1], rad, 0, TAU);
             ctx.fillStyle = 'rgba(15,23,32,0.9)'; ctx.fill();
             ctx.strokeStyle = PAL.sel; ctx.lineWidth = 1.8; ctx.stroke();
