@@ -58,6 +58,8 @@
     .u3d-meter-row { display:grid; grid-template-columns:52px 1fr 52px; gap:.4rem; align-items:center; font-size:.78rem; margin:.25rem 0; }
     .u3d-meter { height:12px; background:var(--bs-secondary-bg); border-radius:6px; overflow:hidden; }
     .u3d-meter i { display:block; height:100%; border-radius:6px; }
+    .u3d-meter-row.u3d-mbps-row { grid-template-columns:52px 1fr 92px; }
+    .u3d-meter-row.u3d-mbps-row > span:last-child { white-space:nowrap; text-align:right; }
     .u3d-billing-head { font-size:.72rem; font-weight:600; color:var(--bs-secondary-color); margin:.35rem 0 .05rem; }
     .u3d-billing-meter-row { grid-template-columns:52px 1fr 100px; margin:.15rem 0; }
     .u3d-billing-meter-row > span:last-child { white-space:nowrap; text-align:right; }
@@ -1361,10 +1363,12 @@
         else if (state.cardSort === 'problems') clusters.sort(function (a, b) { return problemCounts(b).vms - problemCounts(a).vms; });
         else clusters.sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); });
 
-        var maxIops = 1, maxNet = 1;
+        var maxIops = 1, maxNet = 1, maxRead = 1, maxWrite = 1;
         clusters.forEach(function (c) {
             maxIops = Math.max(maxIops, (c.diskReadIops || 0) + (c.diskWriteIops || 0));
             maxNet = Math.max(maxNet, c.netMb || 0);
+            maxRead = Math.max(maxRead, c.diskReadMb || 0);
+            maxWrite = Math.max(maxWrite, c.diskWriteMb || 0);
         });
         var maxBilling = billingMax();
 
@@ -1419,12 +1423,15 @@
                 var color = cssHex(tierColor(pct));
                 html += '<div class="u3d-meter-row"><span>' + m[0] + '</span><span class="u3d-meter"><i style="width:' + pct + '%;background:' + color + '"></i></span><span>' + fmt(pct) + '%</span></div>';
             });
+            var readW = Math.min(100, 100 * (cl.diskReadMb || 0) / maxRead);
+            var writeW = Math.min(100, 100 * (cl.diskWriteMb || 0) / maxWrite);
+            html += '<div class="u3d-meter-row u3d-mbps-row" title="100% — максимум среди кластеров"><span>чтение</span><span class="u3d-meter"><i style="width:' + readW + '%;background:#38bdf8"></i></span><span>' + fmt(cl.diskReadMb) + ' МБ/с</span></div>' +
+                '<div class="u3d-meter-row u3d-mbps-row" title="100% — максимум среди кластеров"><span>запись</span><span class="u3d-meter"><i style="width:' + writeW + '%;background:#f59f00"></i></span><span>' + fmt(cl.diskWriteMb) + ' МБ/с</span></div>';
             var iops = (cl.diskReadIops || 0) + (cl.diskWriteIops || 0);
             var iopsW = Math.min(100, 100 * iops / maxIops);
             var netW = Math.min(100, 100 * (cl.netMb || 0) / maxNet);
             html += '<div class="u3d-meter-row"><span>IOPS</span><span class="u3d-meter"><i style="width:' + iopsW + '%;background:#8b5cf6"></i></span><span>' + fmt(iops, 0) + '</span></div>' +
-                '<div class="u3d-meter-row"><span>сеть</span><span class="u3d-meter"><i style="width:' + netW + '%;background:#38bdf8"></i></span><span>' + fmt(cl.netMb) + ' МБ/с</span></div>' +
-                '<div class="sub">диск: чтение ' + fmt(cl.diskReadMb) + ' МБ/с · запись ' + fmt(cl.diskWriteMb) + ' МБ/с</div>';
+                '<div class="u3d-meter-row u3d-mbps-row"><span>сеть</span><span class="u3d-meter"><i style="width:' + netW + '%;background:#38bdf8"></i></span><span>' + fmt(cl.netMb) + ' МБ/с</span></div>';
             html += '<div class="u3d-billing-head" title="Суммарный биллинг кластера за период; шкала — относительно максимума среди всех кластеров">Биллинг</div>' +
                 billingRow('CPU', cl.cpuBilling, maxBilling.cpu, BILLING_UNITS.cpu, '#2fb344') +
                 billingRow('RAM', cl.memBilling, maxBilling.mem, BILLING_UNITS.mem, '#e64980') +
