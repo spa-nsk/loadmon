@@ -1015,25 +1015,47 @@
         faceTransform(l, r[0] - l[0], r[1] - l[1], 0, hpx * CV.zk, Wl, Hl);
     }
     // горизонтальная грань (верх) прямоугольника: подбираем ориентацию, чтобы текст читался (без зеркала и вверх ногами)
-    function topFaceXf(a0, a1, b0, b1, z, Wl, Hl) {
+    function topFaceQuadXf(cs, z, Wl, Hl) {
         var best = null, bestScore = -1e9;
-        var cs = [[a0, b0], [a1, b0], [a1, b1], [a0, b1]];
+        var scr = cs.map(function (p) { return P(p[0], p[1], z); });
         [[0, 1], [1, 0]].forEach(function (swap) {
             for (var ci = 0; ci < 4; ci++) for (var sgn = 0; sgn < 2; sgn++) {
-                var o = cs[ci], pa = cs[(ci + (sgn ? 3 : 1)) % 4], pb = cs[(ci + (sgn ? 1 : 3)) % 4];
+                var o = scr[ci], pa = scr[(ci + (sgn ? 3 : 1)) % 4], pb = scr[(ci + (sgn ? 1 : 3)) % 4];
                 var u = swap[0] ? pa : pb, v = swap[0] ? pb : pa;
-                var po = P(o[0], o[1], z), pu = P(u[0], u[1], z), pv = P(v[0], v[1], z);
-                var ux = pu[0] - po[0], uy = pu[1] - po[1], vx = pv[0] - po[0], vy = pv[1] - po[1];
+                var ux = u[0] - o[0], uy = u[1] - o[1], vx = v[0] - o[0], vy = v[1] - o[1];
                 var det = ux * vy - uy * vx;
                 if (det <= 0) continue;                         // зеркальная ориентация - пропускаем
                 var len = Math.sqrt(ux * ux + uy * uy) || 1;
                 var score = ux / len + (uy / len) * -0.2;       // u должен идти вправо; небольшое предпочтение вдоль экрана
-                if (score > bestScore) { bestScore = score; best = [po, ux, uy, vx, vy]; }
+                if (score > bestScore) { bestScore = score; best = [o, ux, uy, vx, vy]; }
             }
         });
         if (!best) return false;
         faceTransform(best[0], best[1], best[2], best[3], best[4], Wl, Hl);
         return true;
+    }
+    function topFaceXf(a0, a1, b0, b1, z, Wl, Hl) {
+        return topFaceQuadXf([[a0, b0], [a1, b0], [a1, b1], [a0, b1]], z, Wl, Hl);
+    }
+
+    // Верхняя панель шкафа (вентиляторы + имя у передней кромки) в локальной
+    // системе уже выставленного topFace*Xf. Одна и та же разметка для
+    // обычного и повёрнутого шкафа.
+    function drawRackTopTexture(r, isSel, isHov) {
+        ctx.save();
+        ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(12, 8, 76, 24);
+        ctx.fillStyle = 'rgba(255,255,255,0.12)';
+        for (var k = 0; k < 6; k++) ctx.fillRect(16 + k * 12, 11, 7, 18);
+        ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(12, 40, 34, 28); ctx.fillRect(54, 40, 34, 28);
+        var fsz = 26;
+        ctx.font = '800 ' + fsz + 'px "Segoe UI", Arial, sans-serif';
+        var tw = ctx.measureText(r.name).width;
+        if (tw > 88) { fsz = Math.max(9, Math.floor(fsz * 88 / tw)); ctx.font = '800 ' + fsz + 'px "Segoe UI", Arial, sans-serif'; }
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillText(r.name, 51.5, 102.5);
+        ctx.fillStyle = isSel ? PAL.selTxt : (isHov ? PAL.hovTxt : '#d9dcea');
+        ctx.fillText(r.name, 50, 101);
+        ctx.restore();
     }
 
     function drawFloor() {
@@ -1391,18 +1413,7 @@
         // --- верх: вентиляторная панель и название шкафа ---
         ctx.save();
         if (topFaceXf(a0, a1, b0, b1, H, 100, 130)) {
-            ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(12, 8, 76, 24);
-            ctx.fillStyle = 'rgba(255,255,255,0.12)';
-            for (var k = 0; k < 6; k++) ctx.fillRect(16 + k * 12, 11, 7, 18);
-            ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(12, 40, 34, 28); ctx.fillRect(54, 40, 34, 28);
-            var fsz = 26;
-            ctx.font = '800 ' + fsz + 'px "Segoe UI", Arial, sans-serif';
-            var tw = ctx.measureText(r.name).width;
-            if (tw > 88) { fsz = Math.max(9, Math.floor(fsz * 88 / tw)); ctx.font = '800 ' + fsz + 'px "Segoe UI", Arial, sans-serif'; }
-            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-            ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillText(r.name, 51.5, 102.5);
-            ctx.fillStyle = isSel ? PAL.selTxt : (isHov ? PAL.hovTxt : '#d9dcea');
-            ctx.fillText(r.name, 50, 101);
+            drawRackTopTexture(r, isSel, isHov);
         }
         ctx.restore();
 
@@ -1513,20 +1524,12 @@
         poly(top, lit ? '#4a4e5a' : '#3a3d47');
         var edge = isSel ? PAL.sel : (isHov ? PAL.hov : 'rgba(255,255,255,0.16)');
         poly(top, null, edge, isSel ? 2.4 : (isHov ? 2 : 1));
-        // имя шкафа над верхней гранью
-        var tc = P(cx, cy, H + 0.02);
-        var fsz = Math.max(9, Math.min(G.s * 0.55, 15));
+        // Верхняя панель и имя — та же локальная разметка крышки, что у
+        // обычного шкафа: имя у передней кромки, читаемое в плоскости крышки.
         ctx.save();
-        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.font = '800 ' + fsz + 'px "Segoe UI", Arial, sans-serif';
-        var tw = ctx.measureText(r.name).width;
-        if (tw > G.s * 0.9) {
-            fsz = Math.max(8, Math.floor(fsz * G.s * 0.9 / tw));
-            ctx.font = '800 ' + fsz + 'px "Segoe UI", Arial, sans-serif';
+        if (topFaceQuadXf(c, H, 100, 130)) {
+            drawRackTopTexture(r, isSel, isHov);
         }
-        ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillText(r.name, tc[0] + 1, tc[1] + 1);
-        ctx.fillStyle = isSel ? PAL.selTxt : (isHov ? PAL.hovTxt : '#d9dcea');
-        ctx.fillText(r.name, tc[0], tc[1]);
         ctx.restore();
         // силуэт для hit-test
         var pts = [];
