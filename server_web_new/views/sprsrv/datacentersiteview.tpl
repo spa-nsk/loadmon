@@ -1445,10 +1445,21 @@
         c.forEach(function (p) { var d = depthOf(p[0], p[1]); if (d > bd) { bd = d; best = p; } });
         return best;
     }
+    function rackHandleRadius() {
+        // Небольшой, но читаемый маркер поворота: не перекрывает подпись
+        // шкафа при уменьшении масштаба.
+        return Math.max(6, Math.min(G.s * 0.24, 9));
+    }
     function rackHandlePoint(r) {
         var w = rackTopCorner(r);
         var p = P(w[0], w[1], hz(r));
-        return [p[0], p[1] - Math.max(16, Math.min(G.s * 0.55, 24))];
+        var c = P(r.gi + 0.5, r.gj + 0.5, hz(r));
+        var dx = p[0] - c[0], dy = p[1] - c[1];
+        var len = Math.sqrt(dx * dx + dy * dy) || 1;
+        var off = Math.max(12, Math.min(G.s * 0.4, 18));
+        // Смещаем маркер от центра шкафа, а не только вверх: так он не
+        // наезжает на подпись по центру верхней грани.
+        return [p[0] + dx / len * off, p[1] + dy / len * off - 2];
     }
     function drawRackRot(r) {
         var H = hz(r), c = rackFootprint(r), cx = r.gi + 0.5, cy = r.gj + 0.5;
@@ -1530,16 +1541,16 @@
             var w = rackTopCorner(r);
             var corner = P(w[0], w[1], hz(r));
             var p = rackHandlePoint(r);
-            var rad = Math.max(9, Math.min(G.s * 0.3, 12));
+            var rad = rackHandleRadius();
             ctx.save();
-            ctx.strokeStyle = PAL.sel; ctx.lineWidth = 1.5;
-            ctx.setLineDash([4, 3]);
+            ctx.strokeStyle = PAL.sel; ctx.lineWidth = 1.2;
+            ctx.setLineDash([3, 2]);
             ctx.beginPath(); ctx.moveTo(corner[0], corner[1]); ctx.lineTo(p[0], p[1]); ctx.stroke();
             ctx.setLineDash([]);
             ctx.beginPath(); ctx.arc(p[0], p[1], rad, 0, TAU);
             ctx.fillStyle = 'rgba(15,23,32,0.9)'; ctx.fill();
-            ctx.strokeStyle = PAL.sel; ctx.lineWidth = 2.5; ctx.stroke();
-            ctx.fillStyle = PAL.sel; ctx.font = '700 ' + Math.round(rad * 1.6) + 'px "Segoe UI", Arial, sans-serif';
+            ctx.strokeStyle = PAL.sel; ctx.lineWidth = 1.8; ctx.stroke();
+            ctx.fillStyle = PAL.sel; ctx.font = '700 ' + Math.max(8, Math.round(rad * 1.35)) + 'px "Segoe UI", Arial, sans-serif';
             ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
             ctx.fillText('⟳', p[0], p[1] + 1);
             ctx.restore();
@@ -1547,10 +1558,11 @@
     }
     function editRackHandleAt(x, y) {
         if (!EDIT) return null;
+        var hitR = rackHandleRadius() + 5;
         for (var i = 0; i < racks.length; i++) {
             var p = rackHandlePoint(racks[i]);
             var dx = x - p[0], dy = y - p[1];
-            if (dx * dx + dy * dy <= 16 * 16) return racks[i];
+            if (dx * dx + dy * dy <= hitR * hitR) return racks[i];
         }
         return null;
     }
