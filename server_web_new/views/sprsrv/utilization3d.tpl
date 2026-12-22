@@ -244,15 +244,26 @@
         return 'критично';
     }
     function fmt(v, d) { return (Number.isFinite(Number(v)) ? Number(v).toFixed(d == null ? 1 : d) : '—'); }
-    function fmtBilling(v) {
+    // Биллинг в карточке показываем в удобных единицах: CPU — МГц·ч → ГГц·ч →
+    // ТГц·ч, память/сеть — МБ·ч → ГБ·ч → ТБ·ч, диск — ГБ·ч → ТБ·ч → ПБ·ч.
+    // В тултипе при этом остаётся исходное значение в единицах хранения.
+    function fmtBilling(v, units) {
         var n = Number(v);
         if (!Number.isFinite(n)) return '—';
-        if (n === 0) return '0';
-        var a = Math.abs(n);
-        if (a >= 1000) return fmt(n, 1);
-        if (a >= 1) return fmt(n, 2);
-        if (a >= 0.01) return fmt(n, 4);
-        return fmt(n, 6);
+        if (n === 0) return '0 ' + units[0];
+        var sign = n < 0 ? -1 : 1;
+        n = Math.abs(n);
+        var i = 0;
+        while (i < units.length - 1 && n >= 1000) {
+            n /= 1000;
+            i++;
+        }
+        var digits;
+        if (n >= 100) digits = 1;
+        else if (n >= 1) digits = 2;
+        else if (n >= 0.01) digits = 4;
+        else digits = 6;
+        return (sign < 0 ? '-' : '') + n.toFixed(digits) + ' ' + units[i];
     }
     function escAttr(v) {
         return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
@@ -1384,10 +1395,10 @@
                 '<div class="sub">диск: чтение ' + fmt(cl.diskReadMb) + ' МБ/с · запись ' + fmt(cl.diskWriteMb) + ' МБ/с</div>';
             html += '<div class="u3d-billing-row" title="Суммарный биллинг кластера за период">' +
                 '<span class="u3d-billing-title">Биллинг:</span>' +
-                '<span title="CPU, МГц·ч">CPU <b>' + fmtBilling(cl.cpuBilling) + '</b> МГц·ч</span>' +
-                '<span title="RAM, МБ·ч">RAM <b>' + fmtBilling(cl.memBilling) + '</b> МБ·ч</span>' +
-                '<span title="Диск, ГБ·ч">диск <b>' + fmtBilling(cl.diskBilling) + '</b> ГБ·ч</span>' +
-                '<span title="Сеть, МБ·ч">сеть <b>' + fmtBilling(cl.netBilling) + '</b> МБ·ч</span>' +
+                '<span title="CPU, исходно МГц·ч: ' + fmt(cl.cpuBilling, 2) + '">CPU <b>' + fmtBilling(cl.cpuBilling, ['МГц·ч', 'ГГц·ч', 'ТГц·ч']) + '</b></span>' +
+                '<span title="RAM, исходно МБ·ч: ' + fmt(cl.memBilling, 2) + '">RAM <b>' + fmtBilling(cl.memBilling, ['МБ·ч', 'ГБ·ч', 'ТБ·ч']) + '</b></span>' +
+                '<span title="Диск, исходно ГБ·ч: ' + fmt(cl.diskBilling, 2) + '">диск <b>' + fmtBilling(cl.diskBilling, ['ГБ·ч', 'ТБ·ч', 'ПБ·ч']) + '</b></span>' +
+                '<span title="Сеть, исходно МБ·ч: ' + fmt(cl.netBilling, 2) + '">сеть <b>' + fmtBilling(cl.netBilling, ['МБ·ч', 'ГБ·ч', 'ТБ·ч']) + '</b></span>' +
                 '</div>';
             html += sparkline(cl);
             var datastores = cl.datastores || [];
