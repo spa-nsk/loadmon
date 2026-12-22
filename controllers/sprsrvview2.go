@@ -396,6 +396,17 @@ func (this *MainController) SprSrvViewV2() {
 	}
 	this.Data["FilterDatacenterSiteId"] = datacenterSiteId
 
+	// Населённый пункт (ОКТМО) - как в /sprsrv/rackcabinetlist: сужает
+	// список площадок/ЦОД на клиенте, а на сервере используется как
+	// запасной фильтр размещения, если не выбран шкаф/ЦОД.
+	localityCode, _ := m["FilterLocalityCode"].(string)
+	if isPost {
+		localityCode = this.GetString("LocalityCode")
+		m["FilterLocalityCode"] = localityCode
+	}
+	localityCode = strings.TrimSpace(localityCode)
+	this.Data["FilterLocalityCode"] = localityCode
+
 	// Фильтр "Площадка/ЦОД" на этой форме - по запросу пользователя
 	// (2026-09-10) - показывает только площадки с признаком "ЦОД"
 	// (models.DatacenterSite.IsDatacenter): смысл фильтра - найти серверы по
@@ -406,6 +417,9 @@ func (this *MainController) SprSrvViewV2() {
 	var dcSites []models.DatacenterSite
 	o.QueryTable("cmdb_datacenter_site").Filter("IsDatacenter", true).OrderBy("Name").All(&dcSites)
 	this.Data["DatacenterSites"] = dcSites
+	if localityCode != "" {
+		this.Data["FilterLocalityName"] = localityNamesByCode(o, []models.DatacenterSite{{LocalityCode: localityCode}})[localityCode]
+	}
 
 	var rackCabinets []models.RackCabinet
 	o.QueryTable("cmdb_rack_cabinet").OrderBy("Name").All(&rackCabinets)
@@ -561,6 +575,31 @@ func (this *MainController) SprSrvViewV2() {
 				} else {
 					cond = cond.And("Id__in", placementIds)
 				}
+			}
+		} else if localityCode != "" && localityCode != "0" {
+			// Ни шкаф, ни ЦОД не выбраны, но выбран населённый пункт:
+			// ищем серверы по всем шкафам площадок-ЦОД этого населённого
+			// пункта - по той же цепочке размещения, что и фильтр ЦОД.
+			siteIds := make([]int64, 0)
+			for _, site := range dcSites {
+				if site.LocalityCode == localityCode {
+					siteIds = append(siteIds, site.Id)
+				}
+			}
+			var racksInSites []models.RackCabinet
+			if len(siteIds) > 0 {
+				o.QueryTable(new(models.RackCabinet)).Filter("DatacenterSiteId__in", siteIds).All(&racksInSites, "Id")
+			}
+			rackIds := make([]int64, 0, len(racksInSites))
+			for _, rc := range racksInSites {
+				rackIds = append(rackIds, rc.Id)
+			}
+			placementIds := placementServerSprIdsByRacks(o, rackIds)
+			tr.mark("placementServerSprIdsByRacks locality=%s sites=%d racks=%d ids=%d", localityCode, len(siteIds), len(rackIds), len(placementIds))
+			if len(placementIds) == 0 {
+				cond = cond.And("Id", int64(-1))
+			} else {
+				cond = cond.And("Id__in", placementIds)
 			}
 		}
 		if record.RoleType != 0 {
@@ -1118,17 +1157,17 @@ func CalcPercentFilled(rec *models.ServerSprView) {
 //     размещению отрабатывает только на аппаратные серверы и гипервизоры,
 //     нужно добавить обработку для виртуальных машин"):
 //     1) локальная models.VMSprRecord.Vm_HostName (сравнение без учёта
-//        регистра с Name/NameFQDN хоста - прямой FK-связи VM->хост в схеме
-//        нет, только сопоставление по имени, см. cmdb/initrec.go:
-//        CopySprVmToVm/CopyVmToSprVm) - быстро, но может отставать от
-//        реального состояния vSphere между опросами;
+//     регистра с Name/NameFQDN хоста - прямой FK-связи VM->хост в схеме
+//     нет, только сопоставление по имени, см. cmdb/initrec.go:
+//     CopySprVmToVm/CopyVmToSprVm) - быстро, но может отставать от
+//     реального состояния vSphere между опросами;
 //     2) ДОПОЛНИТЕЛЬНО - живой запрос к vSphere через
-//        grpcclient.LoadVMList(Vcenter, Datacenter, Cluster, "") по каждому
-//        найденному хосту (один запрос на уникальную тройку
-//        Vcenter/Datacenter/Cluster), из ответа отбираются VM с
-//        VMPoint.HostName, совпавшим с одним из хостов, и сопоставляются с
-//        models.VMSprRecord по KeyName ("Vcenter/Datacenter/Cluster/Vm_Name",
-//        тот же формат, что использует сервер для VMPoint.KeyName).
+//     grpcclient.LoadVMList(Vcenter, Datacenter, Cluster, "") по каждому
+//     найденному хосту (один запрос на уникальную тройку
+//     Vcenter/Datacenter/Cluster), из ответа отбираются VM с
+//     VMPoint.HostName, совпавшим с одним из хостов, и сопоставляются с
+//     models.VMSprRecord по KeyName ("Vcenter/Datacenter/Cluster/Vm_Name",
+//     тот же формат, что использует сервер для VMPoint.KeyName).
 //     Оба источника объединяются (без дублей) - см. appendVmSprByVmSprIds
 //     внутри placementServerSprIdsByRacks. В обоих случаях далее берутся
 //     все ServerSprRecords с Type==1, чей VMSprId ссылается на найденную
