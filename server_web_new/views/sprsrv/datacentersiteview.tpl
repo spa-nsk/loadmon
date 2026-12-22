@@ -1038,15 +1038,29 @@
         return topFaceQuadXf([[a0, b0], [a1, b0], [a1, b1], [a0, b1]], z, Wl, Hl);
     }
 
-    // Верхняя панель шкафа (вентиляторы + имя у передней кромки) в локальной
-    // системе уже выставленного topFace*Xf. Одна и та же разметка для
-    // обычного и повёрнутого шкафа.
-    function drawRackTopTexture(r, isSel, isHov) {
-        ctx.save();
+    // Жёсткая локальная система крышки: начало — задний левый угол, u — вдоль
+    // ширины шкафа, v — от задней кромки к передней. Она не зависит от
+    // выбора ориентации подписи: при повороте шкафа решётка поворачивается
+    // вместе с ним, а не перерисовывается «читаемо».
+    // cs: [передний правый, передний левый, задний левый, задний правый].
+    function topFaceFixedXf(cs, z, Wl, Hl) {
+        var o = P(cs[2][0], cs[2][1], z);
+        var ur = P(cs[3][0], cs[3][1], z);
+        var vf = P(cs[1][0], cs[1][1], z);
+        faceTransform(o, ur[0] - o[0], ur[1] - o[1], vf[0] - o[0], vf[1] - o[1], Wl, Hl);
+        return true;
+    }
+
+    function drawRackTopGrille() {
         ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(12, 8, 76, 24);
         ctx.fillStyle = 'rgba(255,255,255,0.12)';
         for (var k = 0; k < 6; k++) ctx.fillRect(16 + k * 12, 11, 7, 18);
         ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(12, 40, 34, 28); ctx.fillRect(54, 40, 34, 28);
+    }
+
+    // Подпись маркировки рисуется в читаемой ориентации поверхности крышки
+    // и может лежать поверх вентиляционной решётки.
+    function drawRackTopLabel(r, isSel, isHov) {
         var fsz = 26;
         ctx.font = '800 ' + fsz + 'px "Segoe UI", Arial, sans-serif';
         var tw = ctx.measureText(r.name).width;
@@ -1055,7 +1069,6 @@
         ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillText(r.name, 51.5, 102.5);
         ctx.fillStyle = isSel ? PAL.selTxt : (isHov ? PAL.hovTxt : '#d9dcea');
         ctx.fillText(r.name, 50, 101);
-        ctx.restore();
     }
 
     function drawFloor() {
@@ -1410,10 +1423,15 @@
         ctx.fillRect(75, 8, 10, 284);
         ctx.restore();
 
-        // --- верх: вентиляторная панель и название шкафа ---
+        // --- верх: вентиляторная панель (жёстко в осях шкафа) и название ---
+        ctx.save();
+        if (topFaceFixedXf([[a1, b1], [a0, b1], [a0, b0], [a1, b0]], H, 100, 130)) {
+            drawRackTopGrille();
+        }
+        ctx.restore();
         ctx.save();
         if (topFaceXf(a0, a1, b0, b1, H, 100, 130)) {
-            drawRackTopTexture(r, isSel, isHov);
+            drawRackTopLabel(r, isSel, isHov);
         }
         ctx.restore();
 
@@ -1438,7 +1456,7 @@
     // Основание шкафа поворачивается вокруг центра клетки; грани рисуются
     // как у обычного шкафа (перфорированная дверь спереди, панели с боков),
     // но в повёрнутых координатах. Поворот меняется перетаскиванием за
-    // верхний угол (маркер над шкафом) с шагом 90 градусов.
+    // маркер на крышке у ближнего верхнего угла с шагом 90 градусов.
     function rackFootprint(r) {
         var cx = r.gi + 0.5, cy = r.gj + 0.5;
         var th = (r.rot || 0) * Math.PI / 180;
@@ -1524,11 +1542,16 @@
         poly(top, lit ? '#4a4e5a' : '#3a3d47');
         var edge = isSel ? PAL.sel : (isHov ? PAL.hov : 'rgba(255,255,255,0.16)');
         poly(top, null, edge, isSel ? 2.4 : (isHov ? 2 : 1));
-        // Верхняя панель и имя — та же локальная разметка крышки, что у
-        // обычного шкафа: имя у передней кромки, читаемое в плоскости крышки.
+        // Решётка вращается вместе со шкафом (жёсткая локальная система),
+        // подпись — в читаемой ориентации крышки.
+        ctx.save();
+        if (topFaceFixedXf(c, H, 100, 130)) {
+            drawRackTopGrille();
+        }
+        ctx.restore();
         ctx.save();
         if (topFaceQuadXf(c, H, 100, 130)) {
-            drawRackTopTexture(r, isSel, isHov);
+            drawRackTopLabel(r, isSel, isHov);
         }
         ctx.restore();
         // силуэт для hit-test
@@ -1536,7 +1559,7 @@
         c.forEach(function (p) { pts.push(P(p[0], p[1], 0)); pts.push(P(p[0], p[1], H)); });
         polys.push({ r: r, u: -1, pts: hull(pts) });
     }
-    // маркеры поворота над верхними углами шкафов (только в редакторе)
+    // маркеры поворота на крышке у ближних верхних углов шкафов (только в редакторе)
     function drawRackRotHandles() {
         if (!EDIT) return;
         racks.forEach(function (r) {
