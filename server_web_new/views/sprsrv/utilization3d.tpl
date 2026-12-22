@@ -1376,6 +1376,12 @@
                 var color = cssHex(tierColor(pct));
                 html += '<div class="u3d-meter-row"><span>' + m[0] + '</span><span class="u3d-meter"><i style="width:' + pct + '%;background:' + color + '"></i></span><span>' + fmt(pct) + '%</span></div>';
             });
+            var iops = (cl.diskReadIops || 0) + (cl.diskWriteIops || 0);
+            var iopsW = Math.min(100, 100 * iops / maxIops);
+            var netW = Math.min(100, 100 * (cl.netMb || 0) / maxNet);
+            html += '<div class="u3d-meter-row"><span>IOPS</span><span class="u3d-meter"><i style="width:' + iopsW + '%;background:#8b5cf6"></i></span><span>' + fmt(iops, 0) + '</span></div>' +
+                '<div class="u3d-meter-row"><span>сеть</span><span class="u3d-meter"><i style="width:' + netW + '%;background:#38bdf8"></i></span><span>' + fmt(cl.netMb) + ' МБ/с</span></div>' +
+                '<div class="sub">диск: чтение ' + fmt(cl.diskReadMb) + ' МБ/с · запись ' + fmt(cl.diskWriteMb) + ' МБ/с</div>';
             html += '<div class="u3d-billing-row" title="Суммарный биллинг кластера за период">' +
                 '<span class="u3d-billing-title">Биллинг:</span>' +
                 '<span title="CPU, МГц·ч">CPU <b>' + fmtBilling(cl.cpuBilling) + '</b> МГц·ч</span>' +
@@ -1384,12 +1390,6 @@
                 '<span title="Сеть, МБ·ч">сеть <b>' + fmtBilling(cl.netBilling) + '</b> МБ·ч</span>' +
                 '</div>';
             html += sparkline(cl);
-            var iops = (cl.diskReadIops || 0) + (cl.diskWriteIops || 0);
-            var iopsW = Math.min(100, 100 * iops / maxIops);
-            var netW = Math.min(100, 100 * (cl.netMb || 0) / maxNet);
-            html += '<div class="u3d-meter-row"><span>IOPS</span><span class="u3d-meter"><i style="width:' + iopsW + '%;background:#8b5cf6"></i></span><span>' + fmt(iops, 0) + '</span></div>' +
-                '<div class="u3d-meter-row"><span>сеть</span><span class="u3d-meter"><i style="width:' + netW + '%;background:#38bdf8"></i></span><span>' + fmt(cl.netMb) + ' МБ/с</span></div>' +
-                '<div class="sub">диск: чтение ' + fmt(cl.diskReadMb) + ' МБ/с · запись ' + fmt(cl.diskWriteMb) + ' МБ/с</div>';
             var datastores = cl.datastores || [];
             if (datastores.length) {
                 var dskey = site.name + '|' + cl.name + '|datastores';
