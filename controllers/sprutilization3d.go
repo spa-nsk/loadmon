@@ -33,6 +33,9 @@ type util3DRack struct {
 type util3DVM struct {
 	Id            int64   `json:"id"`
 	Name          string  `json:"name"`
+	Vcenter       string  `json:"vcenter"`
+	Datacenter    string  `json:"datacenter"`
+	Cluster       string  `json:"cluster"`
 	VCpu          int     `json:"vcpu"`
 	RamGb         float64 `json:"ramGb"`
 	DiskGb        float64 `json:"diskGb"`
@@ -406,7 +409,9 @@ func buildUtil3DData(o orm.Ormer, mode string, from, to, now time.Time) (*util3D
 			vcpu = int(v.Vm_NumCPU)
 		}
 		vm := util3DVM{
-			Id: v.VMSprId, Name: vmDisplayName(v), VCpu: vcpu,
+			Id: v.VMSprId, Name: vmDisplayName(v),
+			Vcenter: cr.Vcenter, Datacenter: cr.Datacenter, Cluster: cr.Name,
+			VCpu:  vcpu,
 			RamGb: v.Vm_MemorySizeGB, DiskGb: v.Vm_CapacityGb,
 			DiskReadMb: v.Disk_read_average, DiskWriteMb: v.Disk_write_average,
 			DiskReadIops: v.Disk_read_iops_average, DiskWriteIops: v.Disk_write_iops_average,
@@ -709,7 +714,9 @@ func buildUtil3DCurrentData(o orm.Ormer, now time.Time) (*util3DPayload, error) 
 					vcpu = int(vm.NumCPU)
 				}
 				host.VMs = append(host.VMs, util3DVM{
-					Id: vm.ID, Name: vm.Name, VCpu: vcpu, RamGb: vm.MemorySizeGB, DiskGb: vm.CapacityGb,
+					Id: vm.ID, Name: vm.Name,
+					Vcenter: c.Vcenter, Datacenter: c.Datacenter, Cluster: c.Name,
+					VCpu: vcpu, RamGb: vm.MemorySizeGB, DiskGb: vm.CapacityGb,
 					DiskReadMb: dr, DiskWriteMb: dw, DiskReadIops: riops, DiskWriteIops: wiops, NetMb: net,
 					CpuPct: utilDcPct(cpu), MemPct: utilDcPct(mem), DiskPct: utilDcPct(vm.PercentUsed),
 					CpuReadyMs: ready, BalloonMb: balloon / 1024.0, SwapMb: swap / 1024.0, Source: "current",

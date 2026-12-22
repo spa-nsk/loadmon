@@ -168,6 +168,7 @@
 <div class="u3d-clusters" id="u3dClusterList"></div>
 <div class="u3d-cards-view" id="u3dCards" hidden></div>
 <div id="u3dDsMenu" class="ctx-menu d-none"></div>
+<div id="u3dVmMenu" class="ctx-menu d-none"></div>
 <div id="u3dEquipView" hidden>
     <div class="d-flex justify-content-end gap-2 mb-1">
         <a class="btn btn-sm btn-outline-primary" id="u3dEquipOpen" href="/sprsrv/datacenterequipview/0" target="_blank" rel="noopener">Открыть в новой вкладке</a>
@@ -240,6 +241,11 @@
         return 'критично';
     }
     function fmt(v, d) { return (Number.isFinite(Number(v)) ? Number(v).toFixed(d == null ? 1 : d) : '—'); }
+    function escAttr(v) {
+        return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        });
+    }
     function fmtDisk(gb) {
         var n = Number(gb);
         if (!Number.isFinite(n)) return '—';
@@ -1180,6 +1186,16 @@
         menu.innerHTML = '';
         menu.classList.add('d-none');
     }
+    function vmMetricsMenu() {
+        var menu = document.getElementById('u3dVmMenu');
+        if (!menu) return;
+        menu.innerHTML = '';
+        menu.classList.add('d-none');
+    }
+    function hideMetricsMenus() {
+        datastoreMetricsMenu();
+        vmMetricsMenu();
+    }
     function storagePeriodQuery() {
         var to = state.toDate, from = state.fromDate;
         if (!from || !to) {
@@ -1192,6 +1208,7 @@
     function showDatastoreMenu(tr, x, y) {
         var menu = document.getElementById('u3dDsMenu');
         if (!menu) return;
+        vmMetricsMenu();
         var sid = tr.getAttribute('data-storage-id') || '';
         var today = ymdDate(new Date());
         var html = '';
@@ -1204,6 +1221,44 @@
                 storagePeriodQuery() + '" target="_blank" rel="noopener">Метрики СХД: посуточно</a>';
         } else {
             html += '<span class="ctx-menu-item text-muted" style="display:block;padding:.4rem 1rem">Метрики СХД: СХД не определена</span>';
+        }
+        menu.innerHTML = html;
+        menu.style.left = x + 'px';
+        menu.style.top = y + 'px';
+        menu.classList.remove('d-none');
+        requestAnimationFrame(function () {
+            var r = menu.getBoundingClientRect();
+            var nx = x, ny = y;
+            if (r.right > window.innerWidth) nx = Math.max(0, window.innerWidth - r.width - 4);
+            if (r.bottom > window.innerHeight) ny = Math.max(0, window.innerHeight - r.height - 4);
+            menu.style.left = nx + 'px';
+            menu.style.top = ny + 'px';
+        });
+    }
+
+    function showVMMenu(tr, x, y) {
+        var menu = document.getElementById('u3dVmMenu');
+        if (!menu) return;
+        datastoreMetricsMenu();
+        var v = {
+            vcenter: tr.getAttribute('data-vcenter') || '',
+            datacenter: tr.getAttribute('data-datacenter') || '',
+            cluster: tr.getAttribute('data-cluster') || '',
+            name: tr.getAttribute('data-vm') || ''
+        };
+        var path = '';
+        if (v.vcenter && v.datacenter && v.cluster && v.name) {
+            path = '/' + encodeURIComponent(v.vcenter) + '/' + encodeURIComponent(v.datacenter) + '/' +
+                encodeURIComponent(v.cluster) + '/' + encodeURIComponent(v.name);
+        }
+        var html = '';
+        if (path) {
+            html += '<a class="ctx-menu-item" href="/sprsrv/vmperfday' + path +
+                '" target="_blank" rel="noopener">Загрузка за текущий день</a>';
+            html += '<a class="ctx-menu-item" href="/sprsrv/vmperfperiod' + path + storagePeriodQuery() +
+                '" target="_blank" rel="noopener">Загрузка за период</a>';
+        } else {
+            html += '<span class="ctx-menu-item text-muted" style="display:block;padding:.4rem 1rem">Нет данных о расположении ВМ</span>';
         }
         menu.innerHTML = html;
         menu.style.left = x + 'px';
@@ -1350,7 +1405,12 @@
                 var vopen = (state.expandAll || state.openDetails[vkey]) ? ' open' : '';
                 html += '<details data-key="vm" data-site="' + site.name + '" data-cluster="' + cl.name + '"' + vopen + '><summary>VM (' + vms.length + ')</summary><table><tr><th>VM</th><th class="u3d-num">vCPU, шт.</th><th class="u3d-num">RAM, ГБ</th><th class="u3d-num">CPU, %</th><th class="u3d-num">RAM, %</th><th class="u3d-num">диск, %</th><th class="u3d-num">ready, мс</th><th class="u3d-num">IOPS</th><th class="u3d-num">сеть, МБ/с</th></tr>';
                 vms.forEach(function (v) {
-                    html += '<tr><td>' + (v.name || v.id) + '</td><td class="u3d-num">' + v.vcpu + '</td><td class="u3d-num">' + fmt(v.ramGb, 0) + '</td>' +
+                    var vmAttrs = ' class="u3d-vm-row"' +
+                        ' data-vcenter="' + escAttr(v.vcenter) + '"' +
+                        ' data-datacenter="' + escAttr(v.datacenter) + '"' +
+                        ' data-cluster="' + escAttr(v.cluster) + '"' +
+                        ' data-vm="' + escAttr(v.name) + '"';
+                    html += '<tr' + vmAttrs + '><td>' + (v.name || v.id) + '</td><td class="u3d-num">' + v.vcpu + '</td><td class="u3d-num">' + fmt(v.ramGb, 0) + '</td>' +
                         '<td class="u3d-num' + problemCellClass(v.cpuPct) + '">' + fmt(v.cpuPct) + '</td>' +
                         '<td class="u3d-num' + problemCellClass(v.memPct) + '">' + fmt(v.memPct) + '</td>' +
                         '<td class="u3d-num' + problemCellClass(v.diskPct) + '">' + fmt(v.diskPct) + '</td>' +
@@ -1803,18 +1863,26 @@
     if (fiEl) fiEl.addEventListener('change', onDateRangeChange);
     if (tiEl) tiEl.addEventListener('change', onDateRangeChange);
     document.getElementById('u3dCards').addEventListener('contextmenu', function (e) {
-        var tr = e.target.closest('tr.u3d-ds-row');
-        if (!tr) return;
+        var vmRow = e.target.closest('tr.u3d-vm-row');
+        if (vmRow) {
+            e.preventDefault();
+            showVMMenu(vmRow, e.clientX, e.clientY);
+            return;
+        }
+        var dsRow = e.target.closest('tr.u3d-ds-row');
+        if (!dsRow) return;
         e.preventDefault();
-        showDatastoreMenu(tr, e.clientX, e.clientY);
+        showDatastoreMenu(dsRow, e.clientX, e.clientY);
     });
-    document.addEventListener('click', datastoreMetricsMenu);
-    document.addEventListener('scroll', datastoreMetricsMenu, true);
-    window.addEventListener('resize', datastoreMetricsMenu);
+    document.addEventListener('click', hideMetricsMenus);
+    document.addEventListener('scroll', hideMetricsMenus, true);
+    window.addEventListener('resize', hideMetricsMenus);
     document.addEventListener('contextmenu', function (e) {
-        if (!e.target.closest('tr.u3d-ds-row') && !e.target.closest('#u3dDsMenu')) datastoreMetricsMenu();
+        if (!e.target.closest('tr.u3d-ds-row') && !e.target.closest('#u3dDsMenu') &&
+            !e.target.closest('tr.u3d-vm-row') && !e.target.closest('#u3dVmMenu')) hideMetricsMenus();
     });
     document.getElementById('u3dDsMenu').addEventListener('click', function (e) { e.stopPropagation(); });
+    document.getElementById('u3dVmMenu').addEventListener('click', function (e) { e.stopPropagation(); });
 
     loadViewPrefs();
     loadThresholds();
