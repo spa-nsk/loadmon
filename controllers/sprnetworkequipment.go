@@ -14,16 +14,21 @@ import (
 // NetworkEquipmentFilter - фильтр списка /sprsrv/networkequipmentlist. Id и
 // перечисления хранятся строками ("all"/"0"/...), чтобы отличать "не применён" от 0.
 type NetworkEquipmentFilter struct {
-	Name             string `form:"Name"`
-	Vendor           string `form:"Vendor"`
-	SerialNum        string `form:"SerialNum"`
-	TypeId           string `form:"TypeId"`
-	ItiliumStatus    string `form:"ItiliumStatus"`
+	Name          string `form:"Name"`
+	Vendor        string `form:"Vendor"`
+	SerialNum     string `form:"SerialNum"`
+	TypeId        string `form:"TypeId"`
+	ItiliumStatus string `form:"ItiliumStatus"`
+	// Населенный пункт (ОКТМО), площадка/ЦОД и шкаф - как в rackcabinetlist:
+	// населенный пункт сужает список площадок на клиенте, а на сервере все
+	// три фильтра отбирают оборудование по его размещению.
+	LocalityCode     string `form:"LocalityCode"`
 	DatacenterSiteId string `form:"DatacenterSiteId"`
+	RackCabinetId    string `form:"RackCabinetId"`
 }
 
 func defaultNetworkEquipmentFilter() *NetworkEquipmentFilter {
-	return &NetworkEquipmentFilter{TypeId: "all", ItiliumStatus: "1", DatacenterSiteId: "0"} // по умолчанию - "В работе"
+	return &NetworkEquipmentFilter{TypeId: "all", ItiliumStatus: "1", DatacenterSiteId: "0", RackCabinetId: "0"} // по умолчанию - "В работе"
 }
 
 // NetworkEquipmentRow - строка списка сетевого оборудования, дополненная
@@ -36,7 +41,6 @@ type NetworkEquipmentRow struct {
 	Networks           string // имена связанных сетей через ", "
 	UnitText           string // "15" или "15-16" - занимаемые юниты
 }
-
 
 // SprNetworkEquipment отображает список справочника сетевого оборудования
 // (models.SwitchSprRecords, таблица switch_spr_records - бывший справочник
@@ -70,6 +74,11 @@ func (this *MainController) SprNetworkEquipment() {
 			this.Data[keyFilter] = filter
 			return
 		}
+		// Скрытые/строковые поля читаем вручную: ParseForm пропускает пустые
+		// значения и не сбрасывает сохранённый в сессии фильтр.
+		filter.LocalityCode = this.GetString("LocalityCode")
+		filter.DatacenterSiteId = this.GetString("DatacenterSiteId")
+		filter.RackCabinetId = this.GetString("RackCabinetId")
 		delete(m, keyFilter)
 		m[keyFilter] = filter
 		if p, err := strconv.Atoi(this.GetString("page")); err == nil && p > 0 {
@@ -95,6 +104,16 @@ func (this *MainController) SprNetworkEquipment() {
 	var sites []models.DatacenterSite
 	o.QueryTable("cmdb_datacenter_site").OrderBy("Name").All(&sites)
 	this.Data["DatacenterSites"] = sites
+	var racks []models.RackCabinet
+	o.QueryTable("cmdb_rack_cabinet").OrderBy("Name").All(&racks)
+	this.Data["RackCabinets"] = racks
+
+	filter.LocalityCode = strings.TrimSpace(filter.LocalityCode)
+	filter.DatacenterSiteId = strings.TrimSpace(filter.DatacenterSiteId)
+	filter.RackCabinetId = strings.TrimSpace(filter.RackCabinetId)
+	if filter.LocalityCode != "" {
+		this.Data["FilterLocalityName"] = localityNamesByCode(o, []models.DatacenterSite{{LocalityCode: filter.LocalityCode}})[filter.LocalityCode]
+	}
 
 	qs := o.QueryTable("switch_spr_records")
 	if filter.Name != "" {
@@ -116,8 +135,24 @@ func (this *MainController) SprNetworkEquipment() {
 			qs = qs.Filter("ItiliumStatus", v)
 		}
 	}
+	if filter.LocalityCode != "" {
+		siteIds := make([]int64, 0)
+		for _, site := range sites {
+			if site.LocalityCode == filter.LocalityCode {
+				siteIds = append(siteIds, site.Id)
+			}
+		}
+		if len(siteIds) == 0 {
+			qs = qs.Filter("Id", int64(-1))
+		} else {
+			qs = qs.Filter("DatacenterSiteId__in", siteIds)
+		}
+	}
 	if v, err := strconv.ParseInt(filter.DatacenterSiteId, 10, 64); err == nil && v > 0 {
 		qs = qs.Filter("DatacenterSiteId", v)
+	}
+	if v, err := strconv.ParseInt(filter.RackCabinetId, 10, 64); err == nil && v > 0 {
+		qs = qs.Filter("RackCabinetId", v)
 	}
 
 	total, err := qs.Count()
