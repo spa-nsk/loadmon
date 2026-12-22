@@ -80,6 +80,10 @@ var (
 )
 
 // currentStaticVersion возвращает значение для ?v= у ссылок на /static/...
+// и meta html-version. Учитывает не только css/js, но и mtime шаблонов
+// .tpl: любое обновление интерфейса (HTML/JS/CSS) автоматически увеличивает
+// версию, без ручного поднятия константы. Это важно для inline JS/CSS в
+// шаблонах, которые раньше не попадали в cache-busting.
 func currentStaticVersion() string {
 	staticVerMu.Lock()
 	defer staticVerMu.Unlock()
@@ -95,6 +99,9 @@ func currentStaticVersion() string {
 	if !filepath.IsAbs(dir) && beego.WorkPath != "" {
 		dir = filepath.Join(beego.WorkPath, dir)
 	}
+	if resolved, err := filepath.EvalSymlinks(dir); err == nil {
+		dir = resolved
+	}
 	latest, _ := strconv.ParseInt(staticAssetVersion, 10, 64)
 	// Не обходим тяжёлые вложенные библиотеки: достаточно css/js и js2 проекта.
 	for _, sub := range []string{"css", "js", "js2"} {
@@ -108,6 +115,31 @@ func currentStaticVersion() string {
 			return nil
 		})
 	}
+	// Шаблоны .tpl: правка интерфейса без изменения static/css/js тоже должна
+	// менять версию HTML/ассетов. В тестовом стенде views/ может быть
+	// симлинком, поэтому резолвим путь перед обходом.
+	viewsDir := beego.BConfig.WebConfig.ViewsPath
+	if viewsDir == "" {
+		viewsDir = "views"
+	}
+	if !filepath.IsAbs(viewsDir) && beego.WorkPath != "" {
+		viewsDir = filepath.Join(beego.WorkPath, viewsDir)
+	}
+	if resolved, err := filepath.EvalSymlinks(viewsDir); err == nil {
+		viewsDir = resolved
+	}
+	_ = filepath.WalkDir(viewsDir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return nil
+		}
+		if !strings.HasSuffix(strings.ToLower(p), ".tpl") {
+			return nil
+		}
+		if info, e := d.Info(); e == nil && info.ModTime().Unix() > latest {
+			latest = info.ModTime().Unix()
+		}
+		return nil
+	})
 	staticVerValue = strconv.FormatInt(latest, 10)
 	return staticVerValue
 }

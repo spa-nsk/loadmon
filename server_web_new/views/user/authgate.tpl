@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="html-version" content="{{.StaticVer}}" />
   <title>Авторизация — Монитор утилизации ресурсов</title>
   <script src="/static/js/color-modes.js?v={{.StaticVer}}"></script>
   <style>

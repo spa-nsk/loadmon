@@ -7,6 +7,7 @@
   <meta name="description" content="Монитор утилизации ресурсов" />
   <meta name="author" content="Pavel Semenov" />
   <meta name="generator" content="spa.usvc.global.bcs" />
+  <meta name="html-version" content="{{.StaticVer}}" />
   <title>Монитор утилизации ресурсов</title>
 
   <!-- ?v={{.StaticVer}} - cache-busting: значение меняется при каждом
