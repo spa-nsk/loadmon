@@ -201,11 +201,13 @@
 (function () {
     'use strict';
     var stage = document.getElementById('u3dStage');
-    if (!stage || !window.THREE) { stage.innerHTML = '<div class="p-4 text-muted">three.js не загружен</div>'; return; }
+    // THREE/WebGL не должны блокировать загрузку данных и карточек: на
+    // серверах/в RDP WebGL часто недоступен, а раньше исключение из init()
+    // обрывало весь скрипт и страница навсегда оставалась «загрузка…».
     var THREE = window.THREE;
 
-    var state = { mode: '3d', metric: 'cpu', site: '', data: null, series: [], timeIndex: 0, timer: null, fitCamera: true, onlyProblems: false, vmLabels: false, thresholds: { low: 5, warn: 75, crit: 95 }, clusterPos: {}, clusterId: '', view: 'cards', cardSort: 'name', openDetails: {}, paused: false, search: '', playing: false, playTimer: null, refreshSec: 15, expandAll: false, fromDate: '', toDate: '', reqSeq: 0, loading: false, lastLoadedAt: '', lastLoadedLabel: '', isAdmin: false };
-    var scene, camera, renderer, root, raycaster, pointer = new THREE.Vector2(), objects = [];
+    var state = { mode: '3d', metric: 'cpu', site: '', data: null, series: [], timeIndex: 0, timer: null, fitCamera: true, onlyProblems: false, vmLabels: false, thresholds: { low: 5, warn: 75, crit: 95 }, clusterPos: {}, clusterId: '', view: 'cards', cardSort: 'name', openDetails: {}, paused: false, search: '', playing: false, playTimer: null, refreshSec: 15, expandAll: false, fromDate: '', toDate: '', reqSeq: 0, loading: false, lastLoadedAt: '', lastLoadedLabel: '', isAdmin: false, webglError: '' };
+    var scene, camera, renderer, root, raycaster, pointer = THREE ? new THREE.Vector2() : null, objects = [];
     var selected = null, downPos = null, moved = false, labels = [];
 
     // Цветовой уровень утилизации: голубой — простой, зелёный — норма,
@@ -334,6 +336,7 @@
     }
 
     function init() {
+        if (!THREE) throw new Error('three.js не загружен');
         scene = new THREE.Scene();
         camera = new THREE.PerspectiveCamera(45, 1, 0.1, 5000);
         camera.position.set(28, 26, 34);
@@ -372,7 +375,7 @@
         renderer.setSize(w, h, false);
     }
 
-    var orbit = { down: false, x: 0, y: 0, theta: 0.72, phi: 0.62, r: 48, target: new THREE.Vector3(0, 2, 0) };
+    var orbit = { down: false, x: 0, y: 0, theta: 0.72, phi: 0.62, r: 48, target: THREE ? new THREE.Vector3(0, 2, 0) : null };
     function updateCamera() {
         camera.position.x = orbit.target.x + Math.sin(orbit.theta) * Math.cos(orbit.phi) * orbit.r;
         camera.position.y = orbit.target.y + Math.sin(orbit.phi) * orbit.r;
@@ -664,6 +667,11 @@
     }
 
     function buildScene() {
+        if (!root || !renderer) {
+            var panel = document.getElementById('u3dPanel');
+            if (panel) panel.textContent = '3D-сцена недоступна (нет WebGL/three.js). Доступны карточки.';
+            return;
+        }
         clearRoot();
         var data = state.data;
         if (!data || !data.sites || !data.sites.length) {
@@ -1754,7 +1762,8 @@
         if (!status) return;
         var scope = state.site === '__all__' ? 'все площадки' : state.site;
         status.classList.remove('u3d-status-loading');
-        status.textContent = 'данные актуальны · ' + scope + ' · ' + loadRangeLabel() + ' · обновлено ' + state.lastLoadedAt;
+        status.textContent = 'данные актуальны · ' + scope + ' · ' + loadRangeLabel() + ' · обновлено ' + state.lastLoadedAt +
+            (state.webglError ? ' · 3D недоступна: ' + state.webglError + ' — показаны карточки' : '');
         try { status.title = 'Последняя успешная загрузка: ' + state.lastLoadedAt + '; автообновление: ' + (state.refreshSec ? state.refreshSec + ' с' : 'выключено'); } catch (e) {}
     }
     function load() {
@@ -1800,7 +1809,6 @@
             });
     }
 
-    init();
     document.querySelectorAll('#u3dMode button').forEach(function (b) {
         b.addEventListener('click', function () {
             document.querySelectorAll('#u3dMode button').forEach(function (x) { x.classList.remove('active'); });
@@ -1957,6 +1965,22 @@
     initDateRange();
     applyDateRangeVisibility();
     applyModeUI();
+    try {
+        init();
+    } catch (e) {
+        state.webglError = (e && e.message) ? e.message : String(e);
+        state.view = 'cards';
+        renderer = null;
+        if (stage) {
+            stage.innerHTML = '';
+            var unavailable = document.createElement('div');
+            unavailable.className = 'p-4 text-muted';
+            unavailable.textContent = '3D-сцена недоступна: ' + state.webglError + '. Показаны карточки.';
+            stage.appendChild(unavailable);
+        }
+        if (window.console && console.warn) console.warn('utilization3d: 3D-сцена недоступна — ', e);
+    }
+    if (!renderer) state.view = 'cards';
     load();
     restartTimer();
 })();
