@@ -64,12 +64,19 @@
                 <label for="InventoryNum" class="form-label">Инвентарный номер</label>
                 <input type="text" id="InventoryNum" name="InventoryNum" class="form-control" value="{{.StorageSystemsFilter.InventoryNum}}">
             </div>
+            <div class="col-12 col-md-3 position-relative">
+                <label for="stFilterLocalitySearch" class="form-label">Населённый пункт</label>
+                <input type="text" id="stFilterLocalitySearch" class="form-control" autocomplete="off"
+                       placeholder="начните вводить название, например: Новосиб" value="{{.FilterLocalityName}}">
+                <input type="hidden" id="stFilterLocalityCode" name="LocalityCode" value="{{.StorageSystemsFilter.LocalityCode}}">
+                <div id="stFilterLocalityList" class="list-group position-absolute w-100 shadow d-none" style="z-index: 1050; max-height: 320px; overflow-y: auto;"></div>
+            </div>
             <div class="col-6 col-md-3">
-                <label for="stFilterDatacenterSiteId" class="form-label">ЦОД</label>
-                <select id="stFilterDatacenterSiteId" class="form-select">
+                <label for="stFilterDatacenterSiteId" class="form-label">Площадка/ЦОД</label>
+                <select id="stFilterDatacenterSiteId" name="DatacenterSiteId" class="form-select">
                     <option value="0">Все</option>
                     {{range $dc := .DatacenterSites}}
-                    <option value="{{$dc.Id}}">{{$dc.Name}}</option>
+                    <option value="{{$dc.Id}}" data-locality="{{$dc.LocalityCode}}" {{if eq $.StorageSystemsFilter.DatacenterSiteId (printf "%d" $dc.Id)}}selected{{end}}>{{$dc.Name}}</option>
                     {{end}}
                 </select>
             </div>
@@ -283,28 +290,34 @@
         window.addEventListener('resize', hideMenu);
     })();
 
-    // Каскадный фильтр "ЦОД -> Шкаф" (2026-09-08, по запросу пользователя
-    // "добавь в models.StorageSystems поле RackCabinetId и сделай
-    // соответствующую обработку и отображение в справочнике СХД и форме
-    // редактирования СХД") - select ЦОД (stFilterDatacenterSiteId) сам никуда
-    // не отправляется (нет атрибута name), он только сужает список опций
-    // select "Шкаф" (RackCabinetId, единственное поле, которое реально уходит
-    // в фильтр) по атрибуту data-dc каждой опции - тот же приём, что уже
-    // используется в hwconflist.tpl / view2.tpl.
+    // Каскадный фильтр "Населённый пункт → Площадка/ЦОД → Шкаф". Раньше
+    // select ЦОД (stFilterDatacenterSiteId) сам никуда не отправлялся (не было
+    // name), а только сужал опции шкафа; теперь он уходит в POST как
+    // DatacenterSiteId, а населённый пункт - как LocalityCode. Населённый
+    // пункт сужает список площадок по data-locality, площадка - список шкафов
+    // по data-dc (тот же приём, что в rackcabinetlist.tpl / hwconflist.tpl).
     (function () {
         var dcSelect = document.getElementById('stFilterDatacenterSiteId');
         var rackSelect = document.getElementById('RackCabinetId');
+        var localityCode = document.getElementById('stFilterLocalityCode');
         if (!dcSelect || !rackSelect) return;
 
         var allRackOptions = Array.prototype.slice.call(rackSelect.options);
+        var siteLocality = {};
+        Array.prototype.forEach.call(dcSelect.options, function (opt) {
+            siteLocality[opt.value] = opt.getAttribute('data-locality') || '';
+        });
 
         function applyFilter(preserveSelection) {
             var dc = dcSelect.value;
+            var loc = localityCode ? (localityCode.value || '') : '';
             var currentValue = rackSelect.value;
             rackSelect.innerHTML = '';
             allRackOptions.forEach(function (opt) {
                 var optDc = opt.getAttribute('data-dc') || '0';
-                if (opt.value === '0' || dc === '0' || optDc === dc) {
+                var matchesDc = dc === '0' || optDc === dc;
+                var matchesLoc = !loc || siteLocality[optDc] === loc;
+                if (opt.value === '0' || (matchesDc && matchesLoc)) {
                     rackSelect.appendChild(opt);
                 }
             });
@@ -323,5 +336,89 @@
         applyFilter(true);
 
         dcSelect.addEventListener('change', function () { applyFilter(true); });
+    })();
+
+    // Подсказка/выбор населённого пункта - тот же паттерн, что в
+    // /sprsrv/rackcabinetlist (sprsrv/localitysearch, data-locality у площадок).
+    (function () {
+        var search = document.getElementById('stFilterLocalitySearch');
+        var list = document.getElementById('stFilterLocalityList');
+        var code = document.getElementById('stFilterLocalityCode');
+        var siteSelect = document.getElementById('stFilterDatacenterSiteId');
+        if (!search || !list || !code || !siteSelect) return;
+
+        var timer = null, seq = 0;
+        var allSiteOptions = Array.prototype.slice.call(siteSelect.options);
+
+        function filterSitesByLocality() {
+            var loc = code.value || '';
+            var cur = siteSelect.value;
+            siteSelect.innerHTML = '';
+            allSiteOptions.forEach(function (opt) {
+                if (opt.value === '0' || opt.value === '') {
+                    siteSelect.appendChild(opt.cloneNode(true));
+                    return;
+                }
+                if (!loc || opt.getAttribute('data-locality') === loc) {
+                    siteSelect.appendChild(opt.cloneNode(true));
+                }
+            });
+            var still = false;
+            Array.prototype.forEach.call(siteSelect.options, function (o) {
+                if (o.value === cur) still = true;
+            });
+            siteSelect.value = still ? cur : '0';
+            siteSelect.dispatchEvent(new Event('change'));
+        }
+
+        function hide() { list.classList.add('d-none'); list.innerHTML = ''; }
+
+        function pick(item) {
+            code.value = item.oktmo;
+            search.value = item.label;
+            hide();
+            filterSitesByLocality();
+        }
+
+        function render(items) {
+            list.innerHTML = '';
+            if (!items.length) {
+                var empty = document.createElement('div');
+                empty.className = 'list-group-item text-muted small';
+                empty.textContent = 'Ничего не найдено';
+                list.appendChild(empty);
+            }
+            items.forEach(function (it) {
+                var a = document.createElement('button');
+                a.type = 'button';
+                a.className = 'list-group-item list-group-item-action small';
+                a.textContent = it.label + '  [' + it.oktmo + ']';
+                a.addEventListener('mousedown', function (e) { e.preventDefault(); pick(it); });
+                list.appendChild(a);
+            });
+            list.classList.remove('d-none');
+        }
+
+        function query() {
+            var q = search.value.trim();
+            if (q.length < 2) { hide(); return; }
+            var my = ++seq;
+            fetch('/sprsrv/localitysearch?q=' + encodeURIComponent(q), { credentials: 'same-origin' })
+                .then(function (r) { return r.json(); })
+                .then(function (items) { if (my === seq) render(items); })
+                .catch(function () { hide(); });
+        }
+
+        search.addEventListener('input', function () {
+            if (search.value.trim() === '') {
+                code.value = '';
+                filterSitesByLocality();
+            }
+            clearTimeout(timer);
+            timer = setTimeout(query, 200);
+        });
+        search.addEventListener('blur', function () { setTimeout(hide, 150); });
+        search.addEventListener('keydown', function (e) { if (e.key === 'Escape') hide(); });
+        filterSitesByLocality();
     })();
 </script>

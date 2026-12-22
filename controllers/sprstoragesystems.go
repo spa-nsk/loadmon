@@ -38,7 +38,12 @@ type StorageSystemsFilter struct {
 	ShortName     string `form:"ShortName"`
 	SerialNum     string `form:"SerialNum"`
 	InventoryNum  string `form:"InventoryNum"`
-	RackCabinetId string `form:"RackCabinetId"`
+	// Населённый пункт (ОКТМО) и площадка/ЦОД - как в /sprsrv/rackcabinetlist:
+	// населённый пункт сужает список площадок на клиенте, а на сервере оба
+	// фильтра ищут СХД по ЛЮБОМУ её размещению StorageSystemPlacement.
+	LocalityCode     string `form:"LocalityCode"`
+	DatacenterSiteId string `form:"DatacenterSiteId"`
+	RackCabinetId    string `form:"RackCabinetId"`
 }
 
 func defaultStorageSystemsFilter() *StorageSystemsFilter {
@@ -122,7 +127,8 @@ func (this *MainController) SprStorageSystems() {
 
 	// Справочники ЦОД/Шкаф для каскадного select-фильтра размещения (см.
 	// комментарий у StorageSystemsFilter.RackCabinetId выше) - тот же приём,
-	// что и в controllers/sprhwconfig.go:SprHwConfig.
+	// что и в controllers/sprhwconfig.go:SprHwConfig. DatacenterSites нужен
+	// также для каскада «Населённый пункт → Площадка/ЦОД».
 	var dcSites []models.DatacenterSite
 	o.QueryTable("cmdb_datacenter_site").OrderBy("Name").All(&dcSites)
 	this.Data["DatacenterSites"] = dcSites
@@ -130,6 +136,12 @@ func (this *MainController) SprStorageSystems() {
 	var allRacks []models.RackCabinet
 	o.QueryTable("cmdb_rack_cabinet").OrderBy("Name").All(&allRacks)
 	this.Data["RackCabinets"] = allRacks
+
+	filter.LocalityCode = strings.TrimSpace(filter.LocalityCode)
+	filter.DatacenterSiteId = strings.TrimSpace(filter.DatacenterSiteId)
+	if filter.LocalityCode != "" {
+		this.Data["FilterLocalityName"] = localityNamesByCode(o, []models.DatacenterSite{{LocalityCode: filter.LocalityCode}})[filter.LocalityCode]
+	}
 
 	qs := o.QueryTable("storage_systems")
 
@@ -163,25 +175,79 @@ func (this *MainController) SprStorageSystems() {
 	if filter.InventoryNum != "" {
 		qs = qs.Filter("InventoryNum__icontains", filter.InventoryNum)
 	}
-	if filter.RackCabinetId != "" && filter.RackCabinetId != "0" {
-		if v, err := strconv.ParseInt(filter.RackCabinetId, 10, 64); err == nil && v > 0 {
-			// ИЗМЕНЕНО (2026-09-09): RackCabinetId больше не хранится прямо
-			// на StorageSystems (см. models.StorageSystemPlacement) -
-			// фильтр по шкафу теперь ищет Id СХД, у которых есть хотя бы
-			// одно размещение в этом шкафу, через отдельную таблицу связи -
-			// тот же приём (список подходящих Id -> Filter("Id__in", ...)),
-			// что уже применён в sprsrvview2.go:placementServerSprIds.
-			ids, err := storageSystemsIdsByCabinetId(o, v)
+	// Фильтры размещения. У СХД может быть НЕСКОЛЬКО записей
+	// StorageSystemPlacement (в разных шкафах и/или площадках), поэтому
+	// каждый фильтр даёт множество Id СХД, у которых есть хотя бы одно
+	// подходящее размещение, а несколько фильтров пересекаются.
+	// Площадка размещения может быть задана напрямую в placement
+	// (RackCabinetId=0, DatacenterSiteId>0) или через шкаф
+	// (RackCabinet.DatacenterSiteId) - storageSystemsIdsBySiteIds учитывает
+	// оба варианта. Раньше select ЦОД в шаблоне вообще не имел name и
+	// отправлялся только как клиентский фильтр опций шкафа, поэтому серверный
+	// фильтр по ЦОД не работал.
+	var placementIds []int64
+	placementFiltered := false
+	intersectPlacementIDs := func(ids []int64) {
+		if !placementFiltered {
+			placementIds = ids
+			placementFiltered = true
+			return
+		}
+		allowed := make(map[int64]bool, len(ids))
+		for _, id := range ids {
+			allowed[id] = true
+		}
+		filtered := make([]int64, 0, len(placementIds))
+		for _, id := range placementIds {
+			if allowed[id] {
+				filtered = append(filtered, id)
+			}
+		}
+		placementIds = filtered
+	}
+
+	if filter.LocalityCode != "" {
+		siteIds := make([]int64, 0)
+		for _, s := range dcSites {
+			if s.LocalityCode == filter.LocalityCode {
+				siteIds = append(siteIds, s.Id)
+			}
+		}
+		ids, err := storageSystemsIdsBySiteIds(o, siteIds)
+		if err != nil {
+			flash.Error("Ошибка выборки размещения СХД по населённому пункту: %v", err)
+			flash.Store(&this.Controller)
+			return
+		}
+		intersectPlacementIDs(ids)
+	}
+	if filter.DatacenterSiteId != "" && filter.DatacenterSiteId != "0" {
+		if v, err := strconv.ParseInt(filter.DatacenterSiteId, 10, 64); err == nil && v > 0 {
+			ids, err := storageSystemsIdsBySiteIds(o, []int64{v})
 			if err != nil {
-				flash.Error("Ошибка выборки размещения СХД: %v", err)
+				flash.Error("Ошибка выборки размещения СХД по ЦОД: %v", err)
 				flash.Store(&this.Controller)
 				return
 			}
-			if len(ids) == 0 {
-				qs = qs.Filter("Id", int64(-1))
-			} else {
-				qs = qs.Filter("Id__in", ids)
+			intersectPlacementIDs(ids)
+		}
+	}
+	if filter.RackCabinetId != "" && filter.RackCabinetId != "0" {
+		if v, err := strconv.ParseInt(filter.RackCabinetId, 10, 64); err == nil && v > 0 {
+			ids, err := storageSystemsIdsByCabinetId(o, v)
+			if err != nil {
+				flash.Error("Ошибка выборки размещения СХД по шкафу: %v", err)
+				flash.Store(&this.Controller)
+				return
 			}
+			intersectPlacementIDs(ids)
+		}
+	}
+	if placementFiltered {
+		if len(placementIds) == 0 {
+			qs = qs.Filter("Id", int64(-1))
+		} else {
+			qs = qs.Filter("Id__in", placementIds)
 		}
 	}
 
@@ -234,6 +300,56 @@ func (this *MainController) SprStorageSystems() {
 	this.Data["StorageSystemsPlacement"] = storageSystemsPlacementByStorageId(o, records)
 
 	this.renderStorageSystemsPage(records, totalRecords, page, pageSize)
+}
+
+// storageSystemsIdsBySiteIds возвращает Id СХД, у которых есть хотя бы одно
+// размещение на любой из площадок siteIds: либо напрямую
+// (StorageSystemPlacement.DatacenterSiteId), либо через шкаф
+// (RackCabinet.DatacenterSiteId -> StorageSystemPlacement.RackCabinetId).
+// Возвращает уникальные Id; пустой список означает, что размещений нет.
+func storageSystemsIdsBySiteIds(o orm.Ormer, siteIds []int64) ([]int64, error) {
+	if len(siteIds) == 0 {
+		return nil, nil
+	}
+	seen := map[int64]bool{}
+	ids := make([]int64, 0)
+
+	var direct []models.StorageSystemPlacement
+	if _, err := o.QueryTable(new(models.StorageSystemPlacement)).Filter("DatacenterSiteId__in", siteIds).All(&direct, "StorageSystemsId"); err != nil {
+		return nil, err
+	}
+	for _, p := range direct {
+		if p.StorageSystemsId > 0 && !seen[p.StorageSystemsId] {
+			seen[p.StorageSystemsId] = true
+			ids = append(ids, p.StorageSystemsId)
+		}
+	}
+
+	var racks []models.RackCabinet
+	if _, err := o.QueryTable(new(models.RackCabinet)).Filter("DatacenterSiteId__in", siteIds).All(&racks, "Id"); err != nil {
+		return nil, err
+	}
+	if len(racks) > 0 {
+		rackIds := make([]int64, 0, len(racks))
+		for _, r := range racks {
+			if r.Id > 0 {
+				rackIds = append(rackIds, r.Id)
+			}
+		}
+		if len(rackIds) > 0 {
+			var viaRacks []models.StorageSystemPlacement
+			if _, err := o.QueryTable(new(models.StorageSystemPlacement)).Filter("RackCabinetId__in", rackIds).All(&viaRacks, "StorageSystemsId"); err != nil {
+				return nil, err
+			}
+			for _, p := range viaRacks {
+				if p.StorageSystemsId > 0 && !seen[p.StorageSystemsId] {
+					seen[p.StorageSystemsId] = true
+					ids = append(ids, p.StorageSystemsId)
+				}
+			}
+		}
+	}
+	return ids, nil
 }
 
 // storageSystemsIdsByCabinetId возвращает список Id записей StorageSystems,
@@ -967,7 +1083,7 @@ func (this *MainController) SprStorageSystemConfigView() {
 		}
 	}
 
-	var processors []StorageEnclosureWithDisks // сторадж-процессоры (полки управления/контроллеров)
+	var processors []StorageEnclosureWithDisks  // сторадж-процессоры (полки управления/контроллеров)
 	var dataShelves []StorageEnclosureWithDisks // полки с данными
 	for _, e := range enclosures {
 		item := StorageEnclosureWithDisks{Enclosure: e, Disks: disksByEnclosure[e.Id]}
