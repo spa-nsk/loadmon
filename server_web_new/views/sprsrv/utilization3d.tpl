@@ -58,9 +58,10 @@
     .u3d-meter-row { display:grid; grid-template-columns:52px 1fr 52px; gap:.4rem; align-items:center; font-size:.78rem; margin:.25rem 0; }
     .u3d-meter { height:12px; background:var(--bs-secondary-bg); border-radius:6px; overflow:hidden; }
     .u3d-meter i { display:block; height:100%; border-radius:6px; }
-    .u3d-billing-row { display:flex; flex-wrap:wrap; gap:.25rem .55rem; align-items:center; font-size:.72rem; color:var(--bs-secondary-color); margin:.2rem 0 .15rem; }
-    .u3d-billing-row .u3d-billing-title { font-weight:600; }
-    .u3d-billing-row b { color:var(--bs-emphasis-color); }
+    .u3d-billing-head { font-size:.72rem; font-weight:600; color:var(--bs-secondary-color); margin:.35rem 0 .05rem; }
+    .u3d-billing-meter-row { grid-template-columns:52px 1fr 100px; margin:.15rem 0; }
+    .u3d-billing-meter-row > span:last-child { white-space:nowrap; text-align:right; }
+    .u3d-billing-note { font-size:.68rem; color:var(--bs-secondary-color); margin:.05rem 0 .15rem; }
     .u3d-card2 details { margin-top:.4rem; font-size:.75rem; color:var(--bs-secondary-color); max-width:100%; overflow-x:auto; }
     .u3d-card2 details table { width:100%; min-width:600px; border-collapse:collapse; margin-top:.25rem; }
     .u3d-card2 details table th, .u3d-card2 details table td { white-space:nowrap; }
@@ -264,6 +265,36 @@
         else if (n >= 0.01) digits = 4;
         else digits = 6;
         return (sign < 0 ? '-' : '') + n.toFixed(digits) + ' ' + units[i];
+    }
+    var BILLING_UNITS = {
+        cpu: ['МГц·ч', 'ГГц·ч', 'ТГц·ч'],
+        mem: ['МБ·ч', 'ГБ·ч', 'ТБ·ч'],
+        disk: ['ГБ·ч', 'ТБ·ч', 'ПБ·ч'],
+        net: ['МБ·ч', 'ГБ·ч', 'ТБ·ч']
+    };
+    function allClusters() {
+        var out = [];
+        ((state.data && state.data.sites) || []).forEach(function (s) {
+            (s.clusters || []).forEach(function (c) { out.push(c); });
+        });
+        return out;
+    }
+    function billingMax() {
+        var m = { cpu: 0, mem: 0, disk: 0, net: 0 };
+        allClusters().forEach(function (c) {
+            m.cpu = Math.max(m.cpu, Number(c.cpuBilling) || 0);
+            m.mem = Math.max(m.mem, Number(c.memBilling) || 0);
+            m.disk = Math.max(m.disk, Number(c.diskBilling) || 0);
+            m.net = Math.max(m.net, Number(c.netBilling) || 0);
+        });
+        return m;
+    }
+    function billingRow(label, value, maxValue, units, color) {
+        var v = Number(value) || 0;
+        var w = maxValue > 0 ? Math.min(100, 100 * v / maxValue) : 0;
+        return '<div class="u3d-meter-row u3d-billing-meter-row" title="Биллинг ' + label + '; 100% — максимум среди всех кластеров">' +
+            '<span>' + label + '</span><span class="u3d-meter"><i style="width:' + w + '%;background:' + color + '"></i></span>' +
+            '<span>' + fmtBilling(v, units) + '</span></div>';
     }
     function escAttr(v) {
         return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
@@ -1335,6 +1366,7 @@
             maxIops = Math.max(maxIops, (c.diskReadIops || 0) + (c.diskWriteIops || 0));
             maxNet = Math.max(maxNet, c.netMb || 0);
         });
+        var maxBilling = billingMax();
 
         if (append && state.site === '__all__') {
             var sh = document.createElement('div');
@@ -1393,13 +1425,11 @@
             html += '<div class="u3d-meter-row"><span>IOPS</span><span class="u3d-meter"><i style="width:' + iopsW + '%;background:#8b5cf6"></i></span><span>' + fmt(iops, 0) + '</span></div>' +
                 '<div class="u3d-meter-row"><span>сеть</span><span class="u3d-meter"><i style="width:' + netW + '%;background:#38bdf8"></i></span><span>' + fmt(cl.netMb) + ' МБ/с</span></div>' +
                 '<div class="sub">диск: чтение ' + fmt(cl.diskReadMb) + ' МБ/с · запись ' + fmt(cl.diskWriteMb) + ' МБ/с</div>';
-            html += '<div class="u3d-billing-row" title="Суммарный биллинг кластера за период">' +
-                '<span class="u3d-billing-title">Биллинг:</span>' +
-                '<span title="CPU, исходно МГц·ч: ' + fmt(cl.cpuBilling, 2) + '">CPU <b>' + fmtBilling(cl.cpuBilling, ['МГц·ч', 'ГГц·ч', 'ТГц·ч']) + '</b></span>' +
-                '<span title="RAM, исходно МБ·ч: ' + fmt(cl.memBilling, 2) + '">RAM <b>' + fmtBilling(cl.memBilling, ['МБ·ч', 'ГБ·ч', 'ТБ·ч']) + '</b></span>' +
-                '<span title="Диск, исходно ГБ·ч: ' + fmt(cl.diskBilling, 2) + '">диск <b>' + fmtBilling(cl.diskBilling, ['ГБ·ч', 'ТБ·ч', 'ПБ·ч']) + '</b></span>' +
-                '<span title="Сеть, исходно МБ·ч: ' + fmt(cl.netBilling, 2) + '">сеть <b>' + fmtBilling(cl.netBilling, ['МБ·ч', 'ГБ·ч', 'ТБ·ч']) + '</b></span>' +
-                '</div>';
+            html += '<div class="u3d-billing-head" title="Суммарный биллинг кластера за период; шкала — относительно максимума среди всех кластеров">Биллинг</div>' +
+                billingRow('CPU', cl.cpuBilling, maxBilling.cpu, BILLING_UNITS.cpu, '#2fb344') +
+                billingRow('RAM', cl.memBilling, maxBilling.mem, BILLING_UNITS.mem, '#e64980') +
+                billingRow('диск', cl.diskBilling, maxBilling.disk, BILLING_UNITS.disk, '#f59f00') +
+                billingRow('сеть', cl.netBilling, maxBilling.net, BILLING_UNITS.net, '#38bdf8');
             html += sparkline(cl);
             var datastores = cl.datastores || [];
             if (datastores.length) {
