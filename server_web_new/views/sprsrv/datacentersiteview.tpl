@@ -1449,15 +1449,15 @@
     function rackHandleRadius() {
         // Небольшой, но читаемый маркер поворота: не перекрывает подпись
         // шкафа при уменьшении масштаба.
-        return Math.max(6, Math.min(G.s * 0.24, 9));
+        return Math.max(5.5, Math.min(G.s * 0.19, 8));
     }
     function rackHandlePoint(r) {
         var w = rackTopCorner(r);
         var cx = r.gi + 0.5, cy = r.gj + 0.5;
         // Небольшой отступ от ближайшего угла к центру крышки: иконка лежит
         // на поверхности крышки, а не висит над шкафом.
-        var a = w[0] + (cx - w[0]) * 0.18;
-        var b = w[1] + (cy - w[1]) * 0.18;
+        var a = w[0] + (cx - w[0]) * 0.08;
+        var b = w[1] + (cy - w[1]) * 0.08;
         return P(a, b, hz(r) + 0.01);
     }
     function drawRackRot(r) {
