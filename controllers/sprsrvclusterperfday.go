@@ -215,6 +215,13 @@ func (this *MainController) SprSrvClusterPerfDay() {
 		{Title: "Datastore, занято", Unit: "%", Series: map[string][]vmPerfSeriesPoint{
 			"Storage used %": make([]vmPerfSeriesPoint, 0, 1),
 		}},
+		{Title: "CPU, co-stop", Unit: "мс", Series: map[string][]vmPerfSeriesPoint{
+			"CPU co-stop":     make([]vmPerfSeriesPoint, 0, len(todayPerf)),
+			"CPU co-stop max": make([]vmPerfSeriesPoint, 0, len(todayPerf)),
+		}},
+		{Title: "Память, compressed", Unit: "МБ", Series: map[string][]vmPerfSeriesPoint{
+			"Memory compressed": make([]vmPerfSeriesPoint, 0, len(todayPerf)),
+		}},
 	}
 
 	for _, p := range todayPerf {
@@ -236,6 +243,9 @@ func (this *MainController) SprSrvClusterPerfDay() {
 		charts[9].Series["Net usage"] = append(charts[9].Series["Net usage"], vmPerfSeriesPoint{T: t, V: p.NetUsage})
 		charts[10].Series["Net received"] = append(charts[10].Series["Net received"], vmPerfSeriesPoint{T: t, V: p.NetReceived})
 		charts[10].Series["Net transmitted"] = append(charts[10].Series["Net transmitted"], vmPerfSeriesPoint{T: t, V: p.NetTransmitted})
+		charts[12].Series["CPU co-stop"] = append(charts[12].Series["CPU co-stop"], vmPerfSeriesPoint{T: t, V: p.CPUCostopMs})
+		charts[12].Series["CPU co-stop max"] = append(charts[12].Series["CPU co-stop max"], vmPerfSeriesPoint{T: t, V: p.CPUCostopMaxMs})
+		charts[13].Series["Memory compressed"] = append(charts[13].Series["Memory compressed"], vmPerfSeriesPoint{T: t, V: p.MemCompressedMB})
 	}
 	// Ёмкость datastore'ов - текущий срез кластера (исторические значения
 	// доступны в /clusterperfperiod по ClusterRecord).

@@ -2347,6 +2347,9 @@ type CLPerf struct {
 	MemSwapMB             float64                `protobuf:"fixed64,17,opt,name=MemSwapMB,proto3" json:"MemSwapMB,omitempty"`
 	DiskReadIOPS          float64                `protobuf:"fixed64,18,opt,name=DiskReadIOPS,proto3" json:"DiskReadIOPS,omitempty"`
 	DiskWriteIOPS         float64                `protobuf:"fixed64,19,opt,name=DiskWriteIOPS,proto3" json:"DiskWriteIOPS,omitempty"`
+	CPUCostopMs           float64                `protobuf:"fixed64,20,opt,name=CPUCostopMs,proto3" json:"CPUCostopMs,omitempty"`
+	CPUCostopMaxMs        float64                `protobuf:"fixed64,21,opt,name=CPUCostopMaxMs,proto3" json:"CPUCostopMaxMs,omitempty"`
+	MemCompressedMB       float64                `protobuf:"fixed64,22,opt,name=MemCompressedMB,proto3" json:"MemCompressedMB,omitempty"`
 	unknownFields         protoimpl.UnknownFields
 	sizeCache             protoimpl.SizeCache
 }
@@ -2510,6 +2513,27 @@ func (x *CLPerf) GetDiskReadIOPS() float64 {
 func (x *CLPerf) GetDiskWriteIOPS() float64 {
 	if x != nil {
 		return x.DiskWriteIOPS
+	}
+	return 0
+}
+
+func (x *CLPerf) GetCPUCostopMs() float64 {
+	if x != nil {
+		return x.CPUCostopMs
+	}
+	return 0
+}
+
+func (x *CLPerf) GetCPUCostopMaxMs() float64 {
+	if x != nil {
+		return x.CPUCostopMaxMs
+	}
+	return 0
+}
+
+func (x *CLPerf) GetMemCompressedMB() float64 {
+	if x != nil {
+		return x.MemCompressedMB
 	}
 	return 0
 }
@@ -12817,7 +12841,7 @@ const file_vm_proto_rawDesc = "" +
 	"\fNetDroppedRx\x18\x12 \x01(\x01R\fNetDroppedRx\x12\"\n" +
 	"\fNetDroppedTx\x18\x13 \x01(\x01R\fNetDroppedTx\x12 \n" +
 	"\vNetErrorsRx\x18\x14 \x01(\x01R\vNetErrorsRx\x12 \n" +
-	"\vNetErrorsTx\x18\x15 \x01(\x01R\vNetErrorsTx\"\xa4\x05\n" +
+	"\vNetErrorsTx\x18\x15 \x01(\x01R\vNetErrorsTx\"\x98\x06\n" +
 	"\x06CLPerf\x12\x0e\n" +
 	"\x02Id\x18\x01 \x01(\x03R\x02Id\x120\n" +
 	"\x05Start\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x05Start\x12\x1a\n" +
@@ -12840,7 +12864,10 @@ const file_vm_proto_rawDesc = "" +
 	"\fMemBalloonMB\x18\x10 \x01(\x01R\fMemBalloonMB\x12\x1c\n" +
 	"\tMemSwapMB\x18\x11 \x01(\x01R\tMemSwapMB\x12\"\n" +
 	"\fDiskReadIOPS\x18\x12 \x01(\x01R\fDiskReadIOPS\x12$\n" +
-	"\rDiskWriteIOPS\x18\x13 \x01(\x01R\rDiskWriteIOPS\"I\n" +
+	"\rDiskWriteIOPS\x18\x13 \x01(\x01R\rDiskWriteIOPS\x12 \n" +
+	"\vCPUCostopMs\x18\x14 \x01(\x01R\vCPUCostopMs\x12&\n" +
+	"\x0eCPUCostopMaxMs\x18\x15 \x01(\x01R\x0eCPUCostopMaxMs\x12(\n" +
+	"\x0fMemCompressedMB\x18\x16 \x01(\x01R\x0fMemCompressedMB\"I\n" +
 	"\vVMPerfSlice\x12\x14\n" +
 	"\x05Count\x18\x01 \x01(\x03R\x05Count\x12$\n" +
 	"\x04Perf\x18\x02 \x03(\v2\x10.protocol.VMPerfR\x04Perf\"I\n" +

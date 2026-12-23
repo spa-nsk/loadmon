@@ -127,6 +127,12 @@ func ClusterRecordToMessage(in *models.ClusterRecord, out *pb.ClusterRecord) {
 	out.StorageWriteMBps = in.StorageWriteMBps
 	out.StorageReadLatencyMs = in.StorageReadLatencyMs
 	out.StorageWriteLatencyMs = in.StorageWriteLatencyMs
+	out.CpuCostopMinimum = in.Cpu_costop_minimum
+	out.CpuCostopAverage = in.Cpu_costop_average
+	out.CpuCostopMaximum = in.Cpu_costop_maximum
+	out.MemCompressedMinimumMb = in.Mem_compressed_minimum_mb
+	out.MemCompressedAverageMb = in.Mem_compressed_average_mb
+	out.MemCompressedMaximumMb = in.Mem_compressed_maximum_mb
 }
 
 // MessageToClusterRecord конвертирует gRPC-сообщение pb.ClusterRecord в доменную модель models.ClusterRecord. При in == nil или out == nil ничего не делает.
@@ -248,6 +254,12 @@ func MessageToClusterRecord(in *pb.ClusterRecord, out *models.ClusterRecord) {
 	out.StorageWriteMBps = in.StorageWriteMBps
 	out.StorageReadLatencyMs = in.StorageReadLatencyMs
 	out.StorageWriteLatencyMs = in.StorageWriteLatencyMs
+	out.Cpu_costop_minimum = in.CpuCostopMinimum
+	out.Cpu_costop_average = in.CpuCostopAverage
+	out.Cpu_costop_maximum = in.CpuCostopMaximum
+	out.Mem_compressed_minimum_mb = in.MemCompressedMinimumMb
+	out.Mem_compressed_average_mb = in.MemCompressedAverageMb
+	out.Mem_compressed_maximum_mb = in.MemCompressedMaximumMb
 }
 
 // HostRecordToMessage конвертирует доменную модель models.HostRecord в gRPC-сообщение pb.HostRecord. При in == nil или out == nil ничего не делает.
@@ -582,6 +594,9 @@ func ClusterPerfToMessage(in *models.ClusterPerf, out *pb.ClusterPerf) {
 	out.MemSwapMb = in.Mem_swap_mb
 	out.DiskReadIops = in.Disk_read_iops
 	out.DiskWriteIops = in.Disk_write_iops
+	out.CpuCostopMs = in.Cpu_costop_ms
+	out.CpuCostopMaxMs = in.Cpu_costop_max_ms
+	out.MemCompressedMb = in.Mem_compressed_mb
 }
 
 // MessageToClusterPerf выполняет обратную конвертацию pb.ClusterPerf в models.ClusterPerf.
@@ -610,6 +625,9 @@ func MessageToClusterPerf(in *pb.ClusterPerf, out *models.ClusterPerf) {
 	out.Mem_swap_mb = in.MemSwapMb
 	out.Disk_read_iops = in.DiskReadIops
 	out.Disk_write_iops = in.DiskWriteIops
+	out.Cpu_costop_ms = in.CpuCostopMs
+	out.Cpu_costop_max_ms = in.CpuCostopMaxMs
+	out.Mem_compressed_mb = in.MemCompressedMb
 }
 
 // HostPerfToMessage конвертирует models.HostPerf в gRPC-сообщение pb.HostPerf.

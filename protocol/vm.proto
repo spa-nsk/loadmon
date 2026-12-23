@@ -417,6 +417,9 @@ message CLPerf {
   double MemSwapMB = 17;
   double DiskReadIOPS = 18;
   double DiskWriteIOPS = 19;
+  double CPUCostopMs = 20;
+  double CPUCostopMaxMs = 21;
+  double MemCompressedMB = 22;
 }
 
 //

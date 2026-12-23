@@ -323,6 +323,9 @@ type CLPerf struct {
 	MemSwapMB             float64   `form:"MemSwapMB"`             //Memory swapped, сумма по ВМ, МБ
 	DiskReadIOPS          float64   `form:"DiskReadIOPS"`          //Disk read IOPS, сумма по ВМ
 	DiskWriteIOPS         float64   `form:"DiskWriteIOPS"`         //Disk write IOPS, сумма по ВМ
+	CPUCostopMs           float64   `form:"CPUCostopMs"`           //CPU co-stop, среднее по ВМ, мс
+	CPUCostopMaxMs        float64   `form:"CPUCostopMaxMs"`        //CPU co-stop, максимум по ВМ, мс
+	MemCompressedMB       float64   `form:"MemCompressedMB"`       //Memory compressed, сумма по ВМ, МБ
 }
 
 // Init подготавливает структуру CLPerf к заполнению (в текущей реализации — заглушка).

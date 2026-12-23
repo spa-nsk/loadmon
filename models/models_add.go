@@ -544,6 +544,12 @@ type ClusterRecord struct {
 	StorageWriteMBps                    float64   `form:"StorageWriteMBps"`
 	StorageReadLatencyMs                float64   `form:"StorageReadLatencyMs"`
 	StorageWriteLatencyMs               float64   `form:"StorageWriteLatencyMs"`
+	Cpu_costop_minimum                  float64   `form:"Cpu_costop_minimum"`
+	Cpu_costop_average                  float64   `form:"Cpu_costop_average"`
+	Cpu_costop_maximum                  float64   `form:"Cpu_costop_maximum"`
+	Mem_compressed_minimum_mb           float64   `form:"Mem_compressed_minimum_mb"`
+	Mem_compressed_average_mb           float64   `form:"Mem_compressed_average_mb"`
+	Mem_compressed_maximum_mb           float64   `form:"Mem_compressed_maximum_mb"`
 }
 
 // TableName возвращает имя таблицы БД для модели ClusterRecord (используется beego ORM).
@@ -762,6 +768,9 @@ type ClusterPerf struct {
 	Mem_swap_mb            float64   `form:"Mem_swap_mb"`            //Memory swapped, сумма по ВМ, МБ
 	Disk_read_iops         float64   `form:"Disk_read_iops"`         //Disk read IOPS, сумма по ВМ
 	Disk_write_iops        float64   `form:"Disk_write_iops"`        //Disk write IOPS, сумма по ВМ
+	Cpu_costop_ms          float64   `form:"Cpu_costop_ms"`          //CPU co-stop, среднее по ВМ, мс
+	Cpu_costop_max_ms      float64   `form:"Cpu_costop_max_ms"`      //CPU co-stop, максимум по ВМ, мс
+	Mem_compressed_mb      float64   `form:"Mem_compressed_mb"`      //Memory compressed, сумма по ВМ, МБ
 }
 
 // TableIndex возвращает список индексов для регистрации таблицы модели ClusterPerf в beego ORM.

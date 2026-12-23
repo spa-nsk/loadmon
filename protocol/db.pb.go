@@ -2870,6 +2870,12 @@ type ClusterRecord struct {
 	StorageWriteMBps                 float64                `protobuf:"fixed64,113,opt,name=StorageWriteMBps,proto3" json:"StorageWriteMBps,omitempty"`
 	StorageReadLatencyMs             float64                `protobuf:"fixed64,114,opt,name=StorageReadLatencyMs,proto3" json:"StorageReadLatencyMs,omitempty"`
 	StorageWriteLatencyMs            float64                `protobuf:"fixed64,115,opt,name=StorageWriteLatencyMs,proto3" json:"StorageWriteLatencyMs,omitempty"`
+	CpuCostopMinimum                 float64                `protobuf:"fixed64,116,opt,name=Cpu_costop_minimum,json=CpuCostopMinimum,proto3" json:"Cpu_costop_minimum,omitempty"`
+	CpuCostopAverage                 float64                `protobuf:"fixed64,117,opt,name=Cpu_costop_average,json=CpuCostopAverage,proto3" json:"Cpu_costop_average,omitempty"`
+	CpuCostopMaximum                 float64                `protobuf:"fixed64,118,opt,name=Cpu_costop_maximum,json=CpuCostopMaximum,proto3" json:"Cpu_costop_maximum,omitempty"`
+	MemCompressedMinimumMb           float64                `protobuf:"fixed64,119,opt,name=Mem_compressed_minimum_mb,json=MemCompressedMinimumMb,proto3" json:"Mem_compressed_minimum_mb,omitempty"`
+	MemCompressedAverageMb           float64                `protobuf:"fixed64,120,opt,name=Mem_compressed_average_mb,json=MemCompressedAverageMb,proto3" json:"Mem_compressed_average_mb,omitempty"`
+	MemCompressedMaximumMb           float64                `protobuf:"fixed64,121,opt,name=Mem_compressed_maximum_mb,json=MemCompressedMaximumMb,proto3" json:"Mem_compressed_maximum_mb,omitempty"`
 	unknownFields                    protoimpl.UnknownFields
 	sizeCache                        protoimpl.SizeCache
 }
@@ -3709,6 +3715,48 @@ func (x *ClusterRecord) GetStorageWriteLatencyMs() float64 {
 	return 0
 }
 
+func (x *ClusterRecord) GetCpuCostopMinimum() float64 {
+	if x != nil {
+		return x.CpuCostopMinimum
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetCpuCostopAverage() float64 {
+	if x != nil {
+		return x.CpuCostopAverage
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetCpuCostopMaximum() float64 {
+	if x != nil {
+		return x.CpuCostopMaximum
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetMemCompressedMinimumMb() float64 {
+	if x != nil {
+		return x.MemCompressedMinimumMb
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetMemCompressedAverageMb() float64 {
+	if x != nil {
+		return x.MemCompressedAverageMb
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetMemCompressedMaximumMb() float64 {
+	if x != nil {
+		return x.MemCompressedMaximumMb
+	}
+	return 0
+}
+
 type ClusterPerf struct {
 	state                 protoimpl.MessageState `protogen:"open.v1"`
 	Id                    int64                  `protobuf:"varint,1,opt,name=Id,proto3" json:"Id,omitempty"`
@@ -3731,6 +3779,9 @@ type ClusterPerf struct {
 	MemSwapMb             float64                `protobuf:"fixed64,18,opt,name=Mem_swap_mb,json=MemSwapMb,proto3" json:"Mem_swap_mb,omitempty"`                                  //Memory swap, сумма по ВМ, МБ
 	DiskReadIops          float64                `protobuf:"fixed64,19,opt,name=Disk_read_iops,json=DiskReadIops,proto3" json:"Disk_read_iops,omitempty"`                         //Disk read IOPS, сумма по ВМ
 	DiskWriteIops         float64                `protobuf:"fixed64,20,opt,name=Disk_write_iops,json=DiskWriteIops,proto3" json:"Disk_write_iops,omitempty"`                      //Disk write IOPS, сумма по ВМ
+	CpuCostopMs           float64                `protobuf:"fixed64,21,opt,name=Cpu_costop_ms,json=CpuCostopMs,proto3" json:"Cpu_costop_ms,omitempty"`                            //CPU co-stop, среднее по ВМ, мс
+	CpuCostopMaxMs        float64                `protobuf:"fixed64,22,opt,name=Cpu_costop_max_ms,json=CpuCostopMaxMs,proto3" json:"Cpu_costop_max_ms,omitempty"`                 //CPU co-stop, максимум по ВМ, мс
+	MemCompressedMb       float64                `protobuf:"fixed64,23,opt,name=Mem_compressed_mb,json=MemCompressedMb,proto3" json:"Mem_compressed_mb,omitempty"`                //Memory compressed, сумма по ВМ, МБ
 	unknownFields         protoimpl.UnknownFields
 	sizeCache             protoimpl.SizeCache
 }
@@ -3901,6 +3952,27 @@ func (x *ClusterPerf) GetDiskReadIops() float64 {
 func (x *ClusterPerf) GetDiskWriteIops() float64 {
 	if x != nil {
 		return x.DiskWriteIops
+	}
+	return 0
+}
+
+func (x *ClusterPerf) GetCpuCostopMs() float64 {
+	if x != nil {
+		return x.CpuCostopMs
+	}
+	return 0
+}
+
+func (x *ClusterPerf) GetCpuCostopMaxMs() float64 {
+	if x != nil {
+		return x.CpuCostopMaxMs
+	}
+	return 0
+}
+
+func (x *ClusterPerf) GetMemCompressedMb() float64 {
+	if x != nil {
+		return x.MemCompressedMb
 	}
 	return 0
 }
@@ -4727,7 +4799,7 @@ const file_db_proto_rawDesc = "" +
 	"\n" +
 	"NetBilling\x18? \x01(\x01R\n" +
 	"NetBilling\x12\x1c\n" +
-	"\tIpAddress\x18@ \x01(\tR\tIpAddress\"\xb7-\n" +
+	"\tIpAddress\x18@ \x01(\tR\tIpAddress\"\xf2/\n" +
 	"\rClusterRecord\x12\x0e\n" +
 	"\x02Id\x18\x01 \x01(\x03R\x02Id\x12\x1c\n" +
 	"\tClusterId\x18\x02 \x01(\x03R\tClusterId\x12.\n" +
@@ -4852,7 +4924,13 @@ const file_db_proto_rawDesc = "" +
 	"\x0fStorageReadMBps\x18p \x01(\x01R\x0fStorageReadMBps\x12*\n" +
 	"\x10StorageWriteMBps\x18q \x01(\x01R\x10StorageWriteMBps\x122\n" +
 	"\x14StorageReadLatencyMs\x18r \x01(\x01R\x14StorageReadLatencyMs\x124\n" +
-	"\x15StorageWriteLatencyMs\x18s \x01(\x01R\x15StorageWriteLatencyMs\"\xdf\x05\n" +
+	"\x15StorageWriteLatencyMs\x18s \x01(\x01R\x15StorageWriteLatencyMs\x12,\n" +
+	"\x12Cpu_costop_minimum\x18t \x01(\x01R\x10CpuCostopMinimum\x12,\n" +
+	"\x12Cpu_costop_average\x18u \x01(\x01R\x10CpuCostopAverage\x12,\n" +
+	"\x12Cpu_costop_maximum\x18v \x01(\x01R\x10CpuCostopMaximum\x129\n" +
+	"\x19Mem_compressed_minimum_mb\x18w \x01(\x01R\x16MemCompressedMinimumMb\x129\n" +
+	"\x19Mem_compressed_average_mb\x18x \x01(\x01R\x16MemCompressedAverageMb\x129\n" +
+	"\x19Mem_compressed_maximum_mb\x18y \x01(\x01R\x16MemCompressedMaximumMb\"\xda\x06\n" +
 	"\vClusterPerf\x12\x0e\n" +
 	"\x02Id\x18\x01 \x01(\x03R\x02Id\x12\x1c\n" +
 	"\tClusterId\x18\x02 \x01(\x03R\tClusterId\x120\n" +
@@ -4877,7 +4955,10 @@ const file_db_proto_rawDesc = "" +
 	"\x0eMem_balloon_mb\x18\x11 \x01(\x01R\fMemBalloonMb\x12\x1e\n" +
 	"\vMem_swap_mb\x18\x12 \x01(\x01R\tMemSwapMb\x12$\n" +
 	"\x0eDisk_read_iops\x18\x13 \x01(\x01R\fDiskReadIops\x12&\n" +
-	"\x0fDisk_write_iops\x18\x14 \x01(\x01R\rDiskWriteIops\"\xaa\x06\n" +
+	"\x0fDisk_write_iops\x18\x14 \x01(\x01R\rDiskWriteIops\x12\"\n" +
+	"\rCpu_costop_ms\x18\x15 \x01(\x01R\vCpuCostopMs\x12)\n" +
+	"\x11Cpu_costop_max_ms\x18\x16 \x01(\x01R\x0eCpuCostopMaxMs\x12*\n" +
+	"\x11Mem_compressed_mb\x18\x17 \x01(\x01R\x0fMemCompressedMb\"\xaa\x06\n" +
 	"\bHostPerf\x12\x0e\n" +
 	"\x02Id\x18\x01 \x01(\x03R\x02Id\x12\x16\n" +
 	"\x06HostId\x18\x02 \x01(\x03R\x06HostId\x120\n" +

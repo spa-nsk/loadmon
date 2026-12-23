@@ -161,6 +161,8 @@ func (this *MainController) SprSrvClusterPerfPeriod() {
 		{Title: "Диск, задержка записи", Unit: "мс"},
 		{Title: "Сеть, использование", Unit: "МБ/с"},
 		{Title: "Datastore, занято", Unit: "%"},
+		{Title: "CPU, co-stop", Unit: "мс"},
+		{Title: "Память, compressed", Unit: "МБ"},
 	}
 	for _, c := range charts {
 		c.Min = make([]vmPerfSeriesPoint, 0, len(clRecs))
@@ -231,6 +233,12 @@ func (this *MainController) SprSrvClusterPerfPeriod() {
 		// Datastore хранится суточным срезом без min/avg/max; на графике
 		// используем линию Avg как фактическое значение на дату.
 		charts[15].Avg = append(charts[15].Avg, vmPerfSeriesPoint{T: t, V: r.AllPercentUsed})
+		charts[16].Min = append(charts[16].Min, vmPerfSeriesPoint{T: t, V: r.Cpu_costop_minimum})
+		charts[16].Avg = append(charts[16].Avg, vmPerfSeriesPoint{T: t, V: r.Cpu_costop_average})
+		charts[16].Max = append(charts[16].Max, vmPerfSeriesPoint{T: t, V: r.Cpu_costop_maximum})
+		charts[17].Min = append(charts[17].Min, vmPerfSeriesPoint{T: t, V: r.Mem_compressed_minimum_mb})
+		charts[17].Avg = append(charts[17].Avg, vmPerfSeriesPoint{T: t, V: r.Mem_compressed_average_mb})
+		charts[17].Max = append(charts[17].Max, vmPerfSeriesPoint{T: t, V: r.Mem_compressed_maximum_mb})
 	}
 
 	for _, p := range perfRecs {
@@ -250,6 +258,8 @@ func (this *MainController) SprSrvClusterPerfPeriod() {
 		charts[12].Raw = append(charts[12].Raw, vmPerfSeriesPoint{T: t, V: p.Disk_totalReadLatency})
 		charts[13].Raw = append(charts[13].Raw, vmPerfSeriesPoint{T: t, V: p.Disk_totalWriteLatency})
 		charts[14].Raw = append(charts[14].Raw, vmPerfSeriesPoint{T: t, V: p.Net_usage})
+		charts[16].Raw = append(charts[16].Raw, vmPerfSeriesPoint{T: t, V: p.Cpu_costop_ms})
+		charts[17].Raw = append(charts[17].Raw, vmPerfSeriesPoint{T: t, V: p.Mem_compressed_mb})
 	}
 
 	b, jerr := json.Marshal(charts)
