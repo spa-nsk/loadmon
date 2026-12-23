@@ -250,6 +250,7 @@ func HSPerfToMessage(p *vsphere.HSPerf) *pb.HSPerf {
 		NetDroppedTx:            p.NetDroppedTx,
 		NetErrorsRx:             p.NetErrorsRx,
 		NetErrorsTx:             p.NetErrorsTx,
+		DiskMaxQueueDepth:       p.DiskMaxQueueDepth,
 	}
 }
 
@@ -420,6 +421,7 @@ func RecalcHostToMessageFull(hs *vsphere.HostInfo, out *pb.HostFull) {
 			perf.NetDroppedTx = p.NetDroppedTx
 			perf.NetErrorsRx = p.NetErrorsRx
 			perf.NetErrorsTx = p.NetErrorsTx
+			perf.DiskMaxQueueDepth = p.DiskMaxQueueDepth
 			perf.DiskTotalReadLatency = p.DiskTotalReadLatency
 			perf.DiskTotalWriteLatency = p.DiskTotalWriteLatency
 			out.Perf = append(out.Perf, &perf)

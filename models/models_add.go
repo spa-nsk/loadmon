@@ -428,6 +428,8 @@ type HostRecord struct {
 	Net_errors_rx_maximum               float64   `orm:"null" form:"Net_errors_rx_maximum" csv:"HOST NET errors Rx max"`
 	Net_errors_tx_average               float64   `orm:"null" form:"Net_errors_tx_average" csv:"HOST NET errors Tx avg"`
 	Net_errors_tx_maximum               float64   `orm:"null" form:"Net_errors_tx_maximum" csv:"HOST NET errors Tx max"`
+	Disk_max_queue_depth_average        float64   `orm:"null" form:"Disk_max_queue_depth_average" csv:"HOST DISK max queue depth avg"`
+	Disk_max_queue_depth_maximum        float64   `orm:"null" form:"Disk_max_queue_depth_maximum" csv:"HOST DISK max queue depth max"`
 	CpuBilling                          float64   `form:"CpuBilling" csv:"-"`  // в мегагерц часах
 	MemBilling                          float64   `form:"MemBilling" csv:"-"`  // в мегабайт часах
 	DiskBilling                         float64   `form:"DiskBilling" csv:"-"` // по занимаемому месту в гигабайт часах
@@ -594,6 +596,9 @@ type ClusterRecord struct {
 	Host_net_errors_tx_minimum               float64   `form:"Host_net_errors_tx_minimum"`
 	Host_net_errors_tx_average               float64   `form:"Host_net_errors_tx_average"`
 	Host_net_errors_tx_maximum               float64   `form:"Host_net_errors_tx_maximum"`
+	Host_disk_max_queue_depth_minimum        float64   `form:"Host_disk_max_queue_depth_minimum"`
+	Host_disk_max_queue_depth_average        float64   `form:"Host_disk_max_queue_depth_average"`
+	Host_disk_max_queue_depth_maximum        float64   `form:"Host_disk_max_queue_depth_maximum"`
 }
 
 // TableName возвращает имя таблицы БД для модели ClusterRecord (используется beego ORM).
@@ -823,6 +828,7 @@ type ClusterPerf struct {
 	Host_net_dropped_tx              float64   `form:"Host_net_dropped_tx"`
 	Host_net_errors_rx               float64   `form:"Host_net_errors_rx"`
 	Host_net_errors_tx               float64   `form:"Host_net_errors_tx"`
+	Host_disk_max_queue_depth        float64   `form:"Host_disk_max_queue_depth"`
 }
 
 // TableIndex возвращает список индексов для регистрации таблицы модели ClusterPerf в beego ORM.
@@ -861,6 +867,7 @@ type HostPerf struct {
 	Net_dropped_tx              float64   `form:"Net_dropped_tx"`
 	Net_errors_rx               float64   `form:"Net_errors_rx"`
 	Net_errors_tx               float64   `form:"Net_errors_tx"`
+	Disk_max_queue_depth        float64   `form:"Disk_max_queue_depth"`
 }
 
 // TableIndex возвращает список индексов для регистрации таблицы модели HostPerf в beego ORM.

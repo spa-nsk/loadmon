@@ -170,6 +170,7 @@ func SaveUtil3DObjectSnapshot() {
 				hostPerf.Net_dropped_tx = lastPerf.NetDroppedTx
 				hostPerf.Net_errors_rx = lastPerf.NetErrorsRx
 				hostPerf.Net_errors_tx = lastPerf.NetErrorsTx
+				hostPerf.Disk_max_queue_depth = lastPerf.DiskMaxQueueDepth
 			}
 			if _, err := o.Insert(hostPerf); err != nil {
 				log.Println("cmdb.SaveUtil3DObjectSnapshot: host_perf", hi.Name, err)

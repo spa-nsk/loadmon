@@ -48,7 +48,7 @@ func aggregateClusterPerfDaily(rec *models.ClusterRecord, perf []*vsphere.CLPerf
 		return
 	}
 	var cpuUtil, cpuReady, balloon, swap, readIOPS, writeIOPS, netRecv, netTrans, costop, compressed clusterDailyAgg
-	var hostRead, hostWrite, hostQRead, hostQWrite, hostDropRx, hostDropTx, hostErrRx, hostErrTx clusterDailyAgg
+	var hostRead, hostWrite, hostQRead, hostQWrite, hostDropRx, hostDropTx, hostErrRx, hostErrTx, hostQDepth clusterDailyAgg
 	var readyMax, costopMax float64
 	for _, p := range perf {
 		if p == nil {
@@ -78,6 +78,7 @@ func aggregateClusterPerfDaily(rec *models.ClusterRecord, perf []*vsphere.CLPerf
 		hostDropTx.add(p.HostNetDroppedTx)
 		hostErrRx.add(p.HostNetErrorsRx)
 		hostErrTx.add(p.HostNetErrorsTx)
+		hostQDepth.add(p.HostDiskMaxQueueDepth)
 	}
 	if cpuUtil.n == 0 {
 		return
@@ -142,6 +143,9 @@ func aggregateClusterPerfDaily(rec *models.ClusterRecord, perf []*vsphere.CLPerf
 	rec.Host_net_errors_tx_minimum = hostErrTx.min
 	rec.Host_net_errors_tx_average = hostErrTx.average()
 	rec.Host_net_errors_tx_maximum = hostErrTx.max
+	rec.Host_disk_max_queue_depth_minimum = hostQDepth.min
+	rec.Host_disk_max_queue_depth_average = hostQDepth.average()
+	rec.Host_disk_max_queue_depth_maximum = hostQDepth.max
 }
 
 func SaveClusterRecord(cl *vsphere.Cluster, clId int64, currentTime time.Time) (int64, []*vsphere.CLPerf, error) {

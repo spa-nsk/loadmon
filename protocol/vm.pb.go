@@ -2145,6 +2145,7 @@ type HSPerf struct {
 	NetDroppedTx            float64                `protobuf:"fixed64,19,opt,name=NetDroppedTx,proto3" json:"NetDroppedTx,omitempty"`
 	NetErrorsRx             float64                `protobuf:"fixed64,20,opt,name=NetErrorsRx,proto3" json:"NetErrorsRx,omitempty"`
 	NetErrorsTx             float64                `protobuf:"fixed64,21,opt,name=NetErrorsTx,proto3" json:"NetErrorsTx,omitempty"`
+	DiskMaxQueueDepth       float64                `protobuf:"fixed64,22,opt,name=DiskMaxQueueDepth,proto3" json:"DiskMaxQueueDepth,omitempty"`
 	unknownFields           protoimpl.UnknownFields
 	sizeCache               protoimpl.SizeCache
 }
@@ -2326,6 +2327,13 @@ func (x *HSPerf) GetNetErrorsTx() float64 {
 	return 0
 }
 
+func (x *HSPerf) GetDiskMaxQueueDepth() float64 {
+	if x != nil {
+		return x.DiskMaxQueueDepth
+	}
+	return 0
+}
+
 type CLPerf struct {
 	state                       protoimpl.MessageState `protogen:"open.v1"`
 	Id                          int64                  `protobuf:"varint,1,opt,name=Id,proto3" json:"Id,omitempty"`
@@ -2358,6 +2366,7 @@ type CLPerf struct {
 	HostNetDroppedTx            float64                `protobuf:"fixed64,28,opt,name=HostNetDroppedTx,proto3" json:"HostNetDroppedTx,omitempty"`
 	HostNetErrorsRx             float64                `protobuf:"fixed64,29,opt,name=HostNetErrorsRx,proto3" json:"HostNetErrorsRx,omitempty"`
 	HostNetErrorsTx             float64                `protobuf:"fixed64,30,opt,name=HostNetErrorsTx,proto3" json:"HostNetErrorsTx,omitempty"`
+	HostDiskMaxQueueDepth       float64                `protobuf:"fixed64,31,opt,name=HostDiskMaxQueueDepth,proto3" json:"HostDiskMaxQueueDepth,omitempty"`
 	unknownFields               protoimpl.UnknownFields
 	sizeCache                   protoimpl.SizeCache
 }
@@ -2598,6 +2607,13 @@ func (x *CLPerf) GetHostNetErrorsRx() float64 {
 func (x *CLPerf) GetHostNetErrorsTx() float64 {
 	if x != nil {
 		return x.HostNetErrorsTx
+	}
+	return 0
+}
+
+func (x *CLPerf) GetHostDiskMaxQueueDepth() float64 {
+	if x != nil {
+		return x.HostDiskMaxQueueDepth
 	}
 	return 0
 }
@@ -12882,7 +12898,7 @@ const file_vm_proto_rawDesc = "" +
 	"\fMemBalloonKB\x18\x10 \x01(\x01R\fMemBalloonKB\x12\x1c\n" +
 	"\tMemSwapKB\x18\x11 \x01(\x01R\tMemSwapKB\x12 \n" +
 	"\vCPUCostopMs\x18\x12 \x01(\x01R\vCPUCostopMs\x12(\n" +
-	"\x0fMemCompressedKB\x18\x13 \x01(\x01R\x0fMemCompressedKB\"\x9a\x06\n" +
+	"\x0fMemCompressedKB\x18\x13 \x01(\x01R\x0fMemCompressedKB\"\xc8\x06\n" +
 	"\x06HSPerf\x12\x0e\n" +
 	"\x02Id\x18\x01 \x01(\x03R\x02Id\x120\n" +
 	"\x05Start\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x05Start\x12\x1a\n" +
@@ -12905,7 +12921,8 @@ const file_vm_proto_rawDesc = "" +
 	"\fNetDroppedRx\x18\x12 \x01(\x01R\fNetDroppedRx\x12\"\n" +
 	"\fNetDroppedTx\x18\x13 \x01(\x01R\fNetDroppedTx\x12 \n" +
 	"\vNetErrorsRx\x18\x14 \x01(\x01R\vNetErrorsRx\x12 \n" +
-	"\vNetErrorsTx\x18\x15 \x01(\x01R\vNetErrorsTx\"\xa0\t\n" +
+	"\vNetErrorsTx\x18\x15 \x01(\x01R\vNetErrorsTx\x12,\n" +
+	"\x11DiskMaxQueueDepth\x18\x16 \x01(\x01R\x11DiskMaxQueueDepth\"\xd6\t\n" +
 	"\x06CLPerf\x12\x0e\n" +
 	"\x02Id\x18\x01 \x01(\x03R\x02Id\x120\n" +
 	"\x05Start\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x05Start\x12\x1a\n" +
@@ -12939,7 +12956,8 @@ const file_vm_proto_rawDesc = "" +
 	"\x10HostNetDroppedRx\x18\x1b \x01(\x01R\x10HostNetDroppedRx\x12*\n" +
 	"\x10HostNetDroppedTx\x18\x1c \x01(\x01R\x10HostNetDroppedTx\x12(\n" +
 	"\x0fHostNetErrorsRx\x18\x1d \x01(\x01R\x0fHostNetErrorsRx\x12(\n" +
-	"\x0fHostNetErrorsTx\x18\x1e \x01(\x01R\x0fHostNetErrorsTx\"I\n" +
+	"\x0fHostNetErrorsTx\x18\x1e \x01(\x01R\x0fHostNetErrorsTx\x124\n" +
+	"\x15HostDiskMaxQueueDepth\x18\x1f \x01(\x01R\x15HostDiskMaxQueueDepth\"I\n" +
 	"\vVMPerfSlice\x12\x14\n" +
 	"\x05Count\x18\x01 \x01(\x03R\x05Count\x12$\n" +
 	"\x04Perf\x18\x02 \x03(\v2\x10.protocol.VMPerfR\x04Perf\"I\n" +

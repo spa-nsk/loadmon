@@ -68,6 +68,7 @@ func (infra *VMInfrastructure) LoadHostMetricN(ctx context.Context, vc VCenter) 
 		"disk.usage.average", "net.transmitted.average", "net.received.average",
 		"disk.numberReadAveraged.average", "disk.numberWriteAveraged.average",
 		"disk.queueReadLatency.average", "disk.queueWriteLatency.average",
+		"disk.maxQueueDepth.average",
 		"net.droppedRx.summation", "net.droppedTx.summation",
 		"net.errorsRx.summation", "net.errorsTx.summation"}, hostRefs)
 	if errh != nil {

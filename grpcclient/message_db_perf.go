@@ -43,6 +43,7 @@ func ClusterPerfToMessage(in *models.ClusterPerf, out *pb.ClusterPerf) {
 	out.HostNetDroppedTx = in.Host_net_dropped_tx
 	out.HostNetErrorsRx = in.Host_net_errors_rx
 	out.HostNetErrorsTx = in.Host_net_errors_tx
+	out.HostDiskMaxQueueDepth = in.Host_disk_max_queue_depth
 }
 
 // MessageToClusterPerf конвертирует gRPC-сообщение pb.ClusterPerf в доменную модель models.ClusterPerf. При in == nil или out == nil ничего не делает.
@@ -82,6 +83,7 @@ func MessageToClusterPerf(in *pb.ClusterPerf, out *models.ClusterPerf) {
 	out.Host_net_dropped_tx = in.HostNetDroppedTx
 	out.Host_net_errors_rx = in.HostNetErrorsRx
 	out.Host_net_errors_tx = in.HostNetErrorsTx
+	out.Host_disk_max_queue_depth = in.HostDiskMaxQueueDepth
 
 }
 
@@ -112,6 +114,7 @@ func HostPerfToMessage(in *models.HostPerf, out *pb.HostPerf) {
 	out.NetDroppedTx = in.Net_dropped_tx
 	out.NetErrorsRx = in.Net_errors_rx
 	out.NetErrorsTx = in.Net_errors_tx
+	out.DiskMaxQueueDepth = in.Disk_max_queue_depth
 
 }
 
@@ -142,6 +145,7 @@ func MessageToHostPerf(in *pb.HostPerf, out *models.HostPerf) {
 	out.Net_dropped_tx = in.NetDroppedTx
 	out.Net_errors_rx = in.NetErrorsRx
 	out.Net_errors_tx = in.NetErrorsTx
+	out.Disk_max_queue_depth = in.DiskMaxQueueDepth
 
 }
 

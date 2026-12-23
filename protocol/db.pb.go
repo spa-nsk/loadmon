@@ -2319,6 +2319,8 @@ type HostRecord struct {
 	NetErrorsRxMaximum               float64                `protobuf:"fixed64,78,opt,name=Net_errors_rx_maximum,json=NetErrorsRxMaximum,proto3" json:"Net_errors_rx_maximum,omitempty"`
 	NetErrorsTxAverage               float64                `protobuf:"fixed64,79,opt,name=Net_errors_tx_average,json=NetErrorsTxAverage,proto3" json:"Net_errors_tx_average,omitempty"`
 	NetErrorsTxMaximum               float64                `protobuf:"fixed64,80,opt,name=Net_errors_tx_maximum,json=NetErrorsTxMaximum,proto3" json:"Net_errors_tx_maximum,omitempty"`
+	DiskMaxQueueDepthAverage         float64                `protobuf:"fixed64,81,opt,name=Disk_max_queue_depth_average,json=DiskMaxQueueDepthAverage,proto3" json:"Disk_max_queue_depth_average,omitempty"`
+	DiskMaxQueueDepthMaximum         float64                `protobuf:"fixed64,82,opt,name=Disk_max_queue_depth_maximum,json=DiskMaxQueueDepthMaximum,proto3" json:"Disk_max_queue_depth_maximum,omitempty"`
 	unknownFields                    protoimpl.UnknownFields
 	sizeCache                        protoimpl.SizeCache
 }
@@ -2913,6 +2915,20 @@ func (x *HostRecord) GetNetErrorsTxMaximum() float64 {
 	return 0
 }
 
+func (x *HostRecord) GetDiskMaxQueueDepthAverage() float64 {
+	if x != nil {
+		return x.DiskMaxQueueDepthAverage
+	}
+	return 0
+}
+
+func (x *HostRecord) GetDiskMaxQueueDepthMaximum() float64 {
+	if x != nil {
+		return x.DiskMaxQueueDepthMaximum
+	}
+	return 0
+}
+
 type ClusterRecord struct {
 	state                              protoimpl.MessageState `protogen:"open.v1"`
 	Id                                 int64                  `protobuf:"varint,1,opt,name=Id,proto3" json:"Id,omitempty"`
@@ -3060,6 +3076,9 @@ type ClusterRecord struct {
 	HostNetErrorsTxMinimum             float64                `protobuf:"fixed64,143,opt,name=Host_net_errors_tx_minimum,json=HostNetErrorsTxMinimum,proto3" json:"Host_net_errors_tx_minimum,omitempty"`
 	HostNetErrorsTxAverage             float64                `protobuf:"fixed64,144,opt,name=Host_net_errors_tx_average,json=HostNetErrorsTxAverage,proto3" json:"Host_net_errors_tx_average,omitempty"`
 	HostNetErrorsTxMaximum             float64                `protobuf:"fixed64,145,opt,name=Host_net_errors_tx_maximum,json=HostNetErrorsTxMaximum,proto3" json:"Host_net_errors_tx_maximum,omitempty"`
+	HostDiskMaxQueueDepthMinimum       float64                `protobuf:"fixed64,146,opt,name=Host_disk_max_queue_depth_minimum,json=HostDiskMaxQueueDepthMinimum,proto3" json:"Host_disk_max_queue_depth_minimum,omitempty"`
+	HostDiskMaxQueueDepthAverage       float64                `protobuf:"fixed64,147,opt,name=Host_disk_max_queue_depth_average,json=HostDiskMaxQueueDepthAverage,proto3" json:"Host_disk_max_queue_depth_average,omitempty"`
+	HostDiskMaxQueueDepthMaximum       float64                `protobuf:"fixed64,148,opt,name=Host_disk_max_queue_depth_maximum,json=HostDiskMaxQueueDepthMaximum,proto3" json:"Host_disk_max_queue_depth_maximum,omitempty"`
 	unknownFields                      protoimpl.UnknownFields
 	sizeCache                          protoimpl.SizeCache
 }
@@ -4109,6 +4128,27 @@ func (x *ClusterRecord) GetHostNetErrorsTxMaximum() float64 {
 	return 0
 }
 
+func (x *ClusterRecord) GetHostDiskMaxQueueDepthMinimum() float64 {
+	if x != nil {
+		return x.HostDiskMaxQueueDepthMinimum
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetHostDiskMaxQueueDepthAverage() float64 {
+	if x != nil {
+		return x.HostDiskMaxQueueDepthAverage
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetHostDiskMaxQueueDepthMaximum() float64 {
+	if x != nil {
+		return x.HostDiskMaxQueueDepthMaximum
+	}
+	return 0
+}
+
 type ClusterPerf struct {
 	state                       protoimpl.MessageState `protogen:"open.v1"`
 	Id                          int64                  `protobuf:"varint,1,opt,name=Id,proto3" json:"Id,omitempty"`
@@ -4142,6 +4182,7 @@ type ClusterPerf struct {
 	HostNetDroppedTx            float64                `protobuf:"fixed64,29,opt,name=Host_net_dropped_tx,json=HostNetDroppedTx,proto3" json:"Host_net_dropped_tx,omitempty"`
 	HostNetErrorsRx             float64                `protobuf:"fixed64,30,opt,name=Host_net_errors_rx,json=HostNetErrorsRx,proto3" json:"Host_net_errors_rx,omitempty"`
 	HostNetErrorsTx             float64                `protobuf:"fixed64,31,opt,name=Host_net_errors_tx,json=HostNetErrorsTx,proto3" json:"Host_net_errors_tx,omitempty"`
+	HostDiskMaxQueueDepth       float64                `protobuf:"fixed64,32,opt,name=Host_disk_max_queue_depth,json=HostDiskMaxQueueDepth,proto3" json:"Host_disk_max_queue_depth,omitempty"`
 	unknownFields               protoimpl.UnknownFields
 	sizeCache                   protoimpl.SizeCache
 }
@@ -4393,6 +4434,13 @@ func (x *ClusterPerf) GetHostNetErrorsTx() float64 {
 	return 0
 }
 
+func (x *ClusterPerf) GetHostDiskMaxQueueDepth() float64 {
+	if x != nil {
+		return x.HostDiskMaxQueueDepth
+	}
+	return 0
+}
+
 type HostPerf struct {
 	state                   protoimpl.MessageState `protogen:"open.v1"`
 	Id                      int64                  `protobuf:"varint,1,opt,name=Id,proto3" json:"Id,omitempty"`
@@ -4416,6 +4464,7 @@ type HostPerf struct {
 	NetDroppedTx            float64                `protobuf:"fixed64,19,opt,name=Net_dropped_tx,json=NetDroppedTx,proto3" json:"Net_dropped_tx,omitempty"`
 	NetErrorsRx             float64                `protobuf:"fixed64,20,opt,name=Net_errors_rx,json=NetErrorsRx,proto3" json:"Net_errors_rx,omitempty"`
 	NetErrorsTx             float64                `protobuf:"fixed64,21,opt,name=Net_errors_tx,json=NetErrorsTx,proto3" json:"Net_errors_tx,omitempty"`
+	DiskMaxQueueDepth       float64                `protobuf:"fixed64,22,opt,name=Disk_max_queue_depth,json=DiskMaxQueueDepth,proto3" json:"Disk_max_queue_depth,omitempty"`
 	unknownFields           protoimpl.UnknownFields
 	sizeCache               protoimpl.SizeCache
 }
@@ -4593,6 +4642,13 @@ func (x *HostPerf) GetNetErrorsRx() float64 {
 func (x *HostPerf) GetNetErrorsTx() float64 {
 	if x != nil {
 		return x.NetErrorsTx
+	}
+	return 0
+}
+
+func (x *HostPerf) GetDiskMaxQueueDepth() float64 {
+	if x != nil {
+		return x.DiskMaxQueueDepth
 	}
 	return 0
 }
@@ -5142,7 +5198,7 @@ const file_db_proto_rawDesc = "" +
 	"\x03End\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x03End\"S\n" +
 	"\rVMRecordSlice\x12\x14\n" +
 	"\x05Count\x18\x01 \x01(\x03R\x05Count\x12,\n" +
-	"\aRecords\x18\x02 \x03(\v2\x12.protocol.VMRecordR\aRecords\"\xd6!\n" +
+	"\aRecords\x18\x02 \x03(\v2\x12.protocol.VMRecordR\aRecords\"\xd6\"\n" +
 	"\n" +
 	"HostRecord\x12\x0e\n" +
 	"\x02Id\x18\x01 \x01(\x03R\x02Id\x12\x1a\n" +
@@ -5235,7 +5291,9 @@ const file_db_proto_rawDesc = "" +
 	"\x15Net_errors_rx_average\x18M \x01(\x01R\x12NetErrorsRxAverage\x121\n" +
 	"\x15Net_errors_rx_maximum\x18N \x01(\x01R\x12NetErrorsRxMaximum\x121\n" +
 	"\x15Net_errors_tx_average\x18O \x01(\x01R\x12NetErrorsTxAverage\x121\n" +
-	"\x15Net_errors_tx_maximum\x18P \x01(\x01R\x12NetErrorsTxMaximum\"\xd8<\n" +
+	"\x15Net_errors_tx_maximum\x18P \x01(\x01R\x12NetErrorsTxMaximum\x12>\n" +
+	"\x1cDisk_max_queue_depth_average\x18Q \x01(\x01R\x18DiskMaxQueueDepthAverage\x12>\n" +
+	"\x1cDisk_max_queue_depth_maximum\x18R \x01(\x01R\x18DiskMaxQueueDepthMaximum\"\xb6>\n" +
 	"\rClusterRecord\x12\x0e\n" +
 	"\x02Id\x18\x01 \x01(\x03R\x02Id\x12\x1c\n" +
 	"\tClusterId\x18\x02 \x01(\x03R\tClusterId\x12.\n" +
@@ -5390,7 +5448,11 @@ const file_db_proto_rawDesc = "" +
 	"\x1aHost_net_errors_rx_maximum\x18\x8e\x01 \x01(\x01R\x16HostNetErrorsRxMaximum\x12;\n" +
 	"\x1aHost_net_errors_tx_minimum\x18\x8f\x01 \x01(\x01R\x16HostNetErrorsTxMinimum\x12;\n" +
 	"\x1aHost_net_errors_tx_average\x18\x90\x01 \x01(\x01R\x16HostNetErrorsTxAverage\x12;\n" +
-	"\x1aHost_net_errors_tx_maximum\x18\x91\x01 \x01(\x01R\x16HostNetErrorsTxMaximum\"\xfe\t\n" +
+	"\x1aHost_net_errors_tx_maximum\x18\x91\x01 \x01(\x01R\x16HostNetErrorsTxMaximum\x12H\n" +
+	"!Host_disk_max_queue_depth_minimum\x18\x92\x01 \x01(\x01R\x1cHostDiskMaxQueueDepthMinimum\x12H\n" +
+	"!Host_disk_max_queue_depth_average\x18\x93\x01 \x01(\x01R\x1cHostDiskMaxQueueDepthAverage\x12H\n" +
+	"!Host_disk_max_queue_depth_maximum\x18\x94\x01 \x01(\x01R\x1cHostDiskMaxQueueDepthMaximum\"\xb8\n" +
+	"\n" +
 	"\vClusterPerf\x12\x0e\n" +
 	"\x02Id\x18\x01 \x01(\x03R\x02Id\x12\x1c\n" +
 	"\tClusterId\x18\x02 \x01(\x03R\tClusterId\x120\n" +
@@ -5426,7 +5488,8 @@ const file_db_proto_rawDesc = "" +
 	"\x13Host_net_dropped_rx\x18\x1c \x01(\x01R\x10HostNetDroppedRx\x12-\n" +
 	"\x13Host_net_dropped_tx\x18\x1d \x01(\x01R\x10HostNetDroppedTx\x12+\n" +
 	"\x12Host_net_errors_rx\x18\x1e \x01(\x01R\x0fHostNetErrorsRx\x12+\n" +
-	"\x12Host_net_errors_tx\x18\x1f \x01(\x01R\x0fHostNetErrorsTx\"\xaa\x06\n" +
+	"\x12Host_net_errors_tx\x18\x1f \x01(\x01R\x0fHostNetErrorsTx\x128\n" +
+	"\x19Host_disk_max_queue_depth\x18  \x01(\x01R\x15HostDiskMaxQueueDepth\"\xdb\x06\n" +
 	"\bHostPerf\x12\x0e\n" +
 	"\x02Id\x18\x01 \x01(\x03R\x02Id\x12\x16\n" +
 	"\x06HostId\x18\x02 \x01(\x03R\x06HostId\x120\n" +
@@ -5451,7 +5514,8 @@ const file_db_proto_rawDesc = "" +
 	"\x0eNet_dropped_rx\x18\x12 \x01(\x01R\fNetDroppedRx\x12$\n" +
 	"\x0eNet_dropped_tx\x18\x13 \x01(\x01R\fNetDroppedTx\x12\"\n" +
 	"\rNet_errors_rx\x18\x14 \x01(\x01R\vNetErrorsRx\x12\"\n" +
-	"\rNet_errors_tx\x18\x15 \x01(\x01R\vNetErrorsTx\"\xf3\x05\n" +
+	"\rNet_errors_tx\x18\x15 \x01(\x01R\vNetErrorsTx\x12/\n" +
+	"\x14Disk_max_queue_depth\x18\x16 \x01(\x01R\x11DiskMaxQueueDepth\"\xf3\x05\n" +
 	"\fVMPerfRecord\x12\x0e\n" +
 	"\x02Id\x18\x01 \x01(\x03R\x02Id\x12\x12\n" +
 	"\x04VMID\x18\x02 \x01(\x03R\x04VMID\x12\x1d\n" +

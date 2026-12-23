@@ -155,6 +155,9 @@ func ClusterRecordToMessage(in *models.ClusterRecord, out *pb.ClusterRecord) {
 	out.HostNetErrorsTxMinimum = in.Host_net_errors_tx_minimum
 	out.HostNetErrorsTxAverage = in.Host_net_errors_tx_average
 	out.HostNetErrorsTxMaximum = in.Host_net_errors_tx_maximum
+	out.HostDiskMaxQueueDepthMinimum = in.Host_disk_max_queue_depth_minimum
+	out.HostDiskMaxQueueDepthAverage = in.Host_disk_max_queue_depth_average
+	out.HostDiskMaxQueueDepthMaximum = in.Host_disk_max_queue_depth_maximum
 }
 
 // MessageToClusterRecord конвертирует gRPC-сообщение pb.ClusterRecord в доменную модель models.ClusterRecord. При in == nil или out == nil ничего не делает.
@@ -306,6 +309,9 @@ func MessageToClusterRecord(in *pb.ClusterRecord, out *models.ClusterRecord) {
 	out.Host_net_errors_tx_minimum = in.HostNetErrorsTxMinimum
 	out.Host_net_errors_tx_average = in.HostNetErrorsTxAverage
 	out.Host_net_errors_tx_maximum = in.HostNetErrorsTxMaximum
+	out.Host_disk_max_queue_depth_minimum = in.HostDiskMaxQueueDepthMinimum
+	out.Host_disk_max_queue_depth_average = in.HostDiskMaxQueueDepthAverage
+	out.Host_disk_max_queue_depth_maximum = in.HostDiskMaxQueueDepthMaximum
 }
 
 // HostRecordToMessage конвертирует доменную модель models.HostRecord в gRPC-сообщение pb.HostRecord. При in == nil или out == nil ничего не делает.
@@ -394,6 +400,8 @@ func HostRecordToMessage(in *models.HostRecord, out *pb.HostRecord) {
 	out.NetErrorsRxMaximum = in.Net_errors_rx_maximum
 	out.NetErrorsTxAverage = in.Net_errors_tx_average
 	out.NetErrorsTxMaximum = in.Net_errors_tx_maximum
+	out.DiskMaxQueueDepthAverage = in.Disk_max_queue_depth_average
+	out.DiskMaxQueueDepthMaximum = in.Disk_max_queue_depth_maximum
 }
 
 // MessageToHostRecord конвертирует gRPC-сообщение pb.HostRecord в доменную модель models.HostRecord. При in == nil или out == nil ничего не делает.
@@ -482,6 +490,8 @@ func MessageToHostRecord(in *pb.HostRecord, out *models.HostRecord) {
 	out.Net_errors_rx_maximum = in.NetErrorsRxMaximum
 	out.Net_errors_tx_average = in.NetErrorsTxAverage
 	out.Net_errors_tx_maximum = in.NetErrorsTxMaximum
+	out.Disk_max_queue_depth_average = in.DiskMaxQueueDepthAverage
+	out.Disk_max_queue_depth_maximum = in.DiskMaxQueueDepthMaximum
 }
 
 // VMRecordToMessage конвертирует доменную модель models.VMRecord в gRPC-сообщение pb.VMRecord. При in == nil или out == nil ничего не делает.

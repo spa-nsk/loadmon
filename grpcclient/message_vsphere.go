@@ -124,6 +124,7 @@ func MessageToHostInfoFull(in *pb.HostFull, hs *vsphere.HostInfo) {
 		perf.NetDroppedTx = p.NetDroppedTx
 		perf.NetErrorsRx = p.NetErrorsRx
 		perf.NetErrorsTx = p.NetErrorsTx
+		perf.DiskMaxQueueDepth = p.DiskMaxQueueDepth
 		perf.DiskTotalReadLatency = p.DiskTotalReadLatency
 		perf.DiskTotalWriteLatency = p.DiskTotalWriteLatency
 		hs.Perf = append(hs.Perf, &perf)
@@ -534,6 +535,7 @@ func MessageToClusterMetric(in *pb.CLPerf, clp *vsphere.CLPerf) {
 	clp.HostNetDroppedTx = in.HostNetDroppedTx
 	clp.HostNetErrorsRx = in.HostNetErrorsRx
 	clp.HostNetErrorsTx = in.HostNetErrorsTx
+	clp.HostDiskMaxQueueDepth = in.HostDiskMaxQueueDepth
 }
 
 // MessageToHostMetric конвертирует одну точку метрик хоста pb.HSPerf в доменную модель vsphere.HSPerf. При in == nil или clp == nil ничего не делает.
@@ -562,6 +564,7 @@ func MessageToHostMetric(in *pb.HSPerf, clp *vsphere.HSPerf) {
 	clp.NetDroppedTx = in.NetDroppedTx
 	clp.NetErrorsRx = in.NetErrorsRx
 	clp.NetErrorsTx = in.NetErrorsTx
+	clp.DiskMaxQueueDepth = in.DiskMaxQueueDepth
 }
 
 // MessageToServerSprRecod конвертирует gRPC-сообщение pb.ServerSprRecords (запись справочника серверов) в доменную модель models.ServerSprRecords. При in == nil или out == nil ничего не делает.
