@@ -2,6 +2,7 @@ package controllers
 
 import (
 	"encoding/json"
+	"fmt"
 	"html/template"
 	"loadmon/grpcclient"
 	vsphere "loadmon/vspheremetrics"
@@ -39,6 +40,7 @@ func (this *MainController) SprSrvClusterPerfDay() {
 	this.Data["ClusterName"] = cluster
 	this.Data["ChartsJSON"] = template.JS("[]")
 	this.Data["PerfCount"] = 0
+	this.Data["StorageText"] = ""
 
 	flash := beego.NewFlash()
 
@@ -50,6 +52,7 @@ func (this *MainController) SprSrvClusterPerfDay() {
 	}
 
 	this.Data["ClusterName"] = cl.Name
+	this.Data["StorageText"] = clusterStorageText(cl.AllCapacityGb, cl.AllFreeSpaceGb, cl.AllPercentUsed)
 
 	now := time.Now()
 	dayStart := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
@@ -73,7 +76,9 @@ func (this *MainController) SprSrvClusterPerfDay() {
 
 	// группировка метрик по графикам - те же смысловые группы, что и для
 	// ВМ (CPU, память, диск, сеть), плюс отдельный график загрузки CPU в %
-	// от выделенных ресурсов (CPUUtilization), специфичный для кластера
+	// от выделенных ресурсов (CPUUtilization), специфичный для кластера.
+	// CPU ready, balloon/swap и IOPS агрегируются из VMPoint.Perf (см.
+	// vspheremetrics.perf_cluster.go).
 	charts := []vmPerfChartData{
 		{Title: "CPU, использование", Unit: "%", Series: map[string][]vmPerfSeriesPoint{
 			"CPU usage": make([]vmPerfSeriesPoint, 0, len(todayPerf)),
@@ -81,8 +86,16 @@ func (this *MainController) SprSrvClusterPerfDay() {
 		{Title: "CPU, утилизация", Unit: "%", Series: map[string][]vmPerfSeriesPoint{
 			"CPU utilization": make([]vmPerfSeriesPoint, 0, len(todayPerf)),
 		}},
+		{Title: "CPU, ready", Unit: "мс", Series: map[string][]vmPerfSeriesPoint{
+			"CPU ready":     make([]vmPerfSeriesPoint, 0, len(todayPerf)),
+			"CPU ready max": make([]vmPerfSeriesPoint, 0, len(todayPerf)),
+		}},
 		{Title: "Память, использование", Unit: "%", Series: map[string][]vmPerfSeriesPoint{
 			"MEM usage": make([]vmPerfSeriesPoint, 0, len(todayPerf)),
+		}},
+		{Title: "Память, balloon/swap", Unit: "МБ", Series: map[string][]vmPerfSeriesPoint{
+			"Memory balloon": make([]vmPerfSeriesPoint, 0, len(todayPerf)),
+			"Memory swapped": make([]vmPerfSeriesPoint, 0, len(todayPerf)),
 		}},
 		{Title: "Диск, использование", Unit: "МБ/с", Series: map[string][]vmPerfSeriesPoint{
 			"Disk usage": make([]vmPerfSeriesPoint, 0, len(todayPerf)),
@@ -90,6 +103,14 @@ func (this *MainController) SprSrvClusterPerfDay() {
 		{Title: "Диск, чтение/запись", Unit: "МБ/с", Series: map[string][]vmPerfSeriesPoint{
 			"Disk read":  make([]vmPerfSeriesPoint, 0, len(todayPerf)),
 			"Disk write": make([]vmPerfSeriesPoint, 0, len(todayPerf)),
+		}},
+		{Title: "Диск, IOPS", Unit: "IOPS", Series: map[string][]vmPerfSeriesPoint{
+			"Read IOPS":  make([]vmPerfSeriesPoint, 0, len(todayPerf)),
+			"Write IOPS": make([]vmPerfSeriesPoint, 0, len(todayPerf)),
+		}},
+		{Title: "Диск, задержки", Unit: "мс", Series: map[string][]vmPerfSeriesPoint{
+			"Read latency":  make([]vmPerfSeriesPoint, 0, len(todayPerf)),
+			"Write latency": make([]vmPerfSeriesPoint, 0, len(todayPerf)),
 		}},
 		{Title: "Сеть, использование", Unit: "МБ/с", Series: map[string][]vmPerfSeriesPoint{
 			"Net usage": make([]vmPerfSeriesPoint, 0, len(todayPerf)),
@@ -104,13 +125,21 @@ func (this *MainController) SprSrvClusterPerfDay() {
 		t := p.Start.UnixMilli()
 		charts[0].Series["CPU usage"] = append(charts[0].Series["CPU usage"], vmPerfSeriesPoint{T: t, V: p.CPUUsage})
 		charts[1].Series["CPU utilization"] = append(charts[1].Series["CPU utilization"], vmPerfSeriesPoint{T: t, V: p.CPUUtilization})
-		charts[2].Series["MEM usage"] = append(charts[2].Series["MEM usage"], vmPerfSeriesPoint{T: t, V: p.MemUsage})
-		charts[3].Series["Disk usage"] = append(charts[3].Series["Disk usage"], vmPerfSeriesPoint{T: t, V: p.DiskUsage})
-		charts[4].Series["Disk read"] = append(charts[4].Series["Disk read"], vmPerfSeriesPoint{T: t, V: p.DiskRead})
-		charts[4].Series["Disk write"] = append(charts[4].Series["Disk write"], vmPerfSeriesPoint{T: t, V: p.DiskWrite})
-		charts[5].Series["Net usage"] = append(charts[5].Series["Net usage"], vmPerfSeriesPoint{T: t, V: p.NetUsage})
-		charts[6].Series["Net received"] = append(charts[6].Series["Net received"], vmPerfSeriesPoint{T: t, V: p.NetReceived})
-		charts[6].Series["Net transmitted"] = append(charts[6].Series["Net transmitted"], vmPerfSeriesPoint{T: t, V: p.NetTransmitted})
+		charts[2].Series["CPU ready"] = append(charts[2].Series["CPU ready"], vmPerfSeriesPoint{T: t, V: p.CPUReadyMs})
+		charts[2].Series["CPU ready max"] = append(charts[2].Series["CPU ready max"], vmPerfSeriesPoint{T: t, V: p.CPUReadyMaxMs})
+		charts[3].Series["MEM usage"] = append(charts[3].Series["MEM usage"], vmPerfSeriesPoint{T: t, V: p.MemUsage})
+		charts[4].Series["Memory balloon"] = append(charts[4].Series["Memory balloon"], vmPerfSeriesPoint{T: t, V: p.MemBalloonMB})
+		charts[4].Series["Memory swapped"] = append(charts[4].Series["Memory swapped"], vmPerfSeriesPoint{T: t, V: p.MemSwapMB})
+		charts[5].Series["Disk usage"] = append(charts[5].Series["Disk usage"], vmPerfSeriesPoint{T: t, V: p.DiskUsage})
+		charts[6].Series["Disk read"] = append(charts[6].Series["Disk read"], vmPerfSeriesPoint{T: t, V: p.DiskRead})
+		charts[6].Series["Disk write"] = append(charts[6].Series["Disk write"], vmPerfSeriesPoint{T: t, V: p.DiskWrite})
+		charts[7].Series["Read IOPS"] = append(charts[7].Series["Read IOPS"], vmPerfSeriesPoint{T: t, V: p.DiskReadIOPS})
+		charts[7].Series["Write IOPS"] = append(charts[7].Series["Write IOPS"], vmPerfSeriesPoint{T: t, V: p.DiskWriteIOPS})
+		charts[8].Series["Read latency"] = append(charts[8].Series["Read latency"], vmPerfSeriesPoint{T: t, V: p.DiskTotalReadLatency})
+		charts[8].Series["Write latency"] = append(charts[8].Series["Write latency"], vmPerfSeriesPoint{T: t, V: p.DiskTotalWriteLatency})
+		charts[9].Series["Net usage"] = append(charts[9].Series["Net usage"], vmPerfSeriesPoint{T: t, V: p.NetUsage})
+		charts[10].Series["Net received"] = append(charts[10].Series["Net received"], vmPerfSeriesPoint{T: t, V: p.NetReceived})
+		charts[10].Series["Net transmitted"] = append(charts[10].Series["Net transmitted"], vmPerfSeriesPoint{T: t, V: p.NetTransmitted})
 	}
 
 	b, jerr := json.Marshal(charts)
@@ -122,4 +151,14 @@ func (this *MainController) SprSrvClusterPerfDay() {
 	}
 
 	this.Data["ChartsJSON"] = template.JS(b)
+}
+
+// clusterStorageText формирует краткую сводку по ёмкости datastore'ов
+// кластера для заголовка отчётов /sprsrv/clusterperfday и
+// /sprsrv/clusterperfperiod. Пустая строка, если ёмкость не определена.
+func clusterStorageText(capacity, free, used float64) string {
+	if capacity <= 0 {
+		return ""
+	}
+	return fmt.Sprintf("Datastore: %.1f ГБ всего, %.1f ГБ свободно, %.1f%% занято", capacity, free, used)
 }

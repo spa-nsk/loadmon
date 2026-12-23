@@ -25,6 +25,13 @@ func ClusterPerfToMessage(in *models.ClusterPerf, out *pb.ClusterPerf) {
 	out.NetUsage = in.Net_usage                           //float64
 	out.NetReceived = in.Net_received                     //float64
 	out.NetTransmitted = in.Net_transmitted               //float64
+	out.CpuUtilization = in.Cpu_utilization
+	out.CpuReadyMs = in.Cpu_ready_ms
+	out.CpuReadyMaxMs = in.Cpu_ready_max_ms
+	out.MemBalloonMb = in.Mem_balloon_mb
+	out.MemSwapMb = in.Mem_swap_mb
+	out.DiskReadIops = in.Disk_read_iops
+	out.DiskWriteIops = in.Disk_write_iops
 }
 
 // MessageToClusterPerf конвертирует gRPC-сообщение pb.ClusterPerf в доменную модель models.ClusterPerf. При in == nil или out == nil ничего не делает.
@@ -46,6 +53,13 @@ func MessageToClusterPerf(in *pb.ClusterPerf, out *models.ClusterPerf) {
 	out.Net_usage = in.NetUsage                           //float64
 	out.Net_received = in.NetReceived                     //float64
 	out.Net_transmitted = in.NetTransmitted               //float64
+	out.Cpu_utilization = in.CpuUtilization
+	out.Cpu_ready_ms = in.CpuReadyMs
+	out.Cpu_ready_max_ms = in.CpuReadyMaxMs
+	out.Mem_balloon_mb = in.MemBalloonMb
+	out.Mem_swap_mb = in.MemSwapMb
+	out.Disk_read_iops = in.DiskReadIops
+	out.Disk_write_iops = in.DiskWriteIops
 
 }
 

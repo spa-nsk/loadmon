@@ -26,6 +26,7 @@
 </div>
 {{else}}
 <div class="text-muted small mb-3">Точек за сегодня: {{.PerfCount}}</div>
+{{if .StorageText}}<div class="text-muted small mb-3">{{.StorageText}}</div>{{end}}
 <div id="vmPerfCharts" class="row g-3"></div>
 {{end}}
 

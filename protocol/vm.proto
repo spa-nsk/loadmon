@@ -401,6 +401,12 @@ message CLPerf {
   double NetTransmitted = 11;
   double DiskTotalReadLatency = 12;
   double DiskTotalWriteLatency = 13;
+  double CpuReadyMs = 14;
+  double CpuReadyMaxMs = 15;
+  double MemBalloonMB = 16;
+  double MemSwapMB = 17;
+  double DiskReadIOPS = 18;
+  double DiskWriteIOPS = 19;
 }
 
 //

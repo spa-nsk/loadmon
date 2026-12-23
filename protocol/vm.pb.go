@@ -2261,6 +2261,12 @@ type CLPerf struct {
 	NetTransmitted        float64                `protobuf:"fixed64,11,opt,name=NetTransmitted,proto3" json:"NetTransmitted,omitempty"`
 	DiskTotalReadLatency  float64                `protobuf:"fixed64,12,opt,name=DiskTotalReadLatency,proto3" json:"DiskTotalReadLatency,omitempty"`
 	DiskTotalWriteLatency float64                `protobuf:"fixed64,13,opt,name=DiskTotalWriteLatency,proto3" json:"DiskTotalWriteLatency,omitempty"`
+	CpuReadyMs            float64                `protobuf:"fixed64,14,opt,name=CpuReadyMs,proto3" json:"CpuReadyMs,omitempty"`
+	CpuReadyMaxMs         float64                `protobuf:"fixed64,15,opt,name=CpuReadyMaxMs,proto3" json:"CpuReadyMaxMs,omitempty"`
+	MemBalloonMB          float64                `protobuf:"fixed64,16,opt,name=MemBalloonMB,proto3" json:"MemBalloonMB,omitempty"`
+	MemSwapMB             float64                `protobuf:"fixed64,17,opt,name=MemSwapMB,proto3" json:"MemSwapMB,omitempty"`
+	DiskReadIOPS          float64                `protobuf:"fixed64,18,opt,name=DiskReadIOPS,proto3" json:"DiskReadIOPS,omitempty"`
+	DiskWriteIOPS         float64                `protobuf:"fixed64,19,opt,name=DiskWriteIOPS,proto3" json:"DiskWriteIOPS,omitempty"`
 	unknownFields         protoimpl.UnknownFields
 	sizeCache             protoimpl.SizeCache
 }
@@ -2382,6 +2388,48 @@ func (x *CLPerf) GetDiskTotalReadLatency() float64 {
 func (x *CLPerf) GetDiskTotalWriteLatency() float64 {
 	if x != nil {
 		return x.DiskTotalWriteLatency
+	}
+	return 0
+}
+
+func (x *CLPerf) GetCpuReadyMs() float64 {
+	if x != nil {
+		return x.CpuReadyMs
+	}
+	return 0
+}
+
+func (x *CLPerf) GetCpuReadyMaxMs() float64 {
+	if x != nil {
+		return x.CpuReadyMaxMs
+	}
+	return 0
+}
+
+func (x *CLPerf) GetMemBalloonMB() float64 {
+	if x != nil {
+		return x.MemBalloonMB
+	}
+	return 0
+}
+
+func (x *CLPerf) GetMemSwapMB() float64 {
+	if x != nil {
+		return x.MemSwapMB
+	}
+	return 0
+}
+
+func (x *CLPerf) GetDiskReadIOPS() float64 {
+	if x != nil {
+		return x.DiskReadIOPS
+	}
+	return 0
+}
+
+func (x *CLPerf) GetDiskWriteIOPS() float64 {
+	if x != nil {
+		return x.DiskWriteIOPS
 	}
 	return 0
 }
@@ -12279,7 +12327,7 @@ const file_vm_proto_rawDesc = "" +
 	" \x01(\x01R\vNetReceived\x12&\n" +
 	"\x0eNetTransmitted\x18\v \x01(\x01R\x0eNetTransmitted\x122\n" +
 	"\x14DiskTotalReadLatency\x18\f \x01(\x01R\x14DiskTotalReadLatency\x124\n" +
-	"\x15DiskTotalWriteLatency\x18\r \x01(\x01R\x15DiskTotalWriteLatency\"\xd2\x03\n" +
+	"\x15DiskTotalWriteLatency\x18\r \x01(\x01R\x15DiskTotalWriteLatency\"\xa4\x05\n" +
 	"\x06CLPerf\x12\x0e\n" +
 	"\x02Id\x18\x01 \x01(\x03R\x02Id\x120\n" +
 	"\x05Start\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x05Start\x12\x1a\n" +
@@ -12294,7 +12342,15 @@ const file_vm_proto_rawDesc = "" +
 	" \x01(\x01R\vNetReceived\x12&\n" +
 	"\x0eNetTransmitted\x18\v \x01(\x01R\x0eNetTransmitted\x122\n" +
 	"\x14DiskTotalReadLatency\x18\f \x01(\x01R\x14DiskTotalReadLatency\x124\n" +
-	"\x15DiskTotalWriteLatency\x18\r \x01(\x01R\x15DiskTotalWriteLatency\"I\n" +
+	"\x15DiskTotalWriteLatency\x18\r \x01(\x01R\x15DiskTotalWriteLatency\x12\x1e\n" +
+	"\n" +
+	"CpuReadyMs\x18\x0e \x01(\x01R\n" +
+	"CpuReadyMs\x12$\n" +
+	"\rCpuReadyMaxMs\x18\x0f \x01(\x01R\rCpuReadyMaxMs\x12\"\n" +
+	"\fMemBalloonMB\x18\x10 \x01(\x01R\fMemBalloonMB\x12\x1c\n" +
+	"\tMemSwapMB\x18\x11 \x01(\x01R\tMemSwapMB\x12\"\n" +
+	"\fDiskReadIOPS\x18\x12 \x01(\x01R\fDiskReadIOPS\x12$\n" +
+	"\rDiskWriteIOPS\x18\x13 \x01(\x01R\rDiskWriteIOPS\"I\n" +
 	"\vVMPerfSlice\x12\x14\n" +
 	"\x05Count\x18\x01 \x01(\x03R\x05Count\x12$\n" +
 	"\x04Perf\x18\x02 \x03(\v2\x10.protocol.VMPerfR\x04Perf\"I\n" +

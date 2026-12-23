@@ -499,6 +499,13 @@ message ClusterPerf{
   double              Net_usage = 11;            //Использование сети (комбинированные скорости передачи и скорости приема) в течение интервала kbps
   double              Net_received = 12;         //Использование сети (скорость приема) в течение интервала kbps
   double              Net_transmitted = 13;      //Использование сети (скорость передачи) в течение интервала kbps
+  double              Cpu_utilization = 14;      //CPU utilization кластера, % (средневзвешенная по хостам)
+  double              Cpu_ready_ms = 15;         //CPU ready, среднее по ВМ кластера, мс
+  double              Cpu_ready_max_ms = 16;     //CPU ready, максимум по ВМ кластера, мс
+  double              Mem_balloon_mb = 17;       //Memory balloon, сумма по ВМ, МБ
+  double              Mem_swap_mb = 18;          //Memory swap, сумма по ВМ, МБ
+  double              Disk_read_iops = 19;       //Disk read IOPS, сумма по ВМ
+  double              Disk_write_iops = 20;      //Disk write IOPS, сумма по ВМ
 }
 
 message HostPerf{
