@@ -433,6 +433,10 @@ message CLPerf {
   double HostNetErrorsRx = 29;
   double HostNetErrorsTx = 30;
   double HostDiskMaxQueueDepth = 31;
+  double CPULatencyPct = 32;
+  double CPULatencyMaxPct = 33;
+  double MemCompressionRateKBps = 34;
+  double MemDecompressionRateKBps = 35;
 }
 
 //

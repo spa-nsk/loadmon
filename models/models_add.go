@@ -605,6 +605,15 @@ type ClusterRecord struct {
 	Host_disk_max_queue_depth_minimum        float64   `form:"Host_disk_max_queue_depth_minimum"`
 	Host_disk_max_queue_depth_average        float64   `form:"Host_disk_max_queue_depth_average"`
 	Host_disk_max_queue_depth_maximum        float64   `form:"Host_disk_max_queue_depth_maximum"`
+	Cpu_latency_minimum                      float64   `form:"Cpu_latency_minimum"`
+	Cpu_latency_average                      float64   `form:"Cpu_latency_average"`
+	Cpu_latency_maximum                      float64   `form:"Cpu_latency_maximum"`
+	Mem_compression_rate_minimum_kbps        float64   `form:"Mem_compression_rate_minimum_kbps"`
+	Mem_compression_rate_average_kbps        float64   `form:"Mem_compression_rate_average_kbps"`
+	Mem_compression_rate_maximum_kbps        float64   `form:"Mem_compression_rate_maximum_kbps"`
+	Mem_decompression_rate_minimum_kbps      float64   `form:"Mem_decompression_rate_minimum_kbps"`
+	Mem_decompression_rate_average_kbps      float64   `form:"Mem_decompression_rate_average_kbps"`
+	Mem_decompression_rate_maximum_kbps      float64   `form:"Mem_decompression_rate_maximum_kbps"`
 }
 
 // TableName возвращает имя таблицы БД для модели ClusterRecord (используется beego ORM).
@@ -835,6 +844,10 @@ type ClusterPerf struct {
 	Host_net_errors_rx               float64   `form:"Host_net_errors_rx"`
 	Host_net_errors_tx               float64   `form:"Host_net_errors_tx"`
 	Host_disk_max_queue_depth        float64   `form:"Host_disk_max_queue_depth"`
+	Cpu_latency_pct                  float64   `form:"Cpu_latency_pct"`
+	Cpu_latency_max_pct              float64   `form:"Cpu_latency_max_pct"`
+	Mem_compression_rate_kbps        float64   `form:"Mem_compression_rate_kbps"`
+	Mem_decompression_rate_kbps      float64   `form:"Mem_decompression_rate_kbps"`
 }
 
 // TableIndex возвращает список индексов для регистрации таблицы модели ClusterPerf в beego ORM.

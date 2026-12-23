@@ -461,17 +461,21 @@ func (cl *Cluster) calcStoragePerf() {
 // временной срез. Ready хранится средним и максимумом по ВМ, balloon/swap и
 // IOPS - суммами по ВМ (это ресурсные/нагрузочные величины кластера).
 type clusterVMNewPerfSample struct {
-	at           time.Time
-	readySum     float64
-	readyMax     float64
-	balloonMB    float64
-	swapMB       float64
-	readIOPS     float64
-	writeIOPS    float64
-	costopSum    float64
-	costopMax    float64
-	compressedKB float64
-	vmSamples    int
+	at            time.Time
+	readySum      float64
+	readyMax      float64
+	balloonMB     float64
+	swapMB        float64
+	readIOPS      float64
+	writeIOPS     float64
+	costopSum     float64
+	costopMax     float64
+	compressedKB  float64
+	latencySum    float64
+	latencyMax    float64
+	compRateSum   float64
+	decompRateSum float64
+	vmSamples     int
 }
 
 // clusterVMNewPerfSeries собирает VMPoint.Perf всех ВМ кластера по времени.
@@ -509,6 +513,12 @@ func clusterVMNewPerfSeries(vms []*VMPoint) []*clusterVMNewPerfSample {
 				s.costopMax = p.CPUCostopMs
 			}
 			s.compressedKB += p.MemCompressedKB
+			s.latencySum += p.CPULatencyPct
+			if p.CPULatencyPct > s.latencyMax {
+				s.latencyMax = p.CPULatencyPct
+			}
+			s.compRateSum += p.MemCompressionRateKBps
+			s.decompRateSum += p.MemDecompressionRateKBps
 			s.vmSamples++
 		}
 	}
@@ -585,6 +595,12 @@ func fillClusterVMNewPerf(cl *Cluster) {
 		}
 		p.CPUCostopMaxMs = s.costopMax
 		p.MemCompressedMB = s.compressedKB / 1024.0
+		if s.vmSamples > 0 {
+			p.CPULatencyPct = s.latencySum / float64(s.vmSamples)
+		}
+		p.CPULatencyMaxPct = s.latencyMax
+		p.MemCompressionRateKBps = s.compRateSum
+		p.MemDecompressionRateKBps = s.decompRateSum
 	}
 }
 

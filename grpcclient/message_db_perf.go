@@ -44,6 +44,10 @@ func ClusterPerfToMessage(in *models.ClusterPerf, out *pb.ClusterPerf) {
 	out.HostNetErrorsRx = in.Host_net_errors_rx
 	out.HostNetErrorsTx = in.Host_net_errors_tx
 	out.HostDiskMaxQueueDepth = in.Host_disk_max_queue_depth
+	out.CpuLatencyPct = in.Cpu_latency_pct
+	out.CpuLatencyMaxPct = in.Cpu_latency_max_pct
+	out.MemCompressionRateKbps = in.Mem_compression_rate_kbps
+	out.MemDecompressionRateKbps = in.Mem_decompression_rate_kbps
 }
 
 // MessageToClusterPerf конвертирует gRPC-сообщение pb.ClusterPerf в доменную модель models.ClusterPerf. При in == nil или out == nil ничего не делает.
@@ -84,6 +88,10 @@ func MessageToClusterPerf(in *pb.ClusterPerf, out *models.ClusterPerf) {
 	out.Host_net_errors_rx = in.HostNetErrorsRx
 	out.Host_net_errors_tx = in.HostNetErrorsTx
 	out.Host_disk_max_queue_depth = in.HostDiskMaxQueueDepth
+	out.Cpu_latency_pct = in.CpuLatencyPct
+	out.Cpu_latency_max_pct = in.CpuLatencyMaxPct
+	out.Mem_compression_rate_kbps = in.MemCompressionRateKbps
+	out.Mem_decompression_rate_kbps = in.MemDecompressionRateKbps
 
 }
 

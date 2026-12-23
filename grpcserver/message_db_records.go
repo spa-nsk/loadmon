@@ -160,6 +160,15 @@ func ClusterRecordToMessage(in *models.ClusterRecord, out *pb.ClusterRecord) {
 	out.HostDiskMaxQueueDepthMinimum = in.Host_disk_max_queue_depth_minimum
 	out.HostDiskMaxQueueDepthAverage = in.Host_disk_max_queue_depth_average
 	out.HostDiskMaxQueueDepthMaximum = in.Host_disk_max_queue_depth_maximum
+	out.CpuLatencyMinimum = in.Cpu_latency_minimum
+	out.CpuLatencyAverage = in.Cpu_latency_average
+	out.CpuLatencyMaximum = in.Cpu_latency_maximum
+	out.MemCompressionRateMinimumKbps = in.Mem_compression_rate_minimum_kbps
+	out.MemCompressionRateAverageKbps = in.Mem_compression_rate_average_kbps
+	out.MemCompressionRateMaximumKbps = in.Mem_compression_rate_maximum_kbps
+	out.MemDecompressionRateMinimumKbps = in.Mem_decompression_rate_minimum_kbps
+	out.MemDecompressionRateAverageKbps = in.Mem_decompression_rate_average_kbps
+	out.MemDecompressionRateMaximumKbps = in.Mem_decompression_rate_maximum_kbps
 }
 
 // MessageToClusterRecord конвертирует gRPC-сообщение pb.ClusterRecord в доменную модель models.ClusterRecord. При in == nil или out == nil ничего не делает.
@@ -314,6 +323,15 @@ func MessageToClusterRecord(in *pb.ClusterRecord, out *models.ClusterRecord) {
 	out.Host_disk_max_queue_depth_minimum = in.HostDiskMaxQueueDepthMinimum
 	out.Host_disk_max_queue_depth_average = in.HostDiskMaxQueueDepthAverage
 	out.Host_disk_max_queue_depth_maximum = in.HostDiskMaxQueueDepthMaximum
+	out.Cpu_latency_minimum = in.CpuLatencyMinimum
+	out.Cpu_latency_average = in.CpuLatencyAverage
+	out.Cpu_latency_maximum = in.CpuLatencyMaximum
+	out.Mem_compression_rate_minimum_kbps = in.MemCompressionRateMinimumKbps
+	out.Mem_compression_rate_average_kbps = in.MemCompressionRateAverageKbps
+	out.Mem_compression_rate_maximum_kbps = in.MemCompressionRateMaximumKbps
+	out.Mem_decompression_rate_minimum_kbps = in.MemDecompressionRateMinimumKbps
+	out.Mem_decompression_rate_average_kbps = in.MemDecompressionRateAverageKbps
+	out.Mem_decompression_rate_maximum_kbps = in.MemDecompressionRateMaximumKbps
 }
 
 // HostRecordToMessage конвертирует доменную модель models.HostRecord в gRPC-сообщение pb.HostRecord. При in == nil или out == nil ничего не делает.
@@ -716,6 +734,10 @@ func ClusterPerfToMessage(in *models.ClusterPerf, out *pb.ClusterPerf) {
 	out.HostNetErrorsRx = in.Host_net_errors_rx
 	out.HostNetErrorsTx = in.Host_net_errors_tx
 	out.HostDiskMaxQueueDepth = in.Host_disk_max_queue_depth
+	out.CpuLatencyPct = in.Cpu_latency_pct
+	out.CpuLatencyMaxPct = in.Cpu_latency_max_pct
+	out.MemCompressionRateKbps = in.Mem_compression_rate_kbps
+	out.MemDecompressionRateKbps = in.Mem_decompression_rate_kbps
 }
 
 // MessageToClusterPerf выполняет обратную конвертацию pb.ClusterPerf в models.ClusterPerf.
@@ -756,6 +778,10 @@ func MessageToClusterPerf(in *pb.ClusterPerf, out *models.ClusterPerf) {
 	out.Host_net_errors_rx = in.HostNetErrorsRx
 	out.Host_net_errors_tx = in.HostNetErrorsTx
 	out.Host_disk_max_queue_depth = in.HostDiskMaxQueueDepth
+	out.Cpu_latency_pct = in.CpuLatencyPct
+	out.Cpu_latency_max_pct = in.CpuLatencyMaxPct
+	out.Mem_compression_rate_kbps = in.MemCompressionRateKbps
+	out.Mem_decompression_rate_kbps = in.MemDecompressionRateKbps
 }
 
 // HostPerfToMessage конвертирует models.HostPerf в gRPC-сообщение pb.HostPerf.

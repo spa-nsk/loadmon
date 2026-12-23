@@ -49,7 +49,8 @@ func aggregateClusterPerfDaily(rec *models.ClusterRecord, perf []*vsphere.CLPerf
 	}
 	var cpuUtil, cpuReady, balloon, swap, readIOPS, writeIOPS, netRecv, netTrans, costop, compressed clusterDailyAgg
 	var hostRead, hostWrite, hostQRead, hostQWrite, hostDropRx, hostDropTx, hostErrRx, hostErrTx, hostQDepth clusterDailyAgg
-	var readyMax, costopMax float64
+	var cpuLatency, memCompRate, memDecompRate clusterDailyAgg
+	var readyMax, costopMax, cpuLatencyMax float64
 	for _, p := range perf {
 		if p == nil {
 			continue
@@ -64,6 +65,12 @@ func aggregateClusterPerfDaily(rec *models.ClusterRecord, perf []*vsphere.CLPerf
 			costopMax = p.CPUCostopMaxMs
 		}
 		compressed.add(p.MemCompressedMB)
+		cpuLatency.add(p.CPULatencyPct)
+		if p.CPULatencyMaxPct > cpuLatencyMax {
+			cpuLatencyMax = p.CPULatencyMaxPct
+		}
+		memCompRate.add(p.MemCompressionRateKBps)
+		memDecompRate.add(p.MemDecompressionRateKBps)
 		balloon.add(p.MemBalloonMB)
 		swap.add(p.MemSwapMB)
 		readIOPS.add(p.DiskReadIOPS)
@@ -88,6 +95,9 @@ func aggregateClusterPerfDaily(rec *models.ClusterRecord, perf []*vsphere.CLPerf
 	}
 	if costopMax == 0 {
 		costopMax = costop.max
+	}
+	if cpuLatencyMax == 0 {
+		cpuLatencyMax = cpuLatency.max
 	}
 	rec.Cpu_utilization_minimum = cpuUtil.min
 	rec.Cpu_utilization_average = cpuUtil.average()
@@ -146,6 +156,15 @@ func aggregateClusterPerfDaily(rec *models.ClusterRecord, perf []*vsphere.CLPerf
 	rec.Host_disk_max_queue_depth_minimum = hostQDepth.min
 	rec.Host_disk_max_queue_depth_average = hostQDepth.average()
 	rec.Host_disk_max_queue_depth_maximum = hostQDepth.max
+	rec.Cpu_latency_minimum = cpuLatency.min
+	rec.Cpu_latency_average = cpuLatency.average()
+	rec.Cpu_latency_maximum = cpuLatencyMax
+	rec.Mem_compression_rate_minimum_kbps = memCompRate.min
+	rec.Mem_compression_rate_average_kbps = memCompRate.average()
+	rec.Mem_compression_rate_maximum_kbps = memCompRate.max
+	rec.Mem_decompression_rate_minimum_kbps = memDecompRate.min
+	rec.Mem_decompression_rate_average_kbps = memDecompRate.average()
+	rec.Mem_decompression_rate_maximum_kbps = memDecompRate.max
 }
 
 func SaveClusterRecord(cl *vsphere.Cluster, clId int64, currentTime time.Time) (int64, []*vsphere.CLPerf, error) {

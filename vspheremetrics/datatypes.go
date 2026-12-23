@@ -339,6 +339,10 @@ type CLPerf struct {
 	HostNetErrorsRx             float64   `form:"HostNetErrorsRx"`             //Ошибки приёма, сумма по хостам
 	HostNetErrorsTx             float64   `form:"HostNetErrorsTx"`             //Ошибки передачи, сумма по хостам
 	HostDiskMaxQueueDepth       float64   `form:"HostDiskMaxQueueDepth"`       //Максимальная очередь диска, максимум по хостам
+	CPULatencyPct               float64   `form:"CPULatencyPct"`               //CPU latency, среднее по ВМ, %
+	CPULatencyMaxPct            float64   `form:"CPULatencyMaxPct"`            //CPU latency, максимум по ВМ, %
+	MemCompressionRateKBps      float64   `form:"MemCompressionRateKBps"`      //Memory compression rate, сумма по ВМ, КБ/с
+	MemDecompressionRateKBps    float64   `form:"MemDecompressionRateKBps"`    //Memory decompression rate, сумма по ВМ, КБ/с
 }
 
 // Init подготавливает структуру CLPerf к заполнению (в текущей реализации — заглушка).

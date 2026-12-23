@@ -172,6 +172,9 @@ func (this *MainController) SprSrvClusterPerfPeriod() {
 		{Title: "Хосты, сеть errors Rx", Unit: "пакеты"},
 		{Title: "Хосты, сеть errors Tx", Unit: "пакеты"},
 		{Title: "Хосты, queue depth", Unit: "шт"},
+		{Title: "CPU, latency", Unit: "%"},
+		{Title: "Память, compression rate", Unit: "КБ/с"},
+		{Title: "Память, decompression rate", Unit: "КБ/с"},
 	}
 	for _, c := range charts {
 		c.Min = make([]vmPerfSeriesPoint, 0, len(clRecs))
@@ -275,6 +278,15 @@ func (this *MainController) SprSrvClusterPerfPeriod() {
 		charts[26].Min = append(charts[26].Min, vmPerfSeriesPoint{T: t, V: r.Host_disk_max_queue_depth_minimum})
 		charts[26].Avg = append(charts[26].Avg, vmPerfSeriesPoint{T: t, V: r.Host_disk_max_queue_depth_average})
 		charts[26].Max = append(charts[26].Max, vmPerfSeriesPoint{T: t, V: r.Host_disk_max_queue_depth_maximum})
+		charts[27].Min = append(charts[27].Min, vmPerfSeriesPoint{T: t, V: r.Cpu_latency_minimum})
+		charts[27].Avg = append(charts[27].Avg, vmPerfSeriesPoint{T: t, V: r.Cpu_latency_average})
+		charts[27].Max = append(charts[27].Max, vmPerfSeriesPoint{T: t, V: r.Cpu_latency_maximum})
+		charts[28].Min = append(charts[28].Min, vmPerfSeriesPoint{T: t, V: r.Mem_compression_rate_minimum_kbps})
+		charts[28].Avg = append(charts[28].Avg, vmPerfSeriesPoint{T: t, V: r.Mem_compression_rate_average_kbps})
+		charts[28].Max = append(charts[28].Max, vmPerfSeriesPoint{T: t, V: r.Mem_compression_rate_maximum_kbps})
+		charts[29].Min = append(charts[29].Min, vmPerfSeriesPoint{T: t, V: r.Mem_decompression_rate_minimum_kbps})
+		charts[29].Avg = append(charts[29].Avg, vmPerfSeriesPoint{T: t, V: r.Mem_decompression_rate_average_kbps})
+		charts[29].Max = append(charts[29].Max, vmPerfSeriesPoint{T: t, V: r.Mem_decompression_rate_maximum_kbps})
 	}
 
 	for _, p := range perfRecs {
@@ -305,6 +317,9 @@ func (this *MainController) SprSrvClusterPerfPeriod() {
 		charts[24].Raw = append(charts[24].Raw, vmPerfSeriesPoint{T: t, V: p.Host_net_errors_rx})
 		charts[25].Raw = append(charts[25].Raw, vmPerfSeriesPoint{T: t, V: p.Host_net_errors_tx})
 		charts[26].Raw = append(charts[26].Raw, vmPerfSeriesPoint{T: t, V: p.Host_disk_max_queue_depth})
+		charts[27].Raw = append(charts[27].Raw, vmPerfSeriesPoint{T: t, V: p.Cpu_latency_pct})
+		charts[28].Raw = append(charts[28].Raw, vmPerfSeriesPoint{T: t, V: p.Mem_compression_rate_kbps})
+		charts[29].Raw = append(charts[29].Raw, vmPerfSeriesPoint{T: t, V: p.Mem_decompression_rate_kbps})
 	}
 
 	b, jerr := json.Marshal(charts)
