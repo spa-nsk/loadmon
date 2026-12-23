@@ -83,3 +83,21 @@ func TestApplyClusterSummary(t *testing.T) {
 		t.Fatalf("summary fields: %+v", cl)
 	}
 }
+
+func TestCalcPerfomanceOvercommitFromVMs(t *testing.T) {
+	cl := &Cluster{
+		Hosts: []*HostInfo{{NumCPUCores: 4, MemorySizeGB: 16}},
+		VM: []*VMPoint{
+			{NumCores: 2, MemorySizeGB: 4},
+			{NumCores: 2, MemorySizeGB: 4},
+			{Template: true, NumCores: 8, MemorySizeGB: 16},
+		},
+	}
+	cl.CalcPerfomance()
+	if cl.AllocatedCoreCount != 4 || cl.AllocatedMemorySizeGb != 8 {
+		t.Fatalf("allocated=%d cores, %d GB", cl.AllocatedCoreCount, cl.AllocatedMemorySizeGb)
+	}
+	if cl.CoreTransferRate != 1 || cl.MemoryTransferRate != 0.5 {
+		t.Fatalf("rates cpu=%v mem=%v", cl.CoreTransferRate, cl.MemoryTransferRate)
+	}
+}

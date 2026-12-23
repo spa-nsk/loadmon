@@ -468,6 +468,10 @@ func importClusterRecord(to *models.ClusterRecord, from *vsphere.Cluster) {
 	to.CurrentFailoverLevel = from.CurrentFailoverLevel
 	to.ClusterMaintenanceModeStatus = from.ClusterMaintenanceModeStatus
 	to.OverallStatus = from.OverallStatus
+	to.AllocatedCoreCount = from.AllocatedCoreCount
+	to.AllocatedMemorySizeGb = from.AllocatedMemorySizeGb
+	to.CoreTransferRate = from.CoreTransferRate
+	to.MemoryTransferRate = from.MemoryTransferRate
 	to.Cpu_usage_average = from.CPUUsageAverage
 	to.Mem_usage_average = from.MemUsageAverage
 	to.Disk_usage_average = from.DiskUsageAverage

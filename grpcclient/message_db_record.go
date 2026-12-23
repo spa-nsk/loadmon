@@ -115,6 +115,10 @@ func ClusterRecordToMessage(in *models.ClusterRecord, out *pb.ClusterRecord) {
 	out.CurrentFailoverLevel = in.CurrentFailoverLevel
 	out.ClusterMaintenanceModeStatus = in.ClusterMaintenanceModeStatus
 	out.OverallStatus = in.OverallStatus
+	out.AllocatedCoreCount = int32(in.AllocatedCoreCount)
+	out.AllocatedMemorySizeGb = int32(in.AllocatedMemorySizeGb)
+	out.CoreTransferRate = in.CoreTransferRate
+	out.MemoryTransferRate = in.MemoryTransferRate
 }
 
 // MessageToClusterRecord конвертирует gRPC-сообщение pb.ClusterRecord в доменную модель models.ClusterRecord. При in == nil или out == nil ничего не делает.
@@ -226,6 +230,10 @@ func MessageToClusterRecord(in *pb.ClusterRecord, out *models.ClusterRecord) {
 	out.CurrentFailoverLevel = in.CurrentFailoverLevel
 	out.ClusterMaintenanceModeStatus = in.ClusterMaintenanceModeStatus
 	out.OverallStatus = in.OverallStatus
+	out.AllocatedCoreCount = int(in.AllocatedCoreCount)
+	out.AllocatedMemorySizeGb = int(in.AllocatedMemorySizeGb)
+	out.CoreTransferRate = in.CoreTransferRate
+	out.MemoryTransferRate = in.MemoryTransferRate
 }
 
 // HostRecordToMessage конвертирует доменную модель models.HostRecord в gRPC-сообщение pb.HostRecord. При in == nil или out == nil ничего не делает.

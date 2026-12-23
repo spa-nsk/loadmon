@@ -2860,6 +2860,10 @@ type ClusterRecord struct {
 	CurrentFailoverLevel             int64                  `protobuf:"varint,103,opt,name=CurrentFailoverLevel,proto3" json:"CurrentFailoverLevel,omitempty"`
 	ClusterMaintenanceModeStatus     string                 `protobuf:"bytes,104,opt,name=ClusterMaintenanceModeStatus,proto3" json:"ClusterMaintenanceModeStatus,omitempty"`
 	OverallStatus                    string                 `protobuf:"bytes,105,opt,name=OverallStatus,proto3" json:"OverallStatus,omitempty"`
+	AllocatedCoreCount               int32                  `protobuf:"varint,106,opt,name=AllocatedCoreCount,proto3" json:"AllocatedCoreCount,omitempty"`
+	AllocatedMemorySizeGb            int32                  `protobuf:"varint,107,opt,name=AllocatedMemorySizeGb,proto3" json:"AllocatedMemorySizeGb,omitempty"`
+	CoreTransferRate                 float64                `protobuf:"fixed64,108,opt,name=CoreTransferRate,proto3" json:"CoreTransferRate,omitempty"`
+	MemoryTransferRate               float64                `protobuf:"fixed64,109,opt,name=MemoryTransferRate,proto3" json:"MemoryTransferRate,omitempty"`
 	unknownFields                    protoimpl.UnknownFields
 	sizeCache                        protoimpl.SizeCache
 }
@@ -3627,6 +3631,34 @@ func (x *ClusterRecord) GetOverallStatus() string {
 		return x.OverallStatus
 	}
 	return ""
+}
+
+func (x *ClusterRecord) GetAllocatedCoreCount() int32 {
+	if x != nil {
+		return x.AllocatedCoreCount
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetAllocatedMemorySizeGb() int32 {
+	if x != nil {
+		return x.AllocatedMemorySizeGb
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetCoreTransferRate() float64 {
+	if x != nil {
+		return x.CoreTransferRate
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetMemoryTransferRate() float64 {
+	if x != nil {
+		return x.MemoryTransferRate
+	}
+	return 0
 }
 
 type ClusterPerf struct {
@@ -4567,7 +4599,7 @@ const file_db_proto_rawDesc = "" +
 	"\n" +
 	"NetBilling\x18? \x01(\x01R\n" +
 	"NetBilling\x12\x1c\n" +
-	"\tIpAddress\x18@ \x01(\tR\tIpAddress\"\xdf)\n" +
+	"\tIpAddress\x18@ \x01(\tR\tIpAddress\"\xa1+\n" +
 	"\rClusterRecord\x12\x0e\n" +
 	"\x02Id\x18\x01 \x01(\x03R\x02Id\x12\x1c\n" +
 	"\tClusterId\x18\x02 \x01(\x03R\tClusterId\x12.\n" +
@@ -4682,7 +4714,11 @@ const file_db_proto_rawDesc = "" +
 	"\vNumVmotions\x18f \x01(\x03R\vNumVmotions\x122\n" +
 	"\x14CurrentFailoverLevel\x18g \x01(\x03R\x14CurrentFailoverLevel\x12B\n" +
 	"\x1cClusterMaintenanceModeStatus\x18h \x01(\tR\x1cClusterMaintenanceModeStatus\x12$\n" +
-	"\rOverallStatus\x18i \x01(\tR\rOverallStatus\"\xdf\x05\n" +
+	"\rOverallStatus\x18i \x01(\tR\rOverallStatus\x12.\n" +
+	"\x12AllocatedCoreCount\x18j \x01(\x05R\x12AllocatedCoreCount\x124\n" +
+	"\x15AllocatedMemorySizeGb\x18k \x01(\x05R\x15AllocatedMemorySizeGb\x12*\n" +
+	"\x10CoreTransferRate\x18l \x01(\x01R\x10CoreTransferRate\x12.\n" +
+	"\x12MemoryTransferRate\x18m \x01(\x01R\x12MemoryTransferRate\"\xdf\x05\n" +
 	"\vClusterPerf\x12\x0e\n" +
 	"\x02Id\x18\x01 \x01(\x03R\x02Id\x12\x1c\n" +
 	"\tClusterId\x18\x02 \x01(\x03R\tClusterId\x120\n" +

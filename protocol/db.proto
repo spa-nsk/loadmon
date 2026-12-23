@@ -526,6 +526,10 @@ message ClusterRecord {
   int64 CurrentFailoverLevel = 103;
   string ClusterMaintenanceModeStatus = 104;
   string OverallStatus = 105;
+  int32 AllocatedCoreCount = 106;
+  int32 AllocatedMemorySizeGb = 107;
+  double CoreTransferRate = 108;
+  double MemoryTransferRate = 109;
 }
 
 message ClusterPerf{

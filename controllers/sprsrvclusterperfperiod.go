@@ -115,6 +115,8 @@ func (this *MainController) SprSrvClusterPerfPeriod() {
 			DrsScore: last.DrsScore, CurrentBalance: last.CurrentBalance, TargetBalance: last.TargetBalance,
 			NumVmotions: last.NumVmotions, CurrentFailoverLevel: last.CurrentFailoverLevel,
 			ClusterMaintenanceModeStatus: last.ClusterMaintenanceModeStatus, OverallStatus: last.OverallStatus,
+			AllocatedCoreCount: int64(last.AllocatedCoreCount), AllocatedMemorySizeGb: int64(last.AllocatedMemorySizeGb),
+			CoreTransferRate: last.CoreTransferRate, MemoryTransferRate: last.MemoryTransferRate,
 		})
 	}
 
@@ -155,6 +157,7 @@ func (this *MainController) SprSrvClusterPerfPeriod() {
 		{Title: "Диск, задержка чтения", Unit: "мс"},
 		{Title: "Диск, задержка записи", Unit: "мс"},
 		{Title: "Сеть, использование", Unit: "МБ/с"},
+		{Title: "Datastore, занято", Unit: "%"},
 	}
 	for _, c := range charts {
 		c.Min = make([]vmPerfSeriesPoint, 0, len(clRecs))
@@ -221,6 +224,10 @@ func (this *MainController) SprSrvClusterPerfPeriod() {
 		charts[14].Min = append(charts[14].Min, vmPerfSeriesPoint{T: t, V: r.Net_usage_minimum})
 		charts[14].Avg = append(charts[14].Avg, vmPerfSeriesPoint{T: t, V: r.Net_usage_average})
 		charts[14].Max = append(charts[14].Max, vmPerfSeriesPoint{T: t, V: r.Net_usage_maximum})
+
+		// Datastore хранится суточным срезом без min/avg/max; на графике
+		// используем линию Avg как фактическое значение на дату.
+		charts[15].Avg = append(charts[15].Avg, vmPerfSeriesPoint{T: t, V: r.AllPercentUsed})
 	}
 
 	for _, p := range perfRecs {

@@ -37,6 +37,7 @@ var clusterRecalcAllow = []string{
 	"DiskUsageMinimum", "DiskUsageMinimumTime", "DiskWriteMinimum", "DiskWriteMinimumTime",
 	"DiskReadMinimum", "DiskReadMinimumTime", "NetUsageMinimum", "NetUsageMinimumTime",
 	"DiskTotalReadLatencyMinimum", "DiskTotalReadLatencyMinimumTime", "DiskTotalWriteLatencyMinimum", "DiskTotalWriteLatencyMinimumTime",
+	"AllocatedCoreCount", "AllocatedMemorySizeGb", "CoreTransferRate", "MemoryTransferRate",
 }
 
 // TestServerConvertersCopyAllFields - серверные конвертеры домен -> gRPC не
