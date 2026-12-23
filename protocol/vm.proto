@@ -1011,6 +1011,25 @@ message Cluster {
   double DiskTotalWriteLatencyAverage = 65;
   double DiskTotalWriteLatencyMinimum = 66;
   google.protobuf.Timestamp DiskTotalWriteLatencyMinimumTime = 67;
+  int64 TotalCpuMhz = 68;
+  int64 EffectiveCpuMhz = 69;
+  int64 TotalMemoryMB = 70;
+  int64 EffectiveMemoryMB = 71;
+  int64 CpuDemandMhz = 72;
+  int64 MemDemandMB = 73;
+  int64 CpuReservationMhz = 74;
+  int64 MemReservationMB = 75;
+  int64 CpuEntitledMhz = 76;
+  int64 MemEntitledMB = 77;
+  int64 EffectiveHostCount = 78;
+  int64 PoweredOffVmCount = 79;
+  int64 DrsScore = 80;
+  int64 CurrentBalance = 81;
+  int64 TargetBalance = 82;
+  int64 NumVmotions = 83;
+  int64 CurrentFailoverLevel = 84;
+  string ClusterMaintenanceModeStatus = 85;
+  string OverallStatus = 86;
 }
 
 //
@@ -1085,6 +1104,25 @@ message ClusterFull {
   double DiskTotalWriteLatencyAverage = 67;
   double DiskTotalWriteLatencyMinimum = 68;
   google.protobuf.Timestamp DiskTotalWriteLatencyMinimumTime = 69;
+  int64 TotalCpuMhz = 70;
+  int64 EffectiveCpuMhz = 71;
+  int64 TotalMemoryMB = 72;
+  int64 EffectiveMemoryMB = 73;
+  int64 CpuDemandMhz = 74;
+  int64 MemDemandMB = 75;
+  int64 CpuReservationMhz = 76;
+  int64 MemReservationMB = 77;
+  int64 CpuEntitledMhz = 78;
+  int64 MemEntitledMB = 79;
+  int64 EffectiveHostCount = 80;
+  int64 PoweredOffVmCount = 81;
+  int64 DrsScore = 82;
+  int64 CurrentBalance = 83;
+  int64 TargetBalance = 84;
+  int64 NumVmotions = 85;
+  int64 CurrentFailoverLevel = 86;
+  string ClusterMaintenanceModeStatus = 87;
+  string OverallStatus = 88;
 }
 
 //

@@ -7,10 +7,68 @@ import (
 	"loadmon/grpcclient"
 	vsphere "loadmon/vspheremetrics"
 	"sort"
+	"strings"
 	"time"
 
 	beego "github.com/beego/beego/v2/server/web"
 )
+
+// clusterUsageSummary — готовые агрегаты vSphere Cluster (effective/
+// demand/reservation/entitlement, DRS/HA), которые показываются строкой в
+// заголовке отчётов кластера.
+type clusterUsageSummary struct {
+	TotalCpuMhz                  int64
+	EffectiveCpuMhz              int64
+	TotalMemoryMB                int64
+	EffectiveMemoryMB            int64
+	CpuDemandMhz                 int64
+	MemDemandMB                  int64
+	CpuReservationMhz            int64
+	MemReservationMB             int64
+	CpuEntitledMhz               int64
+	MemEntitledMB                int64
+	EffectiveHostCount           int64
+	PoweredOffVmCount            int64
+	DrsScore                     int64
+	CurrentBalance               int64
+	TargetBalance                int64
+	NumVmotions                  int64
+	CurrentFailoverLevel         int64
+	ClusterMaintenanceModeStatus string
+	OverallStatus                string
+}
+
+func clusterUsageSummaryText(u clusterUsageSummary) string {
+	parts := make([]string, 0, 6)
+	if u.TotalCpuMhz > 0 || u.EffectiveCpuMhz > 0 || u.CpuDemandMhz > 0 {
+		parts = append(parts, fmt.Sprintf("CPU: эфф. %d / всего %d МГц, demand %d, entitlement %d, reservation %d",
+			u.EffectiveCpuMhz, u.TotalCpuMhz, u.CpuDemandMhz, u.CpuEntitledMhz, u.CpuReservationMhz))
+	}
+	if u.TotalMemoryMB > 0 || u.EffectiveMemoryMB > 0 || u.MemDemandMB > 0 {
+		parts = append(parts, fmt.Sprintf("RAM: эфф. %d / всего %d МБ, demand %d, entitlement %d, reservation %d",
+			u.EffectiveMemoryMB, u.TotalMemoryMB, u.MemDemandMB, u.MemEntitledMB, u.MemReservationMB))
+	}
+	if u.EffectiveHostCount > 0 {
+		parts = append(parts, fmt.Sprintf("эфф. хостов: %d", u.EffectiveHostCount))
+	}
+	if u.PoweredOffVmCount > 0 {
+		parts = append(parts, fmt.Sprintf("выключенных ВМ: %d", u.PoweredOffVmCount))
+	}
+	if u.DrsScore != 0 || u.CurrentBalance != 0 || u.TargetBalance != 0 || u.NumVmotions != 0 {
+		parts = append(parts, fmt.Sprintf("DRS: score %d, balance %d/%d, vmotions %d",
+			u.DrsScore, u.CurrentBalance, u.TargetBalance, u.NumVmotions))
+	}
+	if u.CurrentFailoverLevel != 0 {
+		parts = append(parts, fmt.Sprintf("HA failover: %d", u.CurrentFailoverLevel))
+	}
+	if u.ClusterMaintenanceModeStatus != "" {
+		parts = append(parts, "maintenance: "+u.ClusterMaintenanceModeStatus)
+	}
+	if u.OverallStatus != "" {
+		parts = append(parts, "статус: "+u.OverallStatus)
+	}
+	return strings.Join(parts, " · ")
+}
 
 // SprSrvClusterPerfDay отображает динамические графики по всем метрикам
 // производительности кластера (vsphere.Cluster.Perf, []*CLPerf) за текущий
@@ -41,6 +99,7 @@ func (this *MainController) SprSrvClusterPerfDay() {
 	this.Data["ChartsJSON"] = template.JS("[]")
 	this.Data["PerfCount"] = 0
 	this.Data["StorageText"] = ""
+	this.Data["UsageText"] = ""
 
 	flash := beego.NewFlash()
 
@@ -53,6 +112,17 @@ func (this *MainController) SprSrvClusterPerfDay() {
 
 	this.Data["ClusterName"] = cl.Name
 	this.Data["StorageText"] = clusterStorageText(cl.AllCapacityGb, cl.AllFreeSpaceGb, cl.AllPercentUsed)
+	this.Data["UsageText"] = clusterUsageSummaryText(clusterUsageSummary{
+		TotalCpuMhz: cl.TotalCpuMhz, EffectiveCpuMhz: cl.EffectiveCpuMhz,
+		TotalMemoryMB: cl.TotalMemoryMB, EffectiveMemoryMB: cl.EffectiveMemoryMB,
+		CpuDemandMhz: cl.CpuDemandMhz, MemDemandMB: cl.MemDemandMB,
+		CpuReservationMhz: cl.CpuReservationMhz, MemReservationMB: cl.MemReservationMB,
+		CpuEntitledMhz: cl.CpuEntitledMhz, MemEntitledMB: cl.MemEntitledMB,
+		EffectiveHostCount: cl.EffectiveHostCount, PoweredOffVmCount: cl.PoweredOffVmCount,
+		DrsScore: cl.DrsScore, CurrentBalance: cl.CurrentBalance, TargetBalance: cl.TargetBalance,
+		NumVmotions: cl.NumVmotions, CurrentFailoverLevel: cl.CurrentFailoverLevel,
+		ClusterMaintenanceModeStatus: cl.ClusterMaintenanceModeStatus, OverallStatus: cl.OverallStatus,
+	})
 
 	now := time.Now()
 	dayStart := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())

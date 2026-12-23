@@ -98,6 +98,25 @@ func ClusterRecordToMessage(in *models.ClusterRecord, out *pb.ClusterRecord) {
 	out.NetTransmittedMinimum = in.Net_transmitted_minimum
 	out.NetTransmittedAverage = in.Net_transmitted_average
 	out.NetTransmittedMaximum = in.Net_transmitted_maximum
+	out.TotalCpuMhz = in.TotalCpuMhz
+	out.EffectiveCpuMhz = in.EffectiveCpuMhz
+	out.TotalMemoryMB = in.TotalMemoryMB
+	out.EffectiveMemoryMB = in.EffectiveMemoryMB
+	out.CpuDemandMhz = in.CpuDemandMhz
+	out.MemDemandMB = in.MemDemandMB
+	out.CpuReservationMhz = in.CpuReservationMhz
+	out.MemReservationMB = in.MemReservationMB
+	out.CpuEntitledMhz = in.CpuEntitledMhz
+	out.MemEntitledMB = in.MemEntitledMB
+	out.EffectiveHostCount = in.EffectiveHostCount
+	out.PoweredOffVmCount = in.PoweredOffVmCount
+	out.DrsScore = in.DrsScore
+	out.CurrentBalance = in.CurrentBalance
+	out.TargetBalance = in.TargetBalance
+	out.NumVmotions = in.NumVmotions
+	out.CurrentFailoverLevel = in.CurrentFailoverLevel
+	out.ClusterMaintenanceModeStatus = in.ClusterMaintenanceModeStatus
+	out.OverallStatus = in.OverallStatus
 }
 
 // MessageToClusterRecord конвертирует gRPC-сообщение pb.ClusterRecord в доменную модель models.ClusterRecord. При in == nil или out == nil ничего не делает.
@@ -190,6 +209,25 @@ func MessageToClusterRecord(in *pb.ClusterRecord, out *models.ClusterRecord) {
 	out.Net_transmitted_minimum = in.NetTransmittedMinimum
 	out.Net_transmitted_average = in.NetTransmittedAverage
 	out.Net_transmitted_maximum = in.NetTransmittedMaximum
+	out.TotalCpuMhz = in.TotalCpuMhz
+	out.EffectiveCpuMhz = in.EffectiveCpuMhz
+	out.TotalMemoryMB = in.TotalMemoryMB
+	out.EffectiveMemoryMB = in.EffectiveMemoryMB
+	out.CpuDemandMhz = in.CpuDemandMhz
+	out.MemDemandMB = in.MemDemandMB
+	out.CpuReservationMhz = in.CpuReservationMhz
+	out.MemReservationMB = in.MemReservationMB
+	out.CpuEntitledMhz = in.CpuEntitledMhz
+	out.MemEntitledMB = in.MemEntitledMB
+	out.EffectiveHostCount = in.EffectiveHostCount
+	out.PoweredOffVmCount = in.PoweredOffVmCount
+	out.DrsScore = in.DrsScore
+	out.CurrentBalance = in.CurrentBalance
+	out.TargetBalance = in.TargetBalance
+	out.NumVmotions = in.NumVmotions
+	out.CurrentFailoverLevel = in.CurrentFailoverLevel
+	out.ClusterMaintenanceModeStatus = in.ClusterMaintenanceModeStatus
+	out.OverallStatus = in.OverallStatus
 }
 
 // HostRecordToMessage конвертирует доменную модель models.HostRecord в gRPC-сообщение pb.HostRecord. При in == nil или out == nil ничего не делает.

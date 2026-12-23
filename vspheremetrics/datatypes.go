@@ -570,6 +570,25 @@ type Cluster struct {
 	DiskBilling                      float64      `form:"DiskBilling"` // по занимаемому месту в гигабайт часах
 	MemBilling                       float64      `form:"MemBilling"`  // в мегабайт часах
 	NetBilling                       float64      `form:"NetBilling"`  // в мегабайт часах
+	TotalCpuMhz                      int64        `form:"TotalCpuMhz"`
+	EffectiveCpuMhz                  int64        `form:"EffectiveCpuMhz"`
+	TotalMemoryMB                    int64        `form:"TotalMemoryMB"`
+	EffectiveMemoryMB                int64        `form:"EffectiveMemoryMB"`
+	CpuDemandMhz                     int64        `form:"CpuDemandMhz"`
+	MemDemandMB                      int64        `form:"MemDemandMB"`
+	CpuReservationMhz                int64        `form:"CpuReservationMhz"`
+	MemReservationMB                 int64        `form:"MemReservationMB"`
+	CpuEntitledMhz                   int64        `form:"CpuEntitledMhz"`
+	MemEntitledMB                    int64        `form:"MemEntitledMB"`
+	EffectiveHostCount               int64        `form:"EffectiveHostCount"`
+	PoweredOffVmCount                int64        `form:"PoweredOffVmCount"`
+	DrsScore                         int64        `form:"DrsScore"`
+	CurrentBalance                   int64        `form:"CurrentBalance"`
+	TargetBalance                    int64        `form:"TargetBalance"`
+	NumVmotions                      int64        `form:"NumVmotions"`
+	CurrentFailoverLevel             int64        `form:"CurrentFailoverLevel"`
+	ClusterMaintenanceModeStatus     string       `form:"ClusterMaintenanceModeStatus"`
+	OverallStatus                    string       `form:"OverallStatus"`
 	Hosts                            []*HostInfo  `form:"Hosts"`
 	HostCount                        int64        `form:"HostCount"`
 	VM                               []*VMPoint   `form:"VM"`

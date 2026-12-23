@@ -2841,6 +2841,25 @@ type ClusterRecord struct {
 	NetTransmittedMinimum            float64                `protobuf:"fixed64,84,opt,name=NetTransmittedMinimum,proto3" json:"NetTransmittedMinimum,omitempty"`
 	NetTransmittedAverage            float64                `protobuf:"fixed64,85,opt,name=NetTransmittedAverage,proto3" json:"NetTransmittedAverage,omitempty"`
 	NetTransmittedMaximum            float64                `protobuf:"fixed64,86,opt,name=NetTransmittedMaximum,proto3" json:"NetTransmittedMaximum,omitempty"`
+	TotalCpuMhz                      int64                  `protobuf:"varint,87,opt,name=TotalCpuMhz,proto3" json:"TotalCpuMhz,omitempty"`
+	EffectiveCpuMhz                  int64                  `protobuf:"varint,88,opt,name=EffectiveCpuMhz,proto3" json:"EffectiveCpuMhz,omitempty"`
+	TotalMemoryMB                    int64                  `protobuf:"varint,89,opt,name=TotalMemoryMB,proto3" json:"TotalMemoryMB,omitempty"`
+	EffectiveMemoryMB                int64                  `protobuf:"varint,90,opt,name=EffectiveMemoryMB,proto3" json:"EffectiveMemoryMB,omitempty"`
+	CpuDemandMhz                     int64                  `protobuf:"varint,91,opt,name=CpuDemandMhz,proto3" json:"CpuDemandMhz,omitempty"`
+	MemDemandMB                      int64                  `protobuf:"varint,92,opt,name=MemDemandMB,proto3" json:"MemDemandMB,omitempty"`
+	CpuReservationMhz                int64                  `protobuf:"varint,93,opt,name=CpuReservationMhz,proto3" json:"CpuReservationMhz,omitempty"`
+	MemReservationMB                 int64                  `protobuf:"varint,94,opt,name=MemReservationMB,proto3" json:"MemReservationMB,omitempty"`
+	CpuEntitledMhz                   int64                  `protobuf:"varint,95,opt,name=CpuEntitledMhz,proto3" json:"CpuEntitledMhz,omitempty"`
+	MemEntitledMB                    int64                  `protobuf:"varint,96,opt,name=MemEntitledMB,proto3" json:"MemEntitledMB,omitempty"`
+	EffectiveHostCount               int64                  `protobuf:"varint,97,opt,name=EffectiveHostCount,proto3" json:"EffectiveHostCount,omitempty"`
+	PoweredOffVmCount                int64                  `protobuf:"varint,98,opt,name=PoweredOffVmCount,proto3" json:"PoweredOffVmCount,omitempty"`
+	DrsScore                         int64                  `protobuf:"varint,99,opt,name=DrsScore,proto3" json:"DrsScore,omitempty"`
+	CurrentBalance                   int64                  `protobuf:"varint,100,opt,name=CurrentBalance,proto3" json:"CurrentBalance,omitempty"`
+	TargetBalance                    int64                  `protobuf:"varint,101,opt,name=TargetBalance,proto3" json:"TargetBalance,omitempty"`
+	NumVmotions                      int64                  `protobuf:"varint,102,opt,name=NumVmotions,proto3" json:"NumVmotions,omitempty"`
+	CurrentFailoverLevel             int64                  `protobuf:"varint,103,opt,name=CurrentFailoverLevel,proto3" json:"CurrentFailoverLevel,omitempty"`
+	ClusterMaintenanceModeStatus     string                 `protobuf:"bytes,104,opt,name=ClusterMaintenanceModeStatus,proto3" json:"ClusterMaintenanceModeStatus,omitempty"`
+	OverallStatus                    string                 `protobuf:"bytes,105,opt,name=OverallStatus,proto3" json:"OverallStatus,omitempty"`
 	unknownFields                    protoimpl.UnknownFields
 	sizeCache                        protoimpl.SizeCache
 }
@@ -3475,6 +3494,139 @@ func (x *ClusterRecord) GetNetTransmittedMaximum() float64 {
 		return x.NetTransmittedMaximum
 	}
 	return 0
+}
+
+func (x *ClusterRecord) GetTotalCpuMhz() int64 {
+	if x != nil {
+		return x.TotalCpuMhz
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetEffectiveCpuMhz() int64 {
+	if x != nil {
+		return x.EffectiveCpuMhz
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetTotalMemoryMB() int64 {
+	if x != nil {
+		return x.TotalMemoryMB
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetEffectiveMemoryMB() int64 {
+	if x != nil {
+		return x.EffectiveMemoryMB
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetCpuDemandMhz() int64 {
+	if x != nil {
+		return x.CpuDemandMhz
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetMemDemandMB() int64 {
+	if x != nil {
+		return x.MemDemandMB
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetCpuReservationMhz() int64 {
+	if x != nil {
+		return x.CpuReservationMhz
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetMemReservationMB() int64 {
+	if x != nil {
+		return x.MemReservationMB
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetCpuEntitledMhz() int64 {
+	if x != nil {
+		return x.CpuEntitledMhz
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetMemEntitledMB() int64 {
+	if x != nil {
+		return x.MemEntitledMB
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetEffectiveHostCount() int64 {
+	if x != nil {
+		return x.EffectiveHostCount
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetPoweredOffVmCount() int64 {
+	if x != nil {
+		return x.PoweredOffVmCount
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetDrsScore() int64 {
+	if x != nil {
+		return x.DrsScore
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetCurrentBalance() int64 {
+	if x != nil {
+		return x.CurrentBalance
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetTargetBalance() int64 {
+	if x != nil {
+		return x.TargetBalance
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetNumVmotions() int64 {
+	if x != nil {
+		return x.NumVmotions
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetCurrentFailoverLevel() int64 {
+	if x != nil {
+		return x.CurrentFailoverLevel
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetClusterMaintenanceModeStatus() string {
+	if x != nil {
+		return x.ClusterMaintenanceModeStatus
+	}
+	return ""
+}
+
+func (x *ClusterRecord) GetOverallStatus() string {
+	if x != nil {
+		return x.OverallStatus
+	}
+	return ""
 }
 
 type ClusterPerf struct {
@@ -4415,7 +4567,7 @@ const file_db_proto_rawDesc = "" +
 	"\n" +
 	"NetBilling\x18? \x01(\x01R\n" +
 	"NetBilling\x12\x1c\n" +
-	"\tIpAddress\x18@ \x01(\tR\tIpAddress\"\xc9#\n" +
+	"\tIpAddress\x18@ \x01(\tR\tIpAddress\"\xdf)\n" +
 	"\rClusterRecord\x12\x0e\n" +
 	"\x02Id\x18\x01 \x01(\x03R\x02Id\x12\x1c\n" +
 	"\tClusterId\x18\x02 \x01(\x03R\tClusterId\x12.\n" +
@@ -4511,7 +4663,26 @@ const file_db_proto_rawDesc = "" +
 	"\x12NetReceivedMaximum\x18S \x01(\x01R\x12NetReceivedMaximum\x124\n" +
 	"\x15NetTransmittedMinimum\x18T \x01(\x01R\x15NetTransmittedMinimum\x124\n" +
 	"\x15NetTransmittedAverage\x18U \x01(\x01R\x15NetTransmittedAverage\x124\n" +
-	"\x15NetTransmittedMaximum\x18V \x01(\x01R\x15NetTransmittedMaximum\"\xdf\x05\n" +
+	"\x15NetTransmittedMaximum\x18V \x01(\x01R\x15NetTransmittedMaximum\x12 \n" +
+	"\vTotalCpuMhz\x18W \x01(\x03R\vTotalCpuMhz\x12(\n" +
+	"\x0fEffectiveCpuMhz\x18X \x01(\x03R\x0fEffectiveCpuMhz\x12$\n" +
+	"\rTotalMemoryMB\x18Y \x01(\x03R\rTotalMemoryMB\x12,\n" +
+	"\x11EffectiveMemoryMB\x18Z \x01(\x03R\x11EffectiveMemoryMB\x12\"\n" +
+	"\fCpuDemandMhz\x18[ \x01(\x03R\fCpuDemandMhz\x12 \n" +
+	"\vMemDemandMB\x18\\ \x01(\x03R\vMemDemandMB\x12,\n" +
+	"\x11CpuReservationMhz\x18] \x01(\x03R\x11CpuReservationMhz\x12*\n" +
+	"\x10MemReservationMB\x18^ \x01(\x03R\x10MemReservationMB\x12&\n" +
+	"\x0eCpuEntitledMhz\x18_ \x01(\x03R\x0eCpuEntitledMhz\x12$\n" +
+	"\rMemEntitledMB\x18` \x01(\x03R\rMemEntitledMB\x12.\n" +
+	"\x12EffectiveHostCount\x18a \x01(\x03R\x12EffectiveHostCount\x12,\n" +
+	"\x11PoweredOffVmCount\x18b \x01(\x03R\x11PoweredOffVmCount\x12\x1a\n" +
+	"\bDrsScore\x18c \x01(\x03R\bDrsScore\x12&\n" +
+	"\x0eCurrentBalance\x18d \x01(\x03R\x0eCurrentBalance\x12$\n" +
+	"\rTargetBalance\x18e \x01(\x03R\rTargetBalance\x12 \n" +
+	"\vNumVmotions\x18f \x01(\x03R\vNumVmotions\x122\n" +
+	"\x14CurrentFailoverLevel\x18g \x01(\x03R\x14CurrentFailoverLevel\x12B\n" +
+	"\x1cClusterMaintenanceModeStatus\x18h \x01(\tR\x1cClusterMaintenanceModeStatus\x12$\n" +
+	"\rOverallStatus\x18i \x01(\tR\rOverallStatus\"\xdf\x05\n" +
 	"\vClusterPerf\x12\x0e\n" +
 	"\x02Id\x18\x01 \x01(\x03R\x02Id\x12\x1c\n" +
 	"\tClusterId\x18\x02 \x01(\x03R\tClusterId\x120\n" +

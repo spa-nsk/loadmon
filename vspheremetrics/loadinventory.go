@@ -34,6 +34,68 @@ func clusterRuntimeID(clusterID string) int64 {
 	return id
 }
 
+// applyClusterSummary переносит готовые данные vSphere
+// ComputeResourceSummary/ClusterComputeResourceSummary (в т.ч.
+// UsageSummary) в Cluster: общую/эффективную ёмкость, demand/reservation/
+// entitlement, эффективное число хостов, powered-off ВМ и DRS/HA-состояние.
+// Поля конвертируются в удобные единицы: CPU — MHz, память — МБ.
+func applyClusterSummary(cl *Cluster, summary types.BaseComputeResourceSummary) {
+	if cl == nil || summary == nil {
+		return
+	}
+	var base *types.ComputeResourceSummary
+	switch s := summary.(type) {
+	case *types.ClusterComputeResourceSummary:
+		if s == nil {
+			return
+		}
+		base = &s.ComputeResourceSummary
+		cl.CurrentFailoverLevel = int64(s.CurrentFailoverLevel)
+		cl.DrsScore = int64(s.DrsScore)
+		cl.CurrentBalance = int64(s.CurrentBalance)
+		cl.TargetBalance = int64(s.TargetBalance)
+		cl.NumVmotions = int64(s.NumVmotions)
+		cl.ClusterMaintenanceModeStatus = s.ClusterMaintenanceModeStatus
+		if us := s.UsageSummary; us != nil {
+			if us.TotalCpuCapacityMhz > 0 {
+				cl.TotalCpuMhz = int64(us.TotalCpuCapacityMhz)
+			}
+			if us.TotalMemCapacityMB > 0 {
+				cl.TotalMemoryMB = int64(us.TotalMemCapacityMB)
+			}
+			cl.CpuDemandMhz = int64(us.CpuDemandMhz)
+			cl.MemDemandMB = int64(us.MemDemandMB)
+			cl.CpuReservationMhz = int64(us.CpuReservationMhz)
+			cl.MemReservationMB = int64(us.MemReservationMB)
+			cl.CpuEntitledMhz = int64(us.CpuEntitledMhz)
+			cl.MemEntitledMB = int64(us.MemEntitledMB)
+			cl.PoweredOffVmCount = int64(us.PoweredOffVmCount)
+		}
+	case *types.ComputeResourceSummary:
+		base = s
+	}
+	if base == nil {
+		return
+	}
+	if cl.TotalCpuMhz == 0 {
+		cl.TotalCpuMhz = int64(base.TotalCpu)
+	}
+	if cl.TotalMemoryMB == 0 {
+		cl.TotalMemoryMB = base.TotalMemory / (1024 * 1024)
+	}
+	cl.EffectiveCpuMhz = int64(base.EffectiveCpu)
+	// vSphere API документирует EffectiveMemory в МБ, но vcsim (и некоторые
+	// версии/источники) отдают байты. Нормализуем: значение, заведомо больше
+	// TotalMemory/1024 (TotalMemory — байты), считаем байтами.
+	effMemory := base.EffectiveMemory
+	if base.TotalMemory > 0 && effMemory > base.TotalMemory/1024 {
+		effMemory /= 1024 * 1024
+	}
+	cl.EffectiveMemoryMB = effMemory
+	cl.EffectiveHostCount = int64(base.NumEffectiveHosts)
+	cl.OverallStatus = string(base.OverallStatus)
+}
+
 // UpdateClusterInfo находит или создаёт запись Cluster в глобальной инфраструктуре
 // по данным ComputeResource из govmomi и обновляет её основные параметры.
 func (infra *VMInfrastructure) UpdateClusterInfo(ctx context.Context, vc VCenter, c *govmomi.Client, pComputeResource *mo.ComputeResource, dcname, clname string, typeWork int, hostFlag bool) *Cluster {
@@ -180,6 +242,7 @@ func (infra *VMInfrastructure) UpdateClusterInfo(ctx context.Context, vc VCenter
 			}
 		}
 	}
+	applyClusterSummary(cl, pComputeResource.Summary)
 	cl.HostFlag = hostFlag
 	//infra.ClusterList = append(infra.ClusterList, cl)
 	if !hostFlag { //не вносим в кластеры одиночные хосты 17.10.2025
@@ -510,12 +573,12 @@ func (infra *VMInfrastructure) UpdateListCluster(ctx context.Context, vc VCenter
 				log.Println("Запрос имени кластера", err)
 				return err
 			}
-			clObj := mo.ComputeResource{}
+			clObj := mo.ClusterComputeResource{}
 			clRef := cluster.Reference()
 			err = c.RetrieveOne(ctx, clRef, nil, &clObj)
 
 			if err == nil {
-				infra.UpdateClusterInfo(ctx, vc, c, &clObj, dcname, clname, typeWork, false)
+				infra.UpdateClusterInfo(ctx, vc, c, &clObj.ComputeResource, dcname, clname, typeWork, false)
 			}
 		}
 	}

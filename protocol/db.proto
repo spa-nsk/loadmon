@@ -507,6 +507,25 @@ message ClusterRecord {
   double                     NetTransmittedMinimum = 84;
   double                     NetTransmittedAverage = 85;
   double                     NetTransmittedMaximum = 86;
+  int64 TotalCpuMhz = 87;
+  int64 EffectiveCpuMhz = 88;
+  int64 TotalMemoryMB = 89;
+  int64 EffectiveMemoryMB = 90;
+  int64 CpuDemandMhz = 91;
+  int64 MemDemandMB = 92;
+  int64 CpuReservationMhz = 93;
+  int64 MemReservationMB = 94;
+  int64 CpuEntitledMhz = 95;
+  int64 MemEntitledMB = 96;
+  int64 EffectiveHostCount = 97;
+  int64 PoweredOffVmCount = 98;
+  int64 DrsScore = 99;
+  int64 CurrentBalance = 100;
+  int64 TargetBalance = 101;
+  int64 NumVmotions = 102;
+  int64 CurrentFailoverLevel = 103;
+  string ClusterMaintenanceModeStatus = 104;
+  string OverallStatus = 105;
 }
 
 message ClusterPerf{
