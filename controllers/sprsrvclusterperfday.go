@@ -246,6 +246,10 @@ func (this *MainController) SprSrvClusterPerfDay() {
 			"Compression rate":   make([]vmPerfSeriesPoint, 0, len(todayPerf)),
 			"Decompression rate": make([]vmPerfSeriesPoint, 0, len(todayPerf)),
 		}},
+		{Title: "Диск, outstanding I/O", Unit: "шт", Series: map[string][]vmPerfSeriesPoint{
+			"Read outstanding IO":  make([]vmPerfSeriesPoint, 0, len(todayPerf)),
+			"Write outstanding IO": make([]vmPerfSeriesPoint, 0, len(todayPerf)),
+		}},
 	}
 
 	for _, p := range todayPerf {
@@ -282,6 +286,8 @@ func (this *MainController) SprSrvClusterPerfDay() {
 		charts[18].Series["CPU latency"] = append(charts[18].Series["CPU latency"], vmPerfSeriesPoint{T: t, V: p.CPULatencyPct})
 		charts[19].Series["Compression rate"] = append(charts[19].Series["Compression rate"], vmPerfSeriesPoint{T: t, V: p.MemCompressionRateKBps})
 		charts[19].Series["Decompression rate"] = append(charts[19].Series["Decompression rate"], vmPerfSeriesPoint{T: t, V: p.MemDecompressionRateKBps})
+		charts[20].Series["Read outstanding IO"] = append(charts[20].Series["Read outstanding IO"], vmPerfSeriesPoint{T: t, V: p.DiskReadOIO})
+		charts[20].Series["Write outstanding IO"] = append(charts[20].Series["Write outstanding IO"], vmPerfSeriesPoint{T: t, V: p.DiskWriteOIO})
 	}
 	// Ёмкость datastore'ов - текущий срез кластера (исторические значения
 	// доступны в /clusterperfperiod по ClusterRecord).

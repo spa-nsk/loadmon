@@ -175,6 +175,8 @@ func (this *MainController) SprSrvClusterPerfPeriod() {
 		{Title: "CPU, latency", Unit: "%"},
 		{Title: "Память, compression rate", Unit: "КБ/с"},
 		{Title: "Память, decompression rate", Unit: "КБ/с"},
+		{Title: "Диск, OIO чтение", Unit: "шт"},
+		{Title: "Диск, OIO запись", Unit: "шт"},
 	}
 	for _, c := range charts {
 		c.Min = make([]vmPerfSeriesPoint, 0, len(clRecs))
@@ -287,6 +289,12 @@ func (this *MainController) SprSrvClusterPerfPeriod() {
 		charts[29].Min = append(charts[29].Min, vmPerfSeriesPoint{T: t, V: r.Mem_decompression_rate_minimum_kbps})
 		charts[29].Avg = append(charts[29].Avg, vmPerfSeriesPoint{T: t, V: r.Mem_decompression_rate_average_kbps})
 		charts[29].Max = append(charts[29].Max, vmPerfSeriesPoint{T: t, V: r.Mem_decompression_rate_maximum_kbps})
+		charts[30].Min = append(charts[30].Min, vmPerfSeriesPoint{T: t, V: r.Disk_read_oio_minimum})
+		charts[30].Avg = append(charts[30].Avg, vmPerfSeriesPoint{T: t, V: r.Disk_read_oio_average})
+		charts[30].Max = append(charts[30].Max, vmPerfSeriesPoint{T: t, V: r.Disk_read_oio_maximum})
+		charts[31].Min = append(charts[31].Min, vmPerfSeriesPoint{T: t, V: r.Disk_write_oio_minimum})
+		charts[31].Avg = append(charts[31].Avg, vmPerfSeriesPoint{T: t, V: r.Disk_write_oio_average})
+		charts[31].Max = append(charts[31].Max, vmPerfSeriesPoint{T: t, V: r.Disk_write_oio_maximum})
 	}
 
 	for _, p := range perfRecs {
@@ -320,6 +328,8 @@ func (this *MainController) SprSrvClusterPerfPeriod() {
 		charts[27].Raw = append(charts[27].Raw, vmPerfSeriesPoint{T: t, V: p.Cpu_latency_pct})
 		charts[28].Raw = append(charts[28].Raw, vmPerfSeriesPoint{T: t, V: p.Mem_compression_rate_kbps})
 		charts[29].Raw = append(charts[29].Raw, vmPerfSeriesPoint{T: t, V: p.Mem_decompression_rate_kbps})
+		charts[30].Raw = append(charts[30].Raw, vmPerfSeriesPoint{T: t, V: p.Disk_read_oio})
+		charts[31].Raw = append(charts[31].Raw, vmPerfSeriesPoint{T: t, V: p.Disk_write_oio})
 	}
 
 	b, jerr := json.Marshal(charts)

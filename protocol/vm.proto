@@ -439,6 +439,8 @@ message CLPerf {
   double CPULatencyMaxPct = 33;
   double MemCompressionRateKBps = 34;
   double MemDecompressionRateKBps = 35;
+  double DiskReadOIO = 36;
+  double DiskWriteOIO = 37;
 }
 
 //

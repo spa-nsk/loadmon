@@ -529,6 +529,8 @@ func ImportClusterPerf(to *models.ClusterPerf, from *vsphere.CLPerf) {
 	to.Cpu_latency_max_pct = from.CPULatencyMaxPct
 	to.Mem_compression_rate_kbps = from.MemCompressionRateKBps
 	to.Mem_decompression_rate_kbps = from.MemDecompressionRateKBps
+	to.Disk_read_oio = from.DiskReadOIO
+	to.Disk_write_oio = from.DiskWriteOIO
 }
 
 // ImportHostPerf переносит показатели производительности хоста (vsphere.HSPerf) в

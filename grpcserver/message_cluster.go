@@ -353,6 +353,8 @@ func ClusterMetricToMessage(in *vsphere.CLPerf, out *pb.CLPerf) {
 	out.CPULatencyMaxPct = in.CPULatencyMaxPct
 	out.MemCompressionRateKBps = in.MemCompressionRateKBps
 	out.MemDecompressionRateKBps = in.MemDecompressionRateKBps
+	out.DiskReadOIO = in.DiskReadOIO
+	out.DiskWriteOIO = in.DiskWriteOIO
 }
 
 // ServerSprRecodToMessage конвертирует запись справочника серверов models.ServerSprRecords в gRPC-сообщение pb.ServerSprRecords.

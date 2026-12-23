@@ -475,6 +475,8 @@ type clusterVMNewPerfSample struct {
 	latencyMax    float64
 	compRateSum   float64
 	decompRateSum float64
+	readOIO       float64
+	writeOIO      float64
 	vmSamples     int
 }
 
@@ -519,6 +521,8 @@ func clusterVMNewPerfSeries(vms []*VMPoint) []*clusterVMNewPerfSample {
 			}
 			s.compRateSum += p.MemCompressionRateKBps
 			s.decompRateSum += p.MemDecompressionRateKBps
+			s.readOIO += p.DiskReadOIO
+			s.writeOIO += p.DiskWriteOIO
 			s.vmSamples++
 		}
 	}
@@ -601,6 +605,8 @@ func fillClusterVMNewPerf(cl *Cluster) {
 		p.CPULatencyMaxPct = s.latencyMax
 		p.MemCompressionRateKBps = s.compRateSum
 		p.MemDecompressionRateKBps = s.decompRateSum
+		p.DiskReadOIO = s.readOIO
+		p.DiskWriteOIO = s.writeOIO
 	}
 }
 

@@ -615,6 +615,12 @@ message ClusterRecord {
   double Mem_decompression_rate_minimum_kbps = 155;
   double Mem_decompression_rate_average_kbps = 156;
   double Mem_decompression_rate_maximum_kbps = 157;
+  double Disk_read_oio_minimum = 158;
+  double Disk_read_oio_average = 159;
+  double Disk_read_oio_maximum = 160;
+  double Disk_write_oio_minimum = 161;
+  double Disk_write_oio_average = 162;
+  double Disk_write_oio_maximum = 163;
 }
 
 message ClusterPerf{
@@ -654,6 +660,8 @@ message ClusterPerf{
   double              Cpu_latency_max_pct = 34;
   double              Mem_compression_rate_kbps = 35;
   double              Mem_decompression_rate_kbps = 36;
+  double              Disk_read_oio = 37;
+  double              Disk_write_oio = 38;
 }
 
 message HostPerf{
