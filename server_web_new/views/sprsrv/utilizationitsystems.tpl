@@ -84,9 +84,12 @@
     </div>
     <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
         <label class="small text-muted mb-0" for="u3dServerSearch">Серверы</label>
-        <input id="u3dServerSearch" class="form-control form-control-sm" autocomplete="off"
-               style="flex:1 1 360px;max-width:720px"
-               placeholder="имена серверов через пробел, ; или , — найдём их ИТ-системы">
+        <div class="position-relative" style="flex:1 1 360px;max-width:720px">
+            <input id="u3dServerSearch" class="form-control form-control-sm" autocomplete="off"
+                   style="width:100%"
+                   placeholder="имена серверов через пробел, ; или , — найдём их ИТ-системы">
+            <div id="u3dServerResults" class="list-group d-none u3d-it-results"></div>
+        </div>
         <span class="small text-muted">Например: srv-app-01, srv-db-02; vm-web-03</span>
     </div>
 </div>
@@ -753,6 +756,68 @@
         });
         results.classList.remove('d-none');
     }
+    var serverSuggestionTimer = null, serverSuggestionSeq = 0;
+
+    function hideServerResults() {
+        var results = document.getElementById('u3dServerResults');
+        if (!results) return;
+        results.classList.add('d-none');
+        results.innerHTML = '';
+    }
+    function serverTokenAtEnd(input) {
+        if (!input) return { start: 0, token: '' };
+        var value = input.value || '';
+        var m = value.match(/[^\s;,|]*$/);
+        var token = m ? m[0] : '';
+        return { start: value.length - token.length, token: token };
+    }
+    function pickServerSuggestion(item) {
+        var input = document.getElementById('u3dServerSearch');
+        if (!input || !item) return;
+        var ctx = serverTokenAtEnd(input);
+        var value = input.value || '';
+        var selected = item.name || item.fqdn || '';
+        if (!selected) return;
+        input.value = value.slice(0, ctx.start) + selected + value.slice(ctx.start + ctx.token.length);
+        input.focus();
+        hideServerResults();
+    }
+    function renderServerResults(items) {
+        var results = document.getElementById('u3dServerResults');
+        if (!results) return;
+        results.innerHTML = '';
+        if (!items || !items.length) {
+            results.innerHTML = '<div class="list-group-item text-muted small">Ничего не найдено</div>';
+            results.classList.remove('d-none');
+            return;
+        }
+        items.forEach(function (it) {
+            var row = document.createElement('button');
+            row.type = 'button';
+            row.className = 'list-group-item list-group-item-action small';
+            row.innerHTML = '<div>' + escapeItHtml(it.name || it.fqdn || '') + '</div>' +
+                (it.fqdn && it.fqdn !== it.name ? '<small class="text-muted">' + escapeItHtml(it.fqdn) + '</small>' : '');
+            row.addEventListener('mousedown', function (e) {
+                e.preventDefault();
+                pickServerSuggestion(it);
+            });
+            results.appendChild(row);
+        });
+        results.classList.remove('d-none');
+    }
+    function queryServerSuggestions() {
+        var input = document.getElementById('u3dServerSearch');
+        if (!input) return;
+        var ctx = serverTokenAtEnd(input);
+        var q = ctx.token.trim();
+        if (!q) { hideServerResults(); return; }
+        var my = ++serverSuggestionSeq;
+        fetch('/sprsrv/utilizationitsystems/serversearch?q=' + encodeURIComponent(q), { credentials: 'same-origin' })
+            .then(function (r) { return r.json(); })
+            .then(function (items) { if (my === serverSuggestionSeq) renderServerResults(items); })
+            .catch(function () { if (my === serverSuggestionSeq) hideServerResults(); });
+    }
+
     function resolveItInput() {
         var input = document.getElementById('u3dItSearch'), hint = document.getElementById('u3dItHint');
         if (!input) return true;
@@ -811,6 +876,7 @@
         if (input) input.value = '';
         var serverInput = document.getElementById('u3dServerSearch');
         if (serverInput) serverInput.value = '';
+        hideServerResults();
         state.itKey = '';
         state.serverNames = '';
         var hint = document.getElementById('u3dItHint');
@@ -824,7 +890,18 @@
         if (e.key === 'Escape') hideItResults();
     });
     document.getElementById('u3dServerSearch').addEventListener('keydown', function (e) {
-        if (e.key === 'Enter') { e.preventDefault(); applyItFilter(); }
+        if (e.key === 'Enter') { e.preventDefault(); hideServerResults(); applyItFilter(); }
+        if (e.key === 'Escape') hideServerResults();
+    });
+    document.getElementById('u3dServerSearch').addEventListener('input', function () {
+        clearTimeout(serverSuggestionTimer);
+        serverSuggestionTimer = setTimeout(queryServerSuggestions, 180);
+    });
+    document.getElementById('u3dServerSearch').addEventListener('focus', function () {
+        queryServerSuggestions();
+    });
+    document.getElementById('u3dServerSearch').addEventListener('blur', function () {
+        setTimeout(hideServerResults, 150);
     });
     document.getElementById('u3dItSearch').addEventListener('input', function (e) {
         renderItResults(e.target.value);
@@ -836,6 +913,9 @@
         var input = document.getElementById('u3dItSearch');
         var results = document.getElementById('u3dItResults');
         if (input && results && e.target !== input && !results.contains(e.target)) hideItResults();
+        var serverInput = document.getElementById('u3dServerSearch');
+        var serverResults = document.getElementById('u3dServerResults');
+        if (serverInput && serverResults && e.target !== serverInput && !serverResults.contains(e.target)) hideServerResults();
     });
     document.getElementById('u3dFrom').addEventListener('change', function (e) {
         state.fromDate = e.target.value;
