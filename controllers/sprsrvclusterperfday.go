@@ -36,6 +36,10 @@ type clusterUsageSummary struct {
 	CurrentFailoverLevel         int64
 	ClusterMaintenanceModeStatus string
 	OverallStatus                string
+	AllocatedCoreCount           int64
+	AllocatedMemorySizeGb        int64
+	CoreTransferRate             float64
+	MemoryTransferRate           float64
 }
 
 func clusterUsageSummaryText(u clusterUsageSummary) string {
@@ -66,6 +70,10 @@ func clusterUsageSummaryText(u clusterUsageSummary) string {
 	}
 	if u.OverallStatus != "" {
 		parts = append(parts, "статус: "+u.OverallStatus)
+	}
+	if u.AllocatedCoreCount > 0 || u.CoreTransferRate > 0 || u.AllocatedMemorySizeGb > 0 || u.MemoryTransferRate > 0 {
+		parts = append(parts, fmt.Sprintf("overcommit: CPU %d ядер (%.2fx), RAM %d ГБ (%.2fx)",
+			u.AllocatedCoreCount, u.CoreTransferRate, u.AllocatedMemorySizeGb, u.MemoryTransferRate))
 	}
 	return strings.Join(parts, " · ")
 }
@@ -122,6 +130,8 @@ func (this *MainController) SprSrvClusterPerfDay() {
 		DrsScore: cl.DrsScore, CurrentBalance: cl.CurrentBalance, TargetBalance: cl.TargetBalance,
 		NumVmotions: cl.NumVmotions, CurrentFailoverLevel: cl.CurrentFailoverLevel,
 		ClusterMaintenanceModeStatus: cl.ClusterMaintenanceModeStatus, OverallStatus: cl.OverallStatus,
+		AllocatedCoreCount: int64(cl.AllocatedCoreCount), AllocatedMemorySizeGb: int64(cl.AllocatedMemorySizeGb),
+		CoreTransferRate: cl.CoreTransferRate, MemoryTransferRate: cl.MemoryTransferRate,
 	})
 
 	now := time.Now()
@@ -189,6 +199,9 @@ func (this *MainController) SprSrvClusterPerfDay() {
 			"Net received":    make([]vmPerfSeriesPoint, 0, len(todayPerf)),
 			"Net transmitted": make([]vmPerfSeriesPoint, 0, len(todayPerf)),
 		}},
+		{Title: "Datastore, занято", Unit: "%", Series: map[string][]vmPerfSeriesPoint{
+			"Storage used %": make([]vmPerfSeriesPoint, 0, 1),
+		}},
 	}
 
 	for _, p := range todayPerf {
@@ -211,6 +224,9 @@ func (this *MainController) SprSrvClusterPerfDay() {
 		charts[10].Series["Net received"] = append(charts[10].Series["Net received"], vmPerfSeriesPoint{T: t, V: p.NetReceived})
 		charts[10].Series["Net transmitted"] = append(charts[10].Series["Net transmitted"], vmPerfSeriesPoint{T: t, V: p.NetTransmitted})
 	}
+	// Ёмкость datastore'ов - текущий срез кластера (исторические значения
+	// доступны в /clusterperfperiod по ClusterRecord).
+	charts[11].Series["Storage used %"] = append(charts[11].Series["Storage used %"], vmPerfSeriesPoint{T: time.Now().UnixMilli(), V: cl.AllPercentUsed})
 
 	b, jerr := json.Marshal(charts)
 	if jerr != nil {

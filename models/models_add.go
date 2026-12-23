@@ -534,6 +534,10 @@ type ClusterRecord struct {
 	CurrentFailoverLevel                int64     `form:"CurrentFailoverLevel"`
 	ClusterMaintenanceModeStatus        string    `form:"ClusterMaintenanceModeStatus"`
 	OverallStatus                       string    `form:"OverallStatus"`
+	AllocatedCoreCount                  int       `form:"AllocatedCoreCount"`
+	AllocatedMemorySizeGb               int       `form:"AllocatedMemorySizeGb"`
+	CoreTransferRate                    float64   `form:"CoreTransferRate"`
+	MemoryTransferRate                  float64   `form:"MemoryTransferRate"`
 }
 
 // TableName возвращает имя таблицы БД для модели ClusterRecord (используется beego ORM).

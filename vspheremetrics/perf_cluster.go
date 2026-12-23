@@ -300,6 +300,38 @@ func (cl *Cluster) CalcPerfomance() {
 		}
 		cl.NetUsageAverage += cl.Perf[i].NetUsage
 	}
+	// Overcommit считаем от актуального списка ВМ, а не от накопительных
+	// счётчиков AllocatedCoreCount/AllocatedMemorySizeGb (они пополнялись
+	// только при обнаружении новой ВМ и не уменьшались при удалении/изменении
+	// конфигурации). Нужен fallback: в gRPC-копиях без cl.VM сохраняем
+	// накопленные значения, но пересчитываем коэффициенты.
+	if len(cl.VM) > 0 {
+		allocCores, allocMem := 0, 0
+		for _, vm := range cl.VM {
+			if vm == nil || vm.Template {
+				continue
+			}
+			cores := vm.NumCores
+			if cores <= 0 {
+				cores = vm.NumCPU
+			}
+			allocCores += int(cores)
+			allocMem += int(vm.MemorySizeGB)
+		}
+		cl.AllocatedCoreCount = allocCores
+		cl.AllocatedMemorySizeGb = allocMem
+	}
+	if cl.AllNumCPUCores > 0 {
+		cl.CoreTransferRate = float64(cl.AllocatedCoreCount) / float64(cl.AllNumCPUCores)
+	} else {
+		cl.CoreTransferRate = 0
+	}
+	if cl.AllMemorySizeGB > 0 {
+		cl.MemoryTransferRate = float64(cl.AllocatedMemorySizeGb) / cl.AllMemorySizeGB
+	} else {
+		cl.MemoryTransferRate = 0
+	}
+
 	// Дополнительные метрики уровня кластера из уже собираемых метрик ВМ:
 	// CPU ready, balloon/swap и IOPS. Источник - VMPoint.Perf, отдельных
 	// запросов к vCenter не требуется.
