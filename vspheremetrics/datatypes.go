@@ -196,6 +196,8 @@ type VMPerf struct {
 	CPULatencyPct            float64 `form:"CPULatencyPct" csv:"CPU latency (%)" format:"%.2f"`
 	MemCompressionRateKBps   float64 `form:"MemCompressionRateKBps" csv:"Memory compression rate (KBps)" format:"%.2f"`
 	MemDecompressionRateKBps float64 `form:"MemDecompressionRateKBps" csv:"Memory decompression rate (KBps)" format:"%.2f"`
+	DiskReadOIO              float64 `form:"DiskReadOIO" csv:"Disk read outstanding IO" format:"%.2f"`
+	DiskWriteOIO             float64 `form:"DiskWriteOIO" csv:"Disk write outstanding IO" format:"%.2f"`
 	//NetUsageMap          []Metric  `form:"NetUsageMap"`
 	//NetReceivedMap       []Metric  `form:"NetReceivedMap"`     //приём по сети kbps
 	//NetTransmittedMap    []Metric  `form:"NetTransmittedMap"` //передача по сети kbps

@@ -187,6 +187,8 @@ func VMPerfRecordToMessage(in *models.VMPerfRecord, out *pb.VMPerfRecord) {
 	out.CpuLatencyPct = in.Cpu_latency_pct
 	out.MemCompressionRateKbps = in.Mem_compression_rate_kbps
 	out.MemDecompressionRateKbps = in.Mem_decompression_rate_kbps
+	out.DiskReadOio = in.Disk_read_oio
+	out.DiskWriteOio = in.Disk_write_oio
 
 }
 
@@ -220,5 +222,7 @@ func MessageToVMPerfRecord(in *pb.VMPerfRecord, out *models.VMPerfRecord) {
 	out.Cpu_latency_pct = in.CpuLatencyPct
 	out.Mem_compression_rate_kbps = in.MemCompressionRateKbps
 	out.Mem_decompression_rate_kbps = in.MemDecompressionRateKbps
+	out.Disk_read_oio = in.DiskReadOio
+	out.Disk_write_oio = in.DiskWriteOio
 
 }

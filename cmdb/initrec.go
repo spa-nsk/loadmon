@@ -588,6 +588,8 @@ func ImportVMPerf(to *models.VMPerfRecord, from *vsphere.VMPerf) {
 	to.Cpu_latency_pct = from.CPULatencyPct
 	to.Mem_compression_rate_kbps = from.MemCompressionRateKBps
 	to.Mem_decompression_rate_kbps = from.MemDecompressionRateKBps
+	to.Disk_read_oio = from.DiskReadOIO
+	to.Disk_write_oio = from.DiskWriteOIO
 }
 
 // блок для Игоря Титова
@@ -633,6 +635,7 @@ func importVMRecord(from *vsphere.VMPoint, to *models.VMRecord) {
 	from.VMClearPerfomance()
 	var costopSum, costopMax, compressedSum, compressedMax float64
 	var latencySum, latencyMax, compRateSum, compRateMax, decompRateSum, decompRateMax float64
+	var readOIOSum, readOIOMax, writeOIOSum, writeOIOMax float64
 	for _, perf := range from.Perf {
 		if perf == nil {
 			continue
@@ -657,6 +660,14 @@ func importVMRecord(from *vsphere.VMPoint, to *models.VMRecord) {
 		decompRateSum += perf.MemDecompressionRateKBps
 		if perf.MemDecompressionRateKBps > decompRateMax {
 			decompRateMax = perf.MemDecompressionRateKBps
+		}
+		readOIOSum += perf.DiskReadOIO
+		if perf.DiskReadOIO > readOIOMax {
+			readOIOMax = perf.DiskReadOIO
+		}
+		writeOIOSum += perf.DiskWriteOIO
+		if perf.DiskWriteOIO > writeOIOMax {
+			writeOIOMax = perf.DiskWriteOIO
 		}
 	}
 	from.PerfCount = (int64)(len(from.Perf))
@@ -761,6 +772,10 @@ func importVMRecord(from *vsphere.VMPoint, to *models.VMRecord) {
 		to.Mem_compression_rate_maximum_kbps = compRateMax
 		to.Mem_decompression_rate_average_kbps = decompRateSum / float64(n)
 		to.Mem_decompression_rate_maximum_kbps = decompRateMax
+		to.Disk_read_oio_average = readOIOSum / float64(n)
+		to.Disk_read_oio_maximum = readOIOMax
+		to.Disk_write_oio_average = writeOIOSum / float64(n)
+		to.Disk_write_oio_maximum = writeOIOMax
 	}
 
 	to.Vm_EsxHost = from.EsxHost

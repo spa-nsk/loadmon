@@ -601,6 +601,10 @@ func VMRecordToMessage(in *models.VMRecord, out *pb.VMRecord) {
 	out.MemCompressionRateMaximumKbps = in.Mem_compression_rate_maximum_kbps
 	out.MemDecompressionRateAverageKbps = in.Mem_decompression_rate_average_kbps
 	out.MemDecompressionRateMaximumKbps = in.Mem_decompression_rate_maximum_kbps
+	out.DiskReadOioAverage = in.Disk_read_oio_average
+	out.DiskReadOioMaximum = in.Disk_read_oio_maximum
+	out.DiskWriteOioAverage = in.Disk_write_oio_average
+	out.DiskWriteOioMaximum = in.Disk_write_oio_maximum
 }
 
 // MessageToVMRecord конвертирует gRPC-сообщение pb.VMRecord в доменную модель models.VMRecord. При in == nil или out == nil ничего не делает.
@@ -692,6 +696,10 @@ func MessageToVMRecord(in *pb.VMRecord, out *models.VMRecord) {
 	out.Mem_compression_rate_maximum_kbps = in.MemCompressionRateMaximumKbps
 	out.Mem_decompression_rate_average_kbps = in.MemDecompressionRateAverageKbps
 	out.Mem_decompression_rate_maximum_kbps = in.MemDecompressionRateMaximumKbps
+	out.Disk_read_oio_average = in.DiskReadOioAverage
+	out.Disk_read_oio_maximum = in.DiskReadOioMaximum
+	out.Disk_write_oio_average = in.DiskWriteOioAverage
+	out.Disk_write_oio_maximum = in.DiskWriteOioMaximum
 }
 
 // ClusterPerfToMessage конвертирует доменную модель models.ClusterPerf (метрика кластера для БД) в gRPC-сообщение pb.ClusterPerf. При in == nil или out == nil ничего не делает.

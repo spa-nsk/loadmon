@@ -372,6 +372,8 @@ message VMPerf {
   double CPULatencyPct = 20;
   double MemCompressionRateKBps = 21;
   double MemDecompressionRateKBps = 22;
+  double DiskReadOIO = 23;
+  double DiskWriteOIO = 24;
 }
 
 //

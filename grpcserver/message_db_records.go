@@ -603,6 +603,10 @@ func VMRecordToMessage(in *models.VMRecord, out *pb.VMRecord) {
 	out.MemCompressionRateMaximumKbps = in.Mem_compression_rate_maximum_kbps
 	out.MemDecompressionRateAverageKbps = in.Mem_decompression_rate_average_kbps
 	out.MemDecompressionRateMaximumKbps = in.Mem_decompression_rate_maximum_kbps
+	out.DiskReadOioAverage = in.Disk_read_oio_average
+	out.DiskReadOioMaximum = in.Disk_read_oio_maximum
+	out.DiskWriteOioAverage = in.Disk_write_oio_average
+	out.DiskWriteOioMaximum = in.Disk_write_oio_maximum
 }
 
 // MessageToVMRecord выполняет обратную конвертацию pb.VMRecord в models.VMRecord.
@@ -694,6 +698,10 @@ func MessageToVMRecord(in *pb.VMRecord, out *models.VMRecord) {
 	out.Mem_compression_rate_maximum_kbps = in.MemCompressionRateMaximumKbps
 	out.Mem_decompression_rate_average_kbps = in.MemDecompressionRateAverageKbps
 	out.Mem_decompression_rate_maximum_kbps = in.MemDecompressionRateMaximumKbps
+	out.Disk_read_oio_average = in.DiskReadOioAverage
+	out.Disk_read_oio_maximum = in.DiskReadOioMaximum
+	out.Disk_write_oio_average = in.DiskWriteOioAverage
+	out.Disk_write_oio_maximum = in.DiskWriteOioMaximum
 }
 
 // ClusterPerfToMessage конвертирует models.ClusterPerf в gRPC-сообщение pb.ClusterPerf.
@@ -875,6 +883,8 @@ func VMPerfRecordToMessage(in *models.VMPerfRecord, out *pb.VMPerfRecord) {
 	out.CpuLatencyPct = in.Cpu_latency_pct
 	out.MemCompressionRateKbps = in.Mem_compression_rate_kbps
 	out.MemDecompressionRateKbps = in.Mem_decompression_rate_kbps
+	out.DiskReadOio = in.Disk_read_oio
+	out.DiskWriteOio = in.Disk_write_oio
 }
 
 // MessageToVMPerfRecord выполняет обратную конвертацию pb.VMPerfRecord в models.VMPerfRecord.
@@ -908,6 +918,8 @@ func MessageToVMPerfRecord(in *pb.VMPerfRecord, out *models.VMPerfRecord) {
 	out.Cpu_latency_pct = in.CpuLatencyPct
 	out.Mem_compression_rate_kbps = in.MemCompressionRateKbps
 	out.Mem_decompression_rate_kbps = in.MemDecompressionRateKbps
+	out.Disk_read_oio = in.DiskReadOio
+	out.Disk_write_oio = in.DiskWriteOio
 }
 
 // MessageToServerSprRecord выполняет обратную конвертацию pb.ServerSprRecords в models.ServerSprRecords.
