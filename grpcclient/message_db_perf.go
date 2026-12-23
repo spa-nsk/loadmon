@@ -35,6 +35,14 @@ func ClusterPerfToMessage(in *models.ClusterPerf, out *pb.ClusterPerf) {
 	out.CpuCostopMs = in.Cpu_costop_ms
 	out.CpuCostopMaxMs = in.Cpu_costop_max_ms
 	out.MemCompressedMb = in.Mem_compressed_mb
+	out.HostDiskReadIops = in.Host_disk_read_iops
+	out.HostDiskWriteIops = in.Host_disk_write_iops
+	out.HostDiskQueueReadLatencyMs = in.Host_disk_queue_read_latency_ms
+	out.HostDiskQueueWriteLatencyMs = in.Host_disk_queue_write_latency_ms
+	out.HostNetDroppedRx = in.Host_net_dropped_rx
+	out.HostNetDroppedTx = in.Host_net_dropped_tx
+	out.HostNetErrorsRx = in.Host_net_errors_rx
+	out.HostNetErrorsTx = in.Host_net_errors_tx
 }
 
 // MessageToClusterPerf конвертирует gRPC-сообщение pb.ClusterPerf в доменную модель models.ClusterPerf. При in == nil или out == nil ничего не делает.
@@ -66,6 +74,14 @@ func MessageToClusterPerf(in *pb.ClusterPerf, out *models.ClusterPerf) {
 	out.Cpu_costop_ms = in.CpuCostopMs
 	out.Cpu_costop_max_ms = in.CpuCostopMaxMs
 	out.Mem_compressed_mb = in.MemCompressedMb
+	out.Host_disk_read_iops = in.HostDiskReadIops
+	out.Host_disk_write_iops = in.HostDiskWriteIops
+	out.Host_disk_queue_read_latency_ms = in.HostDiskQueueReadLatencyMs
+	out.Host_disk_queue_write_latency_ms = in.HostDiskQueueWriteLatencyMs
+	out.Host_net_dropped_rx = in.HostNetDroppedRx
+	out.Host_net_dropped_tx = in.HostNetDroppedTx
+	out.Host_net_errors_rx = in.HostNetErrorsRx
+	out.Host_net_errors_tx = in.HostNetErrorsTx
 
 }
 

@@ -340,6 +340,14 @@ func ClusterMetricToMessage(in *vsphere.CLPerf, out *pb.CLPerf) {
 	out.CPUCostopMs = in.CPUCostopMs
 	out.CPUCostopMaxMs = in.CPUCostopMaxMs
 	out.MemCompressedMB = in.MemCompressedMB
+	out.HostDiskReadIOPS = in.HostDiskReadIOPS
+	out.HostDiskWriteIOPS = in.HostDiskWriteIOPS
+	out.HostDiskQueueReadLatencyMs = in.HostDiskQueueReadLatencyMs
+	out.HostDiskQueueWriteLatencyMs = in.HostDiskQueueWriteLatencyMs
+	out.HostNetDroppedRx = in.HostNetDroppedRx
+	out.HostNetDroppedTx = in.HostNetDroppedTx
+	out.HostNetErrorsRx = in.HostNetErrorsRx
+	out.HostNetErrorsTx = in.HostNetErrorsTx
 }
 
 // ServerSprRecodToMessage конвертирует запись справочника серверов models.ServerSprRecords в gRPC-сообщение pb.ServerSprRecords.

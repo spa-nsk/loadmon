@@ -2754,130 +2754,154 @@ func (x *HostRecord) GetIpAddress() string {
 }
 
 type ClusterRecord struct {
-	state                            protoimpl.MessageState `protogen:"open.v1"`
-	Id                               int64                  `protobuf:"varint,1,opt,name=Id,proto3" json:"Id,omitempty"`
-	ClusterId                        int64                  `protobuf:"varint,2,opt,name=ClusterId,proto3" json:"ClusterId,omitempty"`
-	Date                             *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=Date,proto3" json:"Date,omitempty"`
-	Vcenter                          string                 `protobuf:"bytes,4,opt,name=Vcenter,proto3" json:"Vcenter,omitempty"`
-	Datacenter                       string                 `protobuf:"bytes,5,opt,name=Datacenter,proto3" json:"Datacenter,omitempty"`
-	Name                             string                 `protobuf:"bytes,6,opt,name=Name,proto3" json:"Name,omitempty"`
-	CpuMhzAvg                        int32                  `protobuf:"varint,7,opt,name=CpuMhzAvg,proto3" json:"CpuMhzAvg,omitempty"`
-	AllNumCpuPkgs                    int32                  `protobuf:"varint,8,opt,name=AllNumCpuPkgs,proto3" json:"AllNumCpuPkgs,omitempty"`
-	AllNumCpuCores                   int32                  `protobuf:"varint,9,opt,name=AllNumCpuCores,proto3" json:"AllNumCpuCores,omitempty"`
-	AllNumCpuThreads                 int32                  `protobuf:"varint,10,opt,name=AllNumCpuThreads,proto3" json:"AllNumCpuThreads,omitempty"`
-	AllMemorySizeGB                  float64                `protobuf:"fixed64,11,opt,name=AllMemorySizeGB,proto3" json:"AllMemorySizeGB,omitempty"`
-	AllCapacityGb                    float64                `protobuf:"fixed64,12,opt,name=AllCapacityGb,proto3" json:"AllCapacityGb,omitempty"`
-	AllFreeSpaceGb                   float64                `protobuf:"fixed64,13,opt,name=AllFreeSpaceGb,proto3" json:"AllFreeSpaceGb,omitempty"`
-	AllPercentUsed                   float64                `protobuf:"fixed64,14,opt,name=AllPercentUsed,proto3" json:"AllPercentUsed,omitempty"`
-	CpuUsageMaximum                  float64                `protobuf:"fixed64,15,opt,name=Cpu_usage_maximum,json=CpuUsageMaximum,proto3" json:"Cpu_usage_maximum,omitempty"`
-	CpuUsageMaximumTime              *timestamppb.Timestamp `protobuf:"bytes,16,opt,name=Cpu_usage_maximum_time,json=CpuUsageMaximumTime,proto3" json:"Cpu_usage_maximum_time,omitempty"`
-	CpuUsageAverage                  float64                `protobuf:"fixed64,17,opt,name=Cpu_usage_average,json=CpuUsageAverage,proto3" json:"Cpu_usage_average,omitempty"`
-	CpuUsageMinimum                  float64                `protobuf:"fixed64,18,opt,name=Cpu_usage_minimum,json=CpuUsageMinimum,proto3" json:"Cpu_usage_minimum,omitempty"`
-	CpuUsageMinimumTime              *timestamppb.Timestamp `protobuf:"bytes,19,opt,name=Cpu_usage_minimum_time,json=CpuUsageMinimumTime,proto3" json:"Cpu_usage_minimum_time,omitempty"`
-	MemUsageMaximum                  float64                `protobuf:"fixed64,20,opt,name=Mem_usage_maximum,json=MemUsageMaximum,proto3" json:"Mem_usage_maximum,omitempty"`
-	MemUsageMaximumTime              *timestamppb.Timestamp `protobuf:"bytes,21,opt,name=Mem_usage_maximum_time,json=MemUsageMaximumTime,proto3" json:"Mem_usage_maximum_time,omitempty"`
-	MemUsageAverage                  float64                `protobuf:"fixed64,22,opt,name=Mem_usage_average,json=MemUsageAverage,proto3" json:"Mem_usage_average,omitempty"`
-	MemUsageMinimum                  float64                `protobuf:"fixed64,23,opt,name=Mem_usage_minimum,json=MemUsageMinimum,proto3" json:"Mem_usage_minimum,omitempty"`
-	MemUsageMinimumTime              *timestamppb.Timestamp `protobuf:"bytes,24,opt,name=Mem_usage_minimum_time,json=MemUsageMinimumTime,proto3" json:"Mem_usage_minimum_time,omitempty"`
-	DiskUsageMaximum                 float64                `protobuf:"fixed64,25,opt,name=Disk_usage_maximum,json=DiskUsageMaximum,proto3" json:"Disk_usage_maximum,omitempty"`
-	DiskUsageMaximumTime             *timestamppb.Timestamp `protobuf:"bytes,26,opt,name=Disk_usage_maximum_time,json=DiskUsageMaximumTime,proto3" json:"Disk_usage_maximum_time,omitempty"`
-	DiskUsageAverage                 float64                `protobuf:"fixed64,27,opt,name=Disk_usage_average,json=DiskUsageAverage,proto3" json:"Disk_usage_average,omitempty"`
-	DiskUsageMinimum                 float64                `protobuf:"fixed64,28,opt,name=Disk_usage_minimum,json=DiskUsageMinimum,proto3" json:"Disk_usage_minimum,omitempty"`
-	DiskUsageMinimumTime             *timestamppb.Timestamp `protobuf:"bytes,29,opt,name=Disk_usage_minimum_time,json=DiskUsageMinimumTime,proto3" json:"Disk_usage_minimum_time,omitempty"`
-	DiskTotalReadLatencyMaximum      float64                `protobuf:"fixed64,30,opt,name=Disk_totalReadLatency_maximum,json=DiskTotalReadLatencyMaximum,proto3" json:"Disk_totalReadLatency_maximum,omitempty"`
-	DiskTotalReadLatencyMaximumTime  *timestamppb.Timestamp `protobuf:"bytes,31,opt,name=Disk_totalReadLatency_maximum_time,json=DiskTotalReadLatencyMaximumTime,proto3" json:"Disk_totalReadLatency_maximum_time,omitempty"`
-	DiskTotalReadLatencyAverage      float64                `protobuf:"fixed64,32,opt,name=Disk_totalReadLatency_average,json=DiskTotalReadLatencyAverage,proto3" json:"Disk_totalReadLatency_average,omitempty"`
-	DiskTotalReadLatencyMinimum      float64                `protobuf:"fixed64,33,opt,name=Disk_totalReadLatency_minimum,json=DiskTotalReadLatencyMinimum,proto3" json:"Disk_totalReadLatency_minimum,omitempty"`
-	DiskTotalReadLatencyMinimumTime  *timestamppb.Timestamp `protobuf:"bytes,34,opt,name=Disk_totalReadLatency_minimum_time,json=DiskTotalReadLatencyMinimumTime,proto3" json:"Disk_totalReadLatency_minimum_time,omitempty"`
-	DiskTotalWriteLatencyMaximum     float64                `protobuf:"fixed64,35,opt,name=Disk_totalWriteLatency_maximum,json=DiskTotalWriteLatencyMaximum,proto3" json:"Disk_totalWriteLatency_maximum,omitempty"`
-	DiskTotalWriteLatencyMaximumTime *timestamppb.Timestamp `protobuf:"bytes,36,opt,name=Disk_totalWriteLatency_maximum_time,json=DiskTotalWriteLatencyMaximumTime,proto3" json:"Disk_totalWriteLatency_maximum_time,omitempty"`
-	DiskTotalWriteLatencyAverage     float64                `protobuf:"fixed64,37,opt,name=Disk_totalWriteLatency_average,json=DiskTotalWriteLatencyAverage,proto3" json:"Disk_totalWriteLatency_average,omitempty"`
-	DiskTotalWriteLatencyMinimum     float64                `protobuf:"fixed64,38,opt,name=Disk_totalWriteLatency_minimum,json=DiskTotalWriteLatencyMinimum,proto3" json:"Disk_totalWriteLatency_minimum,omitempty"`
-	DiskTotalWriteLatencyMinimumTime *timestamppb.Timestamp `protobuf:"bytes,39,opt,name=Disk_totalWriteLatency_minimum_time,json=DiskTotalWriteLatencyMinimumTime,proto3" json:"Disk_totalWriteLatency_minimum_time,omitempty"`
-	DiskWriteMaximum                 float64                `protobuf:"fixed64,40,opt,name=Disk_write_maximum,json=DiskWriteMaximum,proto3" json:"Disk_write_maximum,omitempty"`
-	DiskWriteMaximumTime             *timestamppb.Timestamp `protobuf:"bytes,41,opt,name=Disk_write_maximum_time,json=DiskWriteMaximumTime,proto3" json:"Disk_write_maximum_time,omitempty"`
-	DiskWriteAverage                 float64                `protobuf:"fixed64,42,opt,name=Disk_write_average,json=DiskWriteAverage,proto3" json:"Disk_write_average,omitempty"`
-	DiskWriteMinimum                 float64                `protobuf:"fixed64,43,opt,name=Disk_write_minimum,json=DiskWriteMinimum,proto3" json:"Disk_write_minimum,omitempty"`
-	DiskWriteMinimumTime             *timestamppb.Timestamp `protobuf:"bytes,44,opt,name=Disk_write_minimum_time,json=DiskWriteMinimumTime,proto3" json:"Disk_write_minimum_time,omitempty"`
-	DiskReadMaximum                  float64                `protobuf:"fixed64,45,opt,name=Disk_read_maximum,json=DiskReadMaximum,proto3" json:"Disk_read_maximum,omitempty"`
-	DiskReadMaximumTime              *timestamppb.Timestamp `protobuf:"bytes,46,opt,name=Disk_read_maximum_time,json=DiskReadMaximumTime,proto3" json:"Disk_read_maximum_time,omitempty"`
-	DiskReadAverage                  float64                `protobuf:"fixed64,47,opt,name=Disk_read_average,json=DiskReadAverage,proto3" json:"Disk_read_average,omitempty"`
-	DiskReadMinimum                  float64                `protobuf:"fixed64,48,opt,name=Disk_read_minimum,json=DiskReadMinimum,proto3" json:"Disk_read_minimum,omitempty"`
-	DiskReadMinimumTime              *timestamppb.Timestamp `protobuf:"bytes,49,opt,name=Disk_read_minimum_time,json=DiskReadMinimumTime,proto3" json:"Disk_read_minimum_time,omitempty"`
-	NetUsageMaximum                  float64                `protobuf:"fixed64,50,opt,name=Net_usage_maximum,json=NetUsageMaximum,proto3" json:"Net_usage_maximum,omitempty"`
-	NetUsageMaximumTime              *timestamppb.Timestamp `protobuf:"bytes,51,opt,name=Net_usage_maximum_time,json=NetUsageMaximumTime,proto3" json:"Net_usage_maximum_time,omitempty"`
-	NetUsageAverage                  float64                `protobuf:"fixed64,52,opt,name=Net_usage_average,json=NetUsageAverage,proto3" json:"Net_usage_average,omitempty"`
-	NetUsageMinimum                  float64                `protobuf:"fixed64,53,opt,name=Net_usage_minimum,json=NetUsageMinimum,proto3" json:"Net_usage_minimum,omitempty"`
-	NetUsageMinimumTime              *timestamppb.Timestamp `protobuf:"bytes,54,opt,name=Net_usage_minimum_time,json=NetUsageMinimumTime,proto3" json:"Net_usage_minimum_time,omitempty"`
-	CpuBilling                       float64                `protobuf:"fixed64,55,opt,name=CpuBilling,proto3" json:"CpuBilling,omitempty"`
-	DiskBilling                      float64                `protobuf:"fixed64,56,opt,name=DiskBilling,proto3" json:"DiskBilling,omitempty"`
-	MemBilling                       float64                `protobuf:"fixed64,57,opt,name=MemBilling,proto3" json:"MemBilling,omitempty"`
-	NetBilling                       float64                `protobuf:"fixed64,58,opt,name=NetBilling,proto3" json:"NetBilling,omitempty"`
-	HostCount                        int64                  `protobuf:"varint,59,opt,name=HostCount,proto3" json:"HostCount,omitempty"`
-	VMCount                          int64                  `protobuf:"varint,60,opt,name=VMCount,proto3" json:"VMCount,omitempty"`
-	StorageCount                     int64                  `protobuf:"varint,61,opt,name=StorageCount,proto3" json:"StorageCount,omitempty"`
-	TypeWork                         int32                  `protobuf:"varint,62,opt,name=TypeWork,proto3" json:"TypeWork,omitempty"`
-	CpuUtilizationMinimum            float64                `protobuf:"fixed64,63,opt,name=CpuUtilizationMinimum,proto3" json:"CpuUtilizationMinimum,omitempty"`
-	CpuUtilizationAverage            float64                `protobuf:"fixed64,64,opt,name=CpuUtilizationAverage,proto3" json:"CpuUtilizationAverage,omitempty"`
-	CpuUtilizationMaximum            float64                `protobuf:"fixed64,65,opt,name=CpuUtilizationMaximum,proto3" json:"CpuUtilizationMaximum,omitempty"`
-	CpuReadyMinimum                  float64                `protobuf:"fixed64,66,opt,name=CpuReadyMinimum,proto3" json:"CpuReadyMinimum,omitempty"`
-	CpuReadyAverage                  float64                `protobuf:"fixed64,67,opt,name=CpuReadyAverage,proto3" json:"CpuReadyAverage,omitempty"`
-	CpuReadyMaximum                  float64                `protobuf:"fixed64,68,opt,name=CpuReadyMaximum,proto3" json:"CpuReadyMaximum,omitempty"`
-	MemBalloonMinimumMb              float64                `protobuf:"fixed64,69,opt,name=MemBalloonMinimumMb,proto3" json:"MemBalloonMinimumMb,omitempty"`
-	MemBalloonAverageMb              float64                `protobuf:"fixed64,70,opt,name=MemBalloonAverageMb,proto3" json:"MemBalloonAverageMb,omitempty"`
-	MemBalloonMaximumMb              float64                `protobuf:"fixed64,71,opt,name=MemBalloonMaximumMb,proto3" json:"MemBalloonMaximumMb,omitempty"`
-	MemSwapMinimumMb                 float64                `protobuf:"fixed64,72,opt,name=MemSwapMinimumMb,proto3" json:"MemSwapMinimumMb,omitempty"`
-	MemSwapAverageMb                 float64                `protobuf:"fixed64,73,opt,name=MemSwapAverageMb,proto3" json:"MemSwapAverageMb,omitempty"`
-	MemSwapMaximumMb                 float64                `protobuf:"fixed64,74,opt,name=MemSwapMaximumMb,proto3" json:"MemSwapMaximumMb,omitempty"`
-	DiskReadIopsMinimum              float64                `protobuf:"fixed64,75,opt,name=DiskReadIopsMinimum,proto3" json:"DiskReadIopsMinimum,omitempty"`
-	DiskReadIopsAverage              float64                `protobuf:"fixed64,76,opt,name=DiskReadIopsAverage,proto3" json:"DiskReadIopsAverage,omitempty"`
-	DiskReadIopsMaximum              float64                `protobuf:"fixed64,77,opt,name=DiskReadIopsMaximum,proto3" json:"DiskReadIopsMaximum,omitempty"`
-	DiskWriteIopsMinimum             float64                `protobuf:"fixed64,78,opt,name=DiskWriteIopsMinimum,proto3" json:"DiskWriteIopsMinimum,omitempty"`
-	DiskWriteIopsAverage             float64                `protobuf:"fixed64,79,opt,name=DiskWriteIopsAverage,proto3" json:"DiskWriteIopsAverage,omitempty"`
-	DiskWriteIopsMaximum             float64                `protobuf:"fixed64,80,opt,name=DiskWriteIopsMaximum,proto3" json:"DiskWriteIopsMaximum,omitempty"`
-	NetReceivedMinimum               float64                `protobuf:"fixed64,81,opt,name=NetReceivedMinimum,proto3" json:"NetReceivedMinimum,omitempty"`
-	NetReceivedAverage               float64                `protobuf:"fixed64,82,opt,name=NetReceivedAverage,proto3" json:"NetReceivedAverage,omitempty"`
-	NetReceivedMaximum               float64                `protobuf:"fixed64,83,opt,name=NetReceivedMaximum,proto3" json:"NetReceivedMaximum,omitempty"`
-	NetTransmittedMinimum            float64                `protobuf:"fixed64,84,opt,name=NetTransmittedMinimum,proto3" json:"NetTransmittedMinimum,omitempty"`
-	NetTransmittedAverage            float64                `protobuf:"fixed64,85,opt,name=NetTransmittedAverage,proto3" json:"NetTransmittedAverage,omitempty"`
-	NetTransmittedMaximum            float64                `protobuf:"fixed64,86,opt,name=NetTransmittedMaximum,proto3" json:"NetTransmittedMaximum,omitempty"`
-	TotalCpuMhz                      int64                  `protobuf:"varint,87,opt,name=TotalCpuMhz,proto3" json:"TotalCpuMhz,omitempty"`
-	EffectiveCpuMhz                  int64                  `protobuf:"varint,88,opt,name=EffectiveCpuMhz,proto3" json:"EffectiveCpuMhz,omitempty"`
-	TotalMemoryMB                    int64                  `protobuf:"varint,89,opt,name=TotalMemoryMB,proto3" json:"TotalMemoryMB,omitempty"`
-	EffectiveMemoryMB                int64                  `protobuf:"varint,90,opt,name=EffectiveMemoryMB,proto3" json:"EffectiveMemoryMB,omitempty"`
-	CpuDemandMhz                     int64                  `protobuf:"varint,91,opt,name=CpuDemandMhz,proto3" json:"CpuDemandMhz,omitempty"`
-	MemDemandMB                      int64                  `protobuf:"varint,92,opt,name=MemDemandMB,proto3" json:"MemDemandMB,omitempty"`
-	CpuReservationMhz                int64                  `protobuf:"varint,93,opt,name=CpuReservationMhz,proto3" json:"CpuReservationMhz,omitempty"`
-	MemReservationMB                 int64                  `protobuf:"varint,94,opt,name=MemReservationMB,proto3" json:"MemReservationMB,omitempty"`
-	CpuEntitledMhz                   int64                  `protobuf:"varint,95,opt,name=CpuEntitledMhz,proto3" json:"CpuEntitledMhz,omitempty"`
-	MemEntitledMB                    int64                  `protobuf:"varint,96,opt,name=MemEntitledMB,proto3" json:"MemEntitledMB,omitempty"`
-	EffectiveHostCount               int64                  `protobuf:"varint,97,opt,name=EffectiveHostCount,proto3" json:"EffectiveHostCount,omitempty"`
-	PoweredOffVmCount                int64                  `protobuf:"varint,98,opt,name=PoweredOffVmCount,proto3" json:"PoweredOffVmCount,omitempty"`
-	DrsScore                         int64                  `protobuf:"varint,99,opt,name=DrsScore,proto3" json:"DrsScore,omitempty"`
-	CurrentBalance                   int64                  `protobuf:"varint,100,opt,name=CurrentBalance,proto3" json:"CurrentBalance,omitempty"`
-	TargetBalance                    int64                  `protobuf:"varint,101,opt,name=TargetBalance,proto3" json:"TargetBalance,omitempty"`
-	NumVmotions                      int64                  `protobuf:"varint,102,opt,name=NumVmotions,proto3" json:"NumVmotions,omitempty"`
-	CurrentFailoverLevel             int64                  `protobuf:"varint,103,opt,name=CurrentFailoverLevel,proto3" json:"CurrentFailoverLevel,omitempty"`
-	ClusterMaintenanceModeStatus     string                 `protobuf:"bytes,104,opt,name=ClusterMaintenanceModeStatus,proto3" json:"ClusterMaintenanceModeStatus,omitempty"`
-	OverallStatus                    string                 `protobuf:"bytes,105,opt,name=OverallStatus,proto3" json:"OverallStatus,omitempty"`
-	AllocatedCoreCount               int32                  `protobuf:"varint,106,opt,name=AllocatedCoreCount,proto3" json:"AllocatedCoreCount,omitempty"`
-	AllocatedMemorySizeGb            int32                  `protobuf:"varint,107,opt,name=AllocatedMemorySizeGb,proto3" json:"AllocatedMemorySizeGb,omitempty"`
-	CoreTransferRate                 float64                `protobuf:"fixed64,108,opt,name=CoreTransferRate,proto3" json:"CoreTransferRate,omitempty"`
-	MemoryTransferRate               float64                `protobuf:"fixed64,109,opt,name=MemoryTransferRate,proto3" json:"MemoryTransferRate,omitempty"`
-	StorageReadIops                  float64                `protobuf:"fixed64,110,opt,name=StorageReadIops,proto3" json:"StorageReadIops,omitempty"`
-	StorageWriteIops                 float64                `protobuf:"fixed64,111,opt,name=StorageWriteIops,proto3" json:"StorageWriteIops,omitempty"`
-	StorageReadMBps                  float64                `protobuf:"fixed64,112,opt,name=StorageReadMBps,proto3" json:"StorageReadMBps,omitempty"`
-	StorageWriteMBps                 float64                `protobuf:"fixed64,113,opt,name=StorageWriteMBps,proto3" json:"StorageWriteMBps,omitempty"`
-	StorageReadLatencyMs             float64                `protobuf:"fixed64,114,opt,name=StorageReadLatencyMs,proto3" json:"StorageReadLatencyMs,omitempty"`
-	StorageWriteLatencyMs            float64                `protobuf:"fixed64,115,opt,name=StorageWriteLatencyMs,proto3" json:"StorageWriteLatencyMs,omitempty"`
-	CpuCostopMinimum                 float64                `protobuf:"fixed64,116,opt,name=Cpu_costop_minimum,json=CpuCostopMinimum,proto3" json:"Cpu_costop_minimum,omitempty"`
-	CpuCostopAverage                 float64                `protobuf:"fixed64,117,opt,name=Cpu_costop_average,json=CpuCostopAverage,proto3" json:"Cpu_costop_average,omitempty"`
-	CpuCostopMaximum                 float64                `protobuf:"fixed64,118,opt,name=Cpu_costop_maximum,json=CpuCostopMaximum,proto3" json:"Cpu_costop_maximum,omitempty"`
-	MemCompressedMinimumMb           float64                `protobuf:"fixed64,119,opt,name=Mem_compressed_minimum_mb,json=MemCompressedMinimumMb,proto3" json:"Mem_compressed_minimum_mb,omitempty"`
-	MemCompressedAverageMb           float64                `protobuf:"fixed64,120,opt,name=Mem_compressed_average_mb,json=MemCompressedAverageMb,proto3" json:"Mem_compressed_average_mb,omitempty"`
-	MemCompressedMaximumMb           float64                `protobuf:"fixed64,121,opt,name=Mem_compressed_maximum_mb,json=MemCompressedMaximumMb,proto3" json:"Mem_compressed_maximum_mb,omitempty"`
-	unknownFields                    protoimpl.UnknownFields
-	sizeCache                        protoimpl.SizeCache
+	state                              protoimpl.MessageState `protogen:"open.v1"`
+	Id                                 int64                  `protobuf:"varint,1,opt,name=Id,proto3" json:"Id,omitempty"`
+	ClusterId                          int64                  `protobuf:"varint,2,opt,name=ClusterId,proto3" json:"ClusterId,omitempty"`
+	Date                               *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=Date,proto3" json:"Date,omitempty"`
+	Vcenter                            string                 `protobuf:"bytes,4,opt,name=Vcenter,proto3" json:"Vcenter,omitempty"`
+	Datacenter                         string                 `protobuf:"bytes,5,opt,name=Datacenter,proto3" json:"Datacenter,omitempty"`
+	Name                               string                 `protobuf:"bytes,6,opt,name=Name,proto3" json:"Name,omitempty"`
+	CpuMhzAvg                          int32                  `protobuf:"varint,7,opt,name=CpuMhzAvg,proto3" json:"CpuMhzAvg,omitempty"`
+	AllNumCpuPkgs                      int32                  `protobuf:"varint,8,opt,name=AllNumCpuPkgs,proto3" json:"AllNumCpuPkgs,omitempty"`
+	AllNumCpuCores                     int32                  `protobuf:"varint,9,opt,name=AllNumCpuCores,proto3" json:"AllNumCpuCores,omitempty"`
+	AllNumCpuThreads                   int32                  `protobuf:"varint,10,opt,name=AllNumCpuThreads,proto3" json:"AllNumCpuThreads,omitempty"`
+	AllMemorySizeGB                    float64                `protobuf:"fixed64,11,opt,name=AllMemorySizeGB,proto3" json:"AllMemorySizeGB,omitempty"`
+	AllCapacityGb                      float64                `protobuf:"fixed64,12,opt,name=AllCapacityGb,proto3" json:"AllCapacityGb,omitempty"`
+	AllFreeSpaceGb                     float64                `protobuf:"fixed64,13,opt,name=AllFreeSpaceGb,proto3" json:"AllFreeSpaceGb,omitempty"`
+	AllPercentUsed                     float64                `protobuf:"fixed64,14,opt,name=AllPercentUsed,proto3" json:"AllPercentUsed,omitempty"`
+	CpuUsageMaximum                    float64                `protobuf:"fixed64,15,opt,name=Cpu_usage_maximum,json=CpuUsageMaximum,proto3" json:"Cpu_usage_maximum,omitempty"`
+	CpuUsageMaximumTime                *timestamppb.Timestamp `protobuf:"bytes,16,opt,name=Cpu_usage_maximum_time,json=CpuUsageMaximumTime,proto3" json:"Cpu_usage_maximum_time,omitempty"`
+	CpuUsageAverage                    float64                `protobuf:"fixed64,17,opt,name=Cpu_usage_average,json=CpuUsageAverage,proto3" json:"Cpu_usage_average,omitempty"`
+	CpuUsageMinimum                    float64                `protobuf:"fixed64,18,opt,name=Cpu_usage_minimum,json=CpuUsageMinimum,proto3" json:"Cpu_usage_minimum,omitempty"`
+	CpuUsageMinimumTime                *timestamppb.Timestamp `protobuf:"bytes,19,opt,name=Cpu_usage_minimum_time,json=CpuUsageMinimumTime,proto3" json:"Cpu_usage_minimum_time,omitempty"`
+	MemUsageMaximum                    float64                `protobuf:"fixed64,20,opt,name=Mem_usage_maximum,json=MemUsageMaximum,proto3" json:"Mem_usage_maximum,omitempty"`
+	MemUsageMaximumTime                *timestamppb.Timestamp `protobuf:"bytes,21,opt,name=Mem_usage_maximum_time,json=MemUsageMaximumTime,proto3" json:"Mem_usage_maximum_time,omitempty"`
+	MemUsageAverage                    float64                `protobuf:"fixed64,22,opt,name=Mem_usage_average,json=MemUsageAverage,proto3" json:"Mem_usage_average,omitempty"`
+	MemUsageMinimum                    float64                `protobuf:"fixed64,23,opt,name=Mem_usage_minimum,json=MemUsageMinimum,proto3" json:"Mem_usage_minimum,omitempty"`
+	MemUsageMinimumTime                *timestamppb.Timestamp `protobuf:"bytes,24,opt,name=Mem_usage_minimum_time,json=MemUsageMinimumTime,proto3" json:"Mem_usage_minimum_time,omitempty"`
+	DiskUsageMaximum                   float64                `protobuf:"fixed64,25,opt,name=Disk_usage_maximum,json=DiskUsageMaximum,proto3" json:"Disk_usage_maximum,omitempty"`
+	DiskUsageMaximumTime               *timestamppb.Timestamp `protobuf:"bytes,26,opt,name=Disk_usage_maximum_time,json=DiskUsageMaximumTime,proto3" json:"Disk_usage_maximum_time,omitempty"`
+	DiskUsageAverage                   float64                `protobuf:"fixed64,27,opt,name=Disk_usage_average,json=DiskUsageAverage,proto3" json:"Disk_usage_average,omitempty"`
+	DiskUsageMinimum                   float64                `protobuf:"fixed64,28,opt,name=Disk_usage_minimum,json=DiskUsageMinimum,proto3" json:"Disk_usage_minimum,omitempty"`
+	DiskUsageMinimumTime               *timestamppb.Timestamp `protobuf:"bytes,29,opt,name=Disk_usage_minimum_time,json=DiskUsageMinimumTime,proto3" json:"Disk_usage_minimum_time,omitempty"`
+	DiskTotalReadLatencyMaximum        float64                `protobuf:"fixed64,30,opt,name=Disk_totalReadLatency_maximum,json=DiskTotalReadLatencyMaximum,proto3" json:"Disk_totalReadLatency_maximum,omitempty"`
+	DiskTotalReadLatencyMaximumTime    *timestamppb.Timestamp `protobuf:"bytes,31,opt,name=Disk_totalReadLatency_maximum_time,json=DiskTotalReadLatencyMaximumTime,proto3" json:"Disk_totalReadLatency_maximum_time,omitempty"`
+	DiskTotalReadLatencyAverage        float64                `protobuf:"fixed64,32,opt,name=Disk_totalReadLatency_average,json=DiskTotalReadLatencyAverage,proto3" json:"Disk_totalReadLatency_average,omitempty"`
+	DiskTotalReadLatencyMinimum        float64                `protobuf:"fixed64,33,opt,name=Disk_totalReadLatency_minimum,json=DiskTotalReadLatencyMinimum,proto3" json:"Disk_totalReadLatency_minimum,omitempty"`
+	DiskTotalReadLatencyMinimumTime    *timestamppb.Timestamp `protobuf:"bytes,34,opt,name=Disk_totalReadLatency_minimum_time,json=DiskTotalReadLatencyMinimumTime,proto3" json:"Disk_totalReadLatency_minimum_time,omitempty"`
+	DiskTotalWriteLatencyMaximum       float64                `protobuf:"fixed64,35,opt,name=Disk_totalWriteLatency_maximum,json=DiskTotalWriteLatencyMaximum,proto3" json:"Disk_totalWriteLatency_maximum,omitempty"`
+	DiskTotalWriteLatencyMaximumTime   *timestamppb.Timestamp `protobuf:"bytes,36,opt,name=Disk_totalWriteLatency_maximum_time,json=DiskTotalWriteLatencyMaximumTime,proto3" json:"Disk_totalWriteLatency_maximum_time,omitempty"`
+	DiskTotalWriteLatencyAverage       float64                `protobuf:"fixed64,37,opt,name=Disk_totalWriteLatency_average,json=DiskTotalWriteLatencyAverage,proto3" json:"Disk_totalWriteLatency_average,omitempty"`
+	DiskTotalWriteLatencyMinimum       float64                `protobuf:"fixed64,38,opt,name=Disk_totalWriteLatency_minimum,json=DiskTotalWriteLatencyMinimum,proto3" json:"Disk_totalWriteLatency_minimum,omitempty"`
+	DiskTotalWriteLatencyMinimumTime   *timestamppb.Timestamp `protobuf:"bytes,39,opt,name=Disk_totalWriteLatency_minimum_time,json=DiskTotalWriteLatencyMinimumTime,proto3" json:"Disk_totalWriteLatency_minimum_time,omitempty"`
+	DiskWriteMaximum                   float64                `protobuf:"fixed64,40,opt,name=Disk_write_maximum,json=DiskWriteMaximum,proto3" json:"Disk_write_maximum,omitempty"`
+	DiskWriteMaximumTime               *timestamppb.Timestamp `protobuf:"bytes,41,opt,name=Disk_write_maximum_time,json=DiskWriteMaximumTime,proto3" json:"Disk_write_maximum_time,omitempty"`
+	DiskWriteAverage                   float64                `protobuf:"fixed64,42,opt,name=Disk_write_average,json=DiskWriteAverage,proto3" json:"Disk_write_average,omitempty"`
+	DiskWriteMinimum                   float64                `protobuf:"fixed64,43,opt,name=Disk_write_minimum,json=DiskWriteMinimum,proto3" json:"Disk_write_minimum,omitempty"`
+	DiskWriteMinimumTime               *timestamppb.Timestamp `protobuf:"bytes,44,opt,name=Disk_write_minimum_time,json=DiskWriteMinimumTime,proto3" json:"Disk_write_minimum_time,omitempty"`
+	DiskReadMaximum                    float64                `protobuf:"fixed64,45,opt,name=Disk_read_maximum,json=DiskReadMaximum,proto3" json:"Disk_read_maximum,omitempty"`
+	DiskReadMaximumTime                *timestamppb.Timestamp `protobuf:"bytes,46,opt,name=Disk_read_maximum_time,json=DiskReadMaximumTime,proto3" json:"Disk_read_maximum_time,omitempty"`
+	DiskReadAverage                    float64                `protobuf:"fixed64,47,opt,name=Disk_read_average,json=DiskReadAverage,proto3" json:"Disk_read_average,omitempty"`
+	DiskReadMinimum                    float64                `protobuf:"fixed64,48,opt,name=Disk_read_minimum,json=DiskReadMinimum,proto3" json:"Disk_read_minimum,omitempty"`
+	DiskReadMinimumTime                *timestamppb.Timestamp `protobuf:"bytes,49,opt,name=Disk_read_minimum_time,json=DiskReadMinimumTime,proto3" json:"Disk_read_minimum_time,omitempty"`
+	NetUsageMaximum                    float64                `protobuf:"fixed64,50,opt,name=Net_usage_maximum,json=NetUsageMaximum,proto3" json:"Net_usage_maximum,omitempty"`
+	NetUsageMaximumTime                *timestamppb.Timestamp `protobuf:"bytes,51,opt,name=Net_usage_maximum_time,json=NetUsageMaximumTime,proto3" json:"Net_usage_maximum_time,omitempty"`
+	NetUsageAverage                    float64                `protobuf:"fixed64,52,opt,name=Net_usage_average,json=NetUsageAverage,proto3" json:"Net_usage_average,omitempty"`
+	NetUsageMinimum                    float64                `protobuf:"fixed64,53,opt,name=Net_usage_minimum,json=NetUsageMinimum,proto3" json:"Net_usage_minimum,omitempty"`
+	NetUsageMinimumTime                *timestamppb.Timestamp `protobuf:"bytes,54,opt,name=Net_usage_minimum_time,json=NetUsageMinimumTime,proto3" json:"Net_usage_minimum_time,omitempty"`
+	CpuBilling                         float64                `protobuf:"fixed64,55,opt,name=CpuBilling,proto3" json:"CpuBilling,omitempty"`
+	DiskBilling                        float64                `protobuf:"fixed64,56,opt,name=DiskBilling,proto3" json:"DiskBilling,omitempty"`
+	MemBilling                         float64                `protobuf:"fixed64,57,opt,name=MemBilling,proto3" json:"MemBilling,omitempty"`
+	NetBilling                         float64                `protobuf:"fixed64,58,opt,name=NetBilling,proto3" json:"NetBilling,omitempty"`
+	HostCount                          int64                  `protobuf:"varint,59,opt,name=HostCount,proto3" json:"HostCount,omitempty"`
+	VMCount                            int64                  `protobuf:"varint,60,opt,name=VMCount,proto3" json:"VMCount,omitempty"`
+	StorageCount                       int64                  `protobuf:"varint,61,opt,name=StorageCount,proto3" json:"StorageCount,omitempty"`
+	TypeWork                           int32                  `protobuf:"varint,62,opt,name=TypeWork,proto3" json:"TypeWork,omitempty"`
+	CpuUtilizationMinimum              float64                `protobuf:"fixed64,63,opt,name=CpuUtilizationMinimum,proto3" json:"CpuUtilizationMinimum,omitempty"`
+	CpuUtilizationAverage              float64                `protobuf:"fixed64,64,opt,name=CpuUtilizationAverage,proto3" json:"CpuUtilizationAverage,omitempty"`
+	CpuUtilizationMaximum              float64                `protobuf:"fixed64,65,opt,name=CpuUtilizationMaximum,proto3" json:"CpuUtilizationMaximum,omitempty"`
+	CpuReadyMinimum                    float64                `protobuf:"fixed64,66,opt,name=CpuReadyMinimum,proto3" json:"CpuReadyMinimum,omitempty"`
+	CpuReadyAverage                    float64                `protobuf:"fixed64,67,opt,name=CpuReadyAverage,proto3" json:"CpuReadyAverage,omitempty"`
+	CpuReadyMaximum                    float64                `protobuf:"fixed64,68,opt,name=CpuReadyMaximum,proto3" json:"CpuReadyMaximum,omitempty"`
+	MemBalloonMinimumMb                float64                `protobuf:"fixed64,69,opt,name=MemBalloonMinimumMb,proto3" json:"MemBalloonMinimumMb,omitempty"`
+	MemBalloonAverageMb                float64                `protobuf:"fixed64,70,opt,name=MemBalloonAverageMb,proto3" json:"MemBalloonAverageMb,omitempty"`
+	MemBalloonMaximumMb                float64                `protobuf:"fixed64,71,opt,name=MemBalloonMaximumMb,proto3" json:"MemBalloonMaximumMb,omitempty"`
+	MemSwapMinimumMb                   float64                `protobuf:"fixed64,72,opt,name=MemSwapMinimumMb,proto3" json:"MemSwapMinimumMb,omitempty"`
+	MemSwapAverageMb                   float64                `protobuf:"fixed64,73,opt,name=MemSwapAverageMb,proto3" json:"MemSwapAverageMb,omitempty"`
+	MemSwapMaximumMb                   float64                `protobuf:"fixed64,74,opt,name=MemSwapMaximumMb,proto3" json:"MemSwapMaximumMb,omitempty"`
+	DiskReadIopsMinimum                float64                `protobuf:"fixed64,75,opt,name=DiskReadIopsMinimum,proto3" json:"DiskReadIopsMinimum,omitempty"`
+	DiskReadIopsAverage                float64                `protobuf:"fixed64,76,opt,name=DiskReadIopsAverage,proto3" json:"DiskReadIopsAverage,omitempty"`
+	DiskReadIopsMaximum                float64                `protobuf:"fixed64,77,opt,name=DiskReadIopsMaximum,proto3" json:"DiskReadIopsMaximum,omitempty"`
+	DiskWriteIopsMinimum               float64                `protobuf:"fixed64,78,opt,name=DiskWriteIopsMinimum,proto3" json:"DiskWriteIopsMinimum,omitempty"`
+	DiskWriteIopsAverage               float64                `protobuf:"fixed64,79,opt,name=DiskWriteIopsAverage,proto3" json:"DiskWriteIopsAverage,omitempty"`
+	DiskWriteIopsMaximum               float64                `protobuf:"fixed64,80,opt,name=DiskWriteIopsMaximum,proto3" json:"DiskWriteIopsMaximum,omitempty"`
+	NetReceivedMinimum                 float64                `protobuf:"fixed64,81,opt,name=NetReceivedMinimum,proto3" json:"NetReceivedMinimum,omitempty"`
+	NetReceivedAverage                 float64                `protobuf:"fixed64,82,opt,name=NetReceivedAverage,proto3" json:"NetReceivedAverage,omitempty"`
+	NetReceivedMaximum                 float64                `protobuf:"fixed64,83,opt,name=NetReceivedMaximum,proto3" json:"NetReceivedMaximum,omitempty"`
+	NetTransmittedMinimum              float64                `protobuf:"fixed64,84,opt,name=NetTransmittedMinimum,proto3" json:"NetTransmittedMinimum,omitempty"`
+	NetTransmittedAverage              float64                `protobuf:"fixed64,85,opt,name=NetTransmittedAverage,proto3" json:"NetTransmittedAverage,omitempty"`
+	NetTransmittedMaximum              float64                `protobuf:"fixed64,86,opt,name=NetTransmittedMaximum,proto3" json:"NetTransmittedMaximum,omitempty"`
+	TotalCpuMhz                        int64                  `protobuf:"varint,87,opt,name=TotalCpuMhz,proto3" json:"TotalCpuMhz,omitempty"`
+	EffectiveCpuMhz                    int64                  `protobuf:"varint,88,opt,name=EffectiveCpuMhz,proto3" json:"EffectiveCpuMhz,omitempty"`
+	TotalMemoryMB                      int64                  `protobuf:"varint,89,opt,name=TotalMemoryMB,proto3" json:"TotalMemoryMB,omitempty"`
+	EffectiveMemoryMB                  int64                  `protobuf:"varint,90,opt,name=EffectiveMemoryMB,proto3" json:"EffectiveMemoryMB,omitempty"`
+	CpuDemandMhz                       int64                  `protobuf:"varint,91,opt,name=CpuDemandMhz,proto3" json:"CpuDemandMhz,omitempty"`
+	MemDemandMB                        int64                  `protobuf:"varint,92,opt,name=MemDemandMB,proto3" json:"MemDemandMB,omitempty"`
+	CpuReservationMhz                  int64                  `protobuf:"varint,93,opt,name=CpuReservationMhz,proto3" json:"CpuReservationMhz,omitempty"`
+	MemReservationMB                   int64                  `protobuf:"varint,94,opt,name=MemReservationMB,proto3" json:"MemReservationMB,omitempty"`
+	CpuEntitledMhz                     int64                  `protobuf:"varint,95,opt,name=CpuEntitledMhz,proto3" json:"CpuEntitledMhz,omitempty"`
+	MemEntitledMB                      int64                  `protobuf:"varint,96,opt,name=MemEntitledMB,proto3" json:"MemEntitledMB,omitempty"`
+	EffectiveHostCount                 int64                  `protobuf:"varint,97,opt,name=EffectiveHostCount,proto3" json:"EffectiveHostCount,omitempty"`
+	PoweredOffVmCount                  int64                  `protobuf:"varint,98,opt,name=PoweredOffVmCount,proto3" json:"PoweredOffVmCount,omitempty"`
+	DrsScore                           int64                  `protobuf:"varint,99,opt,name=DrsScore,proto3" json:"DrsScore,omitempty"`
+	CurrentBalance                     int64                  `protobuf:"varint,100,opt,name=CurrentBalance,proto3" json:"CurrentBalance,omitempty"`
+	TargetBalance                      int64                  `protobuf:"varint,101,opt,name=TargetBalance,proto3" json:"TargetBalance,omitempty"`
+	NumVmotions                        int64                  `protobuf:"varint,102,opt,name=NumVmotions,proto3" json:"NumVmotions,omitempty"`
+	CurrentFailoverLevel               int64                  `protobuf:"varint,103,opt,name=CurrentFailoverLevel,proto3" json:"CurrentFailoverLevel,omitempty"`
+	ClusterMaintenanceModeStatus       string                 `protobuf:"bytes,104,opt,name=ClusterMaintenanceModeStatus,proto3" json:"ClusterMaintenanceModeStatus,omitempty"`
+	OverallStatus                      string                 `protobuf:"bytes,105,opt,name=OverallStatus,proto3" json:"OverallStatus,omitempty"`
+	AllocatedCoreCount                 int32                  `protobuf:"varint,106,opt,name=AllocatedCoreCount,proto3" json:"AllocatedCoreCount,omitempty"`
+	AllocatedMemorySizeGb              int32                  `protobuf:"varint,107,opt,name=AllocatedMemorySizeGb,proto3" json:"AllocatedMemorySizeGb,omitempty"`
+	CoreTransferRate                   float64                `protobuf:"fixed64,108,opt,name=CoreTransferRate,proto3" json:"CoreTransferRate,omitempty"`
+	MemoryTransferRate                 float64                `protobuf:"fixed64,109,opt,name=MemoryTransferRate,proto3" json:"MemoryTransferRate,omitempty"`
+	StorageReadIops                    float64                `protobuf:"fixed64,110,opt,name=StorageReadIops,proto3" json:"StorageReadIops,omitempty"`
+	StorageWriteIops                   float64                `protobuf:"fixed64,111,opt,name=StorageWriteIops,proto3" json:"StorageWriteIops,omitempty"`
+	StorageReadMBps                    float64                `protobuf:"fixed64,112,opt,name=StorageReadMBps,proto3" json:"StorageReadMBps,omitempty"`
+	StorageWriteMBps                   float64                `protobuf:"fixed64,113,opt,name=StorageWriteMBps,proto3" json:"StorageWriteMBps,omitempty"`
+	StorageReadLatencyMs               float64                `protobuf:"fixed64,114,opt,name=StorageReadLatencyMs,proto3" json:"StorageReadLatencyMs,omitempty"`
+	StorageWriteLatencyMs              float64                `protobuf:"fixed64,115,opt,name=StorageWriteLatencyMs,proto3" json:"StorageWriteLatencyMs,omitempty"`
+	CpuCostopMinimum                   float64                `protobuf:"fixed64,116,opt,name=Cpu_costop_minimum,json=CpuCostopMinimum,proto3" json:"Cpu_costop_minimum,omitempty"`
+	CpuCostopAverage                   float64                `protobuf:"fixed64,117,opt,name=Cpu_costop_average,json=CpuCostopAverage,proto3" json:"Cpu_costop_average,omitempty"`
+	CpuCostopMaximum                   float64                `protobuf:"fixed64,118,opt,name=Cpu_costop_maximum,json=CpuCostopMaximum,proto3" json:"Cpu_costop_maximum,omitempty"`
+	MemCompressedMinimumMb             float64                `protobuf:"fixed64,119,opt,name=Mem_compressed_minimum_mb,json=MemCompressedMinimumMb,proto3" json:"Mem_compressed_minimum_mb,omitempty"`
+	MemCompressedAverageMb             float64                `protobuf:"fixed64,120,opt,name=Mem_compressed_average_mb,json=MemCompressedAverageMb,proto3" json:"Mem_compressed_average_mb,omitempty"`
+	MemCompressedMaximumMb             float64                `protobuf:"fixed64,121,opt,name=Mem_compressed_maximum_mb,json=MemCompressedMaximumMb,proto3" json:"Mem_compressed_maximum_mb,omitempty"`
+	HostDiskReadIopsMinimum            float64                `protobuf:"fixed64,122,opt,name=Host_disk_read_iops_minimum,json=HostDiskReadIopsMinimum,proto3" json:"Host_disk_read_iops_minimum,omitempty"`
+	HostDiskReadIopsAverage            float64                `protobuf:"fixed64,123,opt,name=Host_disk_read_iops_average,json=HostDiskReadIopsAverage,proto3" json:"Host_disk_read_iops_average,omitempty"`
+	HostDiskReadIopsMaximum            float64                `protobuf:"fixed64,124,opt,name=Host_disk_read_iops_maximum,json=HostDiskReadIopsMaximum,proto3" json:"Host_disk_read_iops_maximum,omitempty"`
+	HostDiskWriteIopsMinimum           float64                `protobuf:"fixed64,125,opt,name=Host_disk_write_iops_minimum,json=HostDiskWriteIopsMinimum,proto3" json:"Host_disk_write_iops_minimum,omitempty"`
+	HostDiskWriteIopsAverage           float64                `protobuf:"fixed64,126,opt,name=Host_disk_write_iops_average,json=HostDiskWriteIopsAverage,proto3" json:"Host_disk_write_iops_average,omitempty"`
+	HostDiskWriteIopsMaximum           float64                `protobuf:"fixed64,127,opt,name=Host_disk_write_iops_maximum,json=HostDiskWriteIopsMaximum,proto3" json:"Host_disk_write_iops_maximum,omitempty"`
+	HostDiskQueueReadLatencyMsMinimum  float64                `protobuf:"fixed64,128,opt,name=Host_disk_queue_read_latency_ms_minimum,json=HostDiskQueueReadLatencyMsMinimum,proto3" json:"Host_disk_queue_read_latency_ms_minimum,omitempty"`
+	HostDiskQueueReadLatencyMsAverage  float64                `protobuf:"fixed64,129,opt,name=Host_disk_queue_read_latency_ms_average,json=HostDiskQueueReadLatencyMsAverage,proto3" json:"Host_disk_queue_read_latency_ms_average,omitempty"`
+	HostDiskQueueReadLatencyMsMaximum  float64                `protobuf:"fixed64,130,opt,name=Host_disk_queue_read_latency_ms_maximum,json=HostDiskQueueReadLatencyMsMaximum,proto3" json:"Host_disk_queue_read_latency_ms_maximum,omitempty"`
+	HostDiskQueueWriteLatencyMsMinimum float64                `protobuf:"fixed64,131,opt,name=Host_disk_queue_write_latency_ms_minimum,json=HostDiskQueueWriteLatencyMsMinimum,proto3" json:"Host_disk_queue_write_latency_ms_minimum,omitempty"`
+	HostDiskQueueWriteLatencyMsAverage float64                `protobuf:"fixed64,132,opt,name=Host_disk_queue_write_latency_ms_average,json=HostDiskQueueWriteLatencyMsAverage,proto3" json:"Host_disk_queue_write_latency_ms_average,omitempty"`
+	HostDiskQueueWriteLatencyMsMaximum float64                `protobuf:"fixed64,133,opt,name=Host_disk_queue_write_latency_ms_maximum,json=HostDiskQueueWriteLatencyMsMaximum,proto3" json:"Host_disk_queue_write_latency_ms_maximum,omitempty"`
+	HostNetDroppedRxMinimum            float64                `protobuf:"fixed64,134,opt,name=Host_net_dropped_rx_minimum,json=HostNetDroppedRxMinimum,proto3" json:"Host_net_dropped_rx_minimum,omitempty"`
+	HostNetDroppedRxAverage            float64                `protobuf:"fixed64,135,opt,name=Host_net_dropped_rx_average,json=HostNetDroppedRxAverage,proto3" json:"Host_net_dropped_rx_average,omitempty"`
+	HostNetDroppedRxMaximum            float64                `protobuf:"fixed64,136,opt,name=Host_net_dropped_rx_maximum,json=HostNetDroppedRxMaximum,proto3" json:"Host_net_dropped_rx_maximum,omitempty"`
+	HostNetDroppedTxMinimum            float64                `protobuf:"fixed64,137,opt,name=Host_net_dropped_tx_minimum,json=HostNetDroppedTxMinimum,proto3" json:"Host_net_dropped_tx_minimum,omitempty"`
+	HostNetDroppedTxAverage            float64                `protobuf:"fixed64,138,opt,name=Host_net_dropped_tx_average,json=HostNetDroppedTxAverage,proto3" json:"Host_net_dropped_tx_average,omitempty"`
+	HostNetDroppedTxMaximum            float64                `protobuf:"fixed64,139,opt,name=Host_net_dropped_tx_maximum,json=HostNetDroppedTxMaximum,proto3" json:"Host_net_dropped_tx_maximum,omitempty"`
+	HostNetErrorsRxMinimum             float64                `protobuf:"fixed64,140,opt,name=Host_net_errors_rx_minimum,json=HostNetErrorsRxMinimum,proto3" json:"Host_net_errors_rx_minimum,omitempty"`
+	HostNetErrorsRxAverage             float64                `protobuf:"fixed64,141,opt,name=Host_net_errors_rx_average,json=HostNetErrorsRxAverage,proto3" json:"Host_net_errors_rx_average,omitempty"`
+	HostNetErrorsRxMaximum             float64                `protobuf:"fixed64,142,opt,name=Host_net_errors_rx_maximum,json=HostNetErrorsRxMaximum,proto3" json:"Host_net_errors_rx_maximum,omitempty"`
+	HostNetErrorsTxMinimum             float64                `protobuf:"fixed64,143,opt,name=Host_net_errors_tx_minimum,json=HostNetErrorsTxMinimum,proto3" json:"Host_net_errors_tx_minimum,omitempty"`
+	HostNetErrorsTxAverage             float64                `protobuf:"fixed64,144,opt,name=Host_net_errors_tx_average,json=HostNetErrorsTxAverage,proto3" json:"Host_net_errors_tx_average,omitempty"`
+	HostNetErrorsTxMaximum             float64                `protobuf:"fixed64,145,opt,name=Host_net_errors_tx_maximum,json=HostNetErrorsTxMaximum,proto3" json:"Host_net_errors_tx_maximum,omitempty"`
+	unknownFields                      protoimpl.UnknownFields
+	sizeCache                          protoimpl.SizeCache
 }
 
 func (x *ClusterRecord) Reset() {
@@ -3757,33 +3781,209 @@ func (x *ClusterRecord) GetMemCompressedMaximumMb() float64 {
 	return 0
 }
 
+func (x *ClusterRecord) GetHostDiskReadIopsMinimum() float64 {
+	if x != nil {
+		return x.HostDiskReadIopsMinimum
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetHostDiskReadIopsAverage() float64 {
+	if x != nil {
+		return x.HostDiskReadIopsAverage
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetHostDiskReadIopsMaximum() float64 {
+	if x != nil {
+		return x.HostDiskReadIopsMaximum
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetHostDiskWriteIopsMinimum() float64 {
+	if x != nil {
+		return x.HostDiskWriteIopsMinimum
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetHostDiskWriteIopsAverage() float64 {
+	if x != nil {
+		return x.HostDiskWriteIopsAverage
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetHostDiskWriteIopsMaximum() float64 {
+	if x != nil {
+		return x.HostDiskWriteIopsMaximum
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetHostDiskQueueReadLatencyMsMinimum() float64 {
+	if x != nil {
+		return x.HostDiskQueueReadLatencyMsMinimum
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetHostDiskQueueReadLatencyMsAverage() float64 {
+	if x != nil {
+		return x.HostDiskQueueReadLatencyMsAverage
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetHostDiskQueueReadLatencyMsMaximum() float64 {
+	if x != nil {
+		return x.HostDiskQueueReadLatencyMsMaximum
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetHostDiskQueueWriteLatencyMsMinimum() float64 {
+	if x != nil {
+		return x.HostDiskQueueWriteLatencyMsMinimum
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetHostDiskQueueWriteLatencyMsAverage() float64 {
+	if x != nil {
+		return x.HostDiskQueueWriteLatencyMsAverage
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetHostDiskQueueWriteLatencyMsMaximum() float64 {
+	if x != nil {
+		return x.HostDiskQueueWriteLatencyMsMaximum
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetHostNetDroppedRxMinimum() float64 {
+	if x != nil {
+		return x.HostNetDroppedRxMinimum
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetHostNetDroppedRxAverage() float64 {
+	if x != nil {
+		return x.HostNetDroppedRxAverage
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetHostNetDroppedRxMaximum() float64 {
+	if x != nil {
+		return x.HostNetDroppedRxMaximum
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetHostNetDroppedTxMinimum() float64 {
+	if x != nil {
+		return x.HostNetDroppedTxMinimum
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetHostNetDroppedTxAverage() float64 {
+	if x != nil {
+		return x.HostNetDroppedTxAverage
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetHostNetDroppedTxMaximum() float64 {
+	if x != nil {
+		return x.HostNetDroppedTxMaximum
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetHostNetErrorsRxMinimum() float64 {
+	if x != nil {
+		return x.HostNetErrorsRxMinimum
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetHostNetErrorsRxAverage() float64 {
+	if x != nil {
+		return x.HostNetErrorsRxAverage
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetHostNetErrorsRxMaximum() float64 {
+	if x != nil {
+		return x.HostNetErrorsRxMaximum
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetHostNetErrorsTxMinimum() float64 {
+	if x != nil {
+		return x.HostNetErrorsTxMinimum
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetHostNetErrorsTxAverage() float64 {
+	if x != nil {
+		return x.HostNetErrorsTxAverage
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetHostNetErrorsTxMaximum() float64 {
+	if x != nil {
+		return x.HostNetErrorsTxMaximum
+	}
+	return 0
+}
+
 type ClusterPerf struct {
-	state                 protoimpl.MessageState `protogen:"open.v1"`
-	Id                    int64                  `protobuf:"varint,1,opt,name=Id,proto3" json:"Id,omitempty"`
-	ClusterId             int64                  `protobuf:"varint,2,opt,name=ClusterId,proto3" json:"ClusterId,omitempty"` //ссылка на запись в ClusterRecord
-	Start                 *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=Start,proto3" json:"Start,omitempty"`
-	CpuUsage              float64                `protobuf:"fixed64,4,opt,name=Cpu_usage,json=CpuUsage,proto3" json:"Cpu_usage,omitempty"`
-	MemUsage              float64                `protobuf:"fixed64,5,opt,name=Mem_usage,json=MemUsage,proto3" json:"Mem_usage,omitempty"`
-	DiskUsage             float64                `protobuf:"fixed64,6,opt,name=Disk_usage,json=DiskUsage,proto3" json:"Disk_usage,omitempty"`                                     //скорость диска kbps
-	DiskTotalReadLatency  float64                `protobuf:"fixed64,7,opt,name=Disk_totalReadLatency,json=DiskTotalReadLatency,proto3" json:"Disk_totalReadLatency,omitempty"`    //Среднее время чтения с виртуального диска
-	DiskTotalWriteLatency float64                `protobuf:"fixed64,8,opt,name=Disk_totalWriteLatency,json=DiskTotalWriteLatency,proto3" json:"Disk_totalWriteLatency,omitempty"` //Среднее время записи на виртуальный диск
-	DiskWrite             float64                `protobuf:"fixed64,9,opt,name=Disk_write,json=DiskWrite,proto3" json:"Disk_write,omitempty"`                                     //Скорость записи данных на виртуальный диск kbps
-	DiskRead              float64                `protobuf:"fixed64,10,opt,name=Disk_read,json=DiskRead,proto3" json:"Disk_read,omitempty"`                                       //Скорость чтения данных с виртуального диска kbps
-	NetUsage              float64                `protobuf:"fixed64,11,opt,name=Net_usage,json=NetUsage,proto3" json:"Net_usage,omitempty"`                                       //Использование сети (комбинированные скорости передачи и скорости приема) в течение интервала kbps
-	NetReceived           float64                `protobuf:"fixed64,12,opt,name=Net_received,json=NetReceived,proto3" json:"Net_received,omitempty"`                              //Использование сети (скорость приема) в течение интервала kbps
-	NetTransmitted        float64                `protobuf:"fixed64,13,opt,name=Net_transmitted,json=NetTransmitted,proto3" json:"Net_transmitted,omitempty"`                     //Использование сети (скорость передачи) в течение интервала kbps
-	CpuUtilization        float64                `protobuf:"fixed64,14,opt,name=Cpu_utilization,json=CpuUtilization,proto3" json:"Cpu_utilization,omitempty"`                     //CPU utilization кластера, % (средневзвешенная по хостам)
-	CpuReadyMs            float64                `protobuf:"fixed64,15,opt,name=Cpu_ready_ms,json=CpuReadyMs,proto3" json:"Cpu_ready_ms,omitempty"`                               //CPU ready, среднее по ВМ кластера, мс
-	CpuReadyMaxMs         float64                `protobuf:"fixed64,16,opt,name=Cpu_ready_max_ms,json=CpuReadyMaxMs,proto3" json:"Cpu_ready_max_ms,omitempty"`                    //CPU ready, максимум по ВМ кластера, мс
-	MemBalloonMb          float64                `protobuf:"fixed64,17,opt,name=Mem_balloon_mb,json=MemBalloonMb,proto3" json:"Mem_balloon_mb,omitempty"`                         //Memory balloon, сумма по ВМ, МБ
-	MemSwapMb             float64                `protobuf:"fixed64,18,opt,name=Mem_swap_mb,json=MemSwapMb,proto3" json:"Mem_swap_mb,omitempty"`                                  //Memory swap, сумма по ВМ, МБ
-	DiskReadIops          float64                `protobuf:"fixed64,19,opt,name=Disk_read_iops,json=DiskReadIops,proto3" json:"Disk_read_iops,omitempty"`                         //Disk read IOPS, сумма по ВМ
-	DiskWriteIops         float64                `protobuf:"fixed64,20,opt,name=Disk_write_iops,json=DiskWriteIops,proto3" json:"Disk_write_iops,omitempty"`                      //Disk write IOPS, сумма по ВМ
-	CpuCostopMs           float64                `protobuf:"fixed64,21,opt,name=Cpu_costop_ms,json=CpuCostopMs,proto3" json:"Cpu_costop_ms,omitempty"`                            //CPU co-stop, среднее по ВМ, мс
-	CpuCostopMaxMs        float64                `protobuf:"fixed64,22,opt,name=Cpu_costop_max_ms,json=CpuCostopMaxMs,proto3" json:"Cpu_costop_max_ms,omitempty"`                 //CPU co-stop, максимум по ВМ, мс
-	MemCompressedMb       float64                `protobuf:"fixed64,23,opt,name=Mem_compressed_mb,json=MemCompressedMb,proto3" json:"Mem_compressed_mb,omitempty"`                //Memory compressed, сумма по ВМ, МБ
-	unknownFields         protoimpl.UnknownFields
-	sizeCache             protoimpl.SizeCache
+	state                       protoimpl.MessageState `protogen:"open.v1"`
+	Id                          int64                  `protobuf:"varint,1,opt,name=Id,proto3" json:"Id,omitempty"`
+	ClusterId                   int64                  `protobuf:"varint,2,opt,name=ClusterId,proto3" json:"ClusterId,omitempty"` //ссылка на запись в ClusterRecord
+	Start                       *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=Start,proto3" json:"Start,omitempty"`
+	CpuUsage                    float64                `protobuf:"fixed64,4,opt,name=Cpu_usage,json=CpuUsage,proto3" json:"Cpu_usage,omitempty"`
+	MemUsage                    float64                `protobuf:"fixed64,5,opt,name=Mem_usage,json=MemUsage,proto3" json:"Mem_usage,omitempty"`
+	DiskUsage                   float64                `protobuf:"fixed64,6,opt,name=Disk_usage,json=DiskUsage,proto3" json:"Disk_usage,omitempty"`                                     //скорость диска kbps
+	DiskTotalReadLatency        float64                `protobuf:"fixed64,7,opt,name=Disk_totalReadLatency,json=DiskTotalReadLatency,proto3" json:"Disk_totalReadLatency,omitempty"`    //Среднее время чтения с виртуального диска
+	DiskTotalWriteLatency       float64                `protobuf:"fixed64,8,opt,name=Disk_totalWriteLatency,json=DiskTotalWriteLatency,proto3" json:"Disk_totalWriteLatency,omitempty"` //Среднее время записи на виртуальный диск
+	DiskWrite                   float64                `protobuf:"fixed64,9,opt,name=Disk_write,json=DiskWrite,proto3" json:"Disk_write,omitempty"`                                     //Скорость записи данных на виртуальный диск kbps
+	DiskRead                    float64                `protobuf:"fixed64,10,opt,name=Disk_read,json=DiskRead,proto3" json:"Disk_read,omitempty"`                                       //Скорость чтения данных с виртуального диска kbps
+	NetUsage                    float64                `protobuf:"fixed64,11,opt,name=Net_usage,json=NetUsage,proto3" json:"Net_usage,omitempty"`                                       //Использование сети (комбинированные скорости передачи и скорости приема) в течение интервала kbps
+	NetReceived                 float64                `protobuf:"fixed64,12,opt,name=Net_received,json=NetReceived,proto3" json:"Net_received,omitempty"`                              //Использование сети (скорость приема) в течение интервала kbps
+	NetTransmitted              float64                `protobuf:"fixed64,13,opt,name=Net_transmitted,json=NetTransmitted,proto3" json:"Net_transmitted,omitempty"`                     //Использование сети (скорость передачи) в течение интервала kbps
+	CpuUtilization              float64                `protobuf:"fixed64,14,opt,name=Cpu_utilization,json=CpuUtilization,proto3" json:"Cpu_utilization,omitempty"`                     //CPU utilization кластера, % (средневзвешенная по хостам)
+	CpuReadyMs                  float64                `protobuf:"fixed64,15,opt,name=Cpu_ready_ms,json=CpuReadyMs,proto3" json:"Cpu_ready_ms,omitempty"`                               //CPU ready, среднее по ВМ кластера, мс
+	CpuReadyMaxMs               float64                `protobuf:"fixed64,16,opt,name=Cpu_ready_max_ms,json=CpuReadyMaxMs,proto3" json:"Cpu_ready_max_ms,omitempty"`                    //CPU ready, максимум по ВМ кластера, мс
+	MemBalloonMb                float64                `protobuf:"fixed64,17,opt,name=Mem_balloon_mb,json=MemBalloonMb,proto3" json:"Mem_balloon_mb,omitempty"`                         //Memory balloon, сумма по ВМ, МБ
+	MemSwapMb                   float64                `protobuf:"fixed64,18,opt,name=Mem_swap_mb,json=MemSwapMb,proto3" json:"Mem_swap_mb,omitempty"`                                  //Memory swap, сумма по ВМ, МБ
+	DiskReadIops                float64                `protobuf:"fixed64,19,opt,name=Disk_read_iops,json=DiskReadIops,proto3" json:"Disk_read_iops,omitempty"`                         //Disk read IOPS, сумма по ВМ
+	DiskWriteIops               float64                `protobuf:"fixed64,20,opt,name=Disk_write_iops,json=DiskWriteIops,proto3" json:"Disk_write_iops,omitempty"`                      //Disk write IOPS, сумма по ВМ
+	CpuCostopMs                 float64                `protobuf:"fixed64,21,opt,name=Cpu_costop_ms,json=CpuCostopMs,proto3" json:"Cpu_costop_ms,omitempty"`                            //CPU co-stop, среднее по ВМ, мс
+	CpuCostopMaxMs              float64                `protobuf:"fixed64,22,opt,name=Cpu_costop_max_ms,json=CpuCostopMaxMs,proto3" json:"Cpu_costop_max_ms,omitempty"`                 //CPU co-stop, максимум по ВМ, мс
+	MemCompressedMb             float64                `protobuf:"fixed64,23,opt,name=Mem_compressed_mb,json=MemCompressedMb,proto3" json:"Mem_compressed_mb,omitempty"`                //Memory compressed, сумма по ВМ, МБ
+	HostDiskReadIops            float64                `protobuf:"fixed64,24,opt,name=Host_disk_read_iops,json=HostDiskReadIops,proto3" json:"Host_disk_read_iops,omitempty"`
+	HostDiskWriteIops           float64                `protobuf:"fixed64,25,opt,name=Host_disk_write_iops,json=HostDiskWriteIops,proto3" json:"Host_disk_write_iops,omitempty"`
+	HostDiskQueueReadLatencyMs  float64                `protobuf:"fixed64,26,opt,name=Host_disk_queue_read_latency_ms,json=HostDiskQueueReadLatencyMs,proto3" json:"Host_disk_queue_read_latency_ms,omitempty"`
+	HostDiskQueueWriteLatencyMs float64                `protobuf:"fixed64,27,opt,name=Host_disk_queue_write_latency_ms,json=HostDiskQueueWriteLatencyMs,proto3" json:"Host_disk_queue_write_latency_ms,omitempty"`
+	HostNetDroppedRx            float64                `protobuf:"fixed64,28,opt,name=Host_net_dropped_rx,json=HostNetDroppedRx,proto3" json:"Host_net_dropped_rx,omitempty"`
+	HostNetDroppedTx            float64                `protobuf:"fixed64,29,opt,name=Host_net_dropped_tx,json=HostNetDroppedTx,proto3" json:"Host_net_dropped_tx,omitempty"`
+	HostNetErrorsRx             float64                `protobuf:"fixed64,30,opt,name=Host_net_errors_rx,json=HostNetErrorsRx,proto3" json:"Host_net_errors_rx,omitempty"`
+	HostNetErrorsTx             float64                `protobuf:"fixed64,31,opt,name=Host_net_errors_tx,json=HostNetErrorsTx,proto3" json:"Host_net_errors_tx,omitempty"`
+	unknownFields               protoimpl.UnknownFields
+	sizeCache                   protoimpl.SizeCache
 }
 
 func (x *ClusterPerf) Reset() {
@@ -3973,6 +4173,62 @@ func (x *ClusterPerf) GetCpuCostopMaxMs() float64 {
 func (x *ClusterPerf) GetMemCompressedMb() float64 {
 	if x != nil {
 		return x.MemCompressedMb
+	}
+	return 0
+}
+
+func (x *ClusterPerf) GetHostDiskReadIops() float64 {
+	if x != nil {
+		return x.HostDiskReadIops
+	}
+	return 0
+}
+
+func (x *ClusterPerf) GetHostDiskWriteIops() float64 {
+	if x != nil {
+		return x.HostDiskWriteIops
+	}
+	return 0
+}
+
+func (x *ClusterPerf) GetHostDiskQueueReadLatencyMs() float64 {
+	if x != nil {
+		return x.HostDiskQueueReadLatencyMs
+	}
+	return 0
+}
+
+func (x *ClusterPerf) GetHostDiskQueueWriteLatencyMs() float64 {
+	if x != nil {
+		return x.HostDiskQueueWriteLatencyMs
+	}
+	return 0
+}
+
+func (x *ClusterPerf) GetHostNetDroppedRx() float64 {
+	if x != nil {
+		return x.HostNetDroppedRx
+	}
+	return 0
+}
+
+func (x *ClusterPerf) GetHostNetDroppedTx() float64 {
+	if x != nil {
+		return x.HostNetDroppedTx
+	}
+	return 0
+}
+
+func (x *ClusterPerf) GetHostNetErrorsRx() float64 {
+	if x != nil {
+		return x.HostNetErrorsRx
+	}
+	return 0
+}
+
+func (x *ClusterPerf) GetHostNetErrorsTx() float64 {
+	if x != nil {
+		return x.HostNetErrorsTx
 	}
 	return 0
 }
@@ -4799,7 +5055,7 @@ const file_db_proto_rawDesc = "" +
 	"\n" +
 	"NetBilling\x18? \x01(\x01R\n" +
 	"NetBilling\x12\x1c\n" +
-	"\tIpAddress\x18@ \x01(\tR\tIpAddress\"\xf2/\n" +
+	"\tIpAddress\x18@ \x01(\tR\tIpAddress\"\xd8<\n" +
 	"\rClusterRecord\x12\x0e\n" +
 	"\x02Id\x18\x01 \x01(\x03R\x02Id\x12\x1c\n" +
 	"\tClusterId\x18\x02 \x01(\x03R\tClusterId\x12.\n" +
@@ -4930,7 +5186,31 @@ const file_db_proto_rawDesc = "" +
 	"\x12Cpu_costop_maximum\x18v \x01(\x01R\x10CpuCostopMaximum\x129\n" +
 	"\x19Mem_compressed_minimum_mb\x18w \x01(\x01R\x16MemCompressedMinimumMb\x129\n" +
 	"\x19Mem_compressed_average_mb\x18x \x01(\x01R\x16MemCompressedAverageMb\x129\n" +
-	"\x19Mem_compressed_maximum_mb\x18y \x01(\x01R\x16MemCompressedMaximumMb\"\xda\x06\n" +
+	"\x19Mem_compressed_maximum_mb\x18y \x01(\x01R\x16MemCompressedMaximumMb\x12<\n" +
+	"\x1bHost_disk_read_iops_minimum\x18z \x01(\x01R\x17HostDiskReadIopsMinimum\x12<\n" +
+	"\x1bHost_disk_read_iops_average\x18{ \x01(\x01R\x17HostDiskReadIopsAverage\x12<\n" +
+	"\x1bHost_disk_read_iops_maximum\x18| \x01(\x01R\x17HostDiskReadIopsMaximum\x12>\n" +
+	"\x1cHost_disk_write_iops_minimum\x18} \x01(\x01R\x18HostDiskWriteIopsMinimum\x12>\n" +
+	"\x1cHost_disk_write_iops_average\x18~ \x01(\x01R\x18HostDiskWriteIopsAverage\x12>\n" +
+	"\x1cHost_disk_write_iops_maximum\x18\x7f \x01(\x01R\x18HostDiskWriteIopsMaximum\x12S\n" +
+	"'Host_disk_queue_read_latency_ms_minimum\x18\x80\x01 \x01(\x01R!HostDiskQueueReadLatencyMsMinimum\x12S\n" +
+	"'Host_disk_queue_read_latency_ms_average\x18\x81\x01 \x01(\x01R!HostDiskQueueReadLatencyMsAverage\x12S\n" +
+	"'Host_disk_queue_read_latency_ms_maximum\x18\x82\x01 \x01(\x01R!HostDiskQueueReadLatencyMsMaximum\x12U\n" +
+	"(Host_disk_queue_write_latency_ms_minimum\x18\x83\x01 \x01(\x01R\"HostDiskQueueWriteLatencyMsMinimum\x12U\n" +
+	"(Host_disk_queue_write_latency_ms_average\x18\x84\x01 \x01(\x01R\"HostDiskQueueWriteLatencyMsAverage\x12U\n" +
+	"(Host_disk_queue_write_latency_ms_maximum\x18\x85\x01 \x01(\x01R\"HostDiskQueueWriteLatencyMsMaximum\x12=\n" +
+	"\x1bHost_net_dropped_rx_minimum\x18\x86\x01 \x01(\x01R\x17HostNetDroppedRxMinimum\x12=\n" +
+	"\x1bHost_net_dropped_rx_average\x18\x87\x01 \x01(\x01R\x17HostNetDroppedRxAverage\x12=\n" +
+	"\x1bHost_net_dropped_rx_maximum\x18\x88\x01 \x01(\x01R\x17HostNetDroppedRxMaximum\x12=\n" +
+	"\x1bHost_net_dropped_tx_minimum\x18\x89\x01 \x01(\x01R\x17HostNetDroppedTxMinimum\x12=\n" +
+	"\x1bHost_net_dropped_tx_average\x18\x8a\x01 \x01(\x01R\x17HostNetDroppedTxAverage\x12=\n" +
+	"\x1bHost_net_dropped_tx_maximum\x18\x8b\x01 \x01(\x01R\x17HostNetDroppedTxMaximum\x12;\n" +
+	"\x1aHost_net_errors_rx_minimum\x18\x8c\x01 \x01(\x01R\x16HostNetErrorsRxMinimum\x12;\n" +
+	"\x1aHost_net_errors_rx_average\x18\x8d\x01 \x01(\x01R\x16HostNetErrorsRxAverage\x12;\n" +
+	"\x1aHost_net_errors_rx_maximum\x18\x8e\x01 \x01(\x01R\x16HostNetErrorsRxMaximum\x12;\n" +
+	"\x1aHost_net_errors_tx_minimum\x18\x8f\x01 \x01(\x01R\x16HostNetErrorsTxMinimum\x12;\n" +
+	"\x1aHost_net_errors_tx_average\x18\x90\x01 \x01(\x01R\x16HostNetErrorsTxAverage\x12;\n" +
+	"\x1aHost_net_errors_tx_maximum\x18\x91\x01 \x01(\x01R\x16HostNetErrorsTxMaximum\"\xfe\t\n" +
 	"\vClusterPerf\x12\x0e\n" +
 	"\x02Id\x18\x01 \x01(\x03R\x02Id\x12\x1c\n" +
 	"\tClusterId\x18\x02 \x01(\x03R\tClusterId\x120\n" +
@@ -4958,7 +5238,15 @@ const file_db_proto_rawDesc = "" +
 	"\x0fDisk_write_iops\x18\x14 \x01(\x01R\rDiskWriteIops\x12\"\n" +
 	"\rCpu_costop_ms\x18\x15 \x01(\x01R\vCpuCostopMs\x12)\n" +
 	"\x11Cpu_costop_max_ms\x18\x16 \x01(\x01R\x0eCpuCostopMaxMs\x12*\n" +
-	"\x11Mem_compressed_mb\x18\x17 \x01(\x01R\x0fMemCompressedMb\"\xaa\x06\n" +
+	"\x11Mem_compressed_mb\x18\x17 \x01(\x01R\x0fMemCompressedMb\x12-\n" +
+	"\x13Host_disk_read_iops\x18\x18 \x01(\x01R\x10HostDiskReadIops\x12/\n" +
+	"\x14Host_disk_write_iops\x18\x19 \x01(\x01R\x11HostDiskWriteIops\x12C\n" +
+	"\x1fHost_disk_queue_read_latency_ms\x18\x1a \x01(\x01R\x1aHostDiskQueueReadLatencyMs\x12E\n" +
+	" Host_disk_queue_write_latency_ms\x18\x1b \x01(\x01R\x1bHostDiskQueueWriteLatencyMs\x12-\n" +
+	"\x13Host_net_dropped_rx\x18\x1c \x01(\x01R\x10HostNetDroppedRx\x12-\n" +
+	"\x13Host_net_dropped_tx\x18\x1d \x01(\x01R\x10HostNetDroppedTx\x12+\n" +
+	"\x12Host_net_errors_rx\x18\x1e \x01(\x01R\x0fHostNetErrorsRx\x12+\n" +
+	"\x12Host_net_errors_tx\x18\x1f \x01(\x01R\x0fHostNetErrorsTx\"\xaa\x06\n" +
 	"\bHostPerf\x12\x0e\n" +
 	"\x02Id\x18\x01 \x01(\x03R\x02Id\x12\x16\n" +
 	"\x06HostId\x18\x02 \x01(\x03R\x06HostId\x120\n" +

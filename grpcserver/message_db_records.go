@@ -133,6 +133,30 @@ func ClusterRecordToMessage(in *models.ClusterRecord, out *pb.ClusterRecord) {
 	out.MemCompressedMinimumMb = in.Mem_compressed_minimum_mb
 	out.MemCompressedAverageMb = in.Mem_compressed_average_mb
 	out.MemCompressedMaximumMb = in.Mem_compressed_maximum_mb
+	out.HostDiskReadIopsMinimum = in.Host_disk_read_iops_minimum
+	out.HostDiskReadIopsAverage = in.Host_disk_read_iops_average
+	out.HostDiskReadIopsMaximum = in.Host_disk_read_iops_maximum
+	out.HostDiskWriteIopsMinimum = in.Host_disk_write_iops_minimum
+	out.HostDiskWriteIopsAverage = in.Host_disk_write_iops_average
+	out.HostDiskWriteIopsMaximum = in.Host_disk_write_iops_maximum
+	out.HostDiskQueueReadLatencyMsMinimum = in.Host_disk_queue_read_latency_ms_minimum
+	out.HostDiskQueueReadLatencyMsAverage = in.Host_disk_queue_read_latency_ms_average
+	out.HostDiskQueueReadLatencyMsMaximum = in.Host_disk_queue_read_latency_ms_maximum
+	out.HostDiskQueueWriteLatencyMsMinimum = in.Host_disk_queue_write_latency_ms_minimum
+	out.HostDiskQueueWriteLatencyMsAverage = in.Host_disk_queue_write_latency_ms_average
+	out.HostDiskQueueWriteLatencyMsMaximum = in.Host_disk_queue_write_latency_ms_maximum
+	out.HostNetDroppedRxMinimum = in.Host_net_dropped_rx_minimum
+	out.HostNetDroppedRxAverage = in.Host_net_dropped_rx_average
+	out.HostNetDroppedRxMaximum = in.Host_net_dropped_rx_maximum
+	out.HostNetDroppedTxMinimum = in.Host_net_dropped_tx_minimum
+	out.HostNetDroppedTxAverage = in.Host_net_dropped_tx_average
+	out.HostNetDroppedTxMaximum = in.Host_net_dropped_tx_maximum
+	out.HostNetErrorsRxMinimum = in.Host_net_errors_rx_minimum
+	out.HostNetErrorsRxAverage = in.Host_net_errors_rx_average
+	out.HostNetErrorsRxMaximum = in.Host_net_errors_rx_maximum
+	out.HostNetErrorsTxMinimum = in.Host_net_errors_tx_minimum
+	out.HostNetErrorsTxAverage = in.Host_net_errors_tx_average
+	out.HostNetErrorsTxMaximum = in.Host_net_errors_tx_maximum
 }
 
 // MessageToClusterRecord конвертирует gRPC-сообщение pb.ClusterRecord в доменную модель models.ClusterRecord. При in == nil или out == nil ничего не делает.
@@ -260,6 +284,30 @@ func MessageToClusterRecord(in *pb.ClusterRecord, out *models.ClusterRecord) {
 	out.Mem_compressed_minimum_mb = in.MemCompressedMinimumMb
 	out.Mem_compressed_average_mb = in.MemCompressedAverageMb
 	out.Mem_compressed_maximum_mb = in.MemCompressedMaximumMb
+	out.Host_disk_read_iops_minimum = in.HostDiskReadIopsMinimum
+	out.Host_disk_read_iops_average = in.HostDiskReadIopsAverage
+	out.Host_disk_read_iops_maximum = in.HostDiskReadIopsMaximum
+	out.Host_disk_write_iops_minimum = in.HostDiskWriteIopsMinimum
+	out.Host_disk_write_iops_average = in.HostDiskWriteIopsAverage
+	out.Host_disk_write_iops_maximum = in.HostDiskWriteIopsMaximum
+	out.Host_disk_queue_read_latency_ms_minimum = in.HostDiskQueueReadLatencyMsMinimum
+	out.Host_disk_queue_read_latency_ms_average = in.HostDiskQueueReadLatencyMsAverage
+	out.Host_disk_queue_read_latency_ms_maximum = in.HostDiskQueueReadLatencyMsMaximum
+	out.Host_disk_queue_write_latency_ms_minimum = in.HostDiskQueueWriteLatencyMsMinimum
+	out.Host_disk_queue_write_latency_ms_average = in.HostDiskQueueWriteLatencyMsAverage
+	out.Host_disk_queue_write_latency_ms_maximum = in.HostDiskQueueWriteLatencyMsMaximum
+	out.Host_net_dropped_rx_minimum = in.HostNetDroppedRxMinimum
+	out.Host_net_dropped_rx_average = in.HostNetDroppedRxAverage
+	out.Host_net_dropped_rx_maximum = in.HostNetDroppedRxMaximum
+	out.Host_net_dropped_tx_minimum = in.HostNetDroppedTxMinimum
+	out.Host_net_dropped_tx_average = in.HostNetDroppedTxAverage
+	out.Host_net_dropped_tx_maximum = in.HostNetDroppedTxMaximum
+	out.Host_net_errors_rx_minimum = in.HostNetErrorsRxMinimum
+	out.Host_net_errors_rx_average = in.HostNetErrorsRxAverage
+	out.Host_net_errors_rx_maximum = in.HostNetErrorsRxMaximum
+	out.Host_net_errors_tx_minimum = in.HostNetErrorsTxMinimum
+	out.Host_net_errors_tx_average = in.HostNetErrorsTxAverage
+	out.Host_net_errors_tx_maximum = in.HostNetErrorsTxMaximum
 }
 
 // HostRecordToMessage конвертирует доменную модель models.HostRecord в gRPC-сообщение pb.HostRecord. При in == nil или out == nil ничего не делает.
@@ -597,6 +645,14 @@ func ClusterPerfToMessage(in *models.ClusterPerf, out *pb.ClusterPerf) {
 	out.CpuCostopMs = in.Cpu_costop_ms
 	out.CpuCostopMaxMs = in.Cpu_costop_max_ms
 	out.MemCompressedMb = in.Mem_compressed_mb
+	out.HostDiskReadIops = in.Host_disk_read_iops
+	out.HostDiskWriteIops = in.Host_disk_write_iops
+	out.HostDiskQueueReadLatencyMs = in.Host_disk_queue_read_latency_ms
+	out.HostDiskQueueWriteLatencyMs = in.Host_disk_queue_write_latency_ms
+	out.HostNetDroppedRx = in.Host_net_dropped_rx
+	out.HostNetDroppedTx = in.Host_net_dropped_tx
+	out.HostNetErrorsRx = in.Host_net_errors_rx
+	out.HostNetErrorsTx = in.Host_net_errors_tx
 }
 
 // MessageToClusterPerf выполняет обратную конвертацию pb.ClusterPerf в models.ClusterPerf.
@@ -628,6 +684,14 @@ func MessageToClusterPerf(in *pb.ClusterPerf, out *models.ClusterPerf) {
 	out.Cpu_costop_ms = in.CpuCostopMs
 	out.Cpu_costop_max_ms = in.CpuCostopMaxMs
 	out.Mem_compressed_mb = in.MemCompressedMb
+	out.Host_disk_read_iops = in.HostDiskReadIops
+	out.Host_disk_write_iops = in.HostDiskWriteIops
+	out.Host_disk_queue_read_latency_ms = in.HostDiskQueueReadLatencyMs
+	out.Host_disk_queue_write_latency_ms = in.HostDiskQueueWriteLatencyMs
+	out.Host_net_dropped_rx = in.HostNetDroppedRx
+	out.Host_net_dropped_tx = in.HostNetDroppedTx
+	out.Host_net_errors_rx = in.HostNetErrorsRx
+	out.Host_net_errors_tx = in.HostNetErrorsTx
 }
 
 // HostPerfToMessage конвертирует models.HostPerf в gRPC-сообщение pb.HostPerf.

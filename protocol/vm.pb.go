@@ -2327,31 +2327,39 @@ func (x *HSPerf) GetNetErrorsTx() float64 {
 }
 
 type CLPerf struct {
-	state                 protoimpl.MessageState `protogen:"open.v1"`
-	Id                    int64                  `protobuf:"varint,1,opt,name=Id,proto3" json:"Id,omitempty"`
-	Start                 *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=Start,proto3" json:"Start,omitempty"`
-	CpuUsage              float64                `protobuf:"fixed64,3,opt,name=CpuUsage,proto3" json:"CpuUsage,omitempty"`
-	CpuUtilization        float64                `protobuf:"fixed64,4,opt,name=CpuUtilization,proto3" json:"CpuUtilization,omitempty"`
-	MemUsage              float64                `protobuf:"fixed64,5,opt,name=MemUsage,proto3" json:"MemUsage,omitempty"`
-	DiskUsage             float64                `protobuf:"fixed64,6,opt,name=DiskUsage,proto3" json:"DiskUsage,omitempty"`
-	DiskWrite             float64                `protobuf:"fixed64,7,opt,name=DiskWrite,proto3" json:"DiskWrite,omitempty"`
-	DiskRead              float64                `protobuf:"fixed64,8,opt,name=DiskRead,proto3" json:"DiskRead,omitempty"`
-	NetUsage              float64                `protobuf:"fixed64,9,opt,name=NetUsage,proto3" json:"NetUsage,omitempty"`
-	NetReceived           float64                `protobuf:"fixed64,10,opt,name=NetReceived,proto3" json:"NetReceived,omitempty"`
-	NetTransmitted        float64                `protobuf:"fixed64,11,opt,name=NetTransmitted,proto3" json:"NetTransmitted,omitempty"`
-	DiskTotalReadLatency  float64                `protobuf:"fixed64,12,opt,name=DiskTotalReadLatency,proto3" json:"DiskTotalReadLatency,omitempty"`
-	DiskTotalWriteLatency float64                `protobuf:"fixed64,13,opt,name=DiskTotalWriteLatency,proto3" json:"DiskTotalWriteLatency,omitempty"`
-	CpuReadyMs            float64                `protobuf:"fixed64,14,opt,name=CpuReadyMs,proto3" json:"CpuReadyMs,omitempty"`
-	CpuReadyMaxMs         float64                `protobuf:"fixed64,15,opt,name=CpuReadyMaxMs,proto3" json:"CpuReadyMaxMs,omitempty"`
-	MemBalloonMB          float64                `protobuf:"fixed64,16,opt,name=MemBalloonMB,proto3" json:"MemBalloonMB,omitempty"`
-	MemSwapMB             float64                `protobuf:"fixed64,17,opt,name=MemSwapMB,proto3" json:"MemSwapMB,omitempty"`
-	DiskReadIOPS          float64                `protobuf:"fixed64,18,opt,name=DiskReadIOPS,proto3" json:"DiskReadIOPS,omitempty"`
-	DiskWriteIOPS         float64                `protobuf:"fixed64,19,opt,name=DiskWriteIOPS,proto3" json:"DiskWriteIOPS,omitempty"`
-	CPUCostopMs           float64                `protobuf:"fixed64,20,opt,name=CPUCostopMs,proto3" json:"CPUCostopMs,omitempty"`
-	CPUCostopMaxMs        float64                `protobuf:"fixed64,21,opt,name=CPUCostopMaxMs,proto3" json:"CPUCostopMaxMs,omitempty"`
-	MemCompressedMB       float64                `protobuf:"fixed64,22,opt,name=MemCompressedMB,proto3" json:"MemCompressedMB,omitempty"`
-	unknownFields         protoimpl.UnknownFields
-	sizeCache             protoimpl.SizeCache
+	state                       protoimpl.MessageState `protogen:"open.v1"`
+	Id                          int64                  `protobuf:"varint,1,opt,name=Id,proto3" json:"Id,omitempty"`
+	Start                       *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=Start,proto3" json:"Start,omitempty"`
+	CpuUsage                    float64                `protobuf:"fixed64,3,opt,name=CpuUsage,proto3" json:"CpuUsage,omitempty"`
+	CpuUtilization              float64                `protobuf:"fixed64,4,opt,name=CpuUtilization,proto3" json:"CpuUtilization,omitempty"`
+	MemUsage                    float64                `protobuf:"fixed64,5,opt,name=MemUsage,proto3" json:"MemUsage,omitempty"`
+	DiskUsage                   float64                `protobuf:"fixed64,6,opt,name=DiskUsage,proto3" json:"DiskUsage,omitempty"`
+	DiskWrite                   float64                `protobuf:"fixed64,7,opt,name=DiskWrite,proto3" json:"DiskWrite,omitempty"`
+	DiskRead                    float64                `protobuf:"fixed64,8,opt,name=DiskRead,proto3" json:"DiskRead,omitempty"`
+	NetUsage                    float64                `protobuf:"fixed64,9,opt,name=NetUsage,proto3" json:"NetUsage,omitempty"`
+	NetReceived                 float64                `protobuf:"fixed64,10,opt,name=NetReceived,proto3" json:"NetReceived,omitempty"`
+	NetTransmitted              float64                `protobuf:"fixed64,11,opt,name=NetTransmitted,proto3" json:"NetTransmitted,omitempty"`
+	DiskTotalReadLatency        float64                `protobuf:"fixed64,12,opt,name=DiskTotalReadLatency,proto3" json:"DiskTotalReadLatency,omitempty"`
+	DiskTotalWriteLatency       float64                `protobuf:"fixed64,13,opt,name=DiskTotalWriteLatency,proto3" json:"DiskTotalWriteLatency,omitempty"`
+	CpuReadyMs                  float64                `protobuf:"fixed64,14,opt,name=CpuReadyMs,proto3" json:"CpuReadyMs,omitempty"`
+	CpuReadyMaxMs               float64                `protobuf:"fixed64,15,opt,name=CpuReadyMaxMs,proto3" json:"CpuReadyMaxMs,omitempty"`
+	MemBalloonMB                float64                `protobuf:"fixed64,16,opt,name=MemBalloonMB,proto3" json:"MemBalloonMB,omitempty"`
+	MemSwapMB                   float64                `protobuf:"fixed64,17,opt,name=MemSwapMB,proto3" json:"MemSwapMB,omitempty"`
+	DiskReadIOPS                float64                `protobuf:"fixed64,18,opt,name=DiskReadIOPS,proto3" json:"DiskReadIOPS,omitempty"`
+	DiskWriteIOPS               float64                `protobuf:"fixed64,19,opt,name=DiskWriteIOPS,proto3" json:"DiskWriteIOPS,omitempty"`
+	CPUCostopMs                 float64                `protobuf:"fixed64,20,opt,name=CPUCostopMs,proto3" json:"CPUCostopMs,omitempty"`
+	CPUCostopMaxMs              float64                `protobuf:"fixed64,21,opt,name=CPUCostopMaxMs,proto3" json:"CPUCostopMaxMs,omitempty"`
+	MemCompressedMB             float64                `protobuf:"fixed64,22,opt,name=MemCompressedMB,proto3" json:"MemCompressedMB,omitempty"`
+	HostDiskReadIOPS            float64                `protobuf:"fixed64,23,opt,name=HostDiskReadIOPS,proto3" json:"HostDiskReadIOPS,omitempty"`
+	HostDiskWriteIOPS           float64                `protobuf:"fixed64,24,opt,name=HostDiskWriteIOPS,proto3" json:"HostDiskWriteIOPS,omitempty"`
+	HostDiskQueueReadLatencyMs  float64                `protobuf:"fixed64,25,opt,name=HostDiskQueueReadLatencyMs,proto3" json:"HostDiskQueueReadLatencyMs,omitempty"`
+	HostDiskQueueWriteLatencyMs float64                `protobuf:"fixed64,26,opt,name=HostDiskQueueWriteLatencyMs,proto3" json:"HostDiskQueueWriteLatencyMs,omitempty"`
+	HostNetDroppedRx            float64                `protobuf:"fixed64,27,opt,name=HostNetDroppedRx,proto3" json:"HostNetDroppedRx,omitempty"`
+	HostNetDroppedTx            float64                `protobuf:"fixed64,28,opt,name=HostNetDroppedTx,proto3" json:"HostNetDroppedTx,omitempty"`
+	HostNetErrorsRx             float64                `protobuf:"fixed64,29,opt,name=HostNetErrorsRx,proto3" json:"HostNetErrorsRx,omitempty"`
+	HostNetErrorsTx             float64                `protobuf:"fixed64,30,opt,name=HostNetErrorsTx,proto3" json:"HostNetErrorsTx,omitempty"`
+	unknownFields               protoimpl.UnknownFields
+	sizeCache                   protoimpl.SizeCache
 }
 
 func (x *CLPerf) Reset() {
@@ -2534,6 +2542,62 @@ func (x *CLPerf) GetCPUCostopMaxMs() float64 {
 func (x *CLPerf) GetMemCompressedMB() float64 {
 	if x != nil {
 		return x.MemCompressedMB
+	}
+	return 0
+}
+
+func (x *CLPerf) GetHostDiskReadIOPS() float64 {
+	if x != nil {
+		return x.HostDiskReadIOPS
+	}
+	return 0
+}
+
+func (x *CLPerf) GetHostDiskWriteIOPS() float64 {
+	if x != nil {
+		return x.HostDiskWriteIOPS
+	}
+	return 0
+}
+
+func (x *CLPerf) GetHostDiskQueueReadLatencyMs() float64 {
+	if x != nil {
+		return x.HostDiskQueueReadLatencyMs
+	}
+	return 0
+}
+
+func (x *CLPerf) GetHostDiskQueueWriteLatencyMs() float64 {
+	if x != nil {
+		return x.HostDiskQueueWriteLatencyMs
+	}
+	return 0
+}
+
+func (x *CLPerf) GetHostNetDroppedRx() float64 {
+	if x != nil {
+		return x.HostNetDroppedRx
+	}
+	return 0
+}
+
+func (x *CLPerf) GetHostNetDroppedTx() float64 {
+	if x != nil {
+		return x.HostNetDroppedTx
+	}
+	return 0
+}
+
+func (x *CLPerf) GetHostNetErrorsRx() float64 {
+	if x != nil {
+		return x.HostNetErrorsRx
+	}
+	return 0
+}
+
+func (x *CLPerf) GetHostNetErrorsTx() float64 {
+	if x != nil {
+		return x.HostNetErrorsTx
 	}
 	return 0
 }
@@ -12841,7 +12905,7 @@ const file_vm_proto_rawDesc = "" +
 	"\fNetDroppedRx\x18\x12 \x01(\x01R\fNetDroppedRx\x12\"\n" +
 	"\fNetDroppedTx\x18\x13 \x01(\x01R\fNetDroppedTx\x12 \n" +
 	"\vNetErrorsRx\x18\x14 \x01(\x01R\vNetErrorsRx\x12 \n" +
-	"\vNetErrorsTx\x18\x15 \x01(\x01R\vNetErrorsTx\"\x98\x06\n" +
+	"\vNetErrorsTx\x18\x15 \x01(\x01R\vNetErrorsTx\"\xa0\t\n" +
 	"\x06CLPerf\x12\x0e\n" +
 	"\x02Id\x18\x01 \x01(\x03R\x02Id\x120\n" +
 	"\x05Start\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x05Start\x12\x1a\n" +
@@ -12867,7 +12931,15 @@ const file_vm_proto_rawDesc = "" +
 	"\rDiskWriteIOPS\x18\x13 \x01(\x01R\rDiskWriteIOPS\x12 \n" +
 	"\vCPUCostopMs\x18\x14 \x01(\x01R\vCPUCostopMs\x12&\n" +
 	"\x0eCPUCostopMaxMs\x18\x15 \x01(\x01R\x0eCPUCostopMaxMs\x12(\n" +
-	"\x0fMemCompressedMB\x18\x16 \x01(\x01R\x0fMemCompressedMB\"I\n" +
+	"\x0fMemCompressedMB\x18\x16 \x01(\x01R\x0fMemCompressedMB\x12*\n" +
+	"\x10HostDiskReadIOPS\x18\x17 \x01(\x01R\x10HostDiskReadIOPS\x12,\n" +
+	"\x11HostDiskWriteIOPS\x18\x18 \x01(\x01R\x11HostDiskWriteIOPS\x12>\n" +
+	"\x1aHostDiskQueueReadLatencyMs\x18\x19 \x01(\x01R\x1aHostDiskQueueReadLatencyMs\x12@\n" +
+	"\x1bHostDiskQueueWriteLatencyMs\x18\x1a \x01(\x01R\x1bHostDiskQueueWriteLatencyMs\x12*\n" +
+	"\x10HostNetDroppedRx\x18\x1b \x01(\x01R\x10HostNetDroppedRx\x12*\n" +
+	"\x10HostNetDroppedTx\x18\x1c \x01(\x01R\x10HostNetDroppedTx\x12(\n" +
+	"\x0fHostNetErrorsRx\x18\x1d \x01(\x01R\x0fHostNetErrorsRx\x12(\n" +
+	"\x0fHostNetErrorsTx\x18\x1e \x01(\x01R\x0fHostNetErrorsTx\"I\n" +
 	"\vVMPerfSlice\x12\x14\n" +
 	"\x05Count\x18\x01 \x01(\x03R\x05Count\x12$\n" +
 	"\x04Perf\x18\x02 \x03(\v2\x10.protocol.VMPerfR\x04Perf\"I\n" +

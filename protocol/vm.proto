@@ -420,6 +420,14 @@ message CLPerf {
   double CPUCostopMs = 20;
   double CPUCostopMaxMs = 21;
   double MemCompressedMB = 22;
+  double HostDiskReadIOPS = 23;
+  double HostDiskWriteIOPS = 24;
+  double HostDiskQueueReadLatencyMs = 25;
+  double HostDiskQueueWriteLatencyMs = 26;
+  double HostNetDroppedRx = 27;
+  double HostNetDroppedTx = 28;
+  double HostNetErrorsRx = 29;
+  double HostNetErrorsTx = 30;
 }
 
 //

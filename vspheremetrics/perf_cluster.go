@@ -173,6 +173,7 @@ func (cl *Cluster) CalcPerfomance() {
 
 		cpuWeightSum, memWeightSum := 0.0, 0.0
 		hostWithPerf := 0
+		queueReadSum, queueWriteSum := 0.0, 0.0
 		for _, hs := range cl.Hosts {
 			if i < len(hs.Perf) {
 				if cl.Perf[i].Start.Equal(time.Time{}) {
@@ -204,6 +205,14 @@ func (cl *Cluster) CalcPerfomance() {
 				cl.Perf[i].NetUsage += hs.Perf[i].NetUsage
 				cl.Perf[i].NetReceived += hs.Perf[i].NetReceived
 				cl.Perf[i].NetTransmitted += hs.Perf[i].NetTransmitted
+				cl.Perf[i].HostDiskReadIOPS += hs.Perf[i].DiskReadIOPS
+				cl.Perf[i].HostDiskWriteIOPS += hs.Perf[i].DiskWriteIOPS
+				queueReadSum += hs.Perf[i].DiskQueueReadLatencyMs
+				queueWriteSum += hs.Perf[i].DiskQueueWriteLatencyMs
+				cl.Perf[i].HostNetDroppedRx += hs.Perf[i].NetDroppedRx
+				cl.Perf[i].HostNetDroppedTx += hs.Perf[i].NetDroppedTx
+				cl.Perf[i].HostNetErrorsRx += hs.Perf[i].NetErrorsRx
+				cl.Perf[i].HostNetErrorsTx += hs.Perf[i].NetErrorsTx
 				hostWithPerf++
 			}
 		}
@@ -217,6 +226,8 @@ func (cl *Cluster) CalcPerfomance() {
 		if hostWithPerf > 0 {
 			cl.Perf[i].DiskTotalReadLatency /= float64(hostWithPerf)
 			cl.Perf[i].DiskTotalWriteLatency /= float64(hostWithPerf)
+			cl.Perf[i].HostDiskQueueReadLatencyMs = queueReadSum / float64(hostWithPerf)
+			cl.Perf[i].HostDiskQueueWriteLatencyMs = queueWriteSum / float64(hostWithPerf)
 		}
 
 		if cl.CPUUsageMaximum < cl.Perf[i].CPUUsage {

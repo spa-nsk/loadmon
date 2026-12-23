@@ -222,6 +222,22 @@ func (this *MainController) SprSrvClusterPerfDay() {
 		{Title: "Память, compressed", Unit: "МБ", Series: map[string][]vmPerfSeriesPoint{
 			"Memory compressed": make([]vmPerfSeriesPoint, 0, len(todayPerf)),
 		}},
+		{Title: "Хосты, диск IOPS", Unit: "IOPS", Series: map[string][]vmPerfSeriesPoint{
+			"Host read IOPS":  make([]vmPerfSeriesPoint, 0, len(todayPerf)),
+			"Host write IOPS": make([]vmPerfSeriesPoint, 0, len(todayPerf)),
+		}},
+		{Title: "Хосты, очередь диска", Unit: "мс", Series: map[string][]vmPerfSeriesPoint{
+			"Queue read":  make([]vmPerfSeriesPoint, 0, len(todayPerf)),
+			"Queue write": make([]vmPerfSeriesPoint, 0, len(todayPerf)),
+		}},
+		{Title: "Хосты, сеть dropped", Unit: "пакеты", Series: map[string][]vmPerfSeriesPoint{
+			"Dropped Rx": make([]vmPerfSeriesPoint, 0, len(todayPerf)),
+			"Dropped Tx": make([]vmPerfSeriesPoint, 0, len(todayPerf)),
+		}},
+		{Title: "Хосты, сеть errors", Unit: "пакеты", Series: map[string][]vmPerfSeriesPoint{
+			"Errors Rx": make([]vmPerfSeriesPoint, 0, len(todayPerf)),
+			"Errors Tx": make([]vmPerfSeriesPoint, 0, len(todayPerf)),
+		}},
 	}
 
 	for _, p := range todayPerf {
@@ -246,6 +262,14 @@ func (this *MainController) SprSrvClusterPerfDay() {
 		charts[12].Series["CPU co-stop"] = append(charts[12].Series["CPU co-stop"], vmPerfSeriesPoint{T: t, V: p.CPUCostopMs})
 		charts[12].Series["CPU co-stop max"] = append(charts[12].Series["CPU co-stop max"], vmPerfSeriesPoint{T: t, V: p.CPUCostopMaxMs})
 		charts[13].Series["Memory compressed"] = append(charts[13].Series["Memory compressed"], vmPerfSeriesPoint{T: t, V: p.MemCompressedMB})
+		charts[14].Series["Host read IOPS"] = append(charts[14].Series["Host read IOPS"], vmPerfSeriesPoint{T: t, V: p.HostDiskReadIOPS})
+		charts[14].Series["Host write IOPS"] = append(charts[14].Series["Host write IOPS"], vmPerfSeriesPoint{T: t, V: p.HostDiskWriteIOPS})
+		charts[15].Series["Queue read"] = append(charts[15].Series["Queue read"], vmPerfSeriesPoint{T: t, V: p.HostDiskQueueReadLatencyMs})
+		charts[15].Series["Queue write"] = append(charts[15].Series["Queue write"], vmPerfSeriesPoint{T: t, V: p.HostDiskQueueWriteLatencyMs})
+		charts[16].Series["Dropped Rx"] = append(charts[16].Series["Dropped Rx"], vmPerfSeriesPoint{T: t, V: p.HostNetDroppedRx})
+		charts[16].Series["Dropped Tx"] = append(charts[16].Series["Dropped Tx"], vmPerfSeriesPoint{T: t, V: p.HostNetDroppedTx})
+		charts[17].Series["Errors Rx"] = append(charts[17].Series["Errors Rx"], vmPerfSeriesPoint{T: t, V: p.HostNetErrorsRx})
+		charts[17].Series["Errors Tx"] = append(charts[17].Series["Errors Tx"], vmPerfSeriesPoint{T: t, V: p.HostNetErrorsTx})
 	}
 	// Ёмкость datastore'ов - текущий срез кластера (исторические значения
 	// доступны в /clusterperfperiod по ClusterRecord).

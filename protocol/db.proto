@@ -547,6 +547,30 @@ message ClusterRecord {
   double Mem_compressed_minimum_mb = 119;
   double Mem_compressed_average_mb = 120;
   double Mem_compressed_maximum_mb = 121;
+  double Host_disk_read_iops_minimum = 122;
+  double Host_disk_read_iops_average = 123;
+  double Host_disk_read_iops_maximum = 124;
+  double Host_disk_write_iops_minimum = 125;
+  double Host_disk_write_iops_average = 126;
+  double Host_disk_write_iops_maximum = 127;
+  double Host_disk_queue_read_latency_ms_minimum = 128;
+  double Host_disk_queue_read_latency_ms_average = 129;
+  double Host_disk_queue_read_latency_ms_maximum = 130;
+  double Host_disk_queue_write_latency_ms_minimum = 131;
+  double Host_disk_queue_write_latency_ms_average = 132;
+  double Host_disk_queue_write_latency_ms_maximum = 133;
+  double Host_net_dropped_rx_minimum = 134;
+  double Host_net_dropped_rx_average = 135;
+  double Host_net_dropped_rx_maximum = 136;
+  double Host_net_dropped_tx_minimum = 137;
+  double Host_net_dropped_tx_average = 138;
+  double Host_net_dropped_tx_maximum = 139;
+  double Host_net_errors_rx_minimum = 140;
+  double Host_net_errors_rx_average = 141;
+  double Host_net_errors_rx_maximum = 142;
+  double Host_net_errors_tx_minimum = 143;
+  double Host_net_errors_tx_average = 144;
+  double Host_net_errors_tx_maximum = 145;
 }
 
 message ClusterPerf{
@@ -573,6 +597,14 @@ message ClusterPerf{
   double              Cpu_costop_ms = 21;        //CPU co-stop, среднее по ВМ, мс
   double              Cpu_costop_max_ms = 22;    //CPU co-stop, максимум по ВМ, мс
   double              Mem_compressed_mb = 23;    //Memory compressed, сумма по ВМ, МБ
+  double              Host_disk_read_iops = 24;
+  double              Host_disk_write_iops = 25;
+  double              Host_disk_queue_read_latency_ms = 26;
+  double              Host_disk_queue_write_latency_ms = 27;
+  double              Host_net_dropped_rx = 28;
+  double              Host_net_dropped_tx = 29;
+  double              Host_net_errors_rx = 30;
+  double              Host_net_errors_tx = 31;
 }
 
 message HostPerf{
