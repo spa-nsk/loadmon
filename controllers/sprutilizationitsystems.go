@@ -106,6 +106,73 @@ func (this *MainController) SprUtilizationItSystemsData() {
 	this.ServeJSON()
 }
 
+// util3DITServerSearchHit — подсказка имени сервера из справочника
+// ServerSprRecords для поля «Серверы» на странице утилизации ИТ-систем.
+type util3DITServerSearchHit struct {
+	Name string `json:"name"`
+	FQDN string `json:"fqdn,omitempty"`
+}
+
+// SprUtilizationItSystemsServerSearch отдаёт JSON-подсказки имён серверов
+// (до 20) из активных записей справочника ServerSprRecords. Поиск идёт по
+// Name/NameFQDN/NameInfo: сначала по префиксу, потом по подстроке.
+//
+// Маршрут: /sprsrv/utilizationitsystems/serversearch?q=...
+func (this *MainController) SprUtilizationItSystemsServerSearch() {
+	hitsOut := make([]util3DITServerSearchHit, 0)
+	q := strings.TrimSpace(this.GetString("q"))
+	if _, ok := this.GetSession("loadmon").(models.LoadFilter); ok && q != "" {
+		const limit = 20
+		seen := map[string]bool{}
+		add := func(qs orm.QuerySeter) {
+			if len(hitsOut) >= limit {
+				return
+			}
+			var recs []models.ServerSprRecords
+			if _, err := qs.Limit(limit).All(&recs, "Name", "NameFQDN", "NameInfo"); err != nil {
+				return
+			}
+			for i := range recs {
+				if len(hitsOut) >= limit {
+					return
+				}
+				name := firstNonEmpty(strings.TrimSpace(recs[i].Name), strings.TrimSpace(recs[i].NameFQDN), strings.TrimSpace(recs[i].NameInfo))
+				if name == "" {
+					continue
+				}
+				key := strings.ToLower(name)
+				if seen[key] {
+					continue
+				}
+				seen[key] = true
+				fqdn := strings.TrimSpace(recs[i].NameFQDN)
+				if strings.EqualFold(fqdn, name) {
+					fqdn = ""
+				}
+				hitsOut = append(hitsOut, util3DITServerSearchHit{Name: name, FQDN: fqdn})
+			}
+		}
+		o := orm.NewOrm()
+		base := func() orm.QuerySeter {
+			return o.QueryTable("server_spr_records")
+		}
+		prefixCond := orm.NewCondition().And("Active", 1).AndCond(orm.NewCondition().
+			Or("Name__istartswith", q).
+			Or("NameFQDN__istartswith", q).
+			Or("NameInfo__istartswith", q))
+		add(base().SetCond(models.ExcludeDestroyedCond(prefixCond)).OrderBy("Name", "NameFQDN"))
+		if len(hitsOut) < limit {
+			containsCond := orm.NewCondition().And("Active", 1).AndCond(orm.NewCondition().
+				Or("Name__icontains", q).
+				Or("NameFQDN__icontains", q).
+				Or("NameInfo__icontains", q))
+			add(base().SetCond(models.ExcludeDestroyedCond(containsCond)).OrderBy("Name", "NameFQDN"))
+		}
+	}
+	this.Data["json"] = hitsOut
+	this.ServeJSON()
+}
+
 // util3DITServer — сервер внутри карточки ИТ-системы.
 type util3DITServer struct {
 	Id            int64   `json:"id"`
