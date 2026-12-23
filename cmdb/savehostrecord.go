@@ -48,6 +48,77 @@ func CheckEnclosureSprRecord(host *vsphere.HostInfo) (int64, error) {
 
 // SaveHostRecord сохраняет метрики производительности всех хостов указанного кластера
 // vSphere, получая аппаратную конфигурацию и данные корзины при их наличии.
+// fillHostRecordNewMetrics заполняет суточные средние/максимумы новых
+// счётчиков хоста (disk IOPS/queue latency, network dropped/errors) по
+// временному ряду HSPerf. GetHostByKey возвращает краткое сообщение без Perf,
+// поэтому для этих полей используется отдельный LoadHostMetrics.
+func fillHostRecordNewMetrics(rec *models.HostRecord, perf []*vsphere.HSPerf) {
+	if rec == nil || len(perf) == 0 {
+		return
+	}
+	var n int
+	var readIOPS, writeIOPS, qRead, qWrite, dropRx, dropTx, errRx, errTx float64
+	var readMax, writeMax, qReadMax, qWriteMax, dropRxMax, dropTxMax, errRxMax, errTxMax float64
+	for _, p := range perf {
+		if p == nil {
+			continue
+		}
+		n++
+		readIOPS += p.DiskReadIOPS
+		writeIOPS += p.DiskWriteIOPS
+		qRead += p.DiskQueueReadLatencyMs
+		qWrite += p.DiskQueueWriteLatencyMs
+		dropRx += p.NetDroppedRx
+		dropTx += p.NetDroppedTx
+		errRx += p.NetErrorsRx
+		errTx += p.NetErrorsTx
+		if p.DiskReadIOPS > readMax {
+			readMax = p.DiskReadIOPS
+		}
+		if p.DiskWriteIOPS > writeMax {
+			writeMax = p.DiskWriteIOPS
+		}
+		if p.DiskQueueReadLatencyMs > qReadMax {
+			qReadMax = p.DiskQueueReadLatencyMs
+		}
+		if p.DiskQueueWriteLatencyMs > qWriteMax {
+			qWriteMax = p.DiskQueueWriteLatencyMs
+		}
+		if p.NetDroppedRx > dropRxMax {
+			dropRxMax = p.NetDroppedRx
+		}
+		if p.NetDroppedTx > dropTxMax {
+			dropTxMax = p.NetDroppedTx
+		}
+		if p.NetErrorsRx > errRxMax {
+			errRxMax = p.NetErrorsRx
+		}
+		if p.NetErrorsTx > errTxMax {
+			errTxMax = p.NetErrorsTx
+		}
+	}
+	if n == 0 {
+		return
+	}
+	d := float64(n)
+	rec.Disk_read_iops_average = readIOPS / d
+	rec.Disk_read_iops_maximum = readMax
+	rec.Disk_write_iops_average = writeIOPS / d
+	rec.Disk_write_iops_maximum = writeMax
+	rec.Disk_queue_read_latency_ms_average = qRead / d
+	rec.Disk_queue_read_latency_ms_maximum = qReadMax
+	rec.Disk_queue_write_latency_ms_average = qWrite / d
+	rec.Disk_queue_write_latency_ms_maximum = qWriteMax
+	rec.Net_dropped_rx_average = dropRx / d
+	rec.Net_dropped_rx_maximum = dropRxMax
+	rec.Net_dropped_tx_average = dropTx / d
+	rec.Net_dropped_tx_maximum = dropTxMax
+	rec.Net_errors_rx_average = errRx / d
+	rec.Net_errors_rx_maximum = errRxMax
+	rec.Net_errors_tx_average = errTx / d
+	rec.Net_errors_tx_maximum = errTxMax
+}
+
 func SaveHostRecord(cl *vsphere.Cluster, clusterId int64, currentTime time.Time) {
 	o := orm.NewOrm()
 
@@ -123,6 +194,7 @@ func SaveHostRecord(cl *vsphere.Cluster, clusterId int64, currentTime time.Time)
 		//hostRecord := models.HostRecord{ClusterId: clusterId, Date: time.Now().Local()} // запоминаем связку с кластером и текущее время записи
 		hostRecord := models.HostRecord{ClusterId: clusterId, Date: currentTime} // запоминаем связку с кластером и текущее время записи
 		importHostRecord(host, &hostRecord)
+		fillHostRecordNewMetrics(&hostRecord, grpcclient.LoadHostMetrics(key))
 		hostRecord.ServerId = serverSprRecord.Id // запоминаем ссылку на запись в справочнике серверов
 
 		// вставляем запись о хосте в базу данных
