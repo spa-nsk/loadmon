@@ -483,6 +483,30 @@ message ClusterRecord {
   int64                      VMCount = 60;
   int64                      StorageCount = 61;
   int32                      TypeWork = 62;
+  double                     CpuUtilizationMinimum = 63;
+  double                     CpuUtilizationAverage = 64;
+  double                     CpuUtilizationMaximum = 65;
+  double                     CpuReadyMinimum = 66;
+  double                     CpuReadyAverage = 67;
+  double                     CpuReadyMaximum = 68;
+  double                     MemBalloonMinimumMb = 69;
+  double                     MemBalloonAverageMb = 70;
+  double                     MemBalloonMaximumMb = 71;
+  double                     MemSwapMinimumMb = 72;
+  double                     MemSwapAverageMb = 73;
+  double                     MemSwapMaximumMb = 74;
+  double                     DiskReadIopsMinimum = 75;
+  double                     DiskReadIopsAverage = 76;
+  double                     DiskReadIopsMaximum = 77;
+  double                     DiskWriteIopsMinimum = 78;
+  double                     DiskWriteIopsAverage = 79;
+  double                     DiskWriteIopsMaximum = 80;
+  double                     NetReceivedMinimum = 81;
+  double                     NetReceivedAverage = 82;
+  double                     NetReceivedMaximum = 83;
+  double                     NetTransmittedMinimum = 84;
+  double                     NetTransmittedAverage = 85;
+  double                     NetTransmittedMaximum = 86;
 }
 
 message ClusterPerf{

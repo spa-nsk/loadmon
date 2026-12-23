@@ -491,6 +491,30 @@ type ClusterRecord struct {
 	HostCount                           int64     `form:"HostCount" csv:"Cluster Host Count"`
 	VMCount                             int64     `form:"VMCount" csv:"Cluster VM Count"`
 	StorageCount                        int64     `form:"StorageCount" csv:"Cluster Storage Count"`
+	Cpu_utilization_minimum             float64   `form:"cpu_utilization_minimum"`
+	Cpu_utilization_average             float64   `form:"cpu_utilization_average"`
+	Cpu_utilization_maximum             float64   `form:"cpu_utilization_maximum"`
+	Cpu_ready_minimum                   float64   `form:"cpu_ready_minimum"`
+	Cpu_ready_average                   float64   `form:"cpu_ready_average"`
+	Cpu_ready_maximum                   float64   `form:"cpu_ready_maximum"`
+	Mem_balloon_minimum_mb              float64   `form:"mem_balloon_minimum_mb"`
+	Mem_balloon_average_mb              float64   `form:"mem_balloon_average_mb"`
+	Mem_balloon_maximum_mb              float64   `form:"mem_balloon_maximum_mb"`
+	Mem_swap_minimum_mb                 float64   `form:"mem_swap_minimum_mb"`
+	Mem_swap_average_mb                 float64   `form:"mem_swap_average_mb"`
+	Mem_swap_maximum_mb                 float64   `form:"mem_swap_maximum_mb"`
+	Disk_read_iops_minimum              float64   `form:"disk_read_iops_minimum"`
+	Disk_read_iops_average              float64   `form:"disk_read_iops_average"`
+	Disk_read_iops_maximum              float64   `form:"disk_read_iops_maximum"`
+	Disk_write_iops_minimum             float64   `form:"disk_write_iops_minimum"`
+	Disk_write_iops_average             float64   `form:"disk_write_iops_average"`
+	Disk_write_iops_maximum             float64   `form:"disk_write_iops_maximum"`
+	Net_received_minimum                float64   `form:"net_received_minimum"`
+	Net_received_average                float64   `form:"net_received_average"`
+	Net_received_maximum                float64   `form:"net_received_maximum"`
+	Net_transmitted_minimum             float64   `form:"net_transmitted_minimum"`
+	Net_transmitted_average             float64   `form:"net_transmitted_average"`
+	Net_transmitted_maximum             float64   `form:"net_transmitted_maximum"`
 }
 
 // TableName возвращает имя таблицы БД для модели ClusterRecord (используется beego ORM).
