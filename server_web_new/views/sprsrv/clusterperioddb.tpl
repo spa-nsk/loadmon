@@ -226,7 +226,7 @@ function clusterPeriodNavigate() {
                     <tbody>
                     {{range $idx, $hi := $cl.Hosts}}
                     <tr>
-                        <td>{{if ne $hi.SerialNumber ""}}<a href="/sprsrv/hwconfeditbysn/{{$hi.SerialNumber}}" target="_blank" title="Редактировать конфигурацию сервера">{{$hi.Name}}</a>{{else}}<a href="/sprsrv/hwconfeditbyname/{{$hi.Name}}" target="_blank" title="Редактировать конфигурацию сервера">{{$hi.Name}}</a>{{end}}</td>
+                        <td>{{if ne $hi.SerialNumber ""}}<a href="/sprsrv/hwconfeditbysn/{{$hi.SerialNumber}}" target="_blank" title="Редактировать конфигурацию сервера">{{$hi.Name}}</a>{{else}}<a href="/sprsrv/hwconfeditbyname/{{$hi.Name}}" target="_blank" title="Редактировать конфигурацию сервера">{{$hi.Name}}</a>{{end}} <a href="/sprsrv/hostperfperiod/{{$cl.Vcenter}}/{{$cl.Datacenter}}/{{$cl.Name}}/{{$hi.Name}}" target="_blank" title="Графики хоста за период">графики</a></td>
                         <td class="text-center">{{printf "%d/%d (%d)" $hi.NumCpuPkgs $hi.NumCpuCores $hi.CpuMhz}}</td>
                         <td class="text-center">{{printf "%.0f" $hi.MemorySizeGB}}</td>
                         {{if and (ge $hi.CPU.Max 0.0) (le $hi.CPU.Max 75.0)}}<td class="text-end">{{printf "%2.2f" $hi.CPU.Max}}</td>
