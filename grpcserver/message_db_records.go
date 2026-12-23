@@ -74,6 +74,30 @@ func ClusterRecordToMessage(in *models.ClusterRecord, out *pb.ClusterRecord) {
 	out.HostCount = in.HostCount                                                                   //int64
 	out.VMCount = in.VMCount                                                                       //int64
 	out.StorageCount = in.StorageCount                                                             //int64
+	out.CpuUtilizationMinimum = in.Cpu_utilization_minimum
+	out.CpuUtilizationAverage = in.Cpu_utilization_average
+	out.CpuUtilizationMaximum = in.Cpu_utilization_maximum
+	out.CpuReadyMinimum = in.Cpu_ready_minimum
+	out.CpuReadyAverage = in.Cpu_ready_average
+	out.CpuReadyMaximum = in.Cpu_ready_maximum
+	out.MemBalloonMinimumMb = in.Mem_balloon_minimum_mb
+	out.MemBalloonAverageMb = in.Mem_balloon_average_mb
+	out.MemBalloonMaximumMb = in.Mem_balloon_maximum_mb
+	out.MemSwapMinimumMb = in.Mem_swap_minimum_mb
+	out.MemSwapAverageMb = in.Mem_swap_average_mb
+	out.MemSwapMaximumMb = in.Mem_swap_maximum_mb
+	out.DiskReadIopsMinimum = in.Disk_read_iops_minimum
+	out.DiskReadIopsAverage = in.Disk_read_iops_average
+	out.DiskReadIopsMaximum = in.Disk_read_iops_maximum
+	out.DiskWriteIopsMinimum = in.Disk_write_iops_minimum
+	out.DiskWriteIopsAverage = in.Disk_write_iops_average
+	out.DiskWriteIopsMaximum = in.Disk_write_iops_maximum
+	out.NetReceivedMinimum = in.Net_received_minimum
+	out.NetReceivedAverage = in.Net_received_average
+	out.NetReceivedMaximum = in.Net_received_maximum
+	out.NetTransmittedMinimum = in.Net_transmitted_minimum
+	out.NetTransmittedAverage = in.Net_transmitted_average
+	out.NetTransmittedMaximum = in.Net_transmitted_maximum
 }
 
 // MessageToClusterRecord конвертирует gRPC-сообщение pb.ClusterRecord в доменную модель models.ClusterRecord. При in == nil или out == nil ничего не делает.
@@ -142,6 +166,30 @@ func MessageToClusterRecord(in *pb.ClusterRecord, out *models.ClusterRecord) {
 	out.HostCount = in.HostCount                                                           //int64
 	out.VMCount = in.VMCount                                                               //int64
 	out.StorageCount = in.StorageCount                                                     //int64
+	out.Cpu_utilization_minimum = in.CpuUtilizationMinimum
+	out.Cpu_utilization_average = in.CpuUtilizationAverage
+	out.Cpu_utilization_maximum = in.CpuUtilizationMaximum
+	out.Cpu_ready_minimum = in.CpuReadyMinimum
+	out.Cpu_ready_average = in.CpuReadyAverage
+	out.Cpu_ready_maximum = in.CpuReadyMaximum
+	out.Mem_balloon_minimum_mb = in.MemBalloonMinimumMb
+	out.Mem_balloon_average_mb = in.MemBalloonAverageMb
+	out.Mem_balloon_maximum_mb = in.MemBalloonMaximumMb
+	out.Mem_swap_minimum_mb = in.MemSwapMinimumMb
+	out.Mem_swap_average_mb = in.MemSwapAverageMb
+	out.Mem_swap_maximum_mb = in.MemSwapMaximumMb
+	out.Disk_read_iops_minimum = in.DiskReadIopsMinimum
+	out.Disk_read_iops_average = in.DiskReadIopsAverage
+	out.Disk_read_iops_maximum = in.DiskReadIopsMaximum
+	out.Disk_write_iops_minimum = in.DiskWriteIopsMinimum
+	out.Disk_write_iops_average = in.DiskWriteIopsAverage
+	out.Disk_write_iops_maximum = in.DiskWriteIopsMaximum
+	out.Net_received_minimum = in.NetReceivedMinimum
+	out.Net_received_average = in.NetReceivedAverage
+	out.Net_received_maximum = in.NetReceivedMaximum
+	out.Net_transmitted_minimum = in.NetTransmittedMinimum
+	out.Net_transmitted_average = in.NetTransmittedAverage
+	out.Net_transmitted_maximum = in.NetTransmittedMaximum
 }
 
 // HostRecordToMessage конвертирует доменную модель models.HostRecord в gRPC-сообщение pb.HostRecord. При in == nil или out == nil ничего не делает.

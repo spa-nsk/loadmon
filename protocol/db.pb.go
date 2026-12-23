@@ -2817,6 +2817,30 @@ type ClusterRecord struct {
 	VMCount                          int64                  `protobuf:"varint,60,opt,name=VMCount,proto3" json:"VMCount,omitempty"`
 	StorageCount                     int64                  `protobuf:"varint,61,opt,name=StorageCount,proto3" json:"StorageCount,omitempty"`
 	TypeWork                         int32                  `protobuf:"varint,62,opt,name=TypeWork,proto3" json:"TypeWork,omitempty"`
+	CpuUtilizationMinimum            float64                `protobuf:"fixed64,63,opt,name=CpuUtilizationMinimum,proto3" json:"CpuUtilizationMinimum,omitempty"`
+	CpuUtilizationAverage            float64                `protobuf:"fixed64,64,opt,name=CpuUtilizationAverage,proto3" json:"CpuUtilizationAverage,omitempty"`
+	CpuUtilizationMaximum            float64                `protobuf:"fixed64,65,opt,name=CpuUtilizationMaximum,proto3" json:"CpuUtilizationMaximum,omitempty"`
+	CpuReadyMinimum                  float64                `protobuf:"fixed64,66,opt,name=CpuReadyMinimum,proto3" json:"CpuReadyMinimum,omitempty"`
+	CpuReadyAverage                  float64                `protobuf:"fixed64,67,opt,name=CpuReadyAverage,proto3" json:"CpuReadyAverage,omitempty"`
+	CpuReadyMaximum                  float64                `protobuf:"fixed64,68,opt,name=CpuReadyMaximum,proto3" json:"CpuReadyMaximum,omitempty"`
+	MemBalloonMinimumMb              float64                `protobuf:"fixed64,69,opt,name=MemBalloonMinimumMb,proto3" json:"MemBalloonMinimumMb,omitempty"`
+	MemBalloonAverageMb              float64                `protobuf:"fixed64,70,opt,name=MemBalloonAverageMb,proto3" json:"MemBalloonAverageMb,omitempty"`
+	MemBalloonMaximumMb              float64                `protobuf:"fixed64,71,opt,name=MemBalloonMaximumMb,proto3" json:"MemBalloonMaximumMb,omitempty"`
+	MemSwapMinimumMb                 float64                `protobuf:"fixed64,72,opt,name=MemSwapMinimumMb,proto3" json:"MemSwapMinimumMb,omitempty"`
+	MemSwapAverageMb                 float64                `protobuf:"fixed64,73,opt,name=MemSwapAverageMb,proto3" json:"MemSwapAverageMb,omitempty"`
+	MemSwapMaximumMb                 float64                `protobuf:"fixed64,74,opt,name=MemSwapMaximumMb,proto3" json:"MemSwapMaximumMb,omitempty"`
+	DiskReadIopsMinimum              float64                `protobuf:"fixed64,75,opt,name=DiskReadIopsMinimum,proto3" json:"DiskReadIopsMinimum,omitempty"`
+	DiskReadIopsAverage              float64                `protobuf:"fixed64,76,opt,name=DiskReadIopsAverage,proto3" json:"DiskReadIopsAverage,omitempty"`
+	DiskReadIopsMaximum              float64                `protobuf:"fixed64,77,opt,name=DiskReadIopsMaximum,proto3" json:"DiskReadIopsMaximum,omitempty"`
+	DiskWriteIopsMinimum             float64                `protobuf:"fixed64,78,opt,name=DiskWriteIopsMinimum,proto3" json:"DiskWriteIopsMinimum,omitempty"`
+	DiskWriteIopsAverage             float64                `protobuf:"fixed64,79,opt,name=DiskWriteIopsAverage,proto3" json:"DiskWriteIopsAverage,omitempty"`
+	DiskWriteIopsMaximum             float64                `protobuf:"fixed64,80,opt,name=DiskWriteIopsMaximum,proto3" json:"DiskWriteIopsMaximum,omitempty"`
+	NetReceivedMinimum               float64                `protobuf:"fixed64,81,opt,name=NetReceivedMinimum,proto3" json:"NetReceivedMinimum,omitempty"`
+	NetReceivedAverage               float64                `protobuf:"fixed64,82,opt,name=NetReceivedAverage,proto3" json:"NetReceivedAverage,omitempty"`
+	NetReceivedMaximum               float64                `protobuf:"fixed64,83,opt,name=NetReceivedMaximum,proto3" json:"NetReceivedMaximum,omitempty"`
+	NetTransmittedMinimum            float64                `protobuf:"fixed64,84,opt,name=NetTransmittedMinimum,proto3" json:"NetTransmittedMinimum,omitempty"`
+	NetTransmittedAverage            float64                `protobuf:"fixed64,85,opt,name=NetTransmittedAverage,proto3" json:"NetTransmittedAverage,omitempty"`
+	NetTransmittedMaximum            float64                `protobuf:"fixed64,86,opt,name=NetTransmittedMaximum,proto3" json:"NetTransmittedMaximum,omitempty"`
 	unknownFields                    protoimpl.UnknownFields
 	sizeCache                        protoimpl.SizeCache
 }
@@ -3281,6 +3305,174 @@ func (x *ClusterRecord) GetStorageCount() int64 {
 func (x *ClusterRecord) GetTypeWork() int32 {
 	if x != nil {
 		return x.TypeWork
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetCpuUtilizationMinimum() float64 {
+	if x != nil {
+		return x.CpuUtilizationMinimum
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetCpuUtilizationAverage() float64 {
+	if x != nil {
+		return x.CpuUtilizationAverage
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetCpuUtilizationMaximum() float64 {
+	if x != nil {
+		return x.CpuUtilizationMaximum
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetCpuReadyMinimum() float64 {
+	if x != nil {
+		return x.CpuReadyMinimum
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetCpuReadyAverage() float64 {
+	if x != nil {
+		return x.CpuReadyAverage
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetCpuReadyMaximum() float64 {
+	if x != nil {
+		return x.CpuReadyMaximum
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetMemBalloonMinimumMb() float64 {
+	if x != nil {
+		return x.MemBalloonMinimumMb
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetMemBalloonAverageMb() float64 {
+	if x != nil {
+		return x.MemBalloonAverageMb
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetMemBalloonMaximumMb() float64 {
+	if x != nil {
+		return x.MemBalloonMaximumMb
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetMemSwapMinimumMb() float64 {
+	if x != nil {
+		return x.MemSwapMinimumMb
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetMemSwapAverageMb() float64 {
+	if x != nil {
+		return x.MemSwapAverageMb
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetMemSwapMaximumMb() float64 {
+	if x != nil {
+		return x.MemSwapMaximumMb
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetDiskReadIopsMinimum() float64 {
+	if x != nil {
+		return x.DiskReadIopsMinimum
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetDiskReadIopsAverage() float64 {
+	if x != nil {
+		return x.DiskReadIopsAverage
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetDiskReadIopsMaximum() float64 {
+	if x != nil {
+		return x.DiskReadIopsMaximum
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetDiskWriteIopsMinimum() float64 {
+	if x != nil {
+		return x.DiskWriteIopsMinimum
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetDiskWriteIopsAverage() float64 {
+	if x != nil {
+		return x.DiskWriteIopsAverage
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetDiskWriteIopsMaximum() float64 {
+	if x != nil {
+		return x.DiskWriteIopsMaximum
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetNetReceivedMinimum() float64 {
+	if x != nil {
+		return x.NetReceivedMinimum
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetNetReceivedAverage() float64 {
+	if x != nil {
+		return x.NetReceivedAverage
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetNetReceivedMaximum() float64 {
+	if x != nil {
+		return x.NetReceivedMaximum
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetNetTransmittedMinimum() float64 {
+	if x != nil {
+		return x.NetTransmittedMinimum
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetNetTransmittedAverage() float64 {
+	if x != nil {
+		return x.NetTransmittedAverage
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetNetTransmittedMaximum() float64 {
+	if x != nil {
+		return x.NetTransmittedMaximum
 	}
 	return 0
 }
@@ -4223,7 +4415,7 @@ const file_db_proto_rawDesc = "" +
 	"\n" +
 	"NetBilling\x18? \x01(\x01R\n" +
 	"NetBilling\x12\x1c\n" +
-	"\tIpAddress\x18@ \x01(\tR\tIpAddress\"\xab\x1a\n" +
+	"\tIpAddress\x18@ \x01(\tR\tIpAddress\"\xc9#\n" +
 	"\rClusterRecord\x12\x0e\n" +
 	"\x02Id\x18\x01 \x01(\x03R\x02Id\x12\x1c\n" +
 	"\tClusterId\x18\x02 \x01(\x03R\tClusterId\x12.\n" +
@@ -4295,7 +4487,31 @@ const file_db_proto_rawDesc = "" +
 	"\tHostCount\x18; \x01(\x03R\tHostCount\x12\x18\n" +
 	"\aVMCount\x18< \x01(\x03R\aVMCount\x12\"\n" +
 	"\fStorageCount\x18= \x01(\x03R\fStorageCount\x12\x1a\n" +
-	"\bTypeWork\x18> \x01(\x05R\bTypeWork\"\xdf\x05\n" +
+	"\bTypeWork\x18> \x01(\x05R\bTypeWork\x124\n" +
+	"\x15CpuUtilizationMinimum\x18? \x01(\x01R\x15CpuUtilizationMinimum\x124\n" +
+	"\x15CpuUtilizationAverage\x18@ \x01(\x01R\x15CpuUtilizationAverage\x124\n" +
+	"\x15CpuUtilizationMaximum\x18A \x01(\x01R\x15CpuUtilizationMaximum\x12(\n" +
+	"\x0fCpuReadyMinimum\x18B \x01(\x01R\x0fCpuReadyMinimum\x12(\n" +
+	"\x0fCpuReadyAverage\x18C \x01(\x01R\x0fCpuReadyAverage\x12(\n" +
+	"\x0fCpuReadyMaximum\x18D \x01(\x01R\x0fCpuReadyMaximum\x120\n" +
+	"\x13MemBalloonMinimumMb\x18E \x01(\x01R\x13MemBalloonMinimumMb\x120\n" +
+	"\x13MemBalloonAverageMb\x18F \x01(\x01R\x13MemBalloonAverageMb\x120\n" +
+	"\x13MemBalloonMaximumMb\x18G \x01(\x01R\x13MemBalloonMaximumMb\x12*\n" +
+	"\x10MemSwapMinimumMb\x18H \x01(\x01R\x10MemSwapMinimumMb\x12*\n" +
+	"\x10MemSwapAverageMb\x18I \x01(\x01R\x10MemSwapAverageMb\x12*\n" +
+	"\x10MemSwapMaximumMb\x18J \x01(\x01R\x10MemSwapMaximumMb\x120\n" +
+	"\x13DiskReadIopsMinimum\x18K \x01(\x01R\x13DiskReadIopsMinimum\x120\n" +
+	"\x13DiskReadIopsAverage\x18L \x01(\x01R\x13DiskReadIopsAverage\x120\n" +
+	"\x13DiskReadIopsMaximum\x18M \x01(\x01R\x13DiskReadIopsMaximum\x122\n" +
+	"\x14DiskWriteIopsMinimum\x18N \x01(\x01R\x14DiskWriteIopsMinimum\x122\n" +
+	"\x14DiskWriteIopsAverage\x18O \x01(\x01R\x14DiskWriteIopsAverage\x122\n" +
+	"\x14DiskWriteIopsMaximum\x18P \x01(\x01R\x14DiskWriteIopsMaximum\x12.\n" +
+	"\x12NetReceivedMinimum\x18Q \x01(\x01R\x12NetReceivedMinimum\x12.\n" +
+	"\x12NetReceivedAverage\x18R \x01(\x01R\x12NetReceivedAverage\x12.\n" +
+	"\x12NetReceivedMaximum\x18S \x01(\x01R\x12NetReceivedMaximum\x124\n" +
+	"\x15NetTransmittedMinimum\x18T \x01(\x01R\x15NetTransmittedMinimum\x124\n" +
+	"\x15NetTransmittedAverage\x18U \x01(\x01R\x15NetTransmittedAverage\x124\n" +
+	"\x15NetTransmittedMaximum\x18V \x01(\x01R\x15NetTransmittedMaximum\"\xdf\x05\n" +
 	"\vClusterPerf\x12\x0e\n" +
 	"\x02Id\x18\x01 \x01(\x03R\x02Id\x12\x1c\n" +
 	"\tClusterId\x18\x02 \x01(\x03R\tClusterId\x120\n" +

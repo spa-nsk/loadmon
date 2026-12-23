@@ -12,6 +12,91 @@ import (
 	"github.com/beego/beego/v2/client/orm"
 )
 
+// clusterDailyAgg — накопитель min/avg/max для суточного агрегата новых
+// метрик ClusterRecord, вычисляемого из raw-точек CLPerf.
+type clusterDailyAgg struct {
+	n        int
+	min, max float64
+	sum      float64
+}
+
+func (a *clusterDailyAgg) add(v float64) {
+	if a.n == 0 || v < a.min {
+		a.min = v
+	}
+	if a.n == 0 || v > a.max {
+		a.max = v
+	}
+	a.sum += v
+	a.n++
+}
+
+func (a *clusterDailyAgg) average() float64 {
+	if a.n == 0 {
+		return 0
+	}
+	return a.sum / float64(a.n)
+}
+
+// aggregateClusterPerfDaily заполняет суточные агрегаты новых кластерных
+// метрик из raw CLPerf. Для CPU ready минимум/среднее берутся по среднему
+// ready ВМ (CPUReadyMs), максимум — по худшей ВМ (CPUReadyMaxMs); остальные
+// поля (CPUUtilization, balloon/swap, IOPS, Net received/transmitted) —
+// обычные min/avg/max. Raw-точки живут 3 суток, ClusterRecord — бессрочно.
+func aggregateClusterPerfDaily(rec *models.ClusterRecord, perf []*vsphere.CLPerf) {
+	if rec == nil || len(perf) == 0 {
+		return
+	}
+	var cpuUtil, cpuReady, balloon, swap, readIOPS, writeIOPS, netRecv, netTrans clusterDailyAgg
+	var readyMax float64
+	for _, p := range perf {
+		if p == nil {
+			continue
+		}
+		cpuUtil.add(p.CPUUtilization)
+		cpuReady.add(p.CPUReadyMs)
+		if p.CPUReadyMaxMs > readyMax {
+			readyMax = p.CPUReadyMaxMs
+		}
+		balloon.add(p.MemBalloonMB)
+		swap.add(p.MemSwapMB)
+		readIOPS.add(p.DiskReadIOPS)
+		writeIOPS.add(p.DiskWriteIOPS)
+		netRecv.add(p.NetReceived)
+		netTrans.add(p.NetTransmitted)
+	}
+	if cpuUtil.n == 0 {
+		return
+	}
+	if readyMax == 0 {
+		readyMax = cpuReady.max
+	}
+	rec.Cpu_utilization_minimum = cpuUtil.min
+	rec.Cpu_utilization_average = cpuUtil.average()
+	rec.Cpu_utilization_maximum = cpuUtil.max
+	rec.Cpu_ready_minimum = cpuReady.min
+	rec.Cpu_ready_average = cpuReady.average()
+	rec.Cpu_ready_maximum = readyMax
+	rec.Mem_balloon_minimum_mb = balloon.min
+	rec.Mem_balloon_average_mb = balloon.average()
+	rec.Mem_balloon_maximum_mb = balloon.max
+	rec.Mem_swap_minimum_mb = swap.min
+	rec.Mem_swap_average_mb = swap.average()
+	rec.Mem_swap_maximum_mb = swap.max
+	rec.Disk_read_iops_minimum = readIOPS.min
+	rec.Disk_read_iops_average = readIOPS.average()
+	rec.Disk_read_iops_maximum = readIOPS.max
+	rec.Disk_write_iops_minimum = writeIOPS.min
+	rec.Disk_write_iops_average = writeIOPS.average()
+	rec.Disk_write_iops_maximum = writeIOPS.max
+	rec.Net_received_minimum = netRecv.min
+	rec.Net_received_average = netRecv.average()
+	rec.Net_received_maximum = netRecv.max
+	rec.Net_transmitted_minimum = netTrans.min
+	rec.Net_transmitted_average = netTrans.average()
+	rec.Net_transmitted_maximum = netTrans.max
+}
+
 func SaveClusterRecord(cl *vsphere.Cluster, clId int64, currentTime time.Time) (int64, error) {
 	//flMetrics := int32(0)
 	//perf := make([]*vsphere.CLPerf, 0)
@@ -50,6 +135,7 @@ func SaveClusterRecord(cl *vsphere.Cluster, clId int64, currentTime time.Time) (
 	//clusterRecord := models.ClusterRecord{Name: cl.Name, ClusterId: clId, Date: time.Now().Local()}
 	clusterRecord := models.ClusterRecord{Name: cl.Name, ClusterId: clId, Date: currentTime}
 	importClusterRecord(&clusterRecord, cl)
+	aggregateClusterPerfDaily(&clusterRecord, perf)
 	clusterId, err := o.Insert(&clusterRecord) // в переменной clusterId запоминаем id записи о кластере, далее этот номер будет использоваться для связи с хостами, харнилищами и виртуальными
 	if err != nil {
 		saveLog.Printf("SaveClusterRecord %s: ошибка вставки cluster_record: %v", cl.Name, err)
