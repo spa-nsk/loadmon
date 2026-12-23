@@ -105,6 +105,7 @@
     <button class="btn btn-sm btn-outline-secondary py-0" type="button" id="u3dThresholdReset">сбросить</button>
 </div>
 
+<div id="u3dItUnmatched" class="mb-2"></div>
 <div class="u3d-cards-view" id="u3dItCards"></div>
 <div id="u3dItServerMenu" class="ctx-menu d-none"></div>
 
@@ -449,6 +450,8 @@
     }
 
     function showItPrompt(text) {
+        var unmatched = document.getElementById('u3dItUnmatched');
+        if (unmatched) unmatched.innerHTML = '';
         var host = document.getElementById('u3dItCards');
         if (host) {
             host.innerHTML = '<div class="alert alert-secondary">' +
@@ -461,9 +464,26 @@
         }
     }
 
+    function renderUnmatchedServers() {
+        var host = document.getElementById('u3dItUnmatched');
+        if (!host) return;
+        var list = (state.itData && state.itData.unmatchedServers) || [];
+        if (!list.length) {
+            host.innerHTML = '';
+            return;
+        }
+        var items = list.map(function (name) {
+            return '<li>' + escapeItHtml(name) + '</li>';
+        }).join('');
+        host.innerHTML = '<div class="alert alert-warning mb-2">' +
+            '<div class="fw-semibold">Не найдена привязка к ИТ-системе:</div>' +
+            '<ul class="mb-0 mt-1 ps-3">' + items + '</ul></div>';
+    }
+
     function renderItCards() {
         var host = document.getElementById('u3dItCards');
         if (!host) return;
+        renderUnmatchedServers();
         var savedView = captureItView();
         saveItOpenDetails();
         host.innerHTML = '';
@@ -578,7 +598,9 @@
             scope = 'серверы: ' + state.serverNames.trim() + (state.itKey ? ' · ИТ система ' + state.itKey : '');
         }
         status.classList.remove('u3d-status-loading');
-        status.textContent = 'данные актуальны · ' + scope + ' · ' + loadRangeLabel() + ' · обновлено ' + state.lastLoadedAt;
+        var unmatchedCount = (state.itData && state.itData.unmatchedServers && state.itData.unmatchedServers.length) || 0;
+        status.textContent = 'данные актуальны · ' + scope + ' · ' + loadRangeLabel() + ' · обновлено ' + state.lastLoadedAt +
+            (unmatchedCount ? ' · без привязки к ИТ системе: ' + unmatchedCount : '');
     }
     function load() {
         var status = document.getElementById('u3dStatus');

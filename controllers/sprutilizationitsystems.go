@@ -79,9 +79,12 @@ func (this *MainController) SprUtilizationItSystemsData() {
 	o := orm.NewOrm()
 	itKey := strings.TrimSpace(this.GetString("it"))
 	serverNames := splitServerNames(this.GetString("servers"))
-	itSystems := buildUtil3DITSystems(o, mode, from, to, itKey, serverNames)
+	itSystems, unmatchedServers := buildUtil3DITSystems(o, mode, from, to, itKey, serverNames)
 	if itSystems == nil {
 		itSystems = make([]util3DITSystem, 0)
+	}
+	if unmatchedServers == nil {
+		unmatchedServers = make([]string, 0)
 	}
 	isAdmin := false
 	if sess, ok := this.GetSession("loadmon").(models.LoadFilter); ok {
@@ -89,15 +92,16 @@ func (this *MainController) SprUtilizationItSystemsData() {
 		isAdmin = priv == 3
 	}
 	this.Data["json"] = struct {
-		Mode      string           `json:"mode"`
-		From      string           `json:"from"`
-		To        string           `json:"to"`
-		Generated string           `json:"generated"`
-		IsAdmin   bool             `json:"isAdmin"`
-		ITSystems []util3DITSystem `json:"itSystems"`
+		Mode             string           `json:"mode"`
+		From             string           `json:"from"`
+		To               string           `json:"to"`
+		Generated        string           `json:"generated"`
+		IsAdmin          bool             `json:"isAdmin"`
+		ITSystems        []util3DITSystem `json:"itSystems"`
+		UnmatchedServers []string         `json:"unmatchedServers"`
 	}{
 		Mode: mode, From: from.Format(time.RFC3339), To: to.Format(time.RFC3339), Generated: now.Format(time.RFC3339),
-		IsAdmin: isAdmin, ITSystems: itSystems,
+		IsAdmin: isAdmin, ITSystems: itSystems, UnmatchedServers: unmatchedServers,
 	}
 	this.ServeJSON()
 }
@@ -185,7 +189,7 @@ type util3DITSystem struct {
 // Для выбранной ИТ-системы читает только её VM (VMRecord/VMPerfRecord или
 // точечные gRPC-запросы GetVM в режиме «Сейчас»), без построения полного
 // 3D-payload. Аппаратные серверы — из последнего ServerMetric в диапазоне.
-func buildUtil3DITSystems(o orm.Ormer, mode string, from, to time.Time, itKey string, serverNames []string) []util3DITSystem {
+func buildUtil3DITSystems(o orm.Ormer, mode string, from, to time.Time, itKey string, serverNames []string) ([]util3DITSystem, []string) {
 	if mode == "" {
 		mode = "daily"
 	}
@@ -216,8 +220,9 @@ func buildUtil3DITSystems(o orm.Ormer, mode string, from, to time.Time, itKey st
 		qs = qs.Filter("ITSystemKey", itKey)
 	}
 	if _, err := qs.All(&sprs, cols...); err != nil {
-		return nil
+		return nil, nil
 	}
+	unmatchedServers := []string{}
 	if len(serverNames) > 0 {
 		wanted := serverNameLookupSet(serverNames)
 		matchedKeys := map[string]bool{}
@@ -228,8 +233,24 @@ func buildUtil3DITSystems(o orm.Ormer, mode string, from, to time.Time, itKey st
 				}
 			}
 		}
+		// Отдельно проверяем каждое введённое имя: если ни одна активная
+		// запись ServerSprRecords с непустым ITSystemKey не совпала, имя
+		// возвращается в отдельный список "не найдена привязка к ИТ системе".
+		for _, name := range serverNames {
+			nameWanted := serverNameLookupSet([]string{name})
+			matched := false
+			for i := range sprs {
+				if serverRecordMatchesNames(&sprs[i], nameWanted) {
+					matched = true
+					break
+				}
+			}
+			if !matched {
+				unmatchedServers = append(unmatchedServers, name)
+			}
+		}
 		if len(matchedKeys) == 0 {
-			return nil
+			return nil, unmatchedServers
 		}
 		filtered := make([]models.ServerSprRecords, 0, len(sprs))
 		for i := range sprs {
@@ -243,7 +264,7 @@ func buildUtil3DITSystems(o orm.Ormer, mode string, from, to time.Time, itKey st
 			filtered = append(filtered, sprs[i])
 		}
 		if len(filtered) == 0 {
-			return nil
+			return nil, unmatchedServers
 		}
 		sprs = filtered
 	}
@@ -508,7 +529,7 @@ func buildUtil3DITSystems(o orm.Ormer, mode string, from, to time.Time, itKey st
 			return out[i].Key < out[j].Key
 		})
 	}
-	return out
+	return out, unmatchedServers
 }
 
 // splitServerNames разбирает введённые пользователем имена серверов: они
@@ -522,12 +543,16 @@ func splitServerNames(raw string) []string {
 	seen := map[string]bool{}
 	out := make([]string, 0, len(fields))
 	for _, f := range fields {
-		name := strings.ToLower(strings.Trim(strings.TrimSpace(f), "\"'"))
+		name := strings.Trim(strings.TrimSpace(f), "\"'")
 		name = strings.TrimSuffix(name, ".")
-		if name == "" || seen[name] {
+		if name == "" {
 			continue
 		}
-		seen[name] = true
+		key := strings.ToLower(name)
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
 		out = append(out, name)
 	}
 	return out
