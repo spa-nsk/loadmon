@@ -82,6 +82,13 @@
         <button type="button" class="btn btn-sm btn-outline-secondary" id="u3dItReset">Сброс</button>
         <span id="u3dItHint" class="small text-muted"></span>
     </div>
+    <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
+        <label class="small text-muted mb-0" for="u3dServerSearch">Серверы</label>
+        <input id="u3dServerSearch" class="form-control form-control-sm" autocomplete="off"
+               style="flex:1 1 360px;max-width:720px"
+               placeholder="имена серверов через пробел, ; или , — найдём их ИТ-системы">
+        <span class="small text-muted">Например: srv-app-01, srv-db-02; vm-web-03</span>
+    </div>
 </div>
 
 <div class="u3d-legend mb-2">
@@ -105,7 +112,7 @@
 (function () {
     var state = {
         mode: '3d', thresholds: { low: 5, warn: 75, crit: 95 },
-        fromDate: '', toDate: '', itKey: '', itData: null, openDetails: {},
+        fromDate: '', toDate: '', itKey: '', serverNames: '', itData: null, openDetails: {},
         reqSeq: 0, loading: false, lastLoadedAt: '', refreshSec: 15, timer: null
     };
 
@@ -445,12 +452,12 @@
         var host = document.getElementById('u3dItCards');
         if (host) {
             host.innerHTML = '<div class="alert alert-secondary">' +
-                (text || 'Выберите ИТ-систему и нажмите «Показать».') + '</div>';
+                (text || 'Выберите ИТ-систему или укажите имена серверов и нажмите «Показать».') + '</div>';
         }
         var status = document.getElementById('u3dStatus');
         if (status) {
             status.classList.remove('u3d-status-loading');
-            status.textContent = 'выберите ИТ-систему и нажмите «Показать»';
+            status.textContent = 'выберите ИТ-систему/серверы и нажмите «Показать»';
         }
     }
 
@@ -473,7 +480,7 @@
             var empty = document.createElement('div');
             empty.className = 'alert alert-secondary';
             empty.style.gridColumn = '1/-1';
-            empty.textContent = state.itKey ? 'Нет ИТ-систем с серверами по выбранному фильтру.' : 'Выберите ИТ-систему и нажмите «Показать».';
+            empty.textContent = (state.itKey || state.serverNames.trim()) ? 'Нет ИТ-систем с серверами по выбранному фильтру.' : 'Выберите ИТ-систему или укажите имена серверов и нажмите «Показать».';
             host.appendChild(empty);
             restoreItView(savedView);
             return;
@@ -567,12 +574,16 @@
         var status = document.getElementById('u3dStatus');
         if (!status) return;
         var scope = state.itKey ? 'ИТ система ' + state.itKey : 'все ИТ системы';
+        if (state.serverNames.trim()) {
+            scope = 'серверы: ' + state.serverNames.trim() + (state.itKey ? ' · ИТ система ' + state.itKey : '');
+        }
         status.classList.remove('u3d-status-loading');
         status.textContent = 'данные актуальны · ' + scope + ' · ' + loadRangeLabel() + ' · обновлено ' + state.lastLoadedAt;
     }
     function load() {
         var status = document.getElementById('u3dStatus');
-        if (!state.itKey) {
+        var serverQuery = state.serverNames.trim();
+        if (!state.itKey && !serverQuery) {
             state.reqSeq++;
             state.itData = null;
             showItPrompt();
@@ -586,6 +597,7 @@
             if (state.toDate) q += '&to=' + encodeURIComponent(state.toDate);
         }
         if (state.itKey) q += '&it=' + encodeURIComponent(state.itKey);
+        if (serverQuery) q += '&servers=' + encodeURIComponent(serverQuery);
         fetch('/sprsrv/utilizationitsystems/data' + q, { credentials: 'same-origin' })
             .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
             .then(function (data) {
@@ -747,6 +759,8 @@
     }
     function applyItFilter() {
         if (!resolveItInput()) return;
+        var serverInput = document.getElementById('u3dServerSearch');
+        if (serverInput) state.serverNames = serverInput.value.trim();
         hideItResults();
         load();
     }
@@ -773,7 +787,10 @@
     document.getElementById('u3dItReset').addEventListener('click', function () {
         var input = document.getElementById('u3dItSearch');
         if (input) input.value = '';
+        var serverInput = document.getElementById('u3dServerSearch');
+        if (serverInput) serverInput.value = '';
         state.itKey = '';
+        state.serverNames = '';
         var hint = document.getElementById('u3dItHint');
         if (hint) hint.textContent = '';
         state.itData = null;
@@ -783,6 +800,9 @@
     document.getElementById('u3dItSearch').addEventListener('keydown', function (e) {
         if (e.key === 'Enter') { e.preventDefault(); applyItFilter(); hideItResults(); }
         if (e.key === 'Escape') hideItResults();
+    });
+    document.getElementById('u3dServerSearch').addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); applyItFilter(); }
     });
     document.getElementById('u3dItSearch').addEventListener('input', function (e) {
         renderItResults(e.target.value);

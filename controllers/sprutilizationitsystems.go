@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"loadmon/grpcclient"
 	"loadmon/itsystem"
@@ -77,7 +78,11 @@ func (this *MainController) SprUtilizationItSystemsData() {
 	}
 	o := orm.NewOrm()
 	itKey := strings.TrimSpace(this.GetString("it"))
-	itSystems := buildUtil3DITSystems(o, mode, from, to, itKey)
+	serverNames := splitServerNames(this.GetString("servers"))
+	itSystems := buildUtil3DITSystems(o, mode, from, to, itKey, serverNames)
+	if itSystems == nil {
+		itSystems = make([]util3DITSystem, 0)
+	}
 	isAdmin := false
 	if sess, ok := this.GetSession("loadmon").(models.LoadFilter); ok {
 		priv, _ := sess.Map["privilage"].(int)
@@ -180,7 +185,7 @@ type util3DITSystem struct {
 // Для выбранной ИТ-системы читает только её VM (VMRecord/VMPerfRecord или
 // точечные gRPC-запросы GetVM в режиме «Сейчас»), без построения полного
 // 3D-payload. Аппаратные серверы — из последнего ServerMetric в диапазоне.
-func buildUtil3DITSystems(o orm.Ormer, mode string, from, to time.Time, itKey string) []util3DITSystem {
+func buildUtil3DITSystems(o orm.Ormer, mode string, from, to time.Time, itKey string, serverNames []string) []util3DITSystem {
 	if mode == "" {
 		mode = "daily"
 	}
@@ -199,16 +204,48 @@ func buildUtil3DITSystems(o orm.Ormer, mode string, from, to time.Time, itKey st
 		names[key] = firstNonEmpty(rec.Label, rec.FullName, rec.Name, key)
 	}
 
-	cols := []string{"Id", "Type", "Name", "NameFQDN", "Vcenter", "Datacenter", "Cluster",
+	cols := []string{"Id", "Type", "Name", "NameFQDN", "NameInfo", "Vcenter", "Datacenter", "Cluster",
 		"VMSprId", "ZabbixHostId", "ScomHostId", "ITSystemKey", "Active", "Stat",
 		"CPULogical", "MemSize", "DiskSize"}
 	var sprs []models.ServerSprRecords
 	qs := models.ServerSprQS(o).Exclude("ITSystemKey", "").Filter("Active", 1)
-	if itKey != "" {
+	// Если задан список имён серверов, SQL-фильтр по ИТ-системе не применяем:
+	// сначала находим ВСЕ ИТ-системы, которым принадлежат эти серверы, затем
+	// (если одновременно выбран itKey) пересекаем с ним.
+	if itKey != "" && len(serverNames) == 0 {
 		qs = qs.Filter("ITSystemKey", itKey)
 	}
 	if _, err := qs.All(&sprs, cols...); err != nil {
 		return nil
+	}
+	if len(serverNames) > 0 {
+		wanted := serverNameLookupSet(serverNames)
+		matchedKeys := map[string]bool{}
+		for i := range sprs {
+			if serverRecordMatchesNames(&sprs[i], wanted) {
+				if key := strings.TrimSpace(sprs[i].ITSystemKey); key != "" {
+					matchedKeys[key] = true
+				}
+			}
+		}
+		if len(matchedKeys) == 0 {
+			return nil
+		}
+		filtered := make([]models.ServerSprRecords, 0, len(sprs))
+		for i := range sprs {
+			key := strings.TrimSpace(sprs[i].ITSystemKey)
+			if !matchedKeys[key] {
+				continue
+			}
+			if itKey != "" && key != itKey {
+				continue
+			}
+			filtered = append(filtered, sprs[i])
+		}
+		if len(filtered) == 0 {
+			return nil
+		}
+		sprs = filtered
 	}
 
 	// Fallback для старых ServerSprRecords без VMSprId: ищем VM в
@@ -410,7 +447,7 @@ func buildUtil3DITSystems(o orm.Ormer, mode string, from, to time.Time, itKey st
 
 	attachUtil3DITDatastores(o, systems)
 	attachUtil3DITLUNs(o, systems, hwAliases)
-	loadUtil3DITSeries(o, mode, from, to, systems, itKey, currentVMPerfBySystem)
+	loadUtil3DITSeries(o, mode, from, to, systems, currentVMPerfBySystem)
 	out := make([]util3DITSystem, 0, len(systems))
 	for _, sys := range systems {
 		sort.Slice(sys.Servers, func(i, j int) bool { return sys.Servers[i].Name < sys.Servers[j].Name })
@@ -472,6 +509,65 @@ func buildUtil3DITSystems(o orm.Ormer, mode string, from, to time.Time, itKey st
 		})
 	}
 	return out
+}
+
+// splitServerNames разбирает введённые пользователем имена серверов: они
+// могут быть разделены пробелами, табуляцией, переводом строки, ; , |.
+// Дефисы, точки и подчёркивания являются частью имени и не являются
+// разделителями.
+func splitServerNames(raw string) []string {
+	fields := strings.FieldsFunc(raw, func(r rune) bool {
+		return unicode.IsSpace(r) || r == ';' || r == ',' || r == '|'
+	})
+	seen := map[string]bool{}
+	out := make([]string, 0, len(fields))
+	for _, f := range fields {
+		name := strings.ToLower(strings.Trim(strings.TrimSpace(f), "\"'"))
+		name = strings.TrimSuffix(name, ".")
+		if name == "" || seen[name] {
+			continue
+		}
+		seen[name] = true
+		out = append(out, name)
+	}
+	return out
+}
+
+// serverNameLookupSet готовит множество имён (включая короткое имя без
+// домена) для сравнения с Name/NameFQDN/NameInfo записи ServerSprRecords.
+func serverNameLookupSet(names []string) map[string]bool {
+	set := map[string]bool{}
+	for _, n := range names {
+		n = strings.ToLower(strings.TrimSpace(strings.TrimSuffix(n, ".")))
+		if n == "" {
+			continue
+		}
+		set[n] = true
+		if i := strings.IndexByte(n, '.'); i > 0 {
+			set[n[:i]] = true
+		}
+	}
+	return set
+}
+
+func serverRecordMatchesNames(spr *models.ServerSprRecords, wanted map[string]bool) bool {
+	if spr == nil || len(wanted) == 0 {
+		return false
+	}
+	for _, field := range []string{spr.Name, spr.NameFQDN, spr.NameInfo} {
+		value := strings.ToLower(strings.TrimSpace(strings.TrimSuffix(field, ".")))
+		if value == "" {
+			continue
+		}
+		if wanted[value] {
+			return true
+		}
+		// Если в записи FQDN, а пользователь ввёл короткое имя.
+		if i := strings.IndexByte(value, '.'); i > 0 && wanted[value[:i]] {
+			return true
+		}
+	}
+	return false
 }
 
 // util3DVMFromPoint преобразует gRPC-снимок VM в метрики для карточки ИТ-системы.
@@ -536,7 +632,7 @@ func util3DVMFromITRecord(v models.VMRecord, vp *models.VMPerfRecord) util3DVM {
 
 // loadUtil3DITSeries строит агрегированные точки CPU/RAM/диск по каждой
 // ИТ-системе из суточных VMRecord / VMPerfRecord и ServerMetric.
-func loadUtil3DITSeries(o orm.Ormer, mode string, from, to time.Time, systems map[string]*util3DITSystem, filterKey string, currentVMPerf map[string][]*vsphere.VMPerf) {
+func loadUtil3DITSeries(o orm.Ormer, mode string, from, to time.Time, systems map[string]*util3DITSystem, currentVMPerf map[string][]*vsphere.VMPerf) {
 	if len(systems) == 0 {
 		return
 	}
@@ -557,11 +653,24 @@ func loadUtil3DITSeries(o orm.Ormer, mode string, from, to time.Time, systems ma
 		cpu, mem, disk, n, diskN float64
 	}
 	bySystem := map[string]map[int64]*agg{}
+	// Ограничиваем SQL только ИТ-системами, попавшими в выборку (одна
+	// выбранная ИТ-система или несколько, найденных по списку серверов) -
+	// иначе при фильтре по серверам агрегировались бы все системы.
+	filterKeys := make([]string, 0, len(systems))
+	for key := range systems {
+		if key != "" {
+			filterKeys = append(filterKeys, key)
+		}
+	}
+	sort.Strings(filterKeys)
 	addRows := func(sql string, useDisk bool) {
 		args := []any{seriesFrom, seriesTo}
-		if filterKey != "" {
-			sql = strings.Replace(sql, "GROUP BY", "AND s.i_t_system_key = ? GROUP BY", 1)
-			args = append(args, filterKey)
+		if len(filterKeys) > 0 {
+			placeholders := strings.TrimSuffix(strings.Repeat("?,", len(filterKeys)), ",")
+			sql = strings.Replace(sql, "GROUP BY", "AND s.i_t_system_key IN ("+placeholders+") GROUP BY", 1)
+			for _, key := range filterKeys {
+				args = append(args, key)
+			}
 		}
 		var rows []orm.Params
 		if _, err := o.Raw(sql, args...).Values(&rows); err != nil {
