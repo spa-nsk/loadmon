@@ -157,6 +157,9 @@ func ClusterRecordToMessage(in *models.ClusterRecord, out *pb.ClusterRecord) {
 	out.HostNetErrorsTxMinimum = in.Host_net_errors_tx_minimum
 	out.HostNetErrorsTxAverage = in.Host_net_errors_tx_average
 	out.HostNetErrorsTxMaximum = in.Host_net_errors_tx_maximum
+	out.HostDiskMaxQueueDepthMinimum = in.Host_disk_max_queue_depth_minimum
+	out.HostDiskMaxQueueDepthAverage = in.Host_disk_max_queue_depth_average
+	out.HostDiskMaxQueueDepthMaximum = in.Host_disk_max_queue_depth_maximum
 }
 
 // MessageToClusterRecord конвертирует gRPC-сообщение pb.ClusterRecord в доменную модель models.ClusterRecord. При in == nil или out == nil ничего не делает.
@@ -308,6 +311,9 @@ func MessageToClusterRecord(in *pb.ClusterRecord, out *models.ClusterRecord) {
 	out.Host_net_errors_tx_minimum = in.HostNetErrorsTxMinimum
 	out.Host_net_errors_tx_average = in.HostNetErrorsTxAverage
 	out.Host_net_errors_tx_maximum = in.HostNetErrorsTxMaximum
+	out.Host_disk_max_queue_depth_minimum = in.HostDiskMaxQueueDepthMinimum
+	out.Host_disk_max_queue_depth_average = in.HostDiskMaxQueueDepthAverage
+	out.Host_disk_max_queue_depth_maximum = in.HostDiskMaxQueueDepthMaximum
 }
 
 // HostRecordToMessage конвертирует доменную модель models.HostRecord в gRPC-сообщение pb.HostRecord. При in == nil или out == nil ничего не делает.
@@ -396,6 +402,8 @@ func HostRecordToMessage(in *models.HostRecord, out *pb.HostRecord) {
 	out.NetErrorsRxMaximum = in.Net_errors_rx_maximum
 	out.NetErrorsTxAverage = in.Net_errors_tx_average
 	out.NetErrorsTxMaximum = in.Net_errors_tx_maximum
+	out.DiskMaxQueueDepthAverage = in.Disk_max_queue_depth_average
+	out.DiskMaxQueueDepthMaximum = in.Disk_max_queue_depth_maximum
 }
 
 // MessageToHostRecord конвертирует gRPC-сообщение pb.HostRecord в доменную модель models.HostRecord. При in == nil или out == nil ничего не делает.
@@ -484,6 +492,8 @@ func MessageToHostRecord(in *pb.HostRecord, out *models.HostRecord) {
 	out.Net_errors_rx_maximum = in.NetErrorsRxMaximum
 	out.Net_errors_tx_average = in.NetErrorsTxAverage
 	out.Net_errors_tx_maximum = in.NetErrorsTxMaximum
+	out.Disk_max_queue_depth_average = in.DiskMaxQueueDepthAverage
+	out.Disk_max_queue_depth_maximum = in.DiskMaxQueueDepthMaximum
 }
 
 // VMRecordToMessage конвертирует models.VMRecord в gRPC-сообщение pb.VMRecord.
@@ -693,6 +703,7 @@ func ClusterPerfToMessage(in *models.ClusterPerf, out *pb.ClusterPerf) {
 	out.HostNetDroppedTx = in.Host_net_dropped_tx
 	out.HostNetErrorsRx = in.Host_net_errors_rx
 	out.HostNetErrorsTx = in.Host_net_errors_tx
+	out.HostDiskMaxQueueDepth = in.Host_disk_max_queue_depth
 }
 
 // MessageToClusterPerf выполняет обратную конвертацию pb.ClusterPerf в models.ClusterPerf.
@@ -732,6 +743,7 @@ func MessageToClusterPerf(in *pb.ClusterPerf, out *models.ClusterPerf) {
 	out.Host_net_dropped_tx = in.HostNetDroppedTx
 	out.Host_net_errors_rx = in.HostNetErrorsRx
 	out.Host_net_errors_tx = in.HostNetErrorsTx
+	out.Host_disk_max_queue_depth = in.HostDiskMaxQueueDepth
 }
 
 // HostPerfToMessage конвертирует models.HostPerf в gRPC-сообщение pb.HostPerf.
@@ -761,6 +773,7 @@ func HostPerfToMessage(in *models.HostPerf, out *pb.HostPerf) {
 	out.NetDroppedTx = in.Net_dropped_tx
 	out.NetErrorsRx = in.Net_errors_rx
 	out.NetErrorsTx = in.Net_errors_tx
+	out.DiskMaxQueueDepth = in.Disk_max_queue_depth
 }
 
 // MessageToHostPerf выполняет обратную конвертацию pb.HostPerf в models.HostPerf.
@@ -790,6 +803,7 @@ func MessageToHostPerf(in *pb.HostPerf, out *models.HostPerf) {
 	out.Net_dropped_tx = in.NetDroppedTx
 	out.Net_errors_rx = in.NetErrorsRx
 	out.Net_errors_tx = in.NetErrorsTx
+	out.Disk_max_queue_depth = in.DiskMaxQueueDepth
 }
 
 // VMPerfRecordToMessage конвертирует models.VMPerfRecord в gRPC-сообщение pb.VMPerfRecord.

@@ -123,6 +123,8 @@ func SetHostPerfMetrics(perf *HSPerf, metric performance.EntityMetric) {
 				perf.DiskQueueReadLatencyMs = float64(maxValue(v.Value))
 			case "disk.queueWriteLatency.average":
 				perf.DiskQueueWriteLatencyMs = float64(maxValue(v.Value))
+			case "disk.maxQueueDepth.average":
+				perf.DiskMaxQueueDepth = float64(maxValue(v.Value))
 			case "net.droppedRx.summation":
 				perf.NetDroppedRx = float64(maxValue(v.Value))
 			case "net.droppedTx.summation":

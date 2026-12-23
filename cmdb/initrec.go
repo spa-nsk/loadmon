@@ -524,6 +524,7 @@ func ImportClusterPerf(to *models.ClusterPerf, from *vsphere.CLPerf) {
 	to.Host_net_dropped_tx = from.HostNetDroppedTx
 	to.Host_net_errors_rx = from.HostNetErrorsRx
 	to.Host_net_errors_tx = from.HostNetErrorsTx
+	to.Host_disk_max_queue_depth = from.HostDiskMaxQueueDepth
 }
 
 // ImportHostPerf переносит показатели производительности хоста (vsphere.HSPerf) в
@@ -552,6 +553,7 @@ func ImportHostPerf(to *models.HostPerf, from *vsphere.HSPerf) {
 	to.Net_dropped_tx = from.NetDroppedTx
 	to.Net_errors_rx = from.NetErrorsRx
 	to.Net_errors_tx = from.NetErrorsTx
+	to.Disk_max_queue_depth = from.DiskMaxQueueDepth
 }
 
 // ImportVMPerf переносит показатели производительности виртуальной машины (vsphere.VMPerf)

@@ -58,7 +58,8 @@ func fillHostRecordNewMetrics(rec *models.HostRecord, perf []*vsphere.HSPerf) {
 	}
 	var n int
 	var readIOPS, writeIOPS, qRead, qWrite, dropRx, dropTx, errRx, errTx float64
-	var readMax, writeMax, qReadMax, qWriteMax, dropRxMax, dropTxMax, errRxMax, errTxMax float64
+	var readMax, writeMax, qReadMax, qWriteMax, dropRxMax, dropTxMax, errRxMax, errTxMax, qDepthMax float64
+	var qDepthSum float64
 	for _, p := range perf {
 		if p == nil {
 			continue
@@ -72,6 +73,10 @@ func fillHostRecordNewMetrics(rec *models.HostRecord, perf []*vsphere.HSPerf) {
 		dropTx += p.NetDroppedTx
 		errRx += p.NetErrorsRx
 		errTx += p.NetErrorsTx
+		qDepthSum += p.DiskMaxQueueDepth
+		if p.DiskMaxQueueDepth > qDepthMax {
+			qDepthMax = p.DiskMaxQueueDepth
+		}
 		if p.DiskReadIOPS > readMax {
 			readMax = p.DiskReadIOPS
 		}
@@ -117,6 +122,8 @@ func fillHostRecordNewMetrics(rec *models.HostRecord, perf []*vsphere.HSPerf) {
 	rec.Net_errors_rx_maximum = errRxMax
 	rec.Net_errors_tx_average = errTx / d
 	rec.Net_errors_tx_maximum = errTxMax
+	rec.Disk_max_queue_depth_average = qDepthSum / d
+	rec.Disk_max_queue_depth_maximum = qDepthMax
 }
 
 func SaveHostRecord(cl *vsphere.Cluster, clusterId int64, currentTime time.Time) {

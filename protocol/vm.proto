@@ -394,6 +394,7 @@ message HSPerf {
   double NetDroppedTx = 19;
   double NetErrorsRx = 20;
   double NetErrorsTx = 21;
+  double DiskMaxQueueDepth = 22;
 }
 
 //
@@ -428,6 +429,7 @@ message CLPerf {
   double HostNetDroppedTx = 28;
   double HostNetErrorsRx = 29;
   double HostNetErrorsTx = 30;
+  double HostDiskMaxQueueDepth = 31;
 }
 
 //

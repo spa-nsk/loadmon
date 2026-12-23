@@ -174,6 +174,7 @@ func (cl *Cluster) CalcPerfomance() {
 		cpuWeightSum, memWeightSum := 0.0, 0.0
 		hostWithPerf := 0
 		queueReadSum, queueWriteSum := 0.0, 0.0
+		maxQueueDepth := 0.0
 		for _, hs := range cl.Hosts {
 			if i < len(hs.Perf) {
 				if cl.Perf[i].Start.Equal(time.Time{}) {
@@ -213,6 +214,9 @@ func (cl *Cluster) CalcPerfomance() {
 				cl.Perf[i].HostNetDroppedTx += hs.Perf[i].NetDroppedTx
 				cl.Perf[i].HostNetErrorsRx += hs.Perf[i].NetErrorsRx
 				cl.Perf[i].HostNetErrorsTx += hs.Perf[i].NetErrorsTx
+				if hs.Perf[i].DiskMaxQueueDepth > maxQueueDepth {
+					maxQueueDepth = hs.Perf[i].DiskMaxQueueDepth
+				}
 				hostWithPerf++
 			}
 		}
@@ -228,6 +232,7 @@ func (cl *Cluster) CalcPerfomance() {
 			cl.Perf[i].DiskTotalWriteLatency /= float64(hostWithPerf)
 			cl.Perf[i].HostDiskQueueReadLatencyMs = queueReadSum / float64(hostWithPerf)
 			cl.Perf[i].HostDiskQueueWriteLatencyMs = queueWriteSum / float64(hostWithPerf)
+			cl.Perf[i].HostDiskMaxQueueDepth = maxQueueDepth
 		}
 
 		if cl.CPUUsageMaximum < cl.Perf[i].CPUUsage {

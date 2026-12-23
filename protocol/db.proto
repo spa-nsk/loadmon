@@ -438,6 +438,8 @@ message HostRecord {
   double              Net_errors_rx_maximum=78;
   double              Net_errors_tx_average=79;
   double              Net_errors_tx_maximum=80;
+  double              Disk_max_queue_depth_average=81;
+  double              Disk_max_queue_depth_maximum=82;
 }
 
 message ClusterRecord {
@@ -591,6 +593,9 @@ message ClusterRecord {
   double Host_net_errors_tx_minimum = 143;
   double Host_net_errors_tx_average = 144;
   double Host_net_errors_tx_maximum = 145;
+  double Host_disk_max_queue_depth_minimum = 146;
+  double Host_disk_max_queue_depth_average = 147;
+  double Host_disk_max_queue_depth_maximum = 148;
 }
 
 message ClusterPerf{
@@ -625,6 +630,7 @@ message ClusterPerf{
   double              Host_net_dropped_tx = 29;
   double              Host_net_errors_rx = 30;
   double              Host_net_errors_tx = 31;
+  double              Host_disk_max_queue_depth = 32;
 }
 
 message HostPerf{
@@ -649,6 +655,7 @@ message HostPerf{
   double              Net_dropped_tx = 19;
   double              Net_errors_rx = 20;
   double              Net_errors_tx = 21;
+  double              Disk_max_queue_depth = 22;
 }
 
 message VMPerfRecord{

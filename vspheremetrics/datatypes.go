@@ -251,6 +251,7 @@ type HSPerf struct {
 	DiskWriteIOPS           float64 `form:"DiskWriteIOPS"`
 	DiskQueueReadLatencyMs  float64 `form:"DiskQueueReadLatencyMs"`
 	DiskQueueWriteLatencyMs float64 `form:"DiskQueueWriteLatencyMs"`
+	DiskMaxQueueDepth       float64 `form:"DiskMaxQueueDepth"`
 	NetDroppedRx            float64 `form:"NetDroppedRx"`
 	NetDroppedTx            float64 `form:"NetDroppedTx"`
 	NetErrorsRx             float64 `form:"NetErrorsRx"`
@@ -334,6 +335,7 @@ type CLPerf struct {
 	HostNetDroppedTx            float64   `form:"HostNetDroppedTx"`            //Отброшено исходящих, сумма по хостам
 	HostNetErrorsRx             float64   `form:"HostNetErrorsRx"`             //Ошибки приёма, сумма по хостам
 	HostNetErrorsTx             float64   `form:"HostNetErrorsTx"`             //Ошибки передачи, сумма по хостам
+	HostDiskMaxQueueDepth       float64   `form:"HostDiskMaxQueueDepth"`       //Максимальная очередь диска, максимум по хостам
 }
 
 // Init подготавливает структуру CLPerf к заполнению (в текущей реализации — заглушка).

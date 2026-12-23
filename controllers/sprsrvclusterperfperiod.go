@@ -171,6 +171,7 @@ func (this *MainController) SprSrvClusterPerfPeriod() {
 		{Title: "Хосты, сеть dropped Tx", Unit: "пакеты"},
 		{Title: "Хосты, сеть errors Rx", Unit: "пакеты"},
 		{Title: "Хосты, сеть errors Tx", Unit: "пакеты"},
+		{Title: "Хосты, queue depth", Unit: "шт"},
 	}
 	for _, c := range charts {
 		c.Min = make([]vmPerfSeriesPoint, 0, len(clRecs))
@@ -271,6 +272,9 @@ func (this *MainController) SprSrvClusterPerfPeriod() {
 		charts[25].Min = append(charts[25].Min, vmPerfSeriesPoint{T: t, V: r.Host_net_errors_tx_minimum})
 		charts[25].Avg = append(charts[25].Avg, vmPerfSeriesPoint{T: t, V: r.Host_net_errors_tx_average})
 		charts[25].Max = append(charts[25].Max, vmPerfSeriesPoint{T: t, V: r.Host_net_errors_tx_maximum})
+		charts[26].Min = append(charts[26].Min, vmPerfSeriesPoint{T: t, V: r.Host_disk_max_queue_depth_minimum})
+		charts[26].Avg = append(charts[26].Avg, vmPerfSeriesPoint{T: t, V: r.Host_disk_max_queue_depth_average})
+		charts[26].Max = append(charts[26].Max, vmPerfSeriesPoint{T: t, V: r.Host_disk_max_queue_depth_maximum})
 	}
 
 	for _, p := range perfRecs {
@@ -300,6 +304,7 @@ func (this *MainController) SprSrvClusterPerfPeriod() {
 		charts[23].Raw = append(charts[23].Raw, vmPerfSeriesPoint{T: t, V: p.Host_net_dropped_tx})
 		charts[24].Raw = append(charts[24].Raw, vmPerfSeriesPoint{T: t, V: p.Host_net_errors_rx})
 		charts[25].Raw = append(charts[25].Raw, vmPerfSeriesPoint{T: t, V: p.Host_net_errors_tx})
+		charts[26].Raw = append(charts[26].Raw, vmPerfSeriesPoint{T: t, V: p.Host_disk_max_queue_depth})
 	}
 
 	b, jerr := json.Marshal(charts)

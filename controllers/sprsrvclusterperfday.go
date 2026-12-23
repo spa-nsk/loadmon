@@ -226,9 +226,10 @@ func (this *MainController) SprSrvClusterPerfDay() {
 			"Host read IOPS":  make([]vmPerfSeriesPoint, 0, len(todayPerf)),
 			"Host write IOPS": make([]vmPerfSeriesPoint, 0, len(todayPerf)),
 		}},
-		{Title: "Хосты, очередь диска", Unit: "мс", Series: map[string][]vmPerfSeriesPoint{
+		{Title: "Хосты, очередь диска", Unit: "мс / шт", Series: map[string][]vmPerfSeriesPoint{
 			"Queue read":  make([]vmPerfSeriesPoint, 0, len(todayPerf)),
 			"Queue write": make([]vmPerfSeriesPoint, 0, len(todayPerf)),
+			"Queue depth": make([]vmPerfSeriesPoint, 0, len(todayPerf)),
 		}},
 		{Title: "Хосты, сеть dropped", Unit: "пакеты", Series: map[string][]vmPerfSeriesPoint{
 			"Dropped Rx": make([]vmPerfSeriesPoint, 0, len(todayPerf)),
@@ -266,6 +267,7 @@ func (this *MainController) SprSrvClusterPerfDay() {
 		charts[14].Series["Host write IOPS"] = append(charts[14].Series["Host write IOPS"], vmPerfSeriesPoint{T: t, V: p.HostDiskWriteIOPS})
 		charts[15].Series["Queue read"] = append(charts[15].Series["Queue read"], vmPerfSeriesPoint{T: t, V: p.HostDiskQueueReadLatencyMs})
 		charts[15].Series["Queue write"] = append(charts[15].Series["Queue write"], vmPerfSeriesPoint{T: t, V: p.HostDiskQueueWriteLatencyMs})
+		charts[15].Series["Queue depth"] = append(charts[15].Series["Queue depth"], vmPerfSeriesPoint{T: t, V: p.HostDiskMaxQueueDepth})
 		charts[16].Series["Dropped Rx"] = append(charts[16].Series["Dropped Rx"], vmPerfSeriesPoint{T: t, V: p.HostNetDroppedRx})
 		charts[16].Series["Dropped Tx"] = append(charts[16].Series["Dropped Tx"], vmPerfSeriesPoint{T: t, V: p.HostNetDroppedTx})
 		charts[17].Series["Errors Rx"] = append(charts[17].Series["Errors Rx"], vmPerfSeriesPoint{T: t, V: p.HostNetErrorsRx})
