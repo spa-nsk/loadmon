@@ -48,6 +48,7 @@ func aggregateClusterPerfDaily(rec *models.ClusterRecord, perf []*vsphere.CLPerf
 		return
 	}
 	var cpuUtil, cpuReady, balloon, swap, readIOPS, writeIOPS, netRecv, netTrans, costop, compressed clusterDailyAgg
+	var hostRead, hostWrite, hostQRead, hostQWrite, hostDropRx, hostDropTx, hostErrRx, hostErrTx clusterDailyAgg
 	var readyMax, costopMax float64
 	for _, p := range perf {
 		if p == nil {
@@ -69,6 +70,14 @@ func aggregateClusterPerfDaily(rec *models.ClusterRecord, perf []*vsphere.CLPerf
 		writeIOPS.add(p.DiskWriteIOPS)
 		netRecv.add(p.NetReceived)
 		netTrans.add(p.NetTransmitted)
+		hostRead.add(p.HostDiskReadIOPS)
+		hostWrite.add(p.HostDiskWriteIOPS)
+		hostQRead.add(p.HostDiskQueueReadLatencyMs)
+		hostQWrite.add(p.HostDiskQueueWriteLatencyMs)
+		hostDropRx.add(p.HostNetDroppedRx)
+		hostDropTx.add(p.HostNetDroppedTx)
+		hostErrRx.add(p.HostNetErrorsRx)
+		hostErrTx.add(p.HostNetErrorsTx)
 	}
 	if cpuUtil.n == 0 {
 		return
@@ -109,6 +118,30 @@ func aggregateClusterPerfDaily(rec *models.ClusterRecord, perf []*vsphere.CLPerf
 	rec.Mem_compressed_minimum_mb = compressed.min
 	rec.Mem_compressed_average_mb = compressed.average()
 	rec.Mem_compressed_maximum_mb = compressed.max
+	rec.Host_disk_read_iops_minimum = hostRead.min
+	rec.Host_disk_read_iops_average = hostRead.average()
+	rec.Host_disk_read_iops_maximum = hostRead.max
+	rec.Host_disk_write_iops_minimum = hostWrite.min
+	rec.Host_disk_write_iops_average = hostWrite.average()
+	rec.Host_disk_write_iops_maximum = hostWrite.max
+	rec.Host_disk_queue_read_latency_ms_minimum = hostQRead.min
+	rec.Host_disk_queue_read_latency_ms_average = hostQRead.average()
+	rec.Host_disk_queue_read_latency_ms_maximum = hostQRead.max
+	rec.Host_disk_queue_write_latency_ms_minimum = hostQWrite.min
+	rec.Host_disk_queue_write_latency_ms_average = hostQWrite.average()
+	rec.Host_disk_queue_write_latency_ms_maximum = hostQWrite.max
+	rec.Host_net_dropped_rx_minimum = hostDropRx.min
+	rec.Host_net_dropped_rx_average = hostDropRx.average()
+	rec.Host_net_dropped_rx_maximum = hostDropRx.max
+	rec.Host_net_dropped_tx_minimum = hostDropTx.min
+	rec.Host_net_dropped_tx_average = hostDropTx.average()
+	rec.Host_net_dropped_tx_maximum = hostDropTx.max
+	rec.Host_net_errors_rx_minimum = hostErrRx.min
+	rec.Host_net_errors_rx_average = hostErrRx.average()
+	rec.Host_net_errors_rx_maximum = hostErrRx.max
+	rec.Host_net_errors_tx_minimum = hostErrTx.min
+	rec.Host_net_errors_tx_average = hostErrTx.average()
+	rec.Host_net_errors_tx_maximum = hostErrTx.max
 }
 
 func SaveClusterRecord(cl *vsphere.Cluster, clId int64, currentTime time.Time) (int64, []*vsphere.CLPerf, error) {

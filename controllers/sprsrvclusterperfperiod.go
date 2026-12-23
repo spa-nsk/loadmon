@@ -163,6 +163,14 @@ func (this *MainController) SprSrvClusterPerfPeriod() {
 		{Title: "Datastore, занято", Unit: "%"},
 		{Title: "CPU, co-stop", Unit: "мс"},
 		{Title: "Память, compressed", Unit: "МБ"},
+		{Title: "Хосты, диск read IOPS", Unit: "IOPS"},
+		{Title: "Хосты, диск write IOPS", Unit: "IOPS"},
+		{Title: "Хосты, очередь чтения", Unit: "мс"},
+		{Title: "Хосты, очередь записи", Unit: "мс"},
+		{Title: "Хосты, сеть dropped Rx", Unit: "пакеты"},
+		{Title: "Хосты, сеть dropped Tx", Unit: "пакеты"},
+		{Title: "Хосты, сеть errors Rx", Unit: "пакеты"},
+		{Title: "Хосты, сеть errors Tx", Unit: "пакеты"},
 	}
 	for _, c := range charts {
 		c.Min = make([]vmPerfSeriesPoint, 0, len(clRecs))
@@ -239,6 +247,30 @@ func (this *MainController) SprSrvClusterPerfPeriod() {
 		charts[17].Min = append(charts[17].Min, vmPerfSeriesPoint{T: t, V: r.Mem_compressed_minimum_mb})
 		charts[17].Avg = append(charts[17].Avg, vmPerfSeriesPoint{T: t, V: r.Mem_compressed_average_mb})
 		charts[17].Max = append(charts[17].Max, vmPerfSeriesPoint{T: t, V: r.Mem_compressed_maximum_mb})
+		charts[18].Min = append(charts[18].Min, vmPerfSeriesPoint{T: t, V: r.Host_disk_read_iops_minimum})
+		charts[18].Avg = append(charts[18].Avg, vmPerfSeriesPoint{T: t, V: r.Host_disk_read_iops_average})
+		charts[18].Max = append(charts[18].Max, vmPerfSeriesPoint{T: t, V: r.Host_disk_read_iops_maximum})
+		charts[19].Min = append(charts[19].Min, vmPerfSeriesPoint{T: t, V: r.Host_disk_write_iops_minimum})
+		charts[19].Avg = append(charts[19].Avg, vmPerfSeriesPoint{T: t, V: r.Host_disk_write_iops_average})
+		charts[19].Max = append(charts[19].Max, vmPerfSeriesPoint{T: t, V: r.Host_disk_write_iops_maximum})
+		charts[20].Min = append(charts[20].Min, vmPerfSeriesPoint{T: t, V: r.Host_disk_queue_read_latency_ms_minimum})
+		charts[20].Avg = append(charts[20].Avg, vmPerfSeriesPoint{T: t, V: r.Host_disk_queue_read_latency_ms_average})
+		charts[20].Max = append(charts[20].Max, vmPerfSeriesPoint{T: t, V: r.Host_disk_queue_read_latency_ms_maximum})
+		charts[21].Min = append(charts[21].Min, vmPerfSeriesPoint{T: t, V: r.Host_disk_queue_write_latency_ms_minimum})
+		charts[21].Avg = append(charts[21].Avg, vmPerfSeriesPoint{T: t, V: r.Host_disk_queue_write_latency_ms_average})
+		charts[21].Max = append(charts[21].Max, vmPerfSeriesPoint{T: t, V: r.Host_disk_queue_write_latency_ms_maximum})
+		charts[22].Min = append(charts[22].Min, vmPerfSeriesPoint{T: t, V: r.Host_net_dropped_rx_minimum})
+		charts[22].Avg = append(charts[22].Avg, vmPerfSeriesPoint{T: t, V: r.Host_net_dropped_rx_average})
+		charts[22].Max = append(charts[22].Max, vmPerfSeriesPoint{T: t, V: r.Host_net_dropped_rx_maximum})
+		charts[23].Min = append(charts[23].Min, vmPerfSeriesPoint{T: t, V: r.Host_net_dropped_tx_minimum})
+		charts[23].Avg = append(charts[23].Avg, vmPerfSeriesPoint{T: t, V: r.Host_net_dropped_tx_average})
+		charts[23].Max = append(charts[23].Max, vmPerfSeriesPoint{T: t, V: r.Host_net_dropped_tx_maximum})
+		charts[24].Min = append(charts[24].Min, vmPerfSeriesPoint{T: t, V: r.Host_net_errors_rx_minimum})
+		charts[24].Avg = append(charts[24].Avg, vmPerfSeriesPoint{T: t, V: r.Host_net_errors_rx_average})
+		charts[24].Max = append(charts[24].Max, vmPerfSeriesPoint{T: t, V: r.Host_net_errors_rx_maximum})
+		charts[25].Min = append(charts[25].Min, vmPerfSeriesPoint{T: t, V: r.Host_net_errors_tx_minimum})
+		charts[25].Avg = append(charts[25].Avg, vmPerfSeriesPoint{T: t, V: r.Host_net_errors_tx_average})
+		charts[25].Max = append(charts[25].Max, vmPerfSeriesPoint{T: t, V: r.Host_net_errors_tx_maximum})
 	}
 
 	for _, p := range perfRecs {
@@ -260,6 +292,14 @@ func (this *MainController) SprSrvClusterPerfPeriod() {
 		charts[14].Raw = append(charts[14].Raw, vmPerfSeriesPoint{T: t, V: p.Net_usage})
 		charts[16].Raw = append(charts[16].Raw, vmPerfSeriesPoint{T: t, V: p.Cpu_costop_ms})
 		charts[17].Raw = append(charts[17].Raw, vmPerfSeriesPoint{T: t, V: p.Mem_compressed_mb})
+		charts[18].Raw = append(charts[18].Raw, vmPerfSeriesPoint{T: t, V: p.Host_disk_read_iops})
+		charts[19].Raw = append(charts[19].Raw, vmPerfSeriesPoint{T: t, V: p.Host_disk_write_iops})
+		charts[20].Raw = append(charts[20].Raw, vmPerfSeriesPoint{T: t, V: p.Host_disk_queue_read_latency_ms})
+		charts[21].Raw = append(charts[21].Raw, vmPerfSeriesPoint{T: t, V: p.Host_disk_queue_write_latency_ms})
+		charts[22].Raw = append(charts[22].Raw, vmPerfSeriesPoint{T: t, V: p.Host_net_dropped_rx})
+		charts[23].Raw = append(charts[23].Raw, vmPerfSeriesPoint{T: t, V: p.Host_net_dropped_tx})
+		charts[24].Raw = append(charts[24].Raw, vmPerfSeriesPoint{T: t, V: p.Host_net_errors_rx})
+		charts[25].Raw = append(charts[25].Raw, vmPerfSeriesPoint{T: t, V: p.Host_net_errors_tx})
 	}
 
 	b, jerr := json.Marshal(charts)

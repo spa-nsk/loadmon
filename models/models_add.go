@@ -430,126 +430,150 @@ func (u *HostRecord) TableIndex() [][]string {
 
 // ClusterRecord описывает запись/справочник БД loadmon, соответствующую сущности ClusterRecord.
 type ClusterRecord struct {
-	Id                                  int64     `form:"Id" csv:"-"`
-	ClusterId                           int64     `form:"ClusterId" csv:"-"`
-	Date                                time.Time `form:"Date" csv:"Дата"`
-	Vcenter                             string    `form:"Vcenter" csv:"-"`
-	Datacenter                          string    `form:"Datacenter" csv:"-"`
-	Name                                string    `form:"Name" csv:"-"`
-	CpuMhzAvg                           int32     `form:"CpuMhzAvg" csv:"Cluster CPU MHz Avg"`
-	AllNumCpuPkgs                       int16     `form:"AllNumCpuPkgs" csv:"Cluster CPU Pkgs"`
-	AllNumCpuCores                      int16     `form:"AllNumCpuCores" csv:"Cluster CPU Cores"`
-	AllNumCpuThreads                    int16     `form:"AllNumCpuThreads" csv:"Cluster CPU Threads"`
-	AllMemorySizeGB                     float64   `form:"AllMemorySizeGB" csv:"Cluster Memory (GB)"`
-	AllCapacityGb                       float64   `form:"AllCapacityGb" csv:"Cluster DISK (GB)"`
-	AllFreeSpaceGb                      float64   `form:"AllFreeSpaceGb" csv:"Cluster DISK Free (GB)"`
-	AllPercentUsed                      float64   `form:"AllPercentUsed" csv:"Cluster DISK Used %"`
-	Cpu_usage_maximum                   float64   `orm:"null" form:"Cpu_usage_maximum" csv:"Cluster CPU max %"`
-	Cpu_usage_maximum_time              time.Time `orm:"null" form:"Cpu_usage_maximum_time" csv:"Cluster CPU max time"`
-	Cpu_usage_average                   float64   `orm:"null" form:"Cpu_usage_average" csv:"Cluster CPU avg %"`
-	Cpu_usage_minimum                   float64   `orm:"null" form:"Cpu_usage_minimum" csv:"Cluster CPU min %"`
-	Cpu_usage_minimum_time              time.Time `orm:"null" form:"Cpu_usage_minimum_time" csv:"Cluster CPU min time"`
-	Mem_usage_maximum                   float64   `orm:"null" form:"Mem_usage_maximum" csv:"Cluster MEM max %"`
-	Mem_usage_maximum_time              time.Time `orm:"null" form:"Mem_usage_maximum_time" csv:"Cluster MEM max time"`
-	Mem_usage_average                   float64   `orm:"null" form:"Mem_usage_average" csv:"Cluster MEM avg %"`
-	Mem_usage_minimum                   float64   `orm:"null" form:"Mem_usage_minimum" csv:"Cluster MEM min %"`
-	Mem_usage_minimum_time              time.Time `orm:"null" form:"Mem_usage_minimum_time" csv:"Cluster MEM min time"`
-	Disk_usage_maximum                  float64   `orm:"null" form:"Disk_usage_maximum" csv:"Cluster DISK Usage max (MB/s)"`
-	Disk_usage_maximum_time             time.Time `orm:"null" form:"Disk_usage_maximum_time" csv:"Cluster DISK Usage max time"`
-	Disk_usage_average                  float64   `orm:"null" form:"Disk_usage_average" csv:"Cluster DISK Usage avg (MB/s)"`
-	Disk_usage_minimum                  float64   `orm:"null" form:"Disk_usage_minimum" csv:"Cluster DISK Usage min (MB/s)"`
-	Disk_usage_minimum_time             time.Time `orm:"null" form:"Disk_usage_minimum_time" csv:"Cluster DISK Usage min time"`
-	Disk_totalReadLatency_maximum       float64   `orm:"null" form:"Disk_totalReadLatency_maximum" csv:"Cluster DISK Read Latency max (ms)"`
-	Disk_totalReadLatency_maximum_time  time.Time `orm:"null" form:"Disk_totalReadLatency_maximum_time" csv:"Cluster DISK Read Latency max time"`
-	Disk_totalReadLatency_average       float64   `orm:"null" form:"Disk_totalReadLatency_average" csv:"Cluster DISK Read Latency avg (ms)"`
-	Disk_totalReadLatency_minimum       float64   `orm:"null" form:"Disk_totalReadLatency_minimum" csv:"Cluster DISK Read Latency min (ms)"`
-	Disk_totalReadLatency_minimum_time  time.Time `orm:"null" form:"Disk_totalReadLatency_minimum_time" csv:"Cluster DISK Read Latency min time"`
-	Disk_totalWriteLatency_maximum      float64   `orm:"null" form:"Disk_totalWriteLatency_maximum" csv:"Cluster DISK Write Latency max (ms)"`
-	Disk_totalWriteLatency_maximum_time time.Time `orm:"null" form:"Disk_totalWriteLatency_maximum_time" csv:"Cluster DISK Write Latency max time"`
-	Disk_totalWriteLatency_average      float64   `orm:"null" form:"Disk_totalWriteLatency_average" csv:"Cluster DISK Write Latency avg (ms)"`
-	Disk_totalWriteLatency_minimum      float64   `orm:"null" form:"Disk_totalWriteLatency_minimum" csv:"Cluster DISK Write Latency min (ms)"`
-	Disk_totalWriteLatency_minimum_time time.Time `orm:"null" form:"Disk_totalWriteLatency_minimum_time" csv:"Cluster DISK Write Latency min time"`
-	Disk_write_maximum                  float64   `orm:"null" form:"Disk_write_maximum" csv:"Cluster DISK Write max (MB/s)"`
-	Disk_write_maximum_time             time.Time `orm:"null" form:"Disk_write_maximum_time" csv:"Cluster DISK Write max time"`
-	Disk_write_average                  float64   `orm:"null" form:"Disk_write_average" csv:"Cluster DISK Write avg (MB/s)"`
-	Disk_write_minimum                  float64   `orm:"null" form:"Disk_write_minimun" csv:"Cluster DISK Write min (MB/s)"`
-	Disk_write_minimum_time             time.Time `orm:"null" form:"Disk_write_minimum_time" csv:"Cluster DISK Write min time"`
-	Disk_read_maximum                   float64   `orm:"null" form:"Disk_read_maximun" csv:"Cluster DISK Read max (MB/s)"`
-	Disk_read_maximum_time              time.Time `orm:"null" form:"Disk_read_maximum_time" csv:"Cluster DISK Read max time"`
-	Disk_read_average                   float64   `orm:"null" form:"Disk_read_average" csv:"Cluster DISK Read avg (MB/s)"`
-	Disk_read_minimum                   float64   `orm:"null" form:"Disk_read_minimun" csv:"Cluster DISK Read min (MB/s)"`
-	Disk_read_minimum_time              time.Time `orm:"null" form:"Disk_read_minimum_time" csv:"Cluster DISK Read min time"`
-	Net_usage_maximum                   float64   `orm:"null" form:"Net_usage_maximun" csv:"Cluster NET Usage max (MB/s)"`
-	Net_usage_maximum_time              time.Time `orm:"null" form:"Net_usage_maximun_time" csv:"Cluster NET Usage max time"`
-	Net_usage_average                   float64   `orm:"null" form:"Net_usage_average" csv:"Cluster NET Usage avg (MB/s)"`
-	Net_usage_minimum                   float64   `orm:"null" form:"Net_usage_minimun" csv:"Cluster NET Usage min (MB/s)"`
-	Net_usage_minimum_time              time.Time `orm:"null" form:"Net_usage_minimum_time" csv:"Cluster NET Usage min time"`
-	CpuBilling                          float64   `form:"CpuBilling" csv:"Cluster CPU Billing (MHz*h)"`  // в мегагерц часах
-	DiskBilling                         float64   `form:"DiskBilling" csv:"Cluster DISK Billing (GB*h)"` // по занимаемому месту в гигабайт часах
-	MemBilling                          float64   `form:"MemBilling" csv:"Cluster MEM Billing (MB*h)"`   // в мегабайт часах
-	NetBilling                          float64   `form:"NetBilling" csv:"Cluster NET Billing (MB*h)"`   // в мегабайт часах
-	HostCount                           int64     `form:"HostCount" csv:"Cluster Host Count"`
-	VMCount                             int64     `form:"VMCount" csv:"Cluster VM Count"`
-	StorageCount                        int64     `form:"StorageCount" csv:"Cluster Storage Count"`
-	Cpu_utilization_minimum             float64   `form:"cpu_utilization_minimum"`
-	Cpu_utilization_average             float64   `form:"cpu_utilization_average"`
-	Cpu_utilization_maximum             float64   `form:"cpu_utilization_maximum"`
-	Cpu_ready_minimum                   float64   `form:"cpu_ready_minimum"`
-	Cpu_ready_average                   float64   `form:"cpu_ready_average"`
-	Cpu_ready_maximum                   float64   `form:"cpu_ready_maximum"`
-	Mem_balloon_minimum_mb              float64   `form:"mem_balloon_minimum_mb"`
-	Mem_balloon_average_mb              float64   `form:"mem_balloon_average_mb"`
-	Mem_balloon_maximum_mb              float64   `form:"mem_balloon_maximum_mb"`
-	Mem_swap_minimum_mb                 float64   `form:"mem_swap_minimum_mb"`
-	Mem_swap_average_mb                 float64   `form:"mem_swap_average_mb"`
-	Mem_swap_maximum_mb                 float64   `form:"mem_swap_maximum_mb"`
-	Disk_read_iops_minimum              float64   `form:"disk_read_iops_minimum"`
-	Disk_read_iops_average              float64   `form:"disk_read_iops_average"`
-	Disk_read_iops_maximum              float64   `form:"disk_read_iops_maximum"`
-	Disk_write_iops_minimum             float64   `form:"disk_write_iops_minimum"`
-	Disk_write_iops_average             float64   `form:"disk_write_iops_average"`
-	Disk_write_iops_maximum             float64   `form:"disk_write_iops_maximum"`
-	Net_received_minimum                float64   `form:"net_received_minimum"`
-	Net_received_average                float64   `form:"net_received_average"`
-	Net_received_maximum                float64   `form:"net_received_maximum"`
-	Net_transmitted_minimum             float64   `form:"net_transmitted_minimum"`
-	Net_transmitted_average             float64   `form:"net_transmitted_average"`
-	Net_transmitted_maximum             float64   `form:"net_transmitted_maximum"`
-	TotalCpuMhz                         int64     `form:"TotalCpuMhz"`
-	EffectiveCpuMhz                     int64     `form:"EffectiveCpuMhz"`
-	TotalMemoryMB                       int64     `form:"TotalMemoryMB"`
-	EffectiveMemoryMB                   int64     `form:"EffectiveMemoryMB"`
-	CpuDemandMhz                        int64     `form:"CpuDemandMhz"`
-	MemDemandMB                         int64     `form:"MemDemandMB"`
-	CpuReservationMhz                   int64     `form:"CpuReservationMhz"`
-	MemReservationMB                    int64     `form:"MemReservationMB"`
-	CpuEntitledMhz                      int64     `form:"CpuEntitledMhz"`
-	MemEntitledMB                       int64     `form:"MemEntitledMB"`
-	EffectiveHostCount                  int64     `form:"EffectiveHostCount"`
-	PoweredOffVmCount                   int64     `form:"PoweredOffVmCount"`
-	DrsScore                            int64     `form:"DrsScore"`
-	CurrentBalance                      int64     `form:"CurrentBalance"`
-	TargetBalance                       int64     `form:"TargetBalance"`
-	NumVmotions                         int64     `form:"NumVmotions"`
-	CurrentFailoverLevel                int64     `form:"CurrentFailoverLevel"`
-	ClusterMaintenanceModeStatus        string    `form:"ClusterMaintenanceModeStatus"`
-	OverallStatus                       string    `form:"OverallStatus"`
-	AllocatedCoreCount                  int       `form:"AllocatedCoreCount"`
-	AllocatedMemorySizeGb               int       `form:"AllocatedMemorySizeGb"`
-	CoreTransferRate                    float64   `form:"CoreTransferRate"`
-	MemoryTransferRate                  float64   `form:"MemoryTransferRate"`
-	StorageReadIops                     float64   `form:"StorageReadIops"`
-	StorageWriteIops                    float64   `form:"StorageWriteIops"`
-	StorageReadMBps                     float64   `form:"StorageReadMBps"`
-	StorageWriteMBps                    float64   `form:"StorageWriteMBps"`
-	StorageReadLatencyMs                float64   `form:"StorageReadLatencyMs"`
-	StorageWriteLatencyMs               float64   `form:"StorageWriteLatencyMs"`
-	Cpu_costop_minimum                  float64   `form:"Cpu_costop_minimum"`
-	Cpu_costop_average                  float64   `form:"Cpu_costop_average"`
-	Cpu_costop_maximum                  float64   `form:"Cpu_costop_maximum"`
-	Mem_compressed_minimum_mb           float64   `form:"Mem_compressed_minimum_mb"`
-	Mem_compressed_average_mb           float64   `form:"Mem_compressed_average_mb"`
-	Mem_compressed_maximum_mb           float64   `form:"Mem_compressed_maximum_mb"`
+	Id                                       int64     `form:"Id" csv:"-"`
+	ClusterId                                int64     `form:"ClusterId" csv:"-"`
+	Date                                     time.Time `form:"Date" csv:"Дата"`
+	Vcenter                                  string    `form:"Vcenter" csv:"-"`
+	Datacenter                               string    `form:"Datacenter" csv:"-"`
+	Name                                     string    `form:"Name" csv:"-"`
+	CpuMhzAvg                                int32     `form:"CpuMhzAvg" csv:"Cluster CPU MHz Avg"`
+	AllNumCpuPkgs                            int16     `form:"AllNumCpuPkgs" csv:"Cluster CPU Pkgs"`
+	AllNumCpuCores                           int16     `form:"AllNumCpuCores" csv:"Cluster CPU Cores"`
+	AllNumCpuThreads                         int16     `form:"AllNumCpuThreads" csv:"Cluster CPU Threads"`
+	AllMemorySizeGB                          float64   `form:"AllMemorySizeGB" csv:"Cluster Memory (GB)"`
+	AllCapacityGb                            float64   `form:"AllCapacityGb" csv:"Cluster DISK (GB)"`
+	AllFreeSpaceGb                           float64   `form:"AllFreeSpaceGb" csv:"Cluster DISK Free (GB)"`
+	AllPercentUsed                           float64   `form:"AllPercentUsed" csv:"Cluster DISK Used %"`
+	Cpu_usage_maximum                        float64   `orm:"null" form:"Cpu_usage_maximum" csv:"Cluster CPU max %"`
+	Cpu_usage_maximum_time                   time.Time `orm:"null" form:"Cpu_usage_maximum_time" csv:"Cluster CPU max time"`
+	Cpu_usage_average                        float64   `orm:"null" form:"Cpu_usage_average" csv:"Cluster CPU avg %"`
+	Cpu_usage_minimum                        float64   `orm:"null" form:"Cpu_usage_minimum" csv:"Cluster CPU min %"`
+	Cpu_usage_minimum_time                   time.Time `orm:"null" form:"Cpu_usage_minimum_time" csv:"Cluster CPU min time"`
+	Mem_usage_maximum                        float64   `orm:"null" form:"Mem_usage_maximum" csv:"Cluster MEM max %"`
+	Mem_usage_maximum_time                   time.Time `orm:"null" form:"Mem_usage_maximum_time" csv:"Cluster MEM max time"`
+	Mem_usage_average                        float64   `orm:"null" form:"Mem_usage_average" csv:"Cluster MEM avg %"`
+	Mem_usage_minimum                        float64   `orm:"null" form:"Mem_usage_minimum" csv:"Cluster MEM min %"`
+	Mem_usage_minimum_time                   time.Time `orm:"null" form:"Mem_usage_minimum_time" csv:"Cluster MEM min time"`
+	Disk_usage_maximum                       float64   `orm:"null" form:"Disk_usage_maximum" csv:"Cluster DISK Usage max (MB/s)"`
+	Disk_usage_maximum_time                  time.Time `orm:"null" form:"Disk_usage_maximum_time" csv:"Cluster DISK Usage max time"`
+	Disk_usage_average                       float64   `orm:"null" form:"Disk_usage_average" csv:"Cluster DISK Usage avg (MB/s)"`
+	Disk_usage_minimum                       float64   `orm:"null" form:"Disk_usage_minimum" csv:"Cluster DISK Usage min (MB/s)"`
+	Disk_usage_minimum_time                  time.Time `orm:"null" form:"Disk_usage_minimum_time" csv:"Cluster DISK Usage min time"`
+	Disk_totalReadLatency_maximum            float64   `orm:"null" form:"Disk_totalReadLatency_maximum" csv:"Cluster DISK Read Latency max (ms)"`
+	Disk_totalReadLatency_maximum_time       time.Time `orm:"null" form:"Disk_totalReadLatency_maximum_time" csv:"Cluster DISK Read Latency max time"`
+	Disk_totalReadLatency_average            float64   `orm:"null" form:"Disk_totalReadLatency_average" csv:"Cluster DISK Read Latency avg (ms)"`
+	Disk_totalReadLatency_minimum            float64   `orm:"null" form:"Disk_totalReadLatency_minimum" csv:"Cluster DISK Read Latency min (ms)"`
+	Disk_totalReadLatency_minimum_time       time.Time `orm:"null" form:"Disk_totalReadLatency_minimum_time" csv:"Cluster DISK Read Latency min time"`
+	Disk_totalWriteLatency_maximum           float64   `orm:"null" form:"Disk_totalWriteLatency_maximum" csv:"Cluster DISK Write Latency max (ms)"`
+	Disk_totalWriteLatency_maximum_time      time.Time `orm:"null" form:"Disk_totalWriteLatency_maximum_time" csv:"Cluster DISK Write Latency max time"`
+	Disk_totalWriteLatency_average           float64   `orm:"null" form:"Disk_totalWriteLatency_average" csv:"Cluster DISK Write Latency avg (ms)"`
+	Disk_totalWriteLatency_minimum           float64   `orm:"null" form:"Disk_totalWriteLatency_minimum" csv:"Cluster DISK Write Latency min (ms)"`
+	Disk_totalWriteLatency_minimum_time      time.Time `orm:"null" form:"Disk_totalWriteLatency_minimum_time" csv:"Cluster DISK Write Latency min time"`
+	Disk_write_maximum                       float64   `orm:"null" form:"Disk_write_maximum" csv:"Cluster DISK Write max (MB/s)"`
+	Disk_write_maximum_time                  time.Time `orm:"null" form:"Disk_write_maximum_time" csv:"Cluster DISK Write max time"`
+	Disk_write_average                       float64   `orm:"null" form:"Disk_write_average" csv:"Cluster DISK Write avg (MB/s)"`
+	Disk_write_minimum                       float64   `orm:"null" form:"Disk_write_minimun" csv:"Cluster DISK Write min (MB/s)"`
+	Disk_write_minimum_time                  time.Time `orm:"null" form:"Disk_write_minimum_time" csv:"Cluster DISK Write min time"`
+	Disk_read_maximum                        float64   `orm:"null" form:"Disk_read_maximun" csv:"Cluster DISK Read max (MB/s)"`
+	Disk_read_maximum_time                   time.Time `orm:"null" form:"Disk_read_maximum_time" csv:"Cluster DISK Read max time"`
+	Disk_read_average                        float64   `orm:"null" form:"Disk_read_average" csv:"Cluster DISK Read avg (MB/s)"`
+	Disk_read_minimum                        float64   `orm:"null" form:"Disk_read_minimun" csv:"Cluster DISK Read min (MB/s)"`
+	Disk_read_minimum_time                   time.Time `orm:"null" form:"Disk_read_minimum_time" csv:"Cluster DISK Read min time"`
+	Net_usage_maximum                        float64   `orm:"null" form:"Net_usage_maximun" csv:"Cluster NET Usage max (MB/s)"`
+	Net_usage_maximum_time                   time.Time `orm:"null" form:"Net_usage_maximun_time" csv:"Cluster NET Usage max time"`
+	Net_usage_average                        float64   `orm:"null" form:"Net_usage_average" csv:"Cluster NET Usage avg (MB/s)"`
+	Net_usage_minimum                        float64   `orm:"null" form:"Net_usage_minimun" csv:"Cluster NET Usage min (MB/s)"`
+	Net_usage_minimum_time                   time.Time `orm:"null" form:"Net_usage_minimum_time" csv:"Cluster NET Usage min time"`
+	CpuBilling                               float64   `form:"CpuBilling" csv:"Cluster CPU Billing (MHz*h)"`  // в мегагерц часах
+	DiskBilling                              float64   `form:"DiskBilling" csv:"Cluster DISK Billing (GB*h)"` // по занимаемому месту в гигабайт часах
+	MemBilling                               float64   `form:"MemBilling" csv:"Cluster MEM Billing (MB*h)"`   // в мегабайт часах
+	NetBilling                               float64   `form:"NetBilling" csv:"Cluster NET Billing (MB*h)"`   // в мегабайт часах
+	HostCount                                int64     `form:"HostCount" csv:"Cluster Host Count"`
+	VMCount                                  int64     `form:"VMCount" csv:"Cluster VM Count"`
+	StorageCount                             int64     `form:"StorageCount" csv:"Cluster Storage Count"`
+	Cpu_utilization_minimum                  float64   `form:"cpu_utilization_minimum"`
+	Cpu_utilization_average                  float64   `form:"cpu_utilization_average"`
+	Cpu_utilization_maximum                  float64   `form:"cpu_utilization_maximum"`
+	Cpu_ready_minimum                        float64   `form:"cpu_ready_minimum"`
+	Cpu_ready_average                        float64   `form:"cpu_ready_average"`
+	Cpu_ready_maximum                        float64   `form:"cpu_ready_maximum"`
+	Mem_balloon_minimum_mb                   float64   `form:"mem_balloon_minimum_mb"`
+	Mem_balloon_average_mb                   float64   `form:"mem_balloon_average_mb"`
+	Mem_balloon_maximum_mb                   float64   `form:"mem_balloon_maximum_mb"`
+	Mem_swap_minimum_mb                      float64   `form:"mem_swap_minimum_mb"`
+	Mem_swap_average_mb                      float64   `form:"mem_swap_average_mb"`
+	Mem_swap_maximum_mb                      float64   `form:"mem_swap_maximum_mb"`
+	Disk_read_iops_minimum                   float64   `form:"disk_read_iops_minimum"`
+	Disk_read_iops_average                   float64   `form:"disk_read_iops_average"`
+	Disk_read_iops_maximum                   float64   `form:"disk_read_iops_maximum"`
+	Disk_write_iops_minimum                  float64   `form:"disk_write_iops_minimum"`
+	Disk_write_iops_average                  float64   `form:"disk_write_iops_average"`
+	Disk_write_iops_maximum                  float64   `form:"disk_write_iops_maximum"`
+	Net_received_minimum                     float64   `form:"net_received_minimum"`
+	Net_received_average                     float64   `form:"net_received_average"`
+	Net_received_maximum                     float64   `form:"net_received_maximum"`
+	Net_transmitted_minimum                  float64   `form:"net_transmitted_minimum"`
+	Net_transmitted_average                  float64   `form:"net_transmitted_average"`
+	Net_transmitted_maximum                  float64   `form:"net_transmitted_maximum"`
+	TotalCpuMhz                              int64     `form:"TotalCpuMhz"`
+	EffectiveCpuMhz                          int64     `form:"EffectiveCpuMhz"`
+	TotalMemoryMB                            int64     `form:"TotalMemoryMB"`
+	EffectiveMemoryMB                        int64     `form:"EffectiveMemoryMB"`
+	CpuDemandMhz                             int64     `form:"CpuDemandMhz"`
+	MemDemandMB                              int64     `form:"MemDemandMB"`
+	CpuReservationMhz                        int64     `form:"CpuReservationMhz"`
+	MemReservationMB                         int64     `form:"MemReservationMB"`
+	CpuEntitledMhz                           int64     `form:"CpuEntitledMhz"`
+	MemEntitledMB                            int64     `form:"MemEntitledMB"`
+	EffectiveHostCount                       int64     `form:"EffectiveHostCount"`
+	PoweredOffVmCount                        int64     `form:"PoweredOffVmCount"`
+	DrsScore                                 int64     `form:"DrsScore"`
+	CurrentBalance                           int64     `form:"CurrentBalance"`
+	TargetBalance                            int64     `form:"TargetBalance"`
+	NumVmotions                              int64     `form:"NumVmotions"`
+	CurrentFailoverLevel                     int64     `form:"CurrentFailoverLevel"`
+	ClusterMaintenanceModeStatus             string    `form:"ClusterMaintenanceModeStatus"`
+	OverallStatus                            string    `form:"OverallStatus"`
+	AllocatedCoreCount                       int       `form:"AllocatedCoreCount"`
+	AllocatedMemorySizeGb                    int       `form:"AllocatedMemorySizeGb"`
+	CoreTransferRate                         float64   `form:"CoreTransferRate"`
+	MemoryTransferRate                       float64   `form:"MemoryTransferRate"`
+	StorageReadIops                          float64   `form:"StorageReadIops"`
+	StorageWriteIops                         float64   `form:"StorageWriteIops"`
+	StorageReadMBps                          float64   `form:"StorageReadMBps"`
+	StorageWriteMBps                         float64   `form:"StorageWriteMBps"`
+	StorageReadLatencyMs                     float64   `form:"StorageReadLatencyMs"`
+	StorageWriteLatencyMs                    float64   `form:"StorageWriteLatencyMs"`
+	Cpu_costop_minimum                       float64   `form:"Cpu_costop_minimum"`
+	Cpu_costop_average                       float64   `form:"Cpu_costop_average"`
+	Cpu_costop_maximum                       float64   `form:"Cpu_costop_maximum"`
+	Mem_compressed_minimum_mb                float64   `form:"Mem_compressed_minimum_mb"`
+	Mem_compressed_average_mb                float64   `form:"Mem_compressed_average_mb"`
+	Mem_compressed_maximum_mb                float64   `form:"Mem_compressed_maximum_mb"`
+	Host_disk_read_iops_minimum              float64   `form:"Host_disk_read_iops_minimum"`
+	Host_disk_read_iops_average              float64   `form:"Host_disk_read_iops_average"`
+	Host_disk_read_iops_maximum              float64   `form:"Host_disk_read_iops_maximum"`
+	Host_disk_write_iops_minimum             float64   `form:"Host_disk_write_iops_minimum"`
+	Host_disk_write_iops_average             float64   `form:"Host_disk_write_iops_average"`
+	Host_disk_write_iops_maximum             float64   `form:"Host_disk_write_iops_maximum"`
+	Host_disk_queue_read_latency_ms_minimum  float64   `form:"Host_disk_queue_read_latency_ms_minimum"`
+	Host_disk_queue_read_latency_ms_average  float64   `form:"Host_disk_queue_read_latency_ms_average"`
+	Host_disk_queue_read_latency_ms_maximum  float64   `form:"Host_disk_queue_read_latency_ms_maximum"`
+	Host_disk_queue_write_latency_ms_minimum float64   `form:"Host_disk_queue_write_latency_ms_minimum"`
+	Host_disk_queue_write_latency_ms_average float64   `form:"Host_disk_queue_write_latency_ms_average"`
+	Host_disk_queue_write_latency_ms_maximum float64   `form:"Host_disk_queue_write_latency_ms_maximum"`
+	Host_net_dropped_rx_minimum              float64   `form:"Host_net_dropped_rx_minimum"`
+	Host_net_dropped_rx_average              float64   `form:"Host_net_dropped_rx_average"`
+	Host_net_dropped_rx_maximum              float64   `form:"Host_net_dropped_rx_maximum"`
+	Host_net_dropped_tx_minimum              float64   `form:"Host_net_dropped_tx_minimum"`
+	Host_net_dropped_tx_average              float64   `form:"Host_net_dropped_tx_average"`
+	Host_net_dropped_tx_maximum              float64   `form:"Host_net_dropped_tx_maximum"`
+	Host_net_errors_rx_minimum               float64   `form:"Host_net_errors_rx_minimum"`
+	Host_net_errors_rx_average               float64   `form:"Host_net_errors_rx_average"`
+	Host_net_errors_rx_maximum               float64   `form:"Host_net_errors_rx_maximum"`
+	Host_net_errors_tx_minimum               float64   `form:"Host_net_errors_tx_minimum"`
+	Host_net_errors_tx_average               float64   `form:"Host_net_errors_tx_average"`
+	Host_net_errors_tx_maximum               float64   `form:"Host_net_errors_tx_maximum"`
 }
 
 // TableName возвращает имя таблицы БД для модели ClusterRecord (используется beego ORM).
@@ -748,29 +772,37 @@ func (u *VMGuestDiskInfo) TableIndex() [][]string {
 
 // ClusterPerf описывает запись/справочник БД loadmon, соответствующую сущности ClusterPerf.
 type ClusterPerf struct {
-	Id                     int64     `form:"Id"`
-	ClusterId              int64     `form:"ClusterId"` //ссылка на запись в ClusterRecord
-	Start                  time.Time `form:"Start"`
-	Cpu_usage              float64   `form:"Cpu_usage"`
-	Mem_usage              float64   `form:"Mem_usage"`
-	Disk_usage             float64   `form:"Disk_usage"`             //скорость диска MB/s
-	Disk_totalReadLatency  float64   `form:"Disk_totalReadLatency"`  //Среднее время чтения с виртуального диска
-	Disk_totalWriteLatency float64   `form:"Disk_totalWriteLatency"` //Среднее время записи на виртуальный диск
-	Disk_write             float64   `form:"Disk_write"`             //Скорость записи данных на виртуальный диск MB/s
-	Disk_read              float64   `form:"Disk_read"`              //Скорость чтения данных с виртуального диска MB/s
-	Net_usage              float64   `form:"Net_usage"`              //Использование сети (комбинированные скорости передачи и скорости приема) в течение интервала MB/s
-	Net_received           float64   `form:"Net_received"`           //Использование сети (скорость приема) в течение интервала MB/s
-	Net_transmitted        float64   `form:"Net_transmitted"`        //Использование сети (скорость передачи) в течение интервала MB/s
-	Cpu_utilization        float64   `form:"Cpu_utilization"`        //CPU utilization кластера, %
-	Cpu_ready_ms           float64   `form:"Cpu_ready_ms"`           //CPU ready, среднее по ВМ, мс
-	Cpu_ready_max_ms       float64   `form:"Cpu_ready_max_ms"`       //CPU ready, максимум по ВМ, мс
-	Mem_balloon_mb         float64   `form:"Mem_balloon_mb"`         //Memory balloon, сумма по ВМ, МБ
-	Mem_swap_mb            float64   `form:"Mem_swap_mb"`            //Memory swapped, сумма по ВМ, МБ
-	Disk_read_iops         float64   `form:"Disk_read_iops"`         //Disk read IOPS, сумма по ВМ
-	Disk_write_iops        float64   `form:"Disk_write_iops"`        //Disk write IOPS, сумма по ВМ
-	Cpu_costop_ms          float64   `form:"Cpu_costop_ms"`          //CPU co-stop, среднее по ВМ, мс
-	Cpu_costop_max_ms      float64   `form:"Cpu_costop_max_ms"`      //CPU co-stop, максимум по ВМ, мс
-	Mem_compressed_mb      float64   `form:"Mem_compressed_mb"`      //Memory compressed, сумма по ВМ, МБ
+	Id                               int64     `form:"Id"`
+	ClusterId                        int64     `form:"ClusterId"` //ссылка на запись в ClusterRecord
+	Start                            time.Time `form:"Start"`
+	Cpu_usage                        float64   `form:"Cpu_usage"`
+	Mem_usage                        float64   `form:"Mem_usage"`
+	Disk_usage                       float64   `form:"Disk_usage"`             //скорость диска MB/s
+	Disk_totalReadLatency            float64   `form:"Disk_totalReadLatency"`  //Среднее время чтения с виртуального диска
+	Disk_totalWriteLatency           float64   `form:"Disk_totalWriteLatency"` //Среднее время записи на виртуальный диск
+	Disk_write                       float64   `form:"Disk_write"`             //Скорость записи данных на виртуальный диск MB/s
+	Disk_read                        float64   `form:"Disk_read"`              //Скорость чтения данных с виртуального диска MB/s
+	Net_usage                        float64   `form:"Net_usage"`              //Использование сети (комбинированные скорости передачи и скорости приема) в течение интервала MB/s
+	Net_received                     float64   `form:"Net_received"`           //Использование сети (скорость приема) в течение интервала MB/s
+	Net_transmitted                  float64   `form:"Net_transmitted"`        //Использование сети (скорость передачи) в течение интервала MB/s
+	Cpu_utilization                  float64   `form:"Cpu_utilization"`        //CPU utilization кластера, %
+	Cpu_ready_ms                     float64   `form:"Cpu_ready_ms"`           //CPU ready, среднее по ВМ, мс
+	Cpu_ready_max_ms                 float64   `form:"Cpu_ready_max_ms"`       //CPU ready, максимум по ВМ, мс
+	Mem_balloon_mb                   float64   `form:"Mem_balloon_mb"`         //Memory balloon, сумма по ВМ, МБ
+	Mem_swap_mb                      float64   `form:"Mem_swap_mb"`            //Memory swapped, сумма по ВМ, МБ
+	Disk_read_iops                   float64   `form:"Disk_read_iops"`         //Disk read IOPS, сумма по ВМ
+	Disk_write_iops                  float64   `form:"Disk_write_iops"`        //Disk write IOPS, сумма по ВМ
+	Cpu_costop_ms                    float64   `form:"Cpu_costop_ms"`          //CPU co-stop, среднее по ВМ, мс
+	Cpu_costop_max_ms                float64   `form:"Cpu_costop_max_ms"`      //CPU co-stop, максимум по ВМ, мс
+	Mem_compressed_mb                float64   `form:"Mem_compressed_mb"`      //Memory compressed, сумма по ВМ, МБ
+	Host_disk_read_iops              float64   `form:"Host_disk_read_iops"`
+	Host_disk_write_iops             float64   `form:"Host_disk_write_iops"`
+	Host_disk_queue_read_latency_ms  float64   `form:"Host_disk_queue_read_latency_ms"`
+	Host_disk_queue_write_latency_ms float64   `form:"Host_disk_queue_write_latency_ms"`
+	Host_net_dropped_rx              float64   `form:"Host_net_dropped_rx"`
+	Host_net_dropped_tx              float64   `form:"Host_net_dropped_tx"`
+	Host_net_errors_rx               float64   `form:"Host_net_errors_rx"`
+	Host_net_errors_tx               float64   `form:"Host_net_errors_tx"`
 }
 
 // TableIndex возвращает список индексов для регистрации таблицы модели ClusterPerf в beego ORM.

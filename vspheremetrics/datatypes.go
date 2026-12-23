@@ -304,28 +304,36 @@ func (s *HSPerf) Import(in *HSPerf) {
 // CLPerf — снимок агрегированных метрик производительности кластера (CPU, память, диск, сеть).
 type CLPerf struct {
 	LockFlag
-	ID                    int64     `form:"ID"`
-	Start                 time.Time `form:"Start"`
-	CPUUsage              float64   `form:"CPUUsage"`
-	CPUUtilization        float64   `form:"CPUUtilization"`
-	MemUsage              float64   `form:"MemUsage"`
-	DiskUsage             float64   `form:"DiskUsage"`             //скорость диска kbps
-	DiskTotalReadLatency  float64   `form:"DiskTotalReadLatency"`  //Среднее время чтения с виртуального диска
-	DiskTotalWriteLatency float64   `form:"DiskTotalWriteLatency"` //Среднее время записи на виртуальный диск
-	DiskWrite             float64   `form:"DiskWrite"`             //Скорость записи данных на виртуальный диск kbps
-	DiskRead              float64   `form:"DiskRead"`              //Скорость чтения данных с виртуального диска kbps
-	NetUsage              float64   `form:"NetUsage"`              //Использование сети (комбинированные скорости передачи и скорости приема) в течение интервала kbps
-	NetReceived           float64   `form:"NetReceived"`           //Использование сети (скорость приема) в течение интервала kbps
-	NetTransmitted        float64   `form:"NetTransmitted"`        //Использование сети (скорость передачи) в течение интервала kbps
-	CPUReadyMs            float64   `form:"CPUReadyMs"`            //CPU ready, среднее по ВМ кластера, мс
-	CPUReadyMaxMs         float64   `form:"CPUReadyMaxMs"`         //CPU ready, максимум по ВМ кластера, мс
-	MemBalloonMB          float64   `form:"MemBalloonMB"`          //Memory balloon, сумма по ВМ, МБ
-	MemSwapMB             float64   `form:"MemSwapMB"`             //Memory swapped, сумма по ВМ, МБ
-	DiskReadIOPS          float64   `form:"DiskReadIOPS"`          //Disk read IOPS, сумма по ВМ
-	DiskWriteIOPS         float64   `form:"DiskWriteIOPS"`         //Disk write IOPS, сумма по ВМ
-	CPUCostopMs           float64   `form:"CPUCostopMs"`           //CPU co-stop, среднее по ВМ, мс
-	CPUCostopMaxMs        float64   `form:"CPUCostopMaxMs"`        //CPU co-stop, максимум по ВМ, мс
-	MemCompressedMB       float64   `form:"MemCompressedMB"`       //Memory compressed, сумма по ВМ, МБ
+	ID                          int64     `form:"ID"`
+	Start                       time.Time `form:"Start"`
+	CPUUsage                    float64   `form:"CPUUsage"`
+	CPUUtilization              float64   `form:"CPUUtilization"`
+	MemUsage                    float64   `form:"MemUsage"`
+	DiskUsage                   float64   `form:"DiskUsage"`                   //скорость диска kbps
+	DiskTotalReadLatency        float64   `form:"DiskTotalReadLatency"`        //Среднее время чтения с виртуального диска
+	DiskTotalWriteLatency       float64   `form:"DiskTotalWriteLatency"`       //Среднее время записи на виртуальный диск
+	DiskWrite                   float64   `form:"DiskWrite"`                   //Скорость записи данных на виртуальный диск kbps
+	DiskRead                    float64   `form:"DiskRead"`                    //Скорость чтения данных с виртуального диска kbps
+	NetUsage                    float64   `form:"NetUsage"`                    //Использование сети (комбинированные скорости передачи и скорости приема) в течение интервала kbps
+	NetReceived                 float64   `form:"NetReceived"`                 //Использование сети (скорость приема) в течение интервала kbps
+	NetTransmitted              float64   `form:"NetTransmitted"`              //Использование сети (скорость передачи) в течение интервала kbps
+	CPUReadyMs                  float64   `form:"CPUReadyMs"`                  //CPU ready, среднее по ВМ кластера, мс
+	CPUReadyMaxMs               float64   `form:"CPUReadyMaxMs"`               //CPU ready, максимум по ВМ кластера, мс
+	MemBalloonMB                float64   `form:"MemBalloonMB"`                //Memory balloon, сумма по ВМ, МБ
+	MemSwapMB                   float64   `form:"MemSwapMB"`                   //Memory swapped, сумма по ВМ, МБ
+	DiskReadIOPS                float64   `form:"DiskReadIOPS"`                //Disk read IOPS, сумма по ВМ
+	DiskWriteIOPS               float64   `form:"DiskWriteIOPS"`               //Disk write IOPS, сумма по ВМ
+	CPUCostopMs                 float64   `form:"CPUCostopMs"`                 //CPU co-stop, среднее по ВМ, мс
+	CPUCostopMaxMs              float64   `form:"CPUCostopMaxMs"`              //CPU co-stop, максимум по ВМ, мс
+	MemCompressedMB             float64   `form:"MemCompressedMB"`             //Memory compressed, сумма по ВМ, МБ
+	HostDiskReadIOPS            float64   `form:"HostDiskReadIOPS"`            //Disk read IOPS, сумма по хостам
+	HostDiskWriteIOPS           float64   `form:"HostDiskWriteIOPS"`           //Disk write IOPS, сумма по хостам
+	HostDiskQueueReadLatencyMs  float64   `form:"HostDiskQueueReadLatencyMs"`  //Ожидание в очереди, чтение, среднее по хостам
+	HostDiskQueueWriteLatencyMs float64   `form:"HostDiskQueueWriteLatencyMs"` //Ожидание в очереди, запись, среднее по хостам
+	HostNetDroppedRx            float64   `form:"HostNetDroppedRx"`            //Отброшено входящих, сумма по хостам
+	HostNetDroppedTx            float64   `form:"HostNetDroppedTx"`            //Отброшено исходящих, сумма по хостам
+	HostNetErrorsRx             float64   `form:"HostNetErrorsRx"`             //Ошибки приёма, сумма по хостам
+	HostNetErrorsTx             float64   `form:"HostNetErrorsTx"`             //Ошибки передачи, сумма по хостам
 }
 
 // Init подготавливает структуру CLPerf к заполнению (в текущей реализации — заглушка).
