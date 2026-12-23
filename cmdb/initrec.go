@@ -622,8 +622,20 @@ func importVMRecord(from *vsphere.VMPoint, to *models.VMRecord) {
 	}
 
 	from.VMClearPerfomance()
+	var costopSum, costopMax, compressedSum, compressedMax float64
 	for _, perf := range from.Perf {
+		if perf == nil {
+			continue
+		}
 		vsphere.ReCalcVMPerfomance(from, *perf)
+		costopSum += perf.CPUCostopMs
+		if perf.CPUCostopMs > costopMax {
+			costopMax = perf.CPUCostopMs
+		}
+		compressedSum += perf.MemCompressedKB
+		if perf.MemCompressedKB > compressedMax {
+			compressedMax = perf.MemCompressedKB
+		}
 	}
 	from.PerfCount = (int64)(len(from.Perf))
 	vsphere.CalcVMAveragePerfomance(from)
@@ -716,6 +728,12 @@ func importVMRecord(from *vsphere.VMPoint, to *models.VMRecord) {
 	to.Net_usage_average = from.NetUsageAverage
 	to.Net_usage_minimum = from.NetUsageMinimum
 	to.Net_usage_minimum_time = from.NetUsageMinimumTime
+	if n := len(from.Perf); n > 0 {
+		to.Cpu_costop_average = costopSum / float64(n)
+		to.Cpu_costop_maximum = costopMax
+		to.Mem_compressed_average_mb = compressedSum / float64(n) / 1024.0
+		to.Mem_compressed_maximum_mb = compressedMax / 1024.0
+	}
 
 	to.Vm_EsxHost = from.EsxHost
 	to.VmName = from.Name
