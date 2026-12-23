@@ -37,6 +37,7 @@ func (this *MainController) SprSrvClusterPerfPeriod() {
 
 	this.Data["ClusterName"] = cluster
 	this.Data["RecordCount"] = 0
+	this.Data["StorageText"] = ""
 	this.Data["ChartsJSON"] = template.JS("[]")
 
 	flash := beego.NewFlash()
@@ -100,6 +101,10 @@ func (this *MainController) SprSrvClusterPerfPeriod() {
 	}
 
 	this.Data["RecordCount"] = len(clRecs)
+	if len(clRecs) > 0 {
+		last := clRecs[len(clRecs)-1]
+		this.Data["StorageText"] = clusterStorageText(last.AllCapacityGb, last.AllFreeSpaceGb, last.AllPercentUsed)
+	}
 
 	// 3) подробные данные (если есть) - ClusterPerf.ClusterId = ClusterRecord.Id
 	// для каждой из найденных записей периода
@@ -119,12 +124,22 @@ func (this *MainController) SprSrvClusterPerfPeriod() {
 		}
 	}
 
+	// Новые метрики (CPU utilization/ready, balloon/swap, IOPS) сохраняются
+	// в ClusterPerf подробными точками; для них строится график по Raw, без
+	// суточных min/avg/max из ClusterRecord.
 	charts := []*vmPerfPeriodChart{
 		{Title: "CPU, использование", Unit: "%"},
+		{Title: "CPU, утилизация", Unit: "%"},
+		{Title: "CPU, ready", Unit: "мс"},
+		{Title: "CPU, ready max", Unit: "мс"},
 		{Title: "Память, использование", Unit: "%"},
+		{Title: "Память, balloon", Unit: "МБ"},
+		{Title: "Память, swap", Unit: "МБ"},
 		{Title: "Диск, использование", Unit: "МБ/с"},
 		{Title: "Диск, запись", Unit: "МБ/с"},
 		{Title: "Диск, чтение", Unit: "МБ/с"},
+		{Title: "Диск, IOPS чтение", Unit: "IOPS"},
+		{Title: "Диск, IOPS запись", Unit: "IOPS"},
 		{Title: "Диск, задержка чтения", Unit: "мс"},
 		{Title: "Диск, задержка записи", Unit: "мс"},
 		{Title: "Сеть, использование", Unit: "МБ/с"},
@@ -143,45 +158,52 @@ func (this *MainController) SprSrvClusterPerfPeriod() {
 		charts[0].Avg = append(charts[0].Avg, vmPerfSeriesPoint{T: t, V: r.Cpu_usage_average})
 		charts[0].Max = append(charts[0].Max, vmPerfSeriesPoint{T: t, V: r.Cpu_usage_maximum})
 
-		charts[1].Min = append(charts[1].Min, vmPerfSeriesPoint{T: t, V: r.Mem_usage_minimum})
-		charts[1].Avg = append(charts[1].Avg, vmPerfSeriesPoint{T: t, V: r.Mem_usage_average})
-		charts[1].Max = append(charts[1].Max, vmPerfSeriesPoint{T: t, V: r.Mem_usage_maximum})
+		charts[4].Min = append(charts[4].Min, vmPerfSeriesPoint{T: t, V: r.Mem_usage_minimum})
+		charts[4].Avg = append(charts[4].Avg, vmPerfSeriesPoint{T: t, V: r.Mem_usage_average})
+		charts[4].Max = append(charts[4].Max, vmPerfSeriesPoint{T: t, V: r.Mem_usage_maximum})
 
-		charts[2].Min = append(charts[2].Min, vmPerfSeriesPoint{T: t, V: r.Disk_usage_minimum})
-		charts[2].Avg = append(charts[2].Avg, vmPerfSeriesPoint{T: t, V: r.Disk_usage_average})
-		charts[2].Max = append(charts[2].Max, vmPerfSeriesPoint{T: t, V: r.Disk_usage_maximum})
+		charts[7].Min = append(charts[7].Min, vmPerfSeriesPoint{T: t, V: r.Disk_usage_minimum})
+		charts[7].Avg = append(charts[7].Avg, vmPerfSeriesPoint{T: t, V: r.Disk_usage_average})
+		charts[7].Max = append(charts[7].Max, vmPerfSeriesPoint{T: t, V: r.Disk_usage_maximum})
 
-		charts[3].Min = append(charts[3].Min, vmPerfSeriesPoint{T: t, V: r.Disk_write_minimum})
-		charts[3].Avg = append(charts[3].Avg, vmPerfSeriesPoint{T: t, V: r.Disk_write_average})
-		charts[3].Max = append(charts[3].Max, vmPerfSeriesPoint{T: t, V: r.Disk_write_maximum})
+		charts[8].Min = append(charts[8].Min, vmPerfSeriesPoint{T: t, V: r.Disk_write_minimum})
+		charts[8].Avg = append(charts[8].Avg, vmPerfSeriesPoint{T: t, V: r.Disk_write_average})
+		charts[8].Max = append(charts[8].Max, vmPerfSeriesPoint{T: t, V: r.Disk_write_maximum})
 
-		charts[4].Min = append(charts[4].Min, vmPerfSeriesPoint{T: t, V: r.Disk_read_minimum})
-		charts[4].Avg = append(charts[4].Avg, vmPerfSeriesPoint{T: t, V: r.Disk_read_average})
-		charts[4].Max = append(charts[4].Max, vmPerfSeriesPoint{T: t, V: r.Disk_read_maximum})
+		charts[9].Min = append(charts[9].Min, vmPerfSeriesPoint{T: t, V: r.Disk_read_minimum})
+		charts[9].Avg = append(charts[9].Avg, vmPerfSeriesPoint{T: t, V: r.Disk_read_average})
+		charts[9].Max = append(charts[9].Max, vmPerfSeriesPoint{T: t, V: r.Disk_read_maximum})
 
-		charts[5].Min = append(charts[5].Min, vmPerfSeriesPoint{T: t, V: r.Disk_totalReadLatency_minimum})
-		charts[5].Avg = append(charts[5].Avg, vmPerfSeriesPoint{T: t, V: r.Disk_totalReadLatency_average})
-		charts[5].Max = append(charts[5].Max, vmPerfSeriesPoint{T: t, V: r.Disk_totalReadLatency_maximum})
+		charts[12].Min = append(charts[12].Min, vmPerfSeriesPoint{T: t, V: r.Disk_totalReadLatency_minimum})
+		charts[12].Avg = append(charts[12].Avg, vmPerfSeriesPoint{T: t, V: r.Disk_totalReadLatency_average})
+		charts[12].Max = append(charts[12].Max, vmPerfSeriesPoint{T: t, V: r.Disk_totalReadLatency_maximum})
 
-		charts[6].Min = append(charts[6].Min, vmPerfSeriesPoint{T: t, V: r.Disk_totalWriteLatency_minimum})
-		charts[6].Avg = append(charts[6].Avg, vmPerfSeriesPoint{T: t, V: r.Disk_totalWriteLatency_average})
-		charts[6].Max = append(charts[6].Max, vmPerfSeriesPoint{T: t, V: r.Disk_totalWriteLatency_maximum})
+		charts[13].Min = append(charts[13].Min, vmPerfSeriesPoint{T: t, V: r.Disk_totalWriteLatency_minimum})
+		charts[13].Avg = append(charts[13].Avg, vmPerfSeriesPoint{T: t, V: r.Disk_totalWriteLatency_average})
+		charts[13].Max = append(charts[13].Max, vmPerfSeriesPoint{T: t, V: r.Disk_totalWriteLatency_maximum})
 
-		charts[7].Min = append(charts[7].Min, vmPerfSeriesPoint{T: t, V: r.Net_usage_minimum})
-		charts[7].Avg = append(charts[7].Avg, vmPerfSeriesPoint{T: t, V: r.Net_usage_average})
-		charts[7].Max = append(charts[7].Max, vmPerfSeriesPoint{T: t, V: r.Net_usage_maximum})
+		charts[14].Min = append(charts[14].Min, vmPerfSeriesPoint{T: t, V: r.Net_usage_minimum})
+		charts[14].Avg = append(charts[14].Avg, vmPerfSeriesPoint{T: t, V: r.Net_usage_average})
+		charts[14].Max = append(charts[14].Max, vmPerfSeriesPoint{T: t, V: r.Net_usage_maximum})
 	}
 
 	for _, p := range perfRecs {
 		t := p.Start.UnixMilli()
 		charts[0].Raw = append(charts[0].Raw, vmPerfSeriesPoint{T: t, V: p.Cpu_usage})
-		charts[1].Raw = append(charts[1].Raw, vmPerfSeriesPoint{T: t, V: p.Mem_usage})
-		charts[2].Raw = append(charts[2].Raw, vmPerfSeriesPoint{T: t, V: p.Disk_usage})
-		charts[3].Raw = append(charts[3].Raw, vmPerfSeriesPoint{T: t, V: p.Disk_write})
-		charts[4].Raw = append(charts[4].Raw, vmPerfSeriesPoint{T: t, V: p.Disk_read})
-		charts[5].Raw = append(charts[5].Raw, vmPerfSeriesPoint{T: t, V: p.Disk_totalReadLatency})
-		charts[6].Raw = append(charts[6].Raw, vmPerfSeriesPoint{T: t, V: p.Disk_totalWriteLatency})
-		charts[7].Raw = append(charts[7].Raw, vmPerfSeriesPoint{T: t, V: p.Net_usage})
+		charts[1].Raw = append(charts[1].Raw, vmPerfSeriesPoint{T: t, V: p.Cpu_utilization})
+		charts[2].Raw = append(charts[2].Raw, vmPerfSeriesPoint{T: t, V: p.Cpu_ready_ms})
+		charts[3].Raw = append(charts[3].Raw, vmPerfSeriesPoint{T: t, V: p.Cpu_ready_max_ms})
+		charts[4].Raw = append(charts[4].Raw, vmPerfSeriesPoint{T: t, V: p.Mem_usage})
+		charts[5].Raw = append(charts[5].Raw, vmPerfSeriesPoint{T: t, V: p.Mem_balloon_mb})
+		charts[6].Raw = append(charts[6].Raw, vmPerfSeriesPoint{T: t, V: p.Mem_swap_mb})
+		charts[7].Raw = append(charts[7].Raw, vmPerfSeriesPoint{T: t, V: p.Disk_usage})
+		charts[8].Raw = append(charts[8].Raw, vmPerfSeriesPoint{T: t, V: p.Disk_write})
+		charts[9].Raw = append(charts[9].Raw, vmPerfSeriesPoint{T: t, V: p.Disk_read})
+		charts[10].Raw = append(charts[10].Raw, vmPerfSeriesPoint{T: t, V: p.Disk_read_iops})
+		charts[11].Raw = append(charts[11].Raw, vmPerfSeriesPoint{T: t, V: p.Disk_write_iops})
+		charts[12].Raw = append(charts[12].Raw, vmPerfSeriesPoint{T: t, V: p.Disk_totalReadLatency})
+		charts[13].Raw = append(charts[13].Raw, vmPerfSeriesPoint{T: t, V: p.Disk_totalWriteLatency})
+		charts[14].Raw = append(charts[14].Raw, vmPerfSeriesPoint{T: t, V: p.Net_usage})
 	}
 
 	b, jerr := json.Marshal(charts)

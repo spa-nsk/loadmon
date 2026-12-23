@@ -702,6 +702,13 @@ type ClusterPerf struct {
 	Net_usage              float64   `form:"Net_usage"`              //Использование сети (комбинированные скорости передачи и скорости приема) в течение интервала MB/s
 	Net_received           float64   `form:"Net_received"`           //Использование сети (скорость приема) в течение интервала MB/s
 	Net_transmitted        float64   `form:"Net_transmitted"`        //Использование сети (скорость передачи) в течение интервала MB/s
+	Cpu_utilization        float64   `form:"Cpu_utilization"`        //CPU utilization кластера, %
+	Cpu_ready_ms           float64   `form:"Cpu_ready_ms"`           //CPU ready, среднее по ВМ, мс
+	Cpu_ready_max_ms       float64   `form:"Cpu_ready_max_ms"`       //CPU ready, максимум по ВМ, мс
+	Mem_balloon_mb         float64   `form:"Mem_balloon_mb"`         //Memory balloon, сумма по ВМ, МБ
+	Mem_swap_mb            float64   `form:"Mem_swap_mb"`            //Memory swapped, сумма по ВМ, МБ
+	Disk_read_iops         float64   `form:"Disk_read_iops"`         //Disk read IOPS, сумма по ВМ
+	Disk_write_iops        float64   `form:"Disk_write_iops"`        //Disk write IOPS, сумма по ВМ
 }
 
 // TableIndex возвращает список индексов для регистрации таблицы модели ClusterPerf в beego ORM.

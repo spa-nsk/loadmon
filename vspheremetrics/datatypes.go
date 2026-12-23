@@ -307,6 +307,12 @@ type CLPerf struct {
 	NetUsage              float64   `form:"NetUsage"`              //Использование сети (комбинированные скорости передачи и скорости приема) в течение интервала kbps
 	NetReceived           float64   `form:"NetReceived"`           //Использование сети (скорость приема) в течение интервала kbps
 	NetTransmitted        float64   `form:"NetTransmitted"`        //Использование сети (скорость передачи) в течение интервала kbps
+	CPUReadyMs            float64   `form:"CPUReadyMs"`            //CPU ready, среднее по ВМ кластера, мс
+	CPUReadyMaxMs         float64   `form:"CPUReadyMaxMs"`         //CPU ready, максимум по ВМ кластера, мс
+	MemBalloonMB          float64   `form:"MemBalloonMB"`          //Memory balloon, сумма по ВМ, МБ
+	MemSwapMB             float64   `form:"MemSwapMB"`             //Memory swapped, сумма по ВМ, МБ
+	DiskReadIOPS          float64   `form:"DiskReadIOPS"`          //Disk read IOPS, сумма по ВМ
+	DiskWriteIOPS         float64   `form:"DiskWriteIOPS"`         //Disk write IOPS, сумма по ВМ
 }
 
 // Init подготавливает структуру CLPerf к заполнению (в текущей реализации — заглушка).

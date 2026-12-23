@@ -3300,6 +3300,13 @@ type ClusterPerf struct {
 	NetUsage              float64                `protobuf:"fixed64,11,opt,name=Net_usage,json=NetUsage,proto3" json:"Net_usage,omitempty"`                                       //Использование сети (комбинированные скорости передачи и скорости приема) в течение интервала kbps
 	NetReceived           float64                `protobuf:"fixed64,12,opt,name=Net_received,json=NetReceived,proto3" json:"Net_received,omitempty"`                              //Использование сети (скорость приема) в течение интервала kbps
 	NetTransmitted        float64                `protobuf:"fixed64,13,opt,name=Net_transmitted,json=NetTransmitted,proto3" json:"Net_transmitted,omitempty"`                     //Использование сети (скорость передачи) в течение интервала kbps
+	CpuUtilization        float64                `protobuf:"fixed64,14,opt,name=Cpu_utilization,json=CpuUtilization,proto3" json:"Cpu_utilization,omitempty"`                     //CPU utilization кластера, % (средневзвешенная по хостам)
+	CpuReadyMs            float64                `protobuf:"fixed64,15,opt,name=Cpu_ready_ms,json=CpuReadyMs,proto3" json:"Cpu_ready_ms,omitempty"`                               //CPU ready, среднее по ВМ кластера, мс
+	CpuReadyMaxMs         float64                `protobuf:"fixed64,16,opt,name=Cpu_ready_max_ms,json=CpuReadyMaxMs,proto3" json:"Cpu_ready_max_ms,omitempty"`                    //CPU ready, максимум по ВМ кластера, мс
+	MemBalloonMb          float64                `protobuf:"fixed64,17,opt,name=Mem_balloon_mb,json=MemBalloonMb,proto3" json:"Mem_balloon_mb,omitempty"`                         //Memory balloon, сумма по ВМ, МБ
+	MemSwapMb             float64                `protobuf:"fixed64,18,opt,name=Mem_swap_mb,json=MemSwapMb,proto3" json:"Mem_swap_mb,omitempty"`                                  //Memory swap, сумма по ВМ, МБ
+	DiskReadIops          float64                `protobuf:"fixed64,19,opt,name=Disk_read_iops,json=DiskReadIops,proto3" json:"Disk_read_iops,omitempty"`                         //Disk read IOPS, сумма по ВМ
+	DiskWriteIops         float64                `protobuf:"fixed64,20,opt,name=Disk_write_iops,json=DiskWriteIops,proto3" json:"Disk_write_iops,omitempty"`                      //Disk write IOPS, сумма по ВМ
 	unknownFields         protoimpl.UnknownFields
 	sizeCache             protoimpl.SizeCache
 }
@@ -3421,6 +3428,55 @@ func (x *ClusterPerf) GetNetReceived() float64 {
 func (x *ClusterPerf) GetNetTransmitted() float64 {
 	if x != nil {
 		return x.NetTransmitted
+	}
+	return 0
+}
+
+func (x *ClusterPerf) GetCpuUtilization() float64 {
+	if x != nil {
+		return x.CpuUtilization
+	}
+	return 0
+}
+
+func (x *ClusterPerf) GetCpuReadyMs() float64 {
+	if x != nil {
+		return x.CpuReadyMs
+	}
+	return 0
+}
+
+func (x *ClusterPerf) GetCpuReadyMaxMs() float64 {
+	if x != nil {
+		return x.CpuReadyMaxMs
+	}
+	return 0
+}
+
+func (x *ClusterPerf) GetMemBalloonMb() float64 {
+	if x != nil {
+		return x.MemBalloonMb
+	}
+	return 0
+}
+
+func (x *ClusterPerf) GetMemSwapMb() float64 {
+	if x != nil {
+		return x.MemSwapMb
+	}
+	return 0
+}
+
+func (x *ClusterPerf) GetDiskReadIops() float64 {
+	if x != nil {
+		return x.DiskReadIops
+	}
+	return 0
+}
+
+func (x *ClusterPerf) GetDiskWriteIops() float64 {
+	if x != nil {
+		return x.DiskWriteIops
 	}
 	return 0
 }
@@ -4239,7 +4295,7 @@ const file_db_proto_rawDesc = "" +
 	"\tHostCount\x18; \x01(\x03R\tHostCount\x12\x18\n" +
 	"\aVMCount\x18< \x01(\x03R\aVMCount\x12\"\n" +
 	"\fStorageCount\x18= \x01(\x03R\fStorageCount\x12\x1a\n" +
-	"\bTypeWork\x18> \x01(\x05R\bTypeWork\"\xd7\x03\n" +
+	"\bTypeWork\x18> \x01(\x05R\bTypeWork\"\xdf\x05\n" +
 	"\vClusterPerf\x12\x0e\n" +
 	"\x02Id\x18\x01 \x01(\x03R\x02Id\x12\x1c\n" +
 	"\tClusterId\x18\x02 \x01(\x03R\tClusterId\x120\n" +
@@ -4256,7 +4312,15 @@ const file_db_proto_rawDesc = "" +
 	" \x01(\x01R\bDiskRead\x12\x1b\n" +
 	"\tNet_usage\x18\v \x01(\x01R\bNetUsage\x12!\n" +
 	"\fNet_received\x18\f \x01(\x01R\vNetReceived\x12'\n" +
-	"\x0fNet_transmitted\x18\r \x01(\x01R\x0eNetTransmitted\"\xce\x03\n" +
+	"\x0fNet_transmitted\x18\r \x01(\x01R\x0eNetTransmitted\x12'\n" +
+	"\x0fCpu_utilization\x18\x0e \x01(\x01R\x0eCpuUtilization\x12 \n" +
+	"\fCpu_ready_ms\x18\x0f \x01(\x01R\n" +
+	"CpuReadyMs\x12'\n" +
+	"\x10Cpu_ready_max_ms\x18\x10 \x01(\x01R\rCpuReadyMaxMs\x12$\n" +
+	"\x0eMem_balloon_mb\x18\x11 \x01(\x01R\fMemBalloonMb\x12\x1e\n" +
+	"\vMem_swap_mb\x18\x12 \x01(\x01R\tMemSwapMb\x12$\n" +
+	"\x0eDisk_read_iops\x18\x13 \x01(\x01R\fDiskReadIops\x12&\n" +
+	"\x0fDisk_write_iops\x18\x14 \x01(\x01R\rDiskWriteIops\"\xce\x03\n" +
 	"\bHostPerf\x12\x0e\n" +
 	"\x02Id\x18\x01 \x01(\x03R\x02Id\x12\x16\n" +
 	"\x06HostId\x18\x02 \x01(\x03R\x06HostId\x120\n" +

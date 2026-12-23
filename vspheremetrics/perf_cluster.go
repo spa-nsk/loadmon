@@ -2,6 +2,7 @@ package vspheremetrics
 
 import (
 	"math"
+	"sort"
 	"time"
 )
 
@@ -159,6 +160,7 @@ func (cl *Cluster) CalcPerfomance() {
 		cl.Perf[i].Init()
 		cl.Perf[i].ID = int64(i)
 		cl.Perf[i].CPUUsage = 0.0
+		cl.Perf[i].CPUUtilization = 0.0
 		cl.Perf[i].MemUsage = 0.0
 		cl.Perf[i].DiskUsage = 0.0
 		cl.Perf[i].DiskTotalReadLatency = 0.0
@@ -169,14 +171,32 @@ func (cl *Cluster) CalcPerfomance() {
 		cl.Perf[i].NetReceived = 0.0
 		cl.Perf[i].NetTransmitted = 0.0
 
+		cpuWeightSum, memWeightSum := 0.0, 0.0
+		hostWithPerf := 0
 		for _, hs := range cl.Hosts {
 			if i < len(hs.Perf) {
 				if cl.Perf[i].Start.Equal(time.Time{}) {
 					cl.Perf[i].Start = hs.Perf[i].Start // проверить
 				}
-				cl.Perf[i].CPUUsage += hs.Perf[i].CPUUsage
-				cl.Perf[i].MemUsage += hs.Perf[i].MemUsage
+				// CPU и память усредняем по ёмкости хостов, а не по их
+				// количеству: иначе кластер из хостов разной мощности
+				// показывает недостоверную утилизацию.
+				cpuWeight := float64(hs.NumCPUCores)
+				if cpuWeight <= 0 {
+					cpuWeight = 1
+				}
+				memWeight := hs.MemorySizeGB
+				if memWeight <= 0 {
+					memWeight = 1
+				}
+				cl.Perf[i].CPUUsage += hs.Perf[i].CPUUsage * cpuWeight
+				cl.Perf[i].CPUUtilization += hs.Perf[i].CPUUtilization * cpuWeight
+				cl.Perf[i].MemUsage += hs.Perf[i].MemUsage * memWeight
+				cpuWeightSum += cpuWeight
+				memWeightSum += memWeight
 				cl.Perf[i].DiskUsage += hs.Perf[i].DiskUsage
+				// Задержка кластера - средняя по хостам, а не сумма:
+				// сумма задержек не является задержкой кластера.
 				cl.Perf[i].DiskTotalReadLatency += hs.Perf[i].DiskTotalReadLatency
 				cl.Perf[i].DiskTotalWriteLatency += hs.Perf[i].DiskTotalWriteLatency
 				cl.Perf[i].DiskWrite += hs.Perf[i].DiskWrite
@@ -184,11 +204,19 @@ func (cl *Cluster) CalcPerfomance() {
 				cl.Perf[i].NetUsage += hs.Perf[i].NetUsage
 				cl.Perf[i].NetReceived += hs.Perf[i].NetReceived
 				cl.Perf[i].NetTransmitted += hs.Perf[i].NetTransmitted
+				hostWithPerf++
 			}
 		}
-		if len(cl.Hosts) > 0 {
-			cl.Perf[i].CPUUsage /= float64(len(cl.Hosts))
-			cl.Perf[i].MemUsage /= float64(len(cl.Hosts))
+		if cpuWeightSum > 0 {
+			cl.Perf[i].CPUUsage /= cpuWeightSum
+			cl.Perf[i].CPUUtilization /= cpuWeightSum
+		}
+		if memWeightSum > 0 {
+			cl.Perf[i].MemUsage /= memWeightSum
+		}
+		if hostWithPerf > 0 {
+			cl.Perf[i].DiskTotalReadLatency /= float64(hostWithPerf)
+			cl.Perf[i].DiskTotalWriteLatency /= float64(hostWithPerf)
 		}
 
 		if cl.CPUUsageMaximum < cl.Perf[i].CPUUsage {
@@ -272,6 +300,10 @@ func (cl *Cluster) CalcPerfomance() {
 		}
 		cl.NetUsageAverage += cl.Perf[i].NetUsage
 	}
+	// Дополнительные метрики уровня кластера из уже собираемых метрик ВМ:
+	// CPU ready, balloon/swap и IOPS. Источник - VMPoint.Perf, отдельных
+	// запросов к vCenter не требуется.
+	fillClusterVMNewPerf(cl)
 	switch {
 	case maxCount > 0:
 		cl.CPUUsageAverage /= float64(maxCount)
@@ -309,6 +341,124 @@ func (cl *Cluster) CalcPerfomance() {
 		cl.NetUsageMinimum = 0.0
 	}
 	cl.PerfCount = (int64)(len(cl.Perf))
+}
+
+// clusterVMNewPerfSample - агрегат дополнительных метрик ВМ на один
+// временной срез. Ready хранится средним и максимумом по ВМ, balloon/swap и
+// IOPS - суммами по ВМ (это ресурсные/нагрузочные величины кластера).
+type clusterVMNewPerfSample struct {
+	at        time.Time
+	readySum  float64
+	readyMax  float64
+	balloonMB float64
+	swapMB    float64
+	readIOPS  float64
+	writeIOPS float64
+	vmSamples int
+}
+
+// clusterVMNewPerfSeries собирает VMPoint.Perf всех ВМ кластера по времени.
+// Временные метки host и VM-запросов могут слегка расходиться, поэтому
+// сопоставление с срезами CLPerf идёт по ближайшему срезу (см. ниже).
+func clusterVMNewPerfSeries(vms []*VMPoint) []*clusterVMNewPerfSample {
+	if len(vms) == 0 {
+		return nil
+	}
+	byTime := make(map[int64]*clusterVMNewPerfSample)
+	for _, vm := range vms {
+		if vm == nil {
+			continue
+		}
+		for _, p := range vm.Perf {
+			if p == nil || p.Start.IsZero() {
+				continue
+			}
+			key := p.Start.Unix()
+			s := byTime[key]
+			if s == nil {
+				s = &clusterVMNewPerfSample{at: p.Start}
+				byTime[key] = s
+			}
+			s.readySum += p.CPUReadyMs
+			if p.CPUReadyMs > s.readyMax {
+				s.readyMax = p.CPUReadyMs
+			}
+			s.balloonMB += p.MemBalloonKB / 1024.0
+			s.swapMB += p.MemSwapKB / 1024.0
+			s.readIOPS += p.DiskReadIOPS
+			s.writeIOPS += p.DiskWriteIOPS
+			s.vmSamples++
+		}
+	}
+	out := make([]*clusterVMNewPerfSample, 0, len(byTime))
+	for _, s := range byTime {
+		out = append(out, s)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].at.Before(out[j].at) })
+	return out
+}
+
+// nearestClusterVMNewPerf находит ближайший по времени агрегат ВМ. Допуск
+// 5 минут покрывает расхождение момента запроса host/VM perf; если данных нет,
+// возвращает nil и поля остаются нулевыми.
+func nearestClusterVMNewPerf(series []*clusterVMNewPerfSample, at time.Time) *clusterVMNewPerfSample {
+	if len(series) == 0 {
+		return nil
+	}
+	i := sort.Search(len(series), func(i int) bool { return !series[i].at.Before(at) })
+	var best *clusterVMNewPerfSample
+	bestDiff := 5 * time.Minute
+	check := func(s *clusterVMNewPerfSample) {
+		if s == nil {
+			return
+		}
+		d := s.at.Sub(at)
+		if d < 0 {
+			d = -d
+		}
+		if d < bestDiff {
+			bestDiff = d
+			best = s
+		}
+	}
+	if i < len(series) {
+		check(series[i])
+	}
+	if i > 0 {
+		check(series[i-1])
+	}
+	return best
+}
+
+// fillClusterVMNewPerf заполняет дополнительные поля CLPerf из VMPoint.Perf:
+// CPU ready (среднее/максимум по ВМ), memory balloon/swap (сумма, МБ) и
+// disk read/write IOPS (сумма). Если у ВМ ещё нет perf-точек, поля остаются
+// нулевыми.
+func fillClusterVMNewPerf(cl *Cluster) {
+	if cl == nil {
+		return
+	}
+	series := clusterVMNewPerfSeries(cl.VM)
+	if len(series) == 0 {
+		return
+	}
+	for _, p := range cl.Perf {
+		if p == nil {
+			continue
+		}
+		s := nearestClusterVMNewPerf(series, p.Start)
+		if s == nil {
+			continue
+		}
+		if s.vmSamples > 0 {
+			p.CPUReadyMs = s.readySum / float64(s.vmSamples)
+		}
+		p.CPUReadyMaxMs = s.readyMax
+		p.MemBalloonMB = s.balloonMB
+		p.MemSwapMB = s.swapMB
+		p.DiskReadIOPS = s.readIOPS
+		p.DiskWriteIOPS = s.writeIOPS
+	}
 }
 
 // CheckAndCorrectHSPerf проверяет и корректирует аномальные (отрицательные, NaN
