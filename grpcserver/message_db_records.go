@@ -169,6 +169,12 @@ func ClusterRecordToMessage(in *models.ClusterRecord, out *pb.ClusterRecord) {
 	out.MemDecompressionRateMinimumKbps = in.Mem_decompression_rate_minimum_kbps
 	out.MemDecompressionRateAverageKbps = in.Mem_decompression_rate_average_kbps
 	out.MemDecompressionRateMaximumKbps = in.Mem_decompression_rate_maximum_kbps
+	out.DiskReadOioMinimum = in.Disk_read_oio_minimum
+	out.DiskReadOioAverage = in.Disk_read_oio_average
+	out.DiskReadOioMaximum = in.Disk_read_oio_maximum
+	out.DiskWriteOioMinimum = in.Disk_write_oio_minimum
+	out.DiskWriteOioAverage = in.Disk_write_oio_average
+	out.DiskWriteOioMaximum = in.Disk_write_oio_maximum
 }
 
 // MessageToClusterRecord конвертирует gRPC-сообщение pb.ClusterRecord в доменную модель models.ClusterRecord. При in == nil или out == nil ничего не делает.
@@ -332,6 +338,12 @@ func MessageToClusterRecord(in *pb.ClusterRecord, out *models.ClusterRecord) {
 	out.Mem_decompression_rate_minimum_kbps = in.MemDecompressionRateMinimumKbps
 	out.Mem_decompression_rate_average_kbps = in.MemDecompressionRateAverageKbps
 	out.Mem_decompression_rate_maximum_kbps = in.MemDecompressionRateMaximumKbps
+	out.Disk_read_oio_minimum = in.DiskReadOioMinimum
+	out.Disk_read_oio_average = in.DiskReadOioAverage
+	out.Disk_read_oio_maximum = in.DiskReadOioMaximum
+	out.Disk_write_oio_minimum = in.DiskWriteOioMinimum
+	out.Disk_write_oio_average = in.DiskWriteOioAverage
+	out.Disk_write_oio_maximum = in.DiskWriteOioMaximum
 }
 
 // HostRecordToMessage конвертирует доменную модель models.HostRecord в gRPC-сообщение pb.HostRecord. При in == nil или out == nil ничего не делает.
@@ -746,6 +758,8 @@ func ClusterPerfToMessage(in *models.ClusterPerf, out *pb.ClusterPerf) {
 	out.CpuLatencyMaxPct = in.Cpu_latency_max_pct
 	out.MemCompressionRateKbps = in.Mem_compression_rate_kbps
 	out.MemDecompressionRateKbps = in.Mem_decompression_rate_kbps
+	out.DiskReadOio = in.Disk_read_oio
+	out.DiskWriteOio = in.Disk_write_oio
 }
 
 // MessageToClusterPerf выполняет обратную конвертацию pb.ClusterPerf в models.ClusterPerf.
@@ -790,6 +804,8 @@ func MessageToClusterPerf(in *pb.ClusterPerf, out *models.ClusterPerf) {
 	out.Cpu_latency_max_pct = in.CpuLatencyMaxPct
 	out.Mem_compression_rate_kbps = in.MemCompressionRateKbps
 	out.Mem_decompression_rate_kbps = in.MemDecompressionRateKbps
+	out.Disk_read_oio = in.DiskReadOio
+	out.Disk_write_oio = in.DiskWriteOio
 }
 
 // HostPerfToMessage конвертирует models.HostPerf в gRPC-сообщение pb.HostPerf.

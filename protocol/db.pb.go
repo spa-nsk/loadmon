@@ -3168,6 +3168,12 @@ type ClusterRecord struct {
 	MemDecompressionRateMinimumKbps    float64                `protobuf:"fixed64,155,opt,name=Mem_decompression_rate_minimum_kbps,json=MemDecompressionRateMinimumKbps,proto3" json:"Mem_decompression_rate_minimum_kbps,omitempty"`
 	MemDecompressionRateAverageKbps    float64                `protobuf:"fixed64,156,opt,name=Mem_decompression_rate_average_kbps,json=MemDecompressionRateAverageKbps,proto3" json:"Mem_decompression_rate_average_kbps,omitempty"`
 	MemDecompressionRateMaximumKbps    float64                `protobuf:"fixed64,157,opt,name=Mem_decompression_rate_maximum_kbps,json=MemDecompressionRateMaximumKbps,proto3" json:"Mem_decompression_rate_maximum_kbps,omitempty"`
+	DiskReadOioMinimum                 float64                `protobuf:"fixed64,158,opt,name=Disk_read_oio_minimum,json=DiskReadOioMinimum,proto3" json:"Disk_read_oio_minimum,omitempty"`
+	DiskReadOioAverage                 float64                `protobuf:"fixed64,159,opt,name=Disk_read_oio_average,json=DiskReadOioAverage,proto3" json:"Disk_read_oio_average,omitempty"`
+	DiskReadOioMaximum                 float64                `protobuf:"fixed64,160,opt,name=Disk_read_oio_maximum,json=DiskReadOioMaximum,proto3" json:"Disk_read_oio_maximum,omitempty"`
+	DiskWriteOioMinimum                float64                `protobuf:"fixed64,161,opt,name=Disk_write_oio_minimum,json=DiskWriteOioMinimum,proto3" json:"Disk_write_oio_minimum,omitempty"`
+	DiskWriteOioAverage                float64                `protobuf:"fixed64,162,opt,name=Disk_write_oio_average,json=DiskWriteOioAverage,proto3" json:"Disk_write_oio_average,omitempty"`
+	DiskWriteOioMaximum                float64                `protobuf:"fixed64,163,opt,name=Disk_write_oio_maximum,json=DiskWriteOioMaximum,proto3" json:"Disk_write_oio_maximum,omitempty"`
 	unknownFields                      protoimpl.UnknownFields
 	sizeCache                          protoimpl.SizeCache
 }
@@ -4301,6 +4307,48 @@ func (x *ClusterRecord) GetMemDecompressionRateMaximumKbps() float64 {
 	return 0
 }
 
+func (x *ClusterRecord) GetDiskReadOioMinimum() float64 {
+	if x != nil {
+		return x.DiskReadOioMinimum
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetDiskReadOioAverage() float64 {
+	if x != nil {
+		return x.DiskReadOioAverage
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetDiskReadOioMaximum() float64 {
+	if x != nil {
+		return x.DiskReadOioMaximum
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetDiskWriteOioMinimum() float64 {
+	if x != nil {
+		return x.DiskWriteOioMinimum
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetDiskWriteOioAverage() float64 {
+	if x != nil {
+		return x.DiskWriteOioAverage
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetDiskWriteOioMaximum() float64 {
+	if x != nil {
+		return x.DiskWriteOioMaximum
+	}
+	return 0
+}
+
 type ClusterPerf struct {
 	state                       protoimpl.MessageState `protogen:"open.v1"`
 	Id                          int64                  `protobuf:"varint,1,opt,name=Id,proto3" json:"Id,omitempty"`
@@ -4339,6 +4387,8 @@ type ClusterPerf struct {
 	CpuLatencyMaxPct            float64                `protobuf:"fixed64,34,opt,name=Cpu_latency_max_pct,json=CpuLatencyMaxPct,proto3" json:"Cpu_latency_max_pct,omitempty"`
 	MemCompressionRateKbps      float64                `protobuf:"fixed64,35,opt,name=Mem_compression_rate_kbps,json=MemCompressionRateKbps,proto3" json:"Mem_compression_rate_kbps,omitempty"`
 	MemDecompressionRateKbps    float64                `protobuf:"fixed64,36,opt,name=Mem_decompression_rate_kbps,json=MemDecompressionRateKbps,proto3" json:"Mem_decompression_rate_kbps,omitempty"`
+	DiskReadOio                 float64                `protobuf:"fixed64,37,opt,name=Disk_read_oio,json=DiskReadOio,proto3" json:"Disk_read_oio,omitempty"`
+	DiskWriteOio                float64                `protobuf:"fixed64,38,opt,name=Disk_write_oio,json=DiskWriteOio,proto3" json:"Disk_write_oio,omitempty"`
 	unknownFields               protoimpl.UnknownFields
 	sizeCache                   protoimpl.SizeCache
 }
@@ -4621,6 +4671,20 @@ func (x *ClusterPerf) GetMemCompressionRateKbps() float64 {
 func (x *ClusterPerf) GetMemDecompressionRateKbps() float64 {
 	if x != nil {
 		return x.MemDecompressionRateKbps
+	}
+	return 0
+}
+
+func (x *ClusterPerf) GetDiskReadOio() float64 {
+	if x != nil {
+		return x.DiskReadOio
+	}
+	return 0
+}
+
+func (x *ClusterPerf) GetDiskWriteOio() float64 {
+	if x != nil {
+		return x.DiskWriteOio
 	}
 	return 0
 }
@@ -5527,7 +5591,7 @@ const file_db_proto_rawDesc = "" +
 	"\x15Net_errors_tx_average\x18O \x01(\x01R\x12NetErrorsTxAverage\x121\n" +
 	"\x15Net_errors_tx_maximum\x18P \x01(\x01R\x12NetErrorsTxMaximum\x12>\n" +
 	"\x1cDisk_max_queue_depth_average\x18Q \x01(\x01R\x18DiskMaxQueueDepthAverage\x12>\n" +
-	"\x1cDisk_max_queue_depth_maximum\x18R \x01(\x01R\x18DiskMaxQueueDepthMaximum\"\x97C\n" +
+	"\x1cDisk_max_queue_depth_maximum\x18R \x01(\x01R\x18DiskMaxQueueDepthMaximum\"\xd5E\n" +
 	"\rClusterRecord\x12\x0e\n" +
 	"\x02Id\x18\x01 \x01(\x03R\x02Id\x12\x1c\n" +
 	"\tClusterId\x18\x02 \x01(\x03R\tClusterId\x12.\n" +
@@ -5694,7 +5758,13 @@ const file_db_proto_rawDesc = "" +
 	"!Mem_compression_rate_maximum_kbps\x18\x9a\x01 \x01(\x01R\x1dMemCompressionRateMaximumKbps\x12M\n" +
 	"#Mem_decompression_rate_minimum_kbps\x18\x9b\x01 \x01(\x01R\x1fMemDecompressionRateMinimumKbps\x12M\n" +
 	"#Mem_decompression_rate_average_kbps\x18\x9c\x01 \x01(\x01R\x1fMemDecompressionRateAverageKbps\x12M\n" +
-	"#Mem_decompression_rate_maximum_kbps\x18\x9d\x01 \x01(\x01R\x1fMemDecompressionRateMaximumKbps\"\x89\f\n" +
+	"#Mem_decompression_rate_maximum_kbps\x18\x9d\x01 \x01(\x01R\x1fMemDecompressionRateMaximumKbps\x122\n" +
+	"\x15Disk_read_oio_minimum\x18\x9e\x01 \x01(\x01R\x12DiskReadOioMinimum\x122\n" +
+	"\x15Disk_read_oio_average\x18\x9f\x01 \x01(\x01R\x12DiskReadOioAverage\x122\n" +
+	"\x15Disk_read_oio_maximum\x18\xa0\x01 \x01(\x01R\x12DiskReadOioMaximum\x124\n" +
+	"\x16Disk_write_oio_minimum\x18\xa1\x01 \x01(\x01R\x13DiskWriteOioMinimum\x124\n" +
+	"\x16Disk_write_oio_average\x18\xa2\x01 \x01(\x01R\x13DiskWriteOioAverage\x124\n" +
+	"\x16Disk_write_oio_maximum\x18\xa3\x01 \x01(\x01R\x13DiskWriteOioMaximum\"\xd3\f\n" +
 	"\vClusterPerf\x12\x0e\n" +
 	"\x02Id\x18\x01 \x01(\x03R\x02Id\x12\x1c\n" +
 	"\tClusterId\x18\x02 \x01(\x03R\tClusterId\x120\n" +
@@ -5735,7 +5805,9 @@ const file_db_proto_rawDesc = "" +
 	"\x0fCpu_latency_pct\x18! \x01(\x01R\rCpuLatencyPct\x12-\n" +
 	"\x13Cpu_latency_max_pct\x18\" \x01(\x01R\x10CpuLatencyMaxPct\x129\n" +
 	"\x19Mem_compression_rate_kbps\x18# \x01(\x01R\x16MemCompressionRateKbps\x12=\n" +
-	"\x1bMem_decompression_rate_kbps\x18$ \x01(\x01R\x18MemDecompressionRateKbps\"\xdb\x06\n" +
+	"\x1bMem_decompression_rate_kbps\x18$ \x01(\x01R\x18MemDecompressionRateKbps\x12\"\n" +
+	"\rDisk_read_oio\x18% \x01(\x01R\vDiskReadOio\x12$\n" +
+	"\x0eDisk_write_oio\x18& \x01(\x01R\fDiskWriteOio\"\xdb\x06\n" +
 	"\bHostPerf\x12\x0e\n" +
 	"\x02Id\x18\x01 \x01(\x03R\x02Id\x12\x16\n" +
 	"\x06HostId\x18\x02 \x01(\x03R\x06HostId\x120\n" +

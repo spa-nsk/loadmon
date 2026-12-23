@@ -49,7 +49,7 @@ func aggregateClusterPerfDaily(rec *models.ClusterRecord, perf []*vsphere.CLPerf
 	}
 	var cpuUtil, cpuReady, balloon, swap, readIOPS, writeIOPS, netRecv, netTrans, costop, compressed clusterDailyAgg
 	var hostRead, hostWrite, hostQRead, hostQWrite, hostDropRx, hostDropTx, hostErrRx, hostErrTx, hostQDepth clusterDailyAgg
-	var cpuLatency, memCompRate, memDecompRate clusterDailyAgg
+	var cpuLatency, memCompRate, memDecompRate, readOIO, writeOIO clusterDailyAgg
 	var readyMax, costopMax, cpuLatencyMax float64
 	for _, p := range perf {
 		if p == nil {
@@ -71,6 +71,8 @@ func aggregateClusterPerfDaily(rec *models.ClusterRecord, perf []*vsphere.CLPerf
 		}
 		memCompRate.add(p.MemCompressionRateKBps)
 		memDecompRate.add(p.MemDecompressionRateKBps)
+		readOIO.add(p.DiskReadOIO)
+		writeOIO.add(p.DiskWriteOIO)
 		balloon.add(p.MemBalloonMB)
 		swap.add(p.MemSwapMB)
 		readIOPS.add(p.DiskReadIOPS)
@@ -165,6 +167,12 @@ func aggregateClusterPerfDaily(rec *models.ClusterRecord, perf []*vsphere.CLPerf
 	rec.Mem_decompression_rate_minimum_kbps = memDecompRate.min
 	rec.Mem_decompression_rate_average_kbps = memDecompRate.average()
 	rec.Mem_decompression_rate_maximum_kbps = memDecompRate.max
+	rec.Disk_read_oio_minimum = readOIO.min
+	rec.Disk_read_oio_average = readOIO.average()
+	rec.Disk_read_oio_maximum = readOIO.max
+	rec.Disk_write_oio_minimum = writeOIO.min
+	rec.Disk_write_oio_average = writeOIO.average()
+	rec.Disk_write_oio_maximum = writeOIO.max
 }
 
 func SaveClusterRecord(cl *vsphere.Cluster, clId int64, currentTime time.Time) (int64, []*vsphere.CLPerf, error) {

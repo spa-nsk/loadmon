@@ -345,6 +345,8 @@ type CLPerf struct {
 	CPULatencyMaxPct            float64   `form:"CPULatencyMaxPct"`            //CPU latency, максимум по ВМ, %
 	MemCompressionRateKBps      float64   `form:"MemCompressionRateKBps"`      //Memory compression rate, сумма по ВМ, КБ/с
 	MemDecompressionRateKBps    float64   `form:"MemDecompressionRateKBps"`    //Memory decompression rate, сумма по ВМ, КБ/с
+	DiskReadOIO                 float64   `form:"DiskReadOIO"`                 //Disk read outstanding IO, сумма по ВМ
+	DiskWriteOIO                float64   `form:"DiskWriteOIO"`                //Disk write outstanding IO, сумма по ВМ
 }
 
 // Init подготавливает структуру CLPerf к заполнению (в текущей реализации — заглушка).

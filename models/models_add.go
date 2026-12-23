@@ -618,6 +618,12 @@ type ClusterRecord struct {
 	Mem_decompression_rate_minimum_kbps      float64   `form:"Mem_decompression_rate_minimum_kbps"`
 	Mem_decompression_rate_average_kbps      float64   `form:"Mem_decompression_rate_average_kbps"`
 	Mem_decompression_rate_maximum_kbps      float64   `form:"Mem_decompression_rate_maximum_kbps"`
+	Disk_read_oio_minimum                    float64   `form:"Disk_read_oio_minimum"`
+	Disk_read_oio_average                    float64   `form:"Disk_read_oio_average"`
+	Disk_read_oio_maximum                    float64   `form:"Disk_read_oio_maximum"`
+	Disk_write_oio_minimum                   float64   `form:"Disk_write_oio_minimum"`
+	Disk_write_oio_average                   float64   `form:"Disk_write_oio_average"`
+	Disk_write_oio_maximum                   float64   `form:"Disk_write_oio_maximum"`
 }
 
 // TableName возвращает имя таблицы БД для модели ClusterRecord (используется beego ORM).
@@ -852,6 +858,8 @@ type ClusterPerf struct {
 	Cpu_latency_max_pct              float64   `form:"Cpu_latency_max_pct"`
 	Mem_compression_rate_kbps        float64   `form:"Mem_compression_rate_kbps"`
 	Mem_decompression_rate_kbps      float64   `form:"Mem_decompression_rate_kbps"`
+	Disk_read_oio                    float64   `form:"Disk_read_oio"`
+	Disk_write_oio                   float64   `form:"Disk_write_oio"`
 }
 
 // TableIndex возвращает список индексов для регистрации таблицы модели ClusterPerf в beego ORM.
