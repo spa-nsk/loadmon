@@ -602,6 +602,15 @@ message ClusterRecord {
   double Host_disk_max_queue_depth_minimum = 146;
   double Host_disk_max_queue_depth_average = 147;
   double Host_disk_max_queue_depth_maximum = 148;
+  double Cpu_latency_minimum = 149;
+  double Cpu_latency_average = 150;
+  double Cpu_latency_maximum = 151;
+  double Mem_compression_rate_minimum_kbps = 152;
+  double Mem_compression_rate_average_kbps = 153;
+  double Mem_compression_rate_maximum_kbps = 154;
+  double Mem_decompression_rate_minimum_kbps = 155;
+  double Mem_decompression_rate_average_kbps = 156;
+  double Mem_decompression_rate_maximum_kbps = 157;
 }
 
 message ClusterPerf{
@@ -637,6 +646,10 @@ message ClusterPerf{
   double              Host_net_errors_rx = 30;
   double              Host_net_errors_tx = 31;
   double              Host_disk_max_queue_depth = 32;
+  double              Cpu_latency_pct = 33;
+  double              Cpu_latency_max_pct = 34;
+  double              Mem_compression_rate_kbps = 35;
+  double              Mem_decompression_rate_kbps = 36;
 }
 
 message HostPerf{

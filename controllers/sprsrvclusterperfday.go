@@ -239,6 +239,13 @@ func (this *MainController) SprSrvClusterPerfDay() {
 			"Errors Rx": make([]vmPerfSeriesPoint, 0, len(todayPerf)),
 			"Errors Tx": make([]vmPerfSeriesPoint, 0, len(todayPerf)),
 		}},
+		{Title: "CPU, latency", Unit: "%", Series: map[string][]vmPerfSeriesPoint{
+			"CPU latency": make([]vmPerfSeriesPoint, 0, len(todayPerf)),
+		}},
+		{Title: "Память, compression/decompression", Unit: "КБ/с", Series: map[string][]vmPerfSeriesPoint{
+			"Compression rate":   make([]vmPerfSeriesPoint, 0, len(todayPerf)),
+			"Decompression rate": make([]vmPerfSeriesPoint, 0, len(todayPerf)),
+		}},
 	}
 
 	for _, p := range todayPerf {
@@ -272,6 +279,9 @@ func (this *MainController) SprSrvClusterPerfDay() {
 		charts[16].Series["Dropped Tx"] = append(charts[16].Series["Dropped Tx"], vmPerfSeriesPoint{T: t, V: p.HostNetDroppedTx})
 		charts[17].Series["Errors Rx"] = append(charts[17].Series["Errors Rx"], vmPerfSeriesPoint{T: t, V: p.HostNetErrorsRx})
 		charts[17].Series["Errors Tx"] = append(charts[17].Series["Errors Tx"], vmPerfSeriesPoint{T: t, V: p.HostNetErrorsTx})
+		charts[18].Series["CPU latency"] = append(charts[18].Series["CPU latency"], vmPerfSeriesPoint{T: t, V: p.CPULatencyPct})
+		charts[19].Series["Compression rate"] = append(charts[19].Series["Compression rate"], vmPerfSeriesPoint{T: t, V: p.MemCompressionRateKBps})
+		charts[19].Series["Decompression rate"] = append(charts[19].Series["Decompression rate"], vmPerfSeriesPoint{T: t, V: p.MemDecompressionRateKBps})
 	}
 	// Ёмкость datastore'ов - текущий срез кластера (исторические значения
 	// доступны в /clusterperfperiod по ClusterRecord).

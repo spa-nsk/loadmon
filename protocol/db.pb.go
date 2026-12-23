@@ -3127,6 +3127,15 @@ type ClusterRecord struct {
 	HostDiskMaxQueueDepthMinimum       float64                `protobuf:"fixed64,146,opt,name=Host_disk_max_queue_depth_minimum,json=HostDiskMaxQueueDepthMinimum,proto3" json:"Host_disk_max_queue_depth_minimum,omitempty"`
 	HostDiskMaxQueueDepthAverage       float64                `protobuf:"fixed64,147,opt,name=Host_disk_max_queue_depth_average,json=HostDiskMaxQueueDepthAverage,proto3" json:"Host_disk_max_queue_depth_average,omitempty"`
 	HostDiskMaxQueueDepthMaximum       float64                `protobuf:"fixed64,148,opt,name=Host_disk_max_queue_depth_maximum,json=HostDiskMaxQueueDepthMaximum,proto3" json:"Host_disk_max_queue_depth_maximum,omitempty"`
+	CpuLatencyMinimum                  float64                `protobuf:"fixed64,149,opt,name=Cpu_latency_minimum,json=CpuLatencyMinimum,proto3" json:"Cpu_latency_minimum,omitempty"`
+	CpuLatencyAverage                  float64                `protobuf:"fixed64,150,opt,name=Cpu_latency_average,json=CpuLatencyAverage,proto3" json:"Cpu_latency_average,omitempty"`
+	CpuLatencyMaximum                  float64                `protobuf:"fixed64,151,opt,name=Cpu_latency_maximum,json=CpuLatencyMaximum,proto3" json:"Cpu_latency_maximum,omitempty"`
+	MemCompressionRateMinimumKbps      float64                `protobuf:"fixed64,152,opt,name=Mem_compression_rate_minimum_kbps,json=MemCompressionRateMinimumKbps,proto3" json:"Mem_compression_rate_minimum_kbps,omitempty"`
+	MemCompressionRateAverageKbps      float64                `protobuf:"fixed64,153,opt,name=Mem_compression_rate_average_kbps,json=MemCompressionRateAverageKbps,proto3" json:"Mem_compression_rate_average_kbps,omitempty"`
+	MemCompressionRateMaximumKbps      float64                `protobuf:"fixed64,154,opt,name=Mem_compression_rate_maximum_kbps,json=MemCompressionRateMaximumKbps,proto3" json:"Mem_compression_rate_maximum_kbps,omitempty"`
+	MemDecompressionRateMinimumKbps    float64                `protobuf:"fixed64,155,opt,name=Mem_decompression_rate_minimum_kbps,json=MemDecompressionRateMinimumKbps,proto3" json:"Mem_decompression_rate_minimum_kbps,omitempty"`
+	MemDecompressionRateAverageKbps    float64                `protobuf:"fixed64,156,opt,name=Mem_decompression_rate_average_kbps,json=MemDecompressionRateAverageKbps,proto3" json:"Mem_decompression_rate_average_kbps,omitempty"`
+	MemDecompressionRateMaximumKbps    float64                `protobuf:"fixed64,157,opt,name=Mem_decompression_rate_maximum_kbps,json=MemDecompressionRateMaximumKbps,proto3" json:"Mem_decompression_rate_maximum_kbps,omitempty"`
 	unknownFields                      protoimpl.UnknownFields
 	sizeCache                          protoimpl.SizeCache
 }
@@ -4197,6 +4206,69 @@ func (x *ClusterRecord) GetHostDiskMaxQueueDepthMaximum() float64 {
 	return 0
 }
 
+func (x *ClusterRecord) GetCpuLatencyMinimum() float64 {
+	if x != nil {
+		return x.CpuLatencyMinimum
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetCpuLatencyAverage() float64 {
+	if x != nil {
+		return x.CpuLatencyAverage
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetCpuLatencyMaximum() float64 {
+	if x != nil {
+		return x.CpuLatencyMaximum
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetMemCompressionRateMinimumKbps() float64 {
+	if x != nil {
+		return x.MemCompressionRateMinimumKbps
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetMemCompressionRateAverageKbps() float64 {
+	if x != nil {
+		return x.MemCompressionRateAverageKbps
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetMemCompressionRateMaximumKbps() float64 {
+	if x != nil {
+		return x.MemCompressionRateMaximumKbps
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetMemDecompressionRateMinimumKbps() float64 {
+	if x != nil {
+		return x.MemDecompressionRateMinimumKbps
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetMemDecompressionRateAverageKbps() float64 {
+	if x != nil {
+		return x.MemDecompressionRateAverageKbps
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetMemDecompressionRateMaximumKbps() float64 {
+	if x != nil {
+		return x.MemDecompressionRateMaximumKbps
+	}
+	return 0
+}
+
 type ClusterPerf struct {
 	state                       protoimpl.MessageState `protogen:"open.v1"`
 	Id                          int64                  `protobuf:"varint,1,opt,name=Id,proto3" json:"Id,omitempty"`
@@ -4231,6 +4303,10 @@ type ClusterPerf struct {
 	HostNetErrorsRx             float64                `protobuf:"fixed64,30,opt,name=Host_net_errors_rx,json=HostNetErrorsRx,proto3" json:"Host_net_errors_rx,omitempty"`
 	HostNetErrorsTx             float64                `protobuf:"fixed64,31,opt,name=Host_net_errors_tx,json=HostNetErrorsTx,proto3" json:"Host_net_errors_tx,omitempty"`
 	HostDiskMaxQueueDepth       float64                `protobuf:"fixed64,32,opt,name=Host_disk_max_queue_depth,json=HostDiskMaxQueueDepth,proto3" json:"Host_disk_max_queue_depth,omitempty"`
+	CpuLatencyPct               float64                `protobuf:"fixed64,33,opt,name=Cpu_latency_pct,json=CpuLatencyPct,proto3" json:"Cpu_latency_pct,omitempty"`
+	CpuLatencyMaxPct            float64                `protobuf:"fixed64,34,opt,name=Cpu_latency_max_pct,json=CpuLatencyMaxPct,proto3" json:"Cpu_latency_max_pct,omitempty"`
+	MemCompressionRateKbps      float64                `protobuf:"fixed64,35,opt,name=Mem_compression_rate_kbps,json=MemCompressionRateKbps,proto3" json:"Mem_compression_rate_kbps,omitempty"`
+	MemDecompressionRateKbps    float64                `protobuf:"fixed64,36,opt,name=Mem_decompression_rate_kbps,json=MemDecompressionRateKbps,proto3" json:"Mem_decompression_rate_kbps,omitempty"`
 	unknownFields               protoimpl.UnknownFields
 	sizeCache                   protoimpl.SizeCache
 }
@@ -4485,6 +4561,34 @@ func (x *ClusterPerf) GetHostNetErrorsTx() float64 {
 func (x *ClusterPerf) GetHostDiskMaxQueueDepth() float64 {
 	if x != nil {
 		return x.HostDiskMaxQueueDepth
+	}
+	return 0
+}
+
+func (x *ClusterPerf) GetCpuLatencyPct() float64 {
+	if x != nil {
+		return x.CpuLatencyPct
+	}
+	return 0
+}
+
+func (x *ClusterPerf) GetCpuLatencyMaxPct() float64 {
+	if x != nil {
+		return x.CpuLatencyMaxPct
+	}
+	return 0
+}
+
+func (x *ClusterPerf) GetMemCompressionRateKbps() float64 {
+	if x != nil {
+		return x.MemCompressionRateKbps
+	}
+	return 0
+}
+
+func (x *ClusterPerf) GetMemDecompressionRateKbps() float64 {
+	if x != nil {
+		return x.MemDecompressionRateKbps
 	}
 	return 0
 }
@@ -5371,7 +5475,7 @@ const file_db_proto_rawDesc = "" +
 	"\x15Net_errors_tx_average\x18O \x01(\x01R\x12NetErrorsTxAverage\x121\n" +
 	"\x15Net_errors_tx_maximum\x18P \x01(\x01R\x12NetErrorsTxMaximum\x12>\n" +
 	"\x1cDisk_max_queue_depth_average\x18Q \x01(\x01R\x18DiskMaxQueueDepthAverage\x12>\n" +
-	"\x1cDisk_max_queue_depth_maximum\x18R \x01(\x01R\x18DiskMaxQueueDepthMaximum\"\xb6>\n" +
+	"\x1cDisk_max_queue_depth_maximum\x18R \x01(\x01R\x18DiskMaxQueueDepthMaximum\"\x97C\n" +
 	"\rClusterRecord\x12\x0e\n" +
 	"\x02Id\x18\x01 \x01(\x03R\x02Id\x12\x1c\n" +
 	"\tClusterId\x18\x02 \x01(\x03R\tClusterId\x12.\n" +
@@ -5529,8 +5633,16 @@ const file_db_proto_rawDesc = "" +
 	"\x1aHost_net_errors_tx_maximum\x18\x91\x01 \x01(\x01R\x16HostNetErrorsTxMaximum\x12H\n" +
 	"!Host_disk_max_queue_depth_minimum\x18\x92\x01 \x01(\x01R\x1cHostDiskMaxQueueDepthMinimum\x12H\n" +
 	"!Host_disk_max_queue_depth_average\x18\x93\x01 \x01(\x01R\x1cHostDiskMaxQueueDepthAverage\x12H\n" +
-	"!Host_disk_max_queue_depth_maximum\x18\x94\x01 \x01(\x01R\x1cHostDiskMaxQueueDepthMaximum\"\xb8\n" +
-	"\n" +
+	"!Host_disk_max_queue_depth_maximum\x18\x94\x01 \x01(\x01R\x1cHostDiskMaxQueueDepthMaximum\x12/\n" +
+	"\x13Cpu_latency_minimum\x18\x95\x01 \x01(\x01R\x11CpuLatencyMinimum\x12/\n" +
+	"\x13Cpu_latency_average\x18\x96\x01 \x01(\x01R\x11CpuLatencyAverage\x12/\n" +
+	"\x13Cpu_latency_maximum\x18\x97\x01 \x01(\x01R\x11CpuLatencyMaximum\x12I\n" +
+	"!Mem_compression_rate_minimum_kbps\x18\x98\x01 \x01(\x01R\x1dMemCompressionRateMinimumKbps\x12I\n" +
+	"!Mem_compression_rate_average_kbps\x18\x99\x01 \x01(\x01R\x1dMemCompressionRateAverageKbps\x12I\n" +
+	"!Mem_compression_rate_maximum_kbps\x18\x9a\x01 \x01(\x01R\x1dMemCompressionRateMaximumKbps\x12M\n" +
+	"#Mem_decompression_rate_minimum_kbps\x18\x9b\x01 \x01(\x01R\x1fMemDecompressionRateMinimumKbps\x12M\n" +
+	"#Mem_decompression_rate_average_kbps\x18\x9c\x01 \x01(\x01R\x1fMemDecompressionRateAverageKbps\x12M\n" +
+	"#Mem_decompression_rate_maximum_kbps\x18\x9d\x01 \x01(\x01R\x1fMemDecompressionRateMaximumKbps\"\x89\f\n" +
 	"\vClusterPerf\x12\x0e\n" +
 	"\x02Id\x18\x01 \x01(\x03R\x02Id\x12\x1c\n" +
 	"\tClusterId\x18\x02 \x01(\x03R\tClusterId\x120\n" +
@@ -5567,7 +5679,11 @@ const file_db_proto_rawDesc = "" +
 	"\x13Host_net_dropped_tx\x18\x1d \x01(\x01R\x10HostNetDroppedTx\x12+\n" +
 	"\x12Host_net_errors_rx\x18\x1e \x01(\x01R\x0fHostNetErrorsRx\x12+\n" +
 	"\x12Host_net_errors_tx\x18\x1f \x01(\x01R\x0fHostNetErrorsTx\x128\n" +
-	"\x19Host_disk_max_queue_depth\x18  \x01(\x01R\x15HostDiskMaxQueueDepth\"\xdb\x06\n" +
+	"\x19Host_disk_max_queue_depth\x18  \x01(\x01R\x15HostDiskMaxQueueDepth\x12&\n" +
+	"\x0fCpu_latency_pct\x18! \x01(\x01R\rCpuLatencyPct\x12-\n" +
+	"\x13Cpu_latency_max_pct\x18\" \x01(\x01R\x10CpuLatencyMaxPct\x129\n" +
+	"\x19Mem_compression_rate_kbps\x18# \x01(\x01R\x16MemCompressionRateKbps\x12=\n" +
+	"\x1bMem_decompression_rate_kbps\x18$ \x01(\x01R\x18MemDecompressionRateKbps\"\xdb\x06\n" +
 	"\bHostPerf\x12\x0e\n" +
 	"\x02Id\x18\x01 \x01(\x03R\x02Id\x12\x16\n" +
 	"\x06HostId\x18\x02 \x01(\x03R\x06HostId\x120\n" +

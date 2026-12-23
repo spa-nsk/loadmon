@@ -2391,6 +2391,10 @@ type CLPerf struct {
 	HostNetErrorsRx             float64                `protobuf:"fixed64,29,opt,name=HostNetErrorsRx,proto3" json:"HostNetErrorsRx,omitempty"`
 	HostNetErrorsTx             float64                `protobuf:"fixed64,30,opt,name=HostNetErrorsTx,proto3" json:"HostNetErrorsTx,omitempty"`
 	HostDiskMaxQueueDepth       float64                `protobuf:"fixed64,31,opt,name=HostDiskMaxQueueDepth,proto3" json:"HostDiskMaxQueueDepth,omitempty"`
+	CPULatencyPct               float64                `protobuf:"fixed64,32,opt,name=CPULatencyPct,proto3" json:"CPULatencyPct,omitempty"`
+	CPULatencyMaxPct            float64                `protobuf:"fixed64,33,opt,name=CPULatencyMaxPct,proto3" json:"CPULatencyMaxPct,omitempty"`
+	MemCompressionRateKBps      float64                `protobuf:"fixed64,34,opt,name=MemCompressionRateKBps,proto3" json:"MemCompressionRateKBps,omitempty"`
+	MemDecompressionRateKBps    float64                `protobuf:"fixed64,35,opt,name=MemDecompressionRateKBps,proto3" json:"MemDecompressionRateKBps,omitempty"`
 	unknownFields               protoimpl.UnknownFields
 	sizeCache                   protoimpl.SizeCache
 }
@@ -2638,6 +2642,34 @@ func (x *CLPerf) GetHostNetErrorsTx() float64 {
 func (x *CLPerf) GetHostDiskMaxQueueDepth() float64 {
 	if x != nil {
 		return x.HostDiskMaxQueueDepth
+	}
+	return 0
+}
+
+func (x *CLPerf) GetCPULatencyPct() float64 {
+	if x != nil {
+		return x.CPULatencyPct
+	}
+	return 0
+}
+
+func (x *CLPerf) GetCPULatencyMaxPct() float64 {
+	if x != nil {
+		return x.CPULatencyMaxPct
+	}
+	return 0
+}
+
+func (x *CLPerf) GetMemCompressionRateKBps() float64 {
+	if x != nil {
+		return x.MemCompressionRateKBps
+	}
+	return 0
+}
+
+func (x *CLPerf) GetMemDecompressionRateKBps() float64 {
+	if x != nil {
+		return x.MemDecompressionRateKBps
 	}
 	return 0
 }
@@ -12949,7 +12981,7 @@ const file_vm_proto_rawDesc = "" +
 	"\fNetDroppedTx\x18\x13 \x01(\x01R\fNetDroppedTx\x12 \n" +
 	"\vNetErrorsRx\x18\x14 \x01(\x01R\vNetErrorsRx\x12 \n" +
 	"\vNetErrorsTx\x18\x15 \x01(\x01R\vNetErrorsTx\x12,\n" +
-	"\x11DiskMaxQueueDepth\x18\x16 \x01(\x01R\x11DiskMaxQueueDepth\"\xd6\t\n" +
+	"\x11DiskMaxQueueDepth\x18\x16 \x01(\x01R\x11DiskMaxQueueDepth\"\x9c\v\n" +
 	"\x06CLPerf\x12\x0e\n" +
 	"\x02Id\x18\x01 \x01(\x03R\x02Id\x120\n" +
 	"\x05Start\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x05Start\x12\x1a\n" +
@@ -12984,7 +13016,11 @@ const file_vm_proto_rawDesc = "" +
 	"\x10HostNetDroppedTx\x18\x1c \x01(\x01R\x10HostNetDroppedTx\x12(\n" +
 	"\x0fHostNetErrorsRx\x18\x1d \x01(\x01R\x0fHostNetErrorsRx\x12(\n" +
 	"\x0fHostNetErrorsTx\x18\x1e \x01(\x01R\x0fHostNetErrorsTx\x124\n" +
-	"\x15HostDiskMaxQueueDepth\x18\x1f \x01(\x01R\x15HostDiskMaxQueueDepth\"I\n" +
+	"\x15HostDiskMaxQueueDepth\x18\x1f \x01(\x01R\x15HostDiskMaxQueueDepth\x12$\n" +
+	"\rCPULatencyPct\x18  \x01(\x01R\rCPULatencyPct\x12*\n" +
+	"\x10CPULatencyMaxPct\x18! \x01(\x01R\x10CPULatencyMaxPct\x126\n" +
+	"\x16MemCompressionRateKBps\x18\" \x01(\x01R\x16MemCompressionRateKBps\x12:\n" +
+	"\x18MemDecompressionRateKBps\x18# \x01(\x01R\x18MemDecompressionRateKBps\"I\n" +
 	"\vVMPerfSlice\x12\x14\n" +
 	"\x05Count\x18\x01 \x01(\x03R\x05Count\x12$\n" +
 	"\x04Perf\x18\x02 \x03(\v2\x10.protocol.VMPerfR\x04Perf\"I\n" +

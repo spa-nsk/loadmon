@@ -525,6 +525,10 @@ func ImportClusterPerf(to *models.ClusterPerf, from *vsphere.CLPerf) {
 	to.Host_net_errors_rx = from.HostNetErrorsRx
 	to.Host_net_errors_tx = from.HostNetErrorsTx
 	to.Host_disk_max_queue_depth = from.HostDiskMaxQueueDepth
+	to.Cpu_latency_pct = from.CPULatencyPct
+	to.Cpu_latency_max_pct = from.CPULatencyMaxPct
+	to.Mem_compression_rate_kbps = from.MemCompressionRateKBps
+	to.Mem_decompression_rate_kbps = from.MemDecompressionRateKBps
 }
 
 // ImportHostPerf переносит показатели производительности хоста (vsphere.HSPerf) в
