@@ -37,6 +37,7 @@
     <div class="row mt-2">
         <div class="col-12 text-muted small">Найдено записей за период: {{.RecordCount}}</div>
         {{if .StorageText}}<div class="col-12 text-muted small">{{.StorageText}}</div>{{end}}
+        {{if .UsageText}}<div class="col-12 text-muted small">{{.UsageText}}</div>{{end}}
     </div>
 </form>
 

@@ -515,6 +515,25 @@ type ClusterRecord struct {
 	Net_transmitted_minimum             float64   `form:"net_transmitted_minimum"`
 	Net_transmitted_average             float64   `form:"net_transmitted_average"`
 	Net_transmitted_maximum             float64   `form:"net_transmitted_maximum"`
+	TotalCpuMhz                         int64     `form:"TotalCpuMhz"`
+	EffectiveCpuMhz                     int64     `form:"EffectiveCpuMhz"`
+	TotalMemoryMB                       int64     `form:"TotalMemoryMB"`
+	EffectiveMemoryMB                   int64     `form:"EffectiveMemoryMB"`
+	CpuDemandMhz                        int64     `form:"CpuDemandMhz"`
+	MemDemandMB                         int64     `form:"MemDemandMB"`
+	CpuReservationMhz                   int64     `form:"CpuReservationMhz"`
+	MemReservationMB                    int64     `form:"MemReservationMB"`
+	CpuEntitledMhz                      int64     `form:"CpuEntitledMhz"`
+	MemEntitledMB                       int64     `form:"MemEntitledMB"`
+	EffectiveHostCount                  int64     `form:"EffectiveHostCount"`
+	PoweredOffVmCount                   int64     `form:"PoweredOffVmCount"`
+	DrsScore                            int64     `form:"DrsScore"`
+	CurrentBalance                      int64     `form:"CurrentBalance"`
+	TargetBalance                       int64     `form:"TargetBalance"`
+	NumVmotions                         int64     `form:"NumVmotions"`
+	CurrentFailoverLevel                int64     `form:"CurrentFailoverLevel"`
+	ClusterMaintenanceModeStatus        string    `form:"ClusterMaintenanceModeStatus"`
+	OverallStatus                       string    `form:"OverallStatus"`
 }
 
 // TableName возвращает имя таблицы БД для модели ClusterRecord (используется beego ORM).

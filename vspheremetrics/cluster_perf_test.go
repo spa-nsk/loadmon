@@ -4,6 +4,8 @@ import (
 	"math"
 	"testing"
 	"time"
+
+	"github.com/vmware/govmomi/vim25/types"
 )
 
 func TestCalcPerfomanceWeightedAndVMMetrics(t *testing.T) {
@@ -49,4 +51,35 @@ func TestCalcPerfomanceWeightedAndVMMetrics(t *testing.T) {
 	near("MemSwapMB", p.MemSwapMB, 6)
 	near("DiskReadIOPS", p.DiskReadIOPS, 40)
 	near("DiskWriteIOPS", p.DiskWriteIOPS, 60)
+}
+
+func TestApplyClusterSummary(t *testing.T) {
+	cl := &Cluster{}
+	s := &types.ClusterComputeResourceSummary{
+		ComputeResourceSummary: types.ComputeResourceSummary{
+			TotalCpu: 20000, EffectiveCpu: 16000,
+			TotalMemory: 64 * 1024 * 1024 * 1024, EffectiveMemory: 32 * 1024 * 1024 * 1024,
+			NumEffectiveHosts: 4, OverallStatus: "green",
+		},
+		DrsScore: 80, CurrentBalance: 12, TargetBalance: 10, NumVmotions: 5, CurrentFailoverLevel: 2,
+		ClusterMaintenanceModeStatus: "ok",
+		UsageSummary: &types.ClusterUsageSummary{
+			CpuDemandMhz: 9000, MemDemandMB: 16000,
+			CpuReservationMhz: 1000, MemReservationMB: 2000,
+			CpuEntitledMhz: 12000, MemEntitledMB: 20000, PoweredOffVmCount: 7,
+		},
+	}
+	applyClusterSummary(cl, s)
+	if cl.TotalCpuMhz != 20000 || cl.EffectiveCpuMhz != 16000 {
+		t.Fatalf("cpu: total=%d effective=%d", cl.TotalCpuMhz, cl.EffectiveCpuMhz)
+	}
+	if cl.TotalMemoryMB != 65536 || cl.EffectiveMemoryMB != 32768 {
+		t.Fatalf("memory: total=%d effective=%d", cl.TotalMemoryMB, cl.EffectiveMemoryMB)
+	}
+	if cl.CpuDemandMhz != 9000 || cl.MemDemandMB != 16000 || cl.CpuEntitledMhz != 12000 || cl.MemEntitledMB != 20000 {
+		t.Fatalf("usage summary: %+v", cl)
+	}
+	if cl.PoweredOffVmCount != 7 || cl.DrsScore != 80 || cl.CurrentFailoverLevel != 2 || cl.OverallStatus != "green" {
+		t.Fatalf("summary fields: %+v", cl)
+	}
 }

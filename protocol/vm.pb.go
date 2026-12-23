@@ -6541,6 +6541,25 @@ type Cluster struct {
 	DiskTotalWriteLatencyAverage     float64                `protobuf:"fixed64,65,opt,name=DiskTotalWriteLatencyAverage,proto3" json:"DiskTotalWriteLatencyAverage,omitempty"`
 	DiskTotalWriteLatencyMinimum     float64                `protobuf:"fixed64,66,opt,name=DiskTotalWriteLatencyMinimum,proto3" json:"DiskTotalWriteLatencyMinimum,omitempty"`
 	DiskTotalWriteLatencyMinimumTime *timestamppb.Timestamp `protobuf:"bytes,67,opt,name=DiskTotalWriteLatencyMinimumTime,proto3" json:"DiskTotalWriteLatencyMinimumTime,omitempty"`
+	TotalCpuMhz                      int64                  `protobuf:"varint,68,opt,name=TotalCpuMhz,proto3" json:"TotalCpuMhz,omitempty"`
+	EffectiveCpuMhz                  int64                  `protobuf:"varint,69,opt,name=EffectiveCpuMhz,proto3" json:"EffectiveCpuMhz,omitempty"`
+	TotalMemoryMB                    int64                  `protobuf:"varint,70,opt,name=TotalMemoryMB,proto3" json:"TotalMemoryMB,omitempty"`
+	EffectiveMemoryMB                int64                  `protobuf:"varint,71,opt,name=EffectiveMemoryMB,proto3" json:"EffectiveMemoryMB,omitempty"`
+	CpuDemandMhz                     int64                  `protobuf:"varint,72,opt,name=CpuDemandMhz,proto3" json:"CpuDemandMhz,omitempty"`
+	MemDemandMB                      int64                  `protobuf:"varint,73,opt,name=MemDemandMB,proto3" json:"MemDemandMB,omitempty"`
+	CpuReservationMhz                int64                  `protobuf:"varint,74,opt,name=CpuReservationMhz,proto3" json:"CpuReservationMhz,omitempty"`
+	MemReservationMB                 int64                  `protobuf:"varint,75,opt,name=MemReservationMB,proto3" json:"MemReservationMB,omitempty"`
+	CpuEntitledMhz                   int64                  `protobuf:"varint,76,opt,name=CpuEntitledMhz,proto3" json:"CpuEntitledMhz,omitempty"`
+	MemEntitledMB                    int64                  `protobuf:"varint,77,opt,name=MemEntitledMB,proto3" json:"MemEntitledMB,omitempty"`
+	EffectiveHostCount               int64                  `protobuf:"varint,78,opt,name=EffectiveHostCount,proto3" json:"EffectiveHostCount,omitempty"`
+	PoweredOffVmCount                int64                  `protobuf:"varint,79,opt,name=PoweredOffVmCount,proto3" json:"PoweredOffVmCount,omitempty"`
+	DrsScore                         int64                  `protobuf:"varint,80,opt,name=DrsScore,proto3" json:"DrsScore,omitempty"`
+	CurrentBalance                   int64                  `protobuf:"varint,81,opt,name=CurrentBalance,proto3" json:"CurrentBalance,omitempty"`
+	TargetBalance                    int64                  `protobuf:"varint,82,opt,name=TargetBalance,proto3" json:"TargetBalance,omitempty"`
+	NumVmotions                      int64                  `protobuf:"varint,83,opt,name=NumVmotions,proto3" json:"NumVmotions,omitempty"`
+	CurrentFailoverLevel             int64                  `protobuf:"varint,84,opt,name=CurrentFailoverLevel,proto3" json:"CurrentFailoverLevel,omitempty"`
+	ClusterMaintenanceModeStatus     string                 `protobuf:"bytes,85,opt,name=ClusterMaintenanceModeStatus,proto3" json:"ClusterMaintenanceModeStatus,omitempty"`
+	OverallStatus                    string                 `protobuf:"bytes,86,opt,name=OverallStatus,proto3" json:"OverallStatus,omitempty"`
 	unknownFields                    protoimpl.UnknownFields
 	sizeCache                        protoimpl.SizeCache
 }
@@ -7044,6 +7063,139 @@ func (x *Cluster) GetDiskTotalWriteLatencyMinimumTime() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *Cluster) GetTotalCpuMhz() int64 {
+	if x != nil {
+		return x.TotalCpuMhz
+	}
+	return 0
+}
+
+func (x *Cluster) GetEffectiveCpuMhz() int64 {
+	if x != nil {
+		return x.EffectiveCpuMhz
+	}
+	return 0
+}
+
+func (x *Cluster) GetTotalMemoryMB() int64 {
+	if x != nil {
+		return x.TotalMemoryMB
+	}
+	return 0
+}
+
+func (x *Cluster) GetEffectiveMemoryMB() int64 {
+	if x != nil {
+		return x.EffectiveMemoryMB
+	}
+	return 0
+}
+
+func (x *Cluster) GetCpuDemandMhz() int64 {
+	if x != nil {
+		return x.CpuDemandMhz
+	}
+	return 0
+}
+
+func (x *Cluster) GetMemDemandMB() int64 {
+	if x != nil {
+		return x.MemDemandMB
+	}
+	return 0
+}
+
+func (x *Cluster) GetCpuReservationMhz() int64 {
+	if x != nil {
+		return x.CpuReservationMhz
+	}
+	return 0
+}
+
+func (x *Cluster) GetMemReservationMB() int64 {
+	if x != nil {
+		return x.MemReservationMB
+	}
+	return 0
+}
+
+func (x *Cluster) GetCpuEntitledMhz() int64 {
+	if x != nil {
+		return x.CpuEntitledMhz
+	}
+	return 0
+}
+
+func (x *Cluster) GetMemEntitledMB() int64 {
+	if x != nil {
+		return x.MemEntitledMB
+	}
+	return 0
+}
+
+func (x *Cluster) GetEffectiveHostCount() int64 {
+	if x != nil {
+		return x.EffectiveHostCount
+	}
+	return 0
+}
+
+func (x *Cluster) GetPoweredOffVmCount() int64 {
+	if x != nil {
+		return x.PoweredOffVmCount
+	}
+	return 0
+}
+
+func (x *Cluster) GetDrsScore() int64 {
+	if x != nil {
+		return x.DrsScore
+	}
+	return 0
+}
+
+func (x *Cluster) GetCurrentBalance() int64 {
+	if x != nil {
+		return x.CurrentBalance
+	}
+	return 0
+}
+
+func (x *Cluster) GetTargetBalance() int64 {
+	if x != nil {
+		return x.TargetBalance
+	}
+	return 0
+}
+
+func (x *Cluster) GetNumVmotions() int64 {
+	if x != nil {
+		return x.NumVmotions
+	}
+	return 0
+}
+
+func (x *Cluster) GetCurrentFailoverLevel() int64 {
+	if x != nil {
+		return x.CurrentFailoverLevel
+	}
+	return 0
+}
+
+func (x *Cluster) GetClusterMaintenanceModeStatus() string {
+	if x != nil {
+		return x.ClusterMaintenanceModeStatus
+	}
+	return ""
+}
+
+func (x *Cluster) GetOverallStatus() string {
+	if x != nil {
+		return x.OverallStatus
+	}
+	return ""
+}
+
 type ClusterFull struct {
 	state                 protoimpl.MessageState `protogen:"open.v1"`
 	Id                    int64                  `protobuf:"varint,1,opt,name=Id,proto3" json:"Id,omitempty"`
@@ -7116,6 +7268,25 @@ type ClusterFull struct {
 	DiskTotalWriteLatencyAverage     float64                `protobuf:"fixed64,67,opt,name=DiskTotalWriteLatencyAverage,proto3" json:"DiskTotalWriteLatencyAverage,omitempty"`
 	DiskTotalWriteLatencyMinimum     float64                `protobuf:"fixed64,68,opt,name=DiskTotalWriteLatencyMinimum,proto3" json:"DiskTotalWriteLatencyMinimum,omitempty"`
 	DiskTotalWriteLatencyMinimumTime *timestamppb.Timestamp `protobuf:"bytes,69,opt,name=DiskTotalWriteLatencyMinimumTime,proto3" json:"DiskTotalWriteLatencyMinimumTime,omitempty"`
+	TotalCpuMhz                      int64                  `protobuf:"varint,70,opt,name=TotalCpuMhz,proto3" json:"TotalCpuMhz,omitempty"`
+	EffectiveCpuMhz                  int64                  `protobuf:"varint,71,opt,name=EffectiveCpuMhz,proto3" json:"EffectiveCpuMhz,omitempty"`
+	TotalMemoryMB                    int64                  `protobuf:"varint,72,opt,name=TotalMemoryMB,proto3" json:"TotalMemoryMB,omitempty"`
+	EffectiveMemoryMB                int64                  `protobuf:"varint,73,opt,name=EffectiveMemoryMB,proto3" json:"EffectiveMemoryMB,omitempty"`
+	CpuDemandMhz                     int64                  `protobuf:"varint,74,opt,name=CpuDemandMhz,proto3" json:"CpuDemandMhz,omitempty"`
+	MemDemandMB                      int64                  `protobuf:"varint,75,opt,name=MemDemandMB,proto3" json:"MemDemandMB,omitempty"`
+	CpuReservationMhz                int64                  `protobuf:"varint,76,opt,name=CpuReservationMhz,proto3" json:"CpuReservationMhz,omitempty"`
+	MemReservationMB                 int64                  `protobuf:"varint,77,opt,name=MemReservationMB,proto3" json:"MemReservationMB,omitempty"`
+	CpuEntitledMhz                   int64                  `protobuf:"varint,78,opt,name=CpuEntitledMhz,proto3" json:"CpuEntitledMhz,omitempty"`
+	MemEntitledMB                    int64                  `protobuf:"varint,79,opt,name=MemEntitledMB,proto3" json:"MemEntitledMB,omitempty"`
+	EffectiveHostCount               int64                  `protobuf:"varint,80,opt,name=EffectiveHostCount,proto3" json:"EffectiveHostCount,omitempty"`
+	PoweredOffVmCount                int64                  `protobuf:"varint,81,opt,name=PoweredOffVmCount,proto3" json:"PoweredOffVmCount,omitempty"`
+	DrsScore                         int64                  `protobuf:"varint,82,opt,name=DrsScore,proto3" json:"DrsScore,omitempty"`
+	CurrentBalance                   int64                  `protobuf:"varint,83,opt,name=CurrentBalance,proto3" json:"CurrentBalance,omitempty"`
+	TargetBalance                    int64                  `protobuf:"varint,84,opt,name=TargetBalance,proto3" json:"TargetBalance,omitempty"`
+	NumVmotions                      int64                  `protobuf:"varint,85,opt,name=NumVmotions,proto3" json:"NumVmotions,omitempty"`
+	CurrentFailoverLevel             int64                  `protobuf:"varint,86,opt,name=CurrentFailoverLevel,proto3" json:"CurrentFailoverLevel,omitempty"`
+	ClusterMaintenanceModeStatus     string                 `protobuf:"bytes,87,opt,name=ClusterMaintenanceModeStatus,proto3" json:"ClusterMaintenanceModeStatus,omitempty"`
+	OverallStatus                    string                 `protobuf:"bytes,88,opt,name=OverallStatus,proto3" json:"OverallStatus,omitempty"`
 	unknownFields                    protoimpl.UnknownFields
 	sizeCache                        protoimpl.SizeCache
 }
@@ -7631,6 +7802,139 @@ func (x *ClusterFull) GetDiskTotalWriteLatencyMinimumTime() *timestamppb.Timesta
 		return x.DiskTotalWriteLatencyMinimumTime
 	}
 	return nil
+}
+
+func (x *ClusterFull) GetTotalCpuMhz() int64 {
+	if x != nil {
+		return x.TotalCpuMhz
+	}
+	return 0
+}
+
+func (x *ClusterFull) GetEffectiveCpuMhz() int64 {
+	if x != nil {
+		return x.EffectiveCpuMhz
+	}
+	return 0
+}
+
+func (x *ClusterFull) GetTotalMemoryMB() int64 {
+	if x != nil {
+		return x.TotalMemoryMB
+	}
+	return 0
+}
+
+func (x *ClusterFull) GetEffectiveMemoryMB() int64 {
+	if x != nil {
+		return x.EffectiveMemoryMB
+	}
+	return 0
+}
+
+func (x *ClusterFull) GetCpuDemandMhz() int64 {
+	if x != nil {
+		return x.CpuDemandMhz
+	}
+	return 0
+}
+
+func (x *ClusterFull) GetMemDemandMB() int64 {
+	if x != nil {
+		return x.MemDemandMB
+	}
+	return 0
+}
+
+func (x *ClusterFull) GetCpuReservationMhz() int64 {
+	if x != nil {
+		return x.CpuReservationMhz
+	}
+	return 0
+}
+
+func (x *ClusterFull) GetMemReservationMB() int64 {
+	if x != nil {
+		return x.MemReservationMB
+	}
+	return 0
+}
+
+func (x *ClusterFull) GetCpuEntitledMhz() int64 {
+	if x != nil {
+		return x.CpuEntitledMhz
+	}
+	return 0
+}
+
+func (x *ClusterFull) GetMemEntitledMB() int64 {
+	if x != nil {
+		return x.MemEntitledMB
+	}
+	return 0
+}
+
+func (x *ClusterFull) GetEffectiveHostCount() int64 {
+	if x != nil {
+		return x.EffectiveHostCount
+	}
+	return 0
+}
+
+func (x *ClusterFull) GetPoweredOffVmCount() int64 {
+	if x != nil {
+		return x.PoweredOffVmCount
+	}
+	return 0
+}
+
+func (x *ClusterFull) GetDrsScore() int64 {
+	if x != nil {
+		return x.DrsScore
+	}
+	return 0
+}
+
+func (x *ClusterFull) GetCurrentBalance() int64 {
+	if x != nil {
+		return x.CurrentBalance
+	}
+	return 0
+}
+
+func (x *ClusterFull) GetTargetBalance() int64 {
+	if x != nil {
+		return x.TargetBalance
+	}
+	return 0
+}
+
+func (x *ClusterFull) GetNumVmotions() int64 {
+	if x != nil {
+		return x.NumVmotions
+	}
+	return 0
+}
+
+func (x *ClusterFull) GetCurrentFailoverLevel() int64 {
+	if x != nil {
+		return x.CurrentFailoverLevel
+	}
+	return 0
+}
+
+func (x *ClusterFull) GetClusterMaintenanceModeStatus() string {
+	if x != nil {
+		return x.ClusterMaintenanceModeStatus
+	}
+	return ""
+}
+
+func (x *ClusterFull) GetOverallStatus() string {
+	if x != nil {
+		return x.OverallStatus
+	}
+	return ""
 }
 
 type ClusterShort struct {
@@ -12879,7 +13183,7 @@ const file_vm_proto_rawDesc = "" +
 	"\x1cDiskTotalWriteLatencyAverage\x18J \x01(\x01R\x1cDiskTotalWriteLatencyAverage\x12B\n" +
 	"\x1cDiskTotalWriteLatencyMinimum\x18K \x01(\x01R\x1cDiskTotalWriteLatencyMinimum\x12f\n" +
 	" DiskTotalWriteLatencyMinimumTime\x18L \x01(\v2\x1a.google.protobuf.TimestampR DiskTotalWriteLatencyMinimumTime\x12/\n" +
-	"\aProduct\x18M \x01(\v2\x15.protocol.HostProductR\aProduct\"\x9d\x1b\n" +
+	"\aProduct\x18M \x01(\v2\x15.protocol.HostProductR\aProduct\"\xb3!\n" +
 	"\aCluster\x12\x0e\n" +
 	"\x02Id\x18\x01 \x01(\x03R\x02Id\x12.\n" +
 	"\x04Date\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x04Date\x12\x18\n" +
@@ -12956,7 +13260,26 @@ const file_vm_proto_rawDesc = "" +
 	" DiskTotalWriteLatencyMaximumTime\x18@ \x01(\v2\x1a.google.protobuf.TimestampR DiskTotalWriteLatencyMaximumTime\x12B\n" +
 	"\x1cDiskTotalWriteLatencyAverage\x18A \x01(\x01R\x1cDiskTotalWriteLatencyAverage\x12B\n" +
 	"\x1cDiskTotalWriteLatencyMinimum\x18B \x01(\x01R\x1cDiskTotalWriteLatencyMinimum\x12f\n" +
-	" DiskTotalWriteLatencyMinimumTime\x18C \x01(\v2\x1a.google.protobuf.TimestampR DiskTotalWriteLatencyMinimumTime\"\xf8\x1b\n" +
+	" DiskTotalWriteLatencyMinimumTime\x18C \x01(\v2\x1a.google.protobuf.TimestampR DiskTotalWriteLatencyMinimumTime\x12 \n" +
+	"\vTotalCpuMhz\x18D \x01(\x03R\vTotalCpuMhz\x12(\n" +
+	"\x0fEffectiveCpuMhz\x18E \x01(\x03R\x0fEffectiveCpuMhz\x12$\n" +
+	"\rTotalMemoryMB\x18F \x01(\x03R\rTotalMemoryMB\x12,\n" +
+	"\x11EffectiveMemoryMB\x18G \x01(\x03R\x11EffectiveMemoryMB\x12\"\n" +
+	"\fCpuDemandMhz\x18H \x01(\x03R\fCpuDemandMhz\x12 \n" +
+	"\vMemDemandMB\x18I \x01(\x03R\vMemDemandMB\x12,\n" +
+	"\x11CpuReservationMhz\x18J \x01(\x03R\x11CpuReservationMhz\x12*\n" +
+	"\x10MemReservationMB\x18K \x01(\x03R\x10MemReservationMB\x12&\n" +
+	"\x0eCpuEntitledMhz\x18L \x01(\x03R\x0eCpuEntitledMhz\x12$\n" +
+	"\rMemEntitledMB\x18M \x01(\x03R\rMemEntitledMB\x12.\n" +
+	"\x12EffectiveHostCount\x18N \x01(\x03R\x12EffectiveHostCount\x12,\n" +
+	"\x11PoweredOffVmCount\x18O \x01(\x03R\x11PoweredOffVmCount\x12\x1a\n" +
+	"\bDrsScore\x18P \x01(\x03R\bDrsScore\x12&\n" +
+	"\x0eCurrentBalance\x18Q \x01(\x03R\x0eCurrentBalance\x12$\n" +
+	"\rTargetBalance\x18R \x01(\x03R\rTargetBalance\x12 \n" +
+	"\vNumVmotions\x18S \x01(\x03R\vNumVmotions\x122\n" +
+	"\x14CurrentFailoverLevel\x18T \x01(\x03R\x14CurrentFailoverLevel\x12B\n" +
+	"\x1cClusterMaintenanceModeStatus\x18U \x01(\tR\x1cClusterMaintenanceModeStatus\x12$\n" +
+	"\rOverallStatus\x18V \x01(\tR\rOverallStatus\"\x8e\"\n" +
 	"\vClusterFull\x12\x0e\n" +
 	"\x02Id\x18\x01 \x01(\x03R\x02Id\x12.\n" +
 	"\x04Date\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x04Date\x12\x18\n" +
@@ -13035,7 +13358,26 @@ const file_vm_proto_rawDesc = "" +
 	" DiskTotalWriteLatencyMaximumTime\x18B \x01(\v2\x1a.google.protobuf.TimestampR DiskTotalWriteLatencyMaximumTime\x12B\n" +
 	"\x1cDiskTotalWriteLatencyAverage\x18C \x01(\x01R\x1cDiskTotalWriteLatencyAverage\x12B\n" +
 	"\x1cDiskTotalWriteLatencyMinimum\x18D \x01(\x01R\x1cDiskTotalWriteLatencyMinimum\x12f\n" +
-	" DiskTotalWriteLatencyMinimumTime\x18E \x01(\v2\x1a.google.protobuf.TimestampR DiskTotalWriteLatencyMinimumTime\"\xb6\x01\n" +
+	" DiskTotalWriteLatencyMinimumTime\x18E \x01(\v2\x1a.google.protobuf.TimestampR DiskTotalWriteLatencyMinimumTime\x12 \n" +
+	"\vTotalCpuMhz\x18F \x01(\x03R\vTotalCpuMhz\x12(\n" +
+	"\x0fEffectiveCpuMhz\x18G \x01(\x03R\x0fEffectiveCpuMhz\x12$\n" +
+	"\rTotalMemoryMB\x18H \x01(\x03R\rTotalMemoryMB\x12,\n" +
+	"\x11EffectiveMemoryMB\x18I \x01(\x03R\x11EffectiveMemoryMB\x12\"\n" +
+	"\fCpuDemandMhz\x18J \x01(\x03R\fCpuDemandMhz\x12 \n" +
+	"\vMemDemandMB\x18K \x01(\x03R\vMemDemandMB\x12,\n" +
+	"\x11CpuReservationMhz\x18L \x01(\x03R\x11CpuReservationMhz\x12*\n" +
+	"\x10MemReservationMB\x18M \x01(\x03R\x10MemReservationMB\x12&\n" +
+	"\x0eCpuEntitledMhz\x18N \x01(\x03R\x0eCpuEntitledMhz\x12$\n" +
+	"\rMemEntitledMB\x18O \x01(\x03R\rMemEntitledMB\x12.\n" +
+	"\x12EffectiveHostCount\x18P \x01(\x03R\x12EffectiveHostCount\x12,\n" +
+	"\x11PoweredOffVmCount\x18Q \x01(\x03R\x11PoweredOffVmCount\x12\x1a\n" +
+	"\bDrsScore\x18R \x01(\x03R\bDrsScore\x12&\n" +
+	"\x0eCurrentBalance\x18S \x01(\x03R\x0eCurrentBalance\x12$\n" +
+	"\rTargetBalance\x18T \x01(\x03R\rTargetBalance\x12 \n" +
+	"\vNumVmotions\x18U \x01(\x03R\vNumVmotions\x122\n" +
+	"\x14CurrentFailoverLevel\x18V \x01(\x03R\x14CurrentFailoverLevel\x12B\n" +
+	"\x1cClusterMaintenanceModeStatus\x18W \x01(\tR\x1cClusterMaintenanceModeStatus\x12$\n" +
+	"\rOverallStatus\x18X \x01(\tR\rOverallStatus\"\xb6\x01\n" +
 	"\fClusterShort\x12\x18\n" +
 	"\aVcenter\x18\x01 \x01(\tR\aVcenter\x12\x1e\n" +
 	"\n" +

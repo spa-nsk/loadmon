@@ -52,6 +52,25 @@ func clusterAssignMetrics(cl vsphere.Cluster, out *pb.Cluster) {
 	out.MemBilling = cl.MemBilling
 	out.DiskBilling = cl.DiskBilling
 	out.NetBilling = cl.NetBilling
+	out.TotalCpuMhz = cl.TotalCpuMhz
+	out.EffectiveCpuMhz = cl.EffectiveCpuMhz
+	out.TotalMemoryMB = cl.TotalMemoryMB
+	out.EffectiveMemoryMB = cl.EffectiveMemoryMB
+	out.CpuDemandMhz = cl.CpuDemandMhz
+	out.MemDemandMB = cl.MemDemandMB
+	out.CpuReservationMhz = cl.CpuReservationMhz
+	out.MemReservationMB = cl.MemReservationMB
+	out.CpuEntitledMhz = cl.CpuEntitledMhz
+	out.MemEntitledMB = cl.MemEntitledMB
+	out.EffectiveHostCount = cl.EffectiveHostCount
+	out.PoweredOffVmCount = cl.PoweredOffVmCount
+	out.DrsScore = cl.DrsScore
+	out.CurrentBalance = cl.CurrentBalance
+	out.TargetBalance = cl.TargetBalance
+	out.NumVmotions = cl.NumVmotions
+	out.CurrentFailoverLevel = cl.CurrentFailoverLevel
+	out.ClusterMaintenanceModeStatus = cl.ClusterMaintenanceModeStatus
+	out.OverallStatus = cl.OverallStatus
 }
 
 // ClusterToMessage конвертирует vsphere.Cluster в базовое gRPC-сообщение pb.Cluster (без детальных метрик).
@@ -198,6 +217,25 @@ func ClusterToMessageFull(cl vsphere.Cluster, out *pb.ClusterFull) {
 	out.MemBilling = cl.MemBilling
 	out.DiskBilling = cl.DiskBilling
 	out.NetBilling = cl.NetBilling
+	out.TotalCpuMhz = cl.TotalCpuMhz
+	out.EffectiveCpuMhz = cl.EffectiveCpuMhz
+	out.TotalMemoryMB = cl.TotalMemoryMB
+	out.EffectiveMemoryMB = cl.EffectiveMemoryMB
+	out.CpuDemandMhz = cl.CpuDemandMhz
+	out.MemDemandMB = cl.MemDemandMB
+	out.CpuReservationMhz = cl.CpuReservationMhz
+	out.MemReservationMB = cl.MemReservationMB
+	out.CpuEntitledMhz = cl.CpuEntitledMhz
+	out.MemEntitledMB = cl.MemEntitledMB
+	out.EffectiveHostCount = cl.EffectiveHostCount
+	out.PoweredOffVmCount = cl.PoweredOffVmCount
+	out.DrsScore = cl.DrsScore
+	out.CurrentBalance = cl.CurrentBalance
+	out.TargetBalance = cl.TargetBalance
+	out.NumVmotions = cl.NumVmotions
+	out.CurrentFailoverLevel = cl.CurrentFailoverLevel
+	out.ClusterMaintenanceModeStatus = cl.ClusterMaintenanceModeStatus
+	out.OverallStatus = cl.OverallStatus
 	out.HostCount = cl.HostCount
 	out.VMCount = cl.VMCount
 

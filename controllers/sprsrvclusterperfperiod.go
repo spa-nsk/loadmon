@@ -38,6 +38,7 @@ func (this *MainController) SprSrvClusterPerfPeriod() {
 	this.Data["ClusterName"] = cluster
 	this.Data["RecordCount"] = 0
 	this.Data["StorageText"] = ""
+	this.Data["UsageText"] = ""
 	this.Data["ChartsJSON"] = template.JS("[]")
 
 	flash := beego.NewFlash()
@@ -104,6 +105,17 @@ func (this *MainController) SprSrvClusterPerfPeriod() {
 	if len(clRecs) > 0 {
 		last := clRecs[len(clRecs)-1]
 		this.Data["StorageText"] = clusterStorageText(last.AllCapacityGb, last.AllFreeSpaceGb, last.AllPercentUsed)
+		this.Data["UsageText"] = clusterUsageSummaryText(clusterUsageSummary{
+			TotalCpuMhz: last.TotalCpuMhz, EffectiveCpuMhz: last.EffectiveCpuMhz,
+			TotalMemoryMB: last.TotalMemoryMB, EffectiveMemoryMB: last.EffectiveMemoryMB,
+			CpuDemandMhz: last.CpuDemandMhz, MemDemandMB: last.MemDemandMB,
+			CpuReservationMhz: last.CpuReservationMhz, MemReservationMB: last.MemReservationMB,
+			CpuEntitledMhz: last.CpuEntitledMhz, MemEntitledMB: last.MemEntitledMB,
+			EffectiveHostCount: last.EffectiveHostCount, PoweredOffVmCount: last.PoweredOffVmCount,
+			DrsScore: last.DrsScore, CurrentBalance: last.CurrentBalance, TargetBalance: last.TargetBalance,
+			NumVmotions: last.NumVmotions, CurrentFailoverLevel: last.CurrentFailoverLevel,
+			ClusterMaintenanceModeStatus: last.ClusterMaintenanceModeStatus, OverallStatus: last.OverallStatus,
+		})
 	}
 
 	// 3) подробные данные (если есть) - ClusterPerf.ClusterId = ClusterRecord.Id
