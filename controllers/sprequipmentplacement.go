@@ -93,6 +93,93 @@ func (this *MainController) SprEquipmentPlacement() {
 	}
 }
 
+// equipPlacementSuggestion — подсказка значения для поля «Номер оборудования».
+// Источник — справочник конфигураций серверов (ServerHardware): технический
+// номер ИТ, инвентарный, бухгалтерский инвентарный и серийный номер.
+type equipPlacementSuggestion struct {
+	Field string `json:"field"`
+	Value string `json:"value"`
+	Name  string `json:"name,omitempty"`
+}
+
+// SprEquipmentPlacementSuggest отдаёт JSON-подсказки (до 20) из полей
+// ServerHardware для формы /sprsrv/equipmentplacement. Сначала ищет по
+// префиксу, затем по подстроке; в ответе есть название поля и модель сервера.
+//
+// Маршрут: /sprsrv/equipmentplacement/suggest?q=...
+func (this *MainController) SprEquipmentPlacementSuggest() {
+	hitsOut := make([]equipPlacementSuggestion, 0)
+	q := strings.TrimSpace(this.GetString("q"))
+	if _, ok := this.GetSession("loadmon").(models.LoadFilter); ok && q != "" {
+		const limit = 20
+		o := orm.NewOrm()
+		seen := map[string]bool{}
+		lowerQ := strings.ToLower(q)
+		add := func(cond *orm.Condition, prefix bool) {
+			if len(hitsOut) >= limit {
+				return
+			}
+			var hws []models.ServerHardware
+			if _, err := o.QueryTable(new(models.ServerHardware)).SetCond(cond).
+				OrderBy("Id").Limit(50).All(&hws, "Id", "Vendor", "Model", "ShortModel",
+				"SerialNum", "InventoryNum", "InventoryNumBuh", "TechnicalNumberIT"); err != nil {
+				return
+			}
+			for i := range hws {
+				hw := &hws[i]
+				name := firstNonEmpty(strings.TrimSpace(hw.Vendor+" "+hw.Model), hw.ShortModel, hw.SerialNum)
+				fields := []struct{ label, value string }{
+					{"Технический номер ИТ", hw.TechnicalNumberIT},
+					{"Инвентарный номер", hw.InventoryNum},
+					{"Бухгалтерский инвентарный номер", hw.InventoryNumBuh},
+					{"Серийный номер", hw.SerialNum},
+				}
+				for _, f := range fields {
+					value := strings.TrimSpace(f.value)
+					if value == "" {
+						continue
+					}
+					lowerValue := strings.ToLower(value)
+					matched := false
+					if prefix {
+						matched = strings.HasPrefix(lowerValue, lowerQ)
+					} else {
+						matched = strings.Contains(lowerValue, lowerQ)
+					}
+					if !matched {
+						continue
+					}
+					key := f.label + "\x00" + lowerValue
+					if seen[key] {
+						continue
+					}
+					seen[key] = true
+					hitsOut = append(hitsOut, equipPlacementSuggestion{Field: f.label, Value: value, Name: name})
+					if len(hitsOut) >= limit {
+						return
+					}
+				}
+			}
+		}
+		prefixCond := orm.NewCondition().
+			Or("TechnicalNumberIT__istartswith", q).
+			Or("InventoryNum__istartswith", q).
+			Or("InventoryNumBuh__istartswith", q).
+			Or("SerialNum__istartswith", q)
+		add(prefixCond, true)
+		if len(hitsOut) < limit {
+			containsCond := orm.NewCondition().
+				Or("TechnicalNumberIT__icontains", q).
+				Or("InventoryNum__icontains", q).
+				Or("InventoryNumBuh__icontains", q).
+				Or("SerialNum__icontains", q)
+			add(containsCond, false)
+		}
+	}
+	this.Data["json"] = hitsOut
+	this.ServeJSON()
+}
+
 func searchEquipmentPlacement(o orm.Ormer, q string) []equipPlacementHit {
 	hits := make([]equipPlacementHit, 0, 16)
 
