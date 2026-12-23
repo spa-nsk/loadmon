@@ -608,12 +608,16 @@ func SaveClusterData(cl *vsphere.Cluster, clusterSpr map[string]*models.ClusterS
 			clId = 0
 		}
 	}
-	clusterId, err := SaveClusterRecord(cl, clId, currentTime)
+	clusterId, perf, err := SaveClusterRecord(cl, clId, currentTime)
 	if err != nil {
 		saveLog.Println("\t\tcmdb.SaveClusterData: ошибка записи cluster_record, история хостов/ВМ сохраняется с clusterId=0:", cl.Name, err)
 	} else {
 		saveLog.Printf("\t\tSaveClusterData %s: cluster_record_id=%d", cl.Name, clusterId)
 	}
+	// Сырые метрики кластера (cluster_perf, 3 суток) сохраняем в том же
+	// суточном блоке, что и ClusterRecord. perf получен через gRPC, поэтому
+	// блок выполняется и в metrics_saver, где нет in-process vspheremetrics.
+	safeClusterStep(cl, "SaveClusterPerf", func() { SaveClusterPerf(clusterId, perf) })
 	// Каждый шаг изолирован: ошибка/паника в одном не должна отменять
 	// остальные и терять уже собранные данные.
 	safeClusterStep(cl, "SaveStorageVolumes", func() { SaveStorageVolumes(cl) })
