@@ -445,14 +445,17 @@ func (cl *Cluster) calcStoragePerf() {
 // временной срез. Ready хранится средним и максимумом по ВМ, balloon/swap и
 // IOPS - суммами по ВМ (это ресурсные/нагрузочные величины кластера).
 type clusterVMNewPerfSample struct {
-	at        time.Time
-	readySum  float64
-	readyMax  float64
-	balloonMB float64
-	swapMB    float64
-	readIOPS  float64
-	writeIOPS float64
-	vmSamples int
+	at           time.Time
+	readySum     float64
+	readyMax     float64
+	balloonMB    float64
+	swapMB       float64
+	readIOPS     float64
+	writeIOPS    float64
+	costopSum    float64
+	costopMax    float64
+	compressedKB float64
+	vmSamples    int
 }
 
 // clusterVMNewPerfSeries собирает VMPoint.Perf всех ВМ кластера по времени.
@@ -485,6 +488,11 @@ func clusterVMNewPerfSeries(vms []*VMPoint) []*clusterVMNewPerfSample {
 			s.swapMB += p.MemSwapKB / 1024.0
 			s.readIOPS += p.DiskReadIOPS
 			s.writeIOPS += p.DiskWriteIOPS
+			s.costopSum += p.CPUCostopMs
+			if p.CPUCostopMs > s.costopMax {
+				s.costopMax = p.CPUCostopMs
+			}
+			s.compressedKB += p.MemCompressedKB
 			s.vmSamples++
 		}
 	}
@@ -556,6 +564,11 @@ func fillClusterVMNewPerf(cl *Cluster) {
 		p.MemSwapMB = s.swapMB
 		p.DiskReadIOPS = s.readIOPS
 		p.DiskWriteIOPS = s.writeIOPS
+		if s.vmSamples > 0 {
+			p.CPUCostopMs = s.costopSum / float64(s.vmSamples)
+		}
+		p.CPUCostopMaxMs = s.costopMax
+		p.MemCompressedMB = s.compressedKB / 1024.0
 	}
 }
 

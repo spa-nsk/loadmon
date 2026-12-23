@@ -513,6 +513,9 @@ func ImportClusterPerf(to *models.ClusterPerf, from *vsphere.CLPerf) {
 	to.Mem_swap_mb = from.MemSwapMB
 	to.Disk_read_iops = from.DiskReadIOPS
 	to.Disk_write_iops = from.DiskWriteIOPS
+	to.Cpu_costop_ms = from.CPUCostopMs
+	to.Cpu_costop_max_ms = from.CPUCostopMaxMs
+	to.Mem_compressed_mb = from.MemCompressedMB
 }
 
 // ImportHostPerf переносит показатели производительности хоста (vsphere.HSPerf) в

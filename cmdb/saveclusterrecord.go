@@ -47,8 +47,8 @@ func aggregateClusterPerfDaily(rec *models.ClusterRecord, perf []*vsphere.CLPerf
 	if rec == nil || len(perf) == 0 {
 		return
 	}
-	var cpuUtil, cpuReady, balloon, swap, readIOPS, writeIOPS, netRecv, netTrans clusterDailyAgg
-	var readyMax float64
+	var cpuUtil, cpuReady, balloon, swap, readIOPS, writeIOPS, netRecv, netTrans, costop, compressed clusterDailyAgg
+	var readyMax, costopMax float64
 	for _, p := range perf {
 		if p == nil {
 			continue
@@ -58,6 +58,11 @@ func aggregateClusterPerfDaily(rec *models.ClusterRecord, perf []*vsphere.CLPerf
 		if p.CPUReadyMaxMs > readyMax {
 			readyMax = p.CPUReadyMaxMs
 		}
+		costop.add(p.CPUCostopMs)
+		if p.CPUCostopMaxMs > costopMax {
+			costopMax = p.CPUCostopMaxMs
+		}
+		compressed.add(p.MemCompressedMB)
 		balloon.add(p.MemBalloonMB)
 		swap.add(p.MemSwapMB)
 		readIOPS.add(p.DiskReadIOPS)
@@ -70,6 +75,9 @@ func aggregateClusterPerfDaily(rec *models.ClusterRecord, perf []*vsphere.CLPerf
 	}
 	if readyMax == 0 {
 		readyMax = cpuReady.max
+	}
+	if costopMax == 0 {
+		costopMax = costop.max
 	}
 	rec.Cpu_utilization_minimum = cpuUtil.min
 	rec.Cpu_utilization_average = cpuUtil.average()
@@ -95,6 +103,12 @@ func aggregateClusterPerfDaily(rec *models.ClusterRecord, perf []*vsphere.CLPerf
 	rec.Net_transmitted_minimum = netTrans.min
 	rec.Net_transmitted_average = netTrans.average()
 	rec.Net_transmitted_maximum = netTrans.max
+	rec.Cpu_costop_minimum = costop.min
+	rec.Cpu_costop_average = costop.average()
+	rec.Cpu_costop_maximum = costopMax
+	rec.Mem_compressed_minimum_mb = compressed.min
+	rec.Mem_compressed_average_mb = compressed.average()
+	rec.Mem_compressed_maximum_mb = compressed.max
 }
 
 func SaveClusterRecord(cl *vsphere.Cluster, clId int64, currentTime time.Time) (int64, []*vsphere.CLPerf, error) {

@@ -523,6 +523,9 @@ func MessageToClusterMetric(in *pb.CLPerf, clp *vsphere.CLPerf) {
 	clp.MemSwapMB = in.MemSwapMB
 	clp.DiskReadIOPS = in.DiskReadIOPS
 	clp.DiskWriteIOPS = in.DiskWriteIOPS
+	clp.CPUCostopMs = in.CPUCostopMs
+	clp.CPUCostopMaxMs = in.CPUCostopMaxMs
+	clp.MemCompressedMB = in.MemCompressedMB
 }
 
 // MessageToHostMetric конвертирует одну точку метрик хоста pb.HSPerf в доменную модель vsphere.HSPerf. При in == nil или clp == nil ничего не делает.

@@ -541,6 +541,12 @@ message ClusterRecord {
   double StorageReadLatencyMs = 114;
 
   double StorageWriteLatencyMs = 115;
+  double Cpu_costop_minimum = 116;
+  double Cpu_costop_average = 117;
+  double Cpu_costop_maximum = 118;
+  double Mem_compressed_minimum_mb = 119;
+  double Mem_compressed_average_mb = 120;
+  double Mem_compressed_maximum_mb = 121;
 }
 
 message ClusterPerf{
@@ -564,6 +570,9 @@ message ClusterPerf{
   double              Mem_swap_mb = 18;          //Memory swap, сумма по ВМ, МБ
   double              Disk_read_iops = 19;       //Disk read IOPS, сумма по ВМ
   double              Disk_write_iops = 20;      //Disk write IOPS, сумма по ВМ
+  double              Cpu_costop_ms = 21;        //CPU co-stop, среднее по ВМ, мс
+  double              Cpu_costop_max_ms = 22;    //CPU co-stop, максимум по ВМ, мс
+  double              Mem_compressed_mb = 23;    //Memory compressed, сумма по ВМ, МБ
 }
 
 message HostPerf{
