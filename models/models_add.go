@@ -259,6 +259,10 @@ type VMRecord struct {
 	Disk_read_iops_maximum              float64   `form:"Disk_read_iops_maximum" csv:"VM DISK Read IOPS max"`
 	Disk_write_iops_average             float64   `form:"Disk_write_iops_average" csv:"VM DISK Write IOPS avg"`
 	Disk_write_iops_maximum             float64   `form:"Disk_write_iops_maximum" csv:"VM DISK Write IOPS max"`
+	Cpu_costop_average                  float64   `form:"Cpu_costop_average" csv:"VM CPU costop avg (ms)"`
+	Cpu_costop_maximum                  float64   `form:"Cpu_costop_maximum" csv:"VM CPU costop max (ms)"`
+	Mem_compressed_average_mb           float64   `form:"Mem_compressed_average_mb" csv:"VM MEM compressed avg (MB)"`
+	Mem_compressed_maximum_mb           float64   `form:"Mem_compressed_maximum_mb" csv:"VM MEM compressed max (MB)"`
 	Net_usage_maximum                   float64   `form:"Net_usage_maximum" csv:"VM NET Usage max (MB/s)"`
 	Net_usage_maximum_time              time.Time `orm:"null" form:"Net_usage_maximum_time" csv:"VM NET Usage max time"`
 	Net_usage_average                   float64   `form:"Net_usage_average" csv:"VM NET Usage avg (MB/s)"`
@@ -408,6 +412,22 @@ type HostRecord struct {
 	Net_usage_average                   float64   `orm:"null" form:"Net_usage_average" csv:"-"`
 	Net_usage_minimum                   float64   `orm:"null" form:"Net_usage_minimum" csv:"-"`
 	Net_usage_minimum_time              time.Time `orm:"null" form:"Net_usage_minimum_time" csv:"-"`
+	Disk_read_iops_average              float64   `orm:"null" form:"Disk_read_iops_average" csv:"HOST DISK Read IOPS avg"`
+	Disk_read_iops_maximum              float64   `orm:"null" form:"Disk_read_iops_maximum" csv:"HOST DISK Read IOPS max"`
+	Disk_write_iops_average             float64   `orm:"null" form:"Disk_write_iops_average" csv:"HOST DISK Write IOPS avg"`
+	Disk_write_iops_maximum             float64   `orm:"null" form:"Disk_write_iops_maximum" csv:"HOST DISK Write IOPS max"`
+	Disk_queue_read_latency_ms_average  float64   `orm:"null" form:"Disk_queue_read_latency_ms_average" csv:"HOST DISK Queue read avg (ms)"`
+	Disk_queue_read_latency_ms_maximum  float64   `orm:"null" form:"Disk_queue_read_latency_ms_maximum" csv:"HOST DISK Queue read max (ms)"`
+	Disk_queue_write_latency_ms_average float64   `orm:"null" form:"Disk_queue_write_latency_ms_average" csv:"HOST DISK Queue write avg (ms)"`
+	Disk_queue_write_latency_ms_maximum float64   `orm:"null" form:"Disk_queue_write_latency_ms_maximum" csv:"HOST DISK Queue write max (ms)"`
+	Net_dropped_rx_average              float64   `orm:"null" form:"Net_dropped_rx_average" csv:"HOST NET dropped Rx avg"`
+	Net_dropped_rx_maximum              float64   `orm:"null" form:"Net_dropped_rx_maximum" csv:"HOST NET dropped Rx max"`
+	Net_dropped_tx_average              float64   `orm:"null" form:"Net_dropped_tx_average" csv:"HOST NET dropped Tx avg"`
+	Net_dropped_tx_maximum              float64   `orm:"null" form:"Net_dropped_tx_maximum" csv:"HOST NET dropped Tx max"`
+	Net_errors_rx_average               float64   `orm:"null" form:"Net_errors_rx_average" csv:"HOST NET errors Rx avg"`
+	Net_errors_rx_maximum               float64   `orm:"null" form:"Net_errors_rx_maximum" csv:"HOST NET errors Rx max"`
+	Net_errors_tx_average               float64   `orm:"null" form:"Net_errors_tx_average" csv:"HOST NET errors Tx avg"`
+	Net_errors_tx_maximum               float64   `orm:"null" form:"Net_errors_tx_maximum" csv:"HOST NET errors Tx max"`
 	CpuBilling                          float64   `form:"CpuBilling" csv:"-"`  // в мегагерц часах
 	MemBilling                          float64   `form:"MemBilling" csv:"-"`  // в мегабайт часах
 	DiskBilling                         float64   `form:"DiskBilling" csv:"-"` // по занимаемому месту в гигабайт часах
