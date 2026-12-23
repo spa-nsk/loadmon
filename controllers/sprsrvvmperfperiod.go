@@ -185,6 +185,8 @@ func (this *MainController) SprSrvVMPerfPeriod() {
 		{Title: "Сеть, использование", Unit: "МБ/с"},
 		{Title: "Сеть, приём", Unit: "МБ/с"},
 		{Title: "Сеть, передача", Unit: "МБ/с"},
+		{Title: "CPU, co-stop", Unit: "мс"},
+		{Title: "Память, compressed", Unit: "МБ"},
 	}
 	for _, c := range charts {
 		c.Min = make([]vmPerfSeriesPoint, 0, len(vmRecs))
@@ -242,6 +244,10 @@ func (this *MainController) SprSrvVMPerfPeriod() {
 		charts[12].Min = append(charts[12].Min, vmPerfSeriesPoint{T: t, V: r.Net_usage_minimum})
 		charts[12].Avg = append(charts[12].Avg, vmPerfSeriesPoint{T: t, V: r.Net_usage_average})
 		charts[12].Max = append(charts[12].Max, vmPerfSeriesPoint{T: t, V: r.Net_usage_maximum})
+		charts[15].Avg = append(charts[15].Avg, vmPerfSeriesPoint{T: t, V: r.Cpu_costop_average})
+		charts[15].Max = append(charts[15].Max, vmPerfSeriesPoint{T: t, V: r.Cpu_costop_maximum})
+		charts[16].Avg = append(charts[16].Avg, vmPerfSeriesPoint{T: t, V: r.Mem_compressed_average_mb})
+		charts[16].Max = append(charts[16].Max, vmPerfSeriesPoint{T: t, V: r.Mem_compressed_maximum_mb})
 	}
 
 	for _, p := range perfRecs {
@@ -263,6 +269,8 @@ func (this *MainController) SprSrvVMPerfPeriod() {
 		charts[12].Raw = append(charts[12].Raw, vmPerfSeriesPoint{T: t, V: p.Net_usage})
 		charts[13].Raw = append(charts[13].Raw, vmPerfSeriesPoint{T: t, V: p.Net_received})
 		charts[14].Raw = append(charts[14].Raw, vmPerfSeriesPoint{T: t, V: p.Net_transmitted})
+		charts[15].Raw = append(charts[15].Raw, vmPerfSeriesPoint{T: t, V: p.Cpu_costop_ms})
+		charts[16].Raw = append(charts[16].Raw, vmPerfSeriesPoint{T: t, V: p.Mem_compressed_kb / 1024.0})
 	}
 
 	b, jerr := json.Marshal(charts)

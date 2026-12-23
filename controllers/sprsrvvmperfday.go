@@ -162,6 +162,12 @@ func (this *MainController) SprSrvVMPerfDay() {
 			"Net received":    make([]vmPerfSeriesPoint, 0, len(todayPerf)),
 			"Net transmitted": make([]vmPerfSeriesPoint, 0, len(todayPerf)),
 		}},
+		{Title: "CPU, co-stop", Unit: "мс", Series: map[string][]vmPerfSeriesPoint{
+			"CPU co-stop": make([]vmPerfSeriesPoint, 0, len(todayPerf)),
+		}},
+		{Title: "Память, compressed", Unit: "МБ", Series: map[string][]vmPerfSeriesPoint{
+			"Memory compressed": make([]vmPerfSeriesPoint, 0, len(todayPerf)),
+		}},
 	}
 
 	for _, p := range todayPerf {
@@ -181,6 +187,8 @@ func (this *MainController) SprSrvVMPerfDay() {
 		charts[8].Series["Net usage"] = append(charts[8].Series["Net usage"], vmPerfSeriesPoint{T: t, V: p.NetUsage})
 		charts[9].Series["Net received"] = append(charts[9].Series["Net received"], vmPerfSeriesPoint{T: t, V: p.NetReceived})
 		charts[9].Series["Net transmitted"] = append(charts[9].Series["Net transmitted"], vmPerfSeriesPoint{T: t, V: p.NetTransmitted})
+		charts[10].Series["CPU co-stop"] = append(charts[10].Series["CPU co-stop"], vmPerfSeriesPoint{T: t, V: p.CPUCostopMs})
+		charts[11].Series["Memory compressed"] = append(charts[11].Series["Memory compressed"], vmPerfSeriesPoint{T: t, V: p.MemCompressedKB / 1024.0})
 	}
 
 	b, jerr := json.Marshal(charts)
