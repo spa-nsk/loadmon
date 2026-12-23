@@ -2864,6 +2864,12 @@ type ClusterRecord struct {
 	AllocatedMemorySizeGb            int32                  `protobuf:"varint,107,opt,name=AllocatedMemorySizeGb,proto3" json:"AllocatedMemorySizeGb,omitempty"`
 	CoreTransferRate                 float64                `protobuf:"fixed64,108,opt,name=CoreTransferRate,proto3" json:"CoreTransferRate,omitempty"`
 	MemoryTransferRate               float64                `protobuf:"fixed64,109,opt,name=MemoryTransferRate,proto3" json:"MemoryTransferRate,omitempty"`
+	StorageReadIops                  float64                `protobuf:"fixed64,110,opt,name=StorageReadIops,proto3" json:"StorageReadIops,omitempty"`
+	StorageWriteIops                 float64                `protobuf:"fixed64,111,opt,name=StorageWriteIops,proto3" json:"StorageWriteIops,omitempty"`
+	StorageReadMBps                  float64                `protobuf:"fixed64,112,opt,name=StorageReadMBps,proto3" json:"StorageReadMBps,omitempty"`
+	StorageWriteMBps                 float64                `protobuf:"fixed64,113,opt,name=StorageWriteMBps,proto3" json:"StorageWriteMBps,omitempty"`
+	StorageReadLatencyMs             float64                `protobuf:"fixed64,114,opt,name=StorageReadLatencyMs,proto3" json:"StorageReadLatencyMs,omitempty"`
+	StorageWriteLatencyMs            float64                `protobuf:"fixed64,115,opt,name=StorageWriteLatencyMs,proto3" json:"StorageWriteLatencyMs,omitempty"`
 	unknownFields                    protoimpl.UnknownFields
 	sizeCache                        protoimpl.SizeCache
 }
@@ -3657,6 +3663,48 @@ func (x *ClusterRecord) GetCoreTransferRate() float64 {
 func (x *ClusterRecord) GetMemoryTransferRate() float64 {
 	if x != nil {
 		return x.MemoryTransferRate
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetStorageReadIops() float64 {
+	if x != nil {
+		return x.StorageReadIops
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetStorageWriteIops() float64 {
+	if x != nil {
+		return x.StorageWriteIops
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetStorageReadMBps() float64 {
+	if x != nil {
+		return x.StorageReadMBps
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetStorageWriteMBps() float64 {
+	if x != nil {
+		return x.StorageWriteMBps
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetStorageReadLatencyMs() float64 {
+	if x != nil {
+		return x.StorageReadLatencyMs
+	}
+	return 0
+}
+
+func (x *ClusterRecord) GetStorageWriteLatencyMs() float64 {
+	if x != nil {
+		return x.StorageWriteLatencyMs
 	}
 	return 0
 }
@@ -4599,7 +4647,7 @@ const file_db_proto_rawDesc = "" +
 	"\n" +
 	"NetBilling\x18? \x01(\x01R\n" +
 	"NetBilling\x12\x1c\n" +
-	"\tIpAddress\x18@ \x01(\tR\tIpAddress\"\xa1+\n" +
+	"\tIpAddress\x18@ \x01(\tR\tIpAddress\"\xb7-\n" +
 	"\rClusterRecord\x12\x0e\n" +
 	"\x02Id\x18\x01 \x01(\x03R\x02Id\x12\x1c\n" +
 	"\tClusterId\x18\x02 \x01(\x03R\tClusterId\x12.\n" +
@@ -4718,7 +4766,13 @@ const file_db_proto_rawDesc = "" +
 	"\x12AllocatedCoreCount\x18j \x01(\x05R\x12AllocatedCoreCount\x124\n" +
 	"\x15AllocatedMemorySizeGb\x18k \x01(\x05R\x15AllocatedMemorySizeGb\x12*\n" +
 	"\x10CoreTransferRate\x18l \x01(\x01R\x10CoreTransferRate\x12.\n" +
-	"\x12MemoryTransferRate\x18m \x01(\x01R\x12MemoryTransferRate\"\xdf\x05\n" +
+	"\x12MemoryTransferRate\x18m \x01(\x01R\x12MemoryTransferRate\x12(\n" +
+	"\x0fStorageReadIops\x18n \x01(\x01R\x0fStorageReadIops\x12*\n" +
+	"\x10StorageWriteIops\x18o \x01(\x01R\x10StorageWriteIops\x12(\n" +
+	"\x0fStorageReadMBps\x18p \x01(\x01R\x0fStorageReadMBps\x12*\n" +
+	"\x10StorageWriteMBps\x18q \x01(\x01R\x10StorageWriteMBps\x122\n" +
+	"\x14StorageReadLatencyMs\x18r \x01(\x01R\x14StorageReadLatencyMs\x124\n" +
+	"\x15StorageWriteLatencyMs\x18s \x01(\x01R\x15StorageWriteLatencyMs\"\xdf\x05\n" +
 	"\vClusterPerf\x12\x0e\n" +
 	"\x02Id\x18\x01 \x01(\x03R\x02Id\x12\x1c\n" +
 	"\tClusterId\x18\x02 \x01(\x03R\tClusterId\x120\n" +

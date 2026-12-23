@@ -40,6 +40,12 @@ type clusterUsageSummary struct {
 	AllocatedMemorySizeGb        int64
 	CoreTransferRate             float64
 	MemoryTransferRate           float64
+	StorageReadIops              float64
+	StorageWriteIops             float64
+	StorageReadMBps              float64
+	StorageWriteMBps             float64
+	StorageReadLatencyMs         float64
+	StorageWriteLatencyMs        float64
 }
 
 func clusterUsageSummaryText(u clusterUsageSummary) string {
@@ -74,6 +80,10 @@ func clusterUsageSummaryText(u clusterUsageSummary) string {
 	if u.AllocatedCoreCount > 0 || u.CoreTransferRate > 0 || u.AllocatedMemorySizeGb > 0 || u.MemoryTransferRate > 0 {
 		parts = append(parts, fmt.Sprintf("overcommit: CPU %d ядер (%.2fx), RAM %d ГБ (%.2fx)",
 			u.AllocatedCoreCount, u.CoreTransferRate, u.AllocatedMemorySizeGb, u.MemoryTransferRate))
+	}
+	if u.StorageReadIops > 0 || u.StorageWriteIops > 0 || u.StorageReadMBps > 0 || u.StorageWriteMBps > 0 {
+		parts = append(parts, fmt.Sprintf("Datastore perf: read %.1f / write %.1f IOPS, read %.1f / write %.1f МБ/с, latency %.2f / %.2f мс",
+			u.StorageReadIops, u.StorageWriteIops, u.StorageReadMBps, u.StorageWriteMBps, u.StorageReadLatencyMs, u.StorageWriteLatencyMs))
 	}
 	return strings.Join(parts, " · ")
 }
@@ -132,6 +142,9 @@ func (this *MainController) SprSrvClusterPerfDay() {
 		ClusterMaintenanceModeStatus: cl.ClusterMaintenanceModeStatus, OverallStatus: cl.OverallStatus,
 		AllocatedCoreCount: int64(cl.AllocatedCoreCount), AllocatedMemorySizeGb: int64(cl.AllocatedMemorySizeGb),
 		CoreTransferRate: cl.CoreTransferRate, MemoryTransferRate: cl.MemoryTransferRate,
+		StorageReadIops: cl.StorageReadIops, StorageWriteIops: cl.StorageWriteIops,
+		StorageReadMBps: cl.StorageReadMBps, StorageWriteMBps: cl.StorageWriteMBps,
+		StorageReadLatencyMs: cl.StorageReadLatencyMs, StorageWriteLatencyMs: cl.StorageWriteLatencyMs,
 	})
 
 	now := time.Now()

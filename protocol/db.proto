@@ -530,6 +530,17 @@ message ClusterRecord {
   int32 AllocatedMemorySizeGb = 107;
   double CoreTransferRate = 108;
   double MemoryTransferRate = 109;
+  double StorageReadIops = 110;
+
+  double StorageWriteIops = 111;
+
+  double StorageReadMBps = 112;
+
+  double StorageWriteMBps = 113;
+
+  double StorageReadLatencyMs = 114;
+
+  double StorageWriteLatencyMs = 115;
 }
 
 message ClusterPerf{

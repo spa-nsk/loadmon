@@ -331,6 +331,7 @@ func (cl *Cluster) CalcPerfomance() {
 	} else {
 		cl.MemoryTransferRate = 0
 	}
+	cl.calcStoragePerf()
 
 	// Дополнительные метрики уровня кластера из уже собираемых метрик ВМ:
 	// CPU ready, balloon/swap и IOPS. Источник - VMPoint.Perf, отдельных
@@ -373,6 +374,71 @@ func (cl *Cluster) CalcPerfomance() {
 		cl.NetUsageMinimum = 0.0
 	}
 	cl.PerfCount = (int64)(len(cl.Perf))
+}
+
+// calcStoragePerf суммирует производительность datastore'ов кластера.
+// Один datastore учитывается один раз (по UID, иначе по имени), чтобы общие
+// для нескольких хостов хранилища не задваивались. Задержка — средневзвешенная
+// по IOPS; при отсутствии IOPS — простое среднее по datastore'ам с HasPerf.
+func (cl *Cluster) calcStoragePerf() {
+	cl.StorageReadIops, cl.StorageWriteIops = 0, 0
+	cl.StorageReadMBps, cl.StorageWriteMBps = 0, 0
+	cl.StorageReadLatencyMs, cl.StorageWriteLatencyMs = 0, 0
+	if cl == nil || len(cl.Storage) == 0 {
+		return
+	}
+	seen := make(map[string]struct{}, len(cl.Storage))
+	var readIops, writeIops, readMBps, writeMBps float64
+	var readLatWeighted, writeLatWeighted float64
+	var readLatSimple, writeLatSimple float64
+	var readLatCount, writeLatCount int
+	for _, ds := range cl.Storage {
+		if ds == nil || !ds.HasPerf {
+			continue
+		}
+		key := ds.UID
+		if key == "" {
+			key = ds.StorageName
+		}
+		if key != "" {
+			if _, dup := seen[key]; dup {
+				continue
+			}
+			seen[key] = struct{}{}
+		}
+		readIops += ds.ReadIops
+		writeIops += ds.WriteIops
+		readMBps += ds.ReadMBps
+		writeMBps += ds.WriteMBps
+		readLatSimple += ds.ReadLatencyMs
+		writeLatSimple += ds.WriteLatencyMs
+		readLatCount++
+		writeLatCount++
+		if ds.ReadIops > 0 {
+			readLatWeighted += ds.ReadLatencyMs * ds.ReadIops
+		}
+		if ds.WriteIops > 0 {
+			writeLatWeighted += ds.WriteLatencyMs * ds.WriteIops
+		}
+	}
+	cl.StorageReadIops = readIops
+	cl.StorageWriteIops = writeIops
+	cl.StorageReadMBps = readMBps
+	cl.StorageWriteMBps = writeMBps
+	if readLatCount > 0 {
+		if readIops > 0 {
+			cl.StorageReadLatencyMs = readLatWeighted / readIops
+		} else {
+			cl.StorageReadLatencyMs = readLatSimple / float64(readLatCount)
+		}
+	}
+	if writeLatCount > 0 {
+		if writeIops > 0 {
+			cl.StorageWriteLatencyMs = writeLatWeighted / writeIops
+		} else {
+			cl.StorageWriteLatencyMs = writeLatSimple / float64(writeLatCount)
+		}
+	}
 }
 
 // clusterVMNewPerfSample - агрегат дополнительных метрик ВМ на один

@@ -330,6 +330,12 @@ func MessageToClusterMedium(in *pb.Cluster, cl *vsphere.Cluster) {
 	cl.CurrentFailoverLevel = in.CurrentFailoverLevel
 	cl.ClusterMaintenanceModeStatus = in.ClusterMaintenanceModeStatus
 	cl.OverallStatus = in.OverallStatus
+	cl.StorageReadIops = in.StorageReadIops
+	cl.StorageWriteIops = in.StorageWriteIops
+	cl.StorageReadMBps = in.StorageReadMBps
+	cl.StorageWriteMBps = in.StorageWriteMBps
+	cl.StorageReadLatencyMs = in.StorageReadLatencyMs
+	cl.StorageWriteLatencyMs = in.StorageWriteLatencyMs
 	cl.PerfCount = in.PerfCount
 }
 
@@ -424,6 +430,12 @@ func MessageToClusterFull(in *pb.ClusterFull, cl *vsphere.Cluster) {
 	cl.CurrentFailoverLevel = in.CurrentFailoverLevel
 	cl.ClusterMaintenanceModeStatus = in.ClusterMaintenanceModeStatus
 	cl.OverallStatus = in.OverallStatus
+	cl.StorageReadIops = in.StorageReadIops
+	cl.StorageWriteIops = in.StorageWriteIops
+	cl.StorageReadMBps = in.StorageReadMBps
+	cl.StorageWriteMBps = in.StorageWriteMBps
+	cl.StorageReadLatencyMs = in.StorageReadLatencyMs
+	cl.StorageWriteLatencyMs = in.StorageWriteLatencyMs
 	cl.PerfCount = in.PerfCount
 	for _, p := range in.Perf {
 		perf := vsphere.CLPerf{}

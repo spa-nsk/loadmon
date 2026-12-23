@@ -472,6 +472,12 @@ func importClusterRecord(to *models.ClusterRecord, from *vsphere.Cluster) {
 	to.AllocatedMemorySizeGb = from.AllocatedMemorySizeGb
 	to.CoreTransferRate = from.CoreTransferRate
 	to.MemoryTransferRate = from.MemoryTransferRate
+	to.StorageReadIops = from.StorageReadIops
+	to.StorageWriteIops = from.StorageWriteIops
+	to.StorageReadMBps = from.StorageReadMBps
+	to.StorageWriteMBps = from.StorageWriteMBps
+	to.StorageReadLatencyMs = from.StorageReadLatencyMs
+	to.StorageWriteLatencyMs = from.StorageWriteLatencyMs
 	to.Cpu_usage_average = from.CPUUsageAverage
 	to.Mem_usage_average = from.MemUsageAverage
 	to.Disk_usage_average = from.DiskUsageAverage

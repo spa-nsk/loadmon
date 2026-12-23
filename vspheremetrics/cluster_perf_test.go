@@ -101,3 +101,22 @@ func TestCalcPerfomanceOvercommitFromVMs(t *testing.T) {
 		t.Fatalf("rates cpu=%v mem=%v", cl.CoreTransferRate, cl.MemoryTransferRate)
 	}
 }
+
+func TestCalcStoragePerfDedupAndWeightedLatency(t *testing.T) {
+	cl := &Cluster{Storage: []*Datastore{
+		{UID: "ds1", HasPerf: true, ReadIops: 100, WriteIops: 50, ReadMBps: 10, WriteMBps: 5, ReadLatencyMs: 2, WriteLatencyMs: 4},
+		{UID: "ds1", HasPerf: true, ReadIops: 100, WriteIops: 50, ReadMBps: 10, WriteMBps: 5, ReadLatencyMs: 2, WriteLatencyMs: 4},
+		{UID: "ds2", HasPerf: true, ReadIops: 300, WriteIops: 150, ReadMBps: 20, WriteMBps: 8, ReadLatencyMs: 6, WriteLatencyMs: 10},
+		{UID: "ds3", HasPerf: false, ReadIops: 999},
+	}}
+	cl.calcStoragePerf()
+	if cl.StorageReadIops != 400 || cl.StorageWriteIops != 200 {
+		t.Fatalf("iops read=%v write=%v", cl.StorageReadIops, cl.StorageWriteIops)
+	}
+	if cl.StorageReadMBps != 30 || cl.StorageWriteMBps != 13 {
+		t.Fatalf("mbps read=%v write=%v", cl.StorageReadMBps, cl.StorageWriteMBps)
+	}
+	if cl.StorageReadLatencyMs != 5 || cl.StorageWriteLatencyMs != 8.5 {
+		t.Fatalf("latency read=%v write=%v", cl.StorageReadLatencyMs, cl.StorageWriteLatencyMs)
+	}
+}

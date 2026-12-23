@@ -1030,6 +1030,17 @@ message Cluster {
   int64 CurrentFailoverLevel = 84;
   string ClusterMaintenanceModeStatus = 85;
   string OverallStatus = 86;
+  double StorageReadIops = 87;
+
+  double StorageWriteIops = 88;
+
+  double StorageReadMBps = 89;
+
+  double StorageWriteMBps = 90;
+
+  double StorageReadLatencyMs = 91;
+
+  double StorageWriteLatencyMs = 92;
 }
 
 //
@@ -1123,6 +1134,17 @@ message ClusterFull {
   int64 CurrentFailoverLevel = 86;
   string ClusterMaintenanceModeStatus = 87;
   string OverallStatus = 88;
+  double StorageReadIops = 89;
+
+  double StorageWriteIops = 90;
+
+  double StorageReadMBps = 91;
+
+  double StorageWriteMBps = 92;
+
+  double StorageReadLatencyMs = 93;
+
+  double StorageWriteLatencyMs = 94;
 }
 
 //

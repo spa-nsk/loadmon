@@ -71,6 +71,12 @@ func clusterAssignMetrics(cl vsphere.Cluster, out *pb.Cluster) {
 	out.CurrentFailoverLevel = cl.CurrentFailoverLevel
 	out.ClusterMaintenanceModeStatus = cl.ClusterMaintenanceModeStatus
 	out.OverallStatus = cl.OverallStatus
+	out.StorageReadIops = cl.StorageReadIops
+	out.StorageWriteIops = cl.StorageWriteIops
+	out.StorageReadMBps = cl.StorageReadMBps
+	out.StorageWriteMBps = cl.StorageWriteMBps
+	out.StorageReadLatencyMs = cl.StorageReadLatencyMs
+	out.StorageWriteLatencyMs = cl.StorageWriteLatencyMs
 }
 
 // ClusterToMessage конвертирует vsphere.Cluster в базовое gRPC-сообщение pb.Cluster (без детальных метрик).
@@ -236,6 +242,12 @@ func ClusterToMessageFull(cl vsphere.Cluster, out *pb.ClusterFull) {
 	out.CurrentFailoverLevel = cl.CurrentFailoverLevel
 	out.ClusterMaintenanceModeStatus = cl.ClusterMaintenanceModeStatus
 	out.OverallStatus = cl.OverallStatus
+	out.StorageReadIops = cl.StorageReadIops
+	out.StorageWriteIops = cl.StorageWriteIops
+	out.StorageReadMBps = cl.StorageReadMBps
+	out.StorageWriteMBps = cl.StorageWriteMBps
+	out.StorageReadLatencyMs = cl.StorageReadLatencyMs
+	out.StorageWriteLatencyMs = cl.StorageWriteLatencyMs
 	out.HostCount = cl.HostCount
 	out.VMCount = cl.VMCount
 
