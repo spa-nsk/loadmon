@@ -200,7 +200,12 @@ func (this *MainController) SprUtilization() {
 			})
 			cpuSum += cpu
 			memSum += mem
-			kpi.TotalCpuMhz += float64(r.CpuMhzAvg)
+			// ClusterRecord.CpuMhzAvg — средняя частота на ядро (CalcPerfomance
+			// делит сумму MHz*cores на AllNumCpuCores), поэтому для суммарной
+			// ёмкости кластера её нужно умножить на число ядер. Раньше KPI
+			// TotalCpuMhz складывал только средние частоты и был занижен в
+			// ~число ядер раз.
+			kpi.TotalCpuMhz += float64(r.CpuMhzAvg) * float64(r.AllNumCpuCores)
 			kpi.TotalMemGB += r.AllMemorySizeGB
 			addRisk(&risks, "Кластер", r.Name, cpu, mem, status,
 				"Перераспределить VM на менее загруженные кластеры или добавить вычислительные ресурсы (CPU/RAM)",
