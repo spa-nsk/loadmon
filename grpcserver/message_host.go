@@ -229,19 +229,27 @@ func HostToMessageFull(hs *vsphere.HostInfo, out *pb.HostFull) {
 // включая DiskTotalReadLatency/DiskTotalWriteLatency). Единая точка конвертации для всех обработчиков, отдающих Perf хоста.
 func HSPerfToMessage(p *vsphere.HSPerf) *pb.HSPerf {
 	return &pb.HSPerf{
-		Id:                    p.ID,
-		Start:                 timestamppb.New(p.Start),
-		CpuUsage:              p.CPUUsage,
-		CpuUtilization:        p.CPUUtilization,
-		MemUsage:              p.MemUsage,
-		DiskUsage:             p.DiskUsage,
-		DiskWrite:             p.DiskWrite,
-		DiskRead:              p.DiskRead,
-		NetUsage:              p.NetUsage,
-		NetReceived:           p.NetReceived,
-		NetTransmitted:        p.NetTransmitted,
-		DiskTotalReadLatency:  p.DiskTotalReadLatency,
-		DiskTotalWriteLatency: p.DiskTotalWriteLatency,
+		Id:                      p.ID,
+		Start:                   timestamppb.New(p.Start),
+		CpuUsage:                p.CPUUsage,
+		CpuUtilization:          p.CPUUtilization,
+		MemUsage:                p.MemUsage,
+		DiskUsage:               p.DiskUsage,
+		DiskWrite:               p.DiskWrite,
+		DiskRead:                p.DiskRead,
+		NetUsage:                p.NetUsage,
+		NetReceived:             p.NetReceived,
+		NetTransmitted:          p.NetTransmitted,
+		DiskTotalReadLatency:    p.DiskTotalReadLatency,
+		DiskTotalWriteLatency:   p.DiskTotalWriteLatency,
+		DiskReadIOPS:            p.DiskReadIOPS,
+		DiskWriteIOPS:           p.DiskWriteIOPS,
+		DiskQueueReadLatencyMs:  p.DiskQueueReadLatencyMs,
+		DiskQueueWriteLatencyMs: p.DiskQueueWriteLatencyMs,
+		NetDroppedRx:            p.NetDroppedRx,
+		NetDroppedTx:            p.NetDroppedTx,
+		NetErrorsRx:             p.NetErrorsRx,
+		NetErrorsTx:             p.NetErrorsTx,
 	}
 }
 
@@ -404,6 +412,14 @@ func RecalcHostToMessageFull(hs *vsphere.HostInfo, out *pb.HostFull) {
 			}
 			perf.NetReceived = p.NetReceived
 			perf.NetTransmitted = p.NetTransmitted
+			perf.DiskReadIOPS = p.DiskReadIOPS
+			perf.DiskWriteIOPS = p.DiskWriteIOPS
+			perf.DiskQueueReadLatencyMs = p.DiskQueueReadLatencyMs
+			perf.DiskQueueWriteLatencyMs = p.DiskQueueWriteLatencyMs
+			perf.NetDroppedRx = p.NetDroppedRx
+			perf.NetDroppedTx = p.NetDroppedTx
+			perf.NetErrorsRx = p.NetErrorsRx
+			perf.NetErrorsTx = p.NetErrorsTx
 			perf.DiskTotalReadLatency = p.DiskTotalReadLatency
 			perf.DiskTotalWriteLatency = p.DiskTotalWriteLatency
 			out.Perf = append(out.Perf, &perf)

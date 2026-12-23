@@ -297,6 +297,8 @@ func VMPerfToMessage(perf []*vsphere.VMPerf) *pb.VMPerfSlice {
 			CPUReadyMs:            p.CPUReadyMs,
 			MemBalloonKB:          p.MemBalloonKB,
 			MemSwapKB:             p.MemSwapKB,
+			CPUCostopMs:           p.CPUCostopMs,
+			MemCompressedKB:       p.MemCompressedKB,
 		})
 	}
 	out.Count = int64(len(out.Perf))

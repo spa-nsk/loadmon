@@ -631,6 +631,14 @@ func HostPerfToMessage(in *models.HostPerf, out *pb.HostPerf) {
 	out.NetUsage = in.Net_usage
 	out.NetReceived = in.Net_received
 	out.NetTransmitted = in.Net_transmitted
+	out.DiskReadIops = in.Disk_read_iops
+	out.DiskWriteIops = in.Disk_write_iops
+	out.DiskQueueReadLatencyMs = in.Disk_queue_read_latency_ms
+	out.DiskQueueWriteLatencyMs = in.Disk_queue_write_latency_ms
+	out.NetDroppedRx = in.Net_dropped_rx
+	out.NetDroppedTx = in.Net_dropped_tx
+	out.NetErrorsRx = in.Net_errors_rx
+	out.NetErrorsTx = in.Net_errors_tx
 }
 
 // MessageToHostPerf выполняет обратную конвертацию pb.HostPerf в models.HostPerf.
@@ -652,6 +660,14 @@ func MessageToHostPerf(in *pb.HostPerf, out *models.HostPerf) {
 	out.Net_usage = in.NetUsage
 	out.Net_received = in.NetReceived
 	out.Net_transmitted = in.NetTransmitted
+	out.Disk_read_iops = in.DiskReadIops
+	out.Disk_write_iops = in.DiskWriteIops
+	out.Disk_queue_read_latency_ms = in.DiskQueueReadLatencyMs
+	out.Disk_queue_write_latency_ms = in.DiskQueueWriteLatencyMs
+	out.Net_dropped_rx = in.NetDroppedRx
+	out.Net_dropped_tx = in.NetDroppedTx
+	out.Net_errors_rx = in.NetErrorsRx
+	out.Net_errors_tx = in.NetErrorsTx
 }
 
 // VMPerfRecordToMessage конвертирует models.VMPerfRecord в gRPC-сообщение pb.VMPerfRecord.
@@ -680,6 +696,8 @@ func VMPerfRecordToMessage(in *models.VMPerfRecord, out *pb.VMPerfRecord) {
 	out.CpuReadyMs = in.Cpu_ready_ms
 	out.MemBalloonKb = in.Mem_balloon_kb
 	out.MemSwapKb = in.Mem_swap_kb
+	out.CpuCostopMs = in.Cpu_costop_ms
+	out.MemCompressedKb = in.Mem_compressed_kb
 }
 
 // MessageToVMPerfRecord выполняет обратную конвертацию pb.VMPerfRecord в models.VMPerfRecord.
@@ -708,6 +726,8 @@ func MessageToVMPerfRecord(in *pb.VMPerfRecord, out *models.VMPerfRecord) {
 	out.Cpu_ready_ms = in.CpuReadyMs
 	out.Mem_balloon_kb = in.MemBalloonKb
 	out.Mem_swap_kb = in.MemSwapKb
+	out.Cpu_costop_ms = in.CpuCostopMs
+	out.Mem_compressed_kb = in.MemCompressedKb
 }
 
 // MessageToServerSprRecord выполняет обратную конвертацию pb.ServerSprRecords в models.ServerSprRecords.

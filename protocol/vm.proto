@@ -367,6 +367,8 @@ message VMPerf {
   double CPUReadyMs = 15;
   double MemBalloonKB = 16;
   double MemSwapKB = 17;
+  double CPUCostopMs = 18;
+  double MemCompressedKB = 19;
 }
 
 //
@@ -384,6 +386,14 @@ message HSPerf {
   double NetTransmitted = 11;
   double DiskTotalReadLatency = 12;
   double DiskTotalWriteLatency = 13;
+  double DiskReadIOPS = 14;
+  double DiskWriteIOPS = 15;
+  double DiskQueueReadLatencyMs = 16;
+  double DiskQueueWriteLatencyMs = 17;
+  double NetDroppedRx = 18;
+  double NetDroppedTx = 19;
+  double NetErrorsRx = 20;
+  double NetErrorsTx = 21;
 }
 
 //

@@ -116,6 +116,14 @@ func MessageToHostInfoFull(in *pb.HostFull, hs *vsphere.HostInfo) {
 		perf.NetUsage = p.NetUsage
 		perf.NetReceived = p.NetReceived
 		perf.NetTransmitted = p.NetTransmitted
+		perf.DiskReadIOPS = p.DiskReadIOPS
+		perf.DiskWriteIOPS = p.DiskWriteIOPS
+		perf.DiskQueueReadLatencyMs = p.DiskQueueReadLatencyMs
+		perf.DiskQueueWriteLatencyMs = p.DiskQueueWriteLatencyMs
+		perf.NetDroppedRx = p.NetDroppedRx
+		perf.NetDroppedTx = p.NetDroppedTx
+		perf.NetErrorsRx = p.NetErrorsRx
+		perf.NetErrorsTx = p.NetErrorsTx
 		perf.DiskTotalReadLatency = p.DiskTotalReadLatency
 		perf.DiskTotalWriteLatency = p.DiskTotalWriteLatency
 		hs.Perf = append(hs.Perf, &perf)
@@ -535,6 +543,14 @@ func MessageToHostMetric(in *pb.HSPerf, clp *vsphere.HSPerf) {
 	clp.NetTransmitted = in.NetTransmitted
 	clp.DiskTotalReadLatency = in.DiskTotalReadLatency
 	clp.DiskTotalWriteLatency = in.DiskTotalWriteLatency
+	clp.DiskReadIOPS = in.DiskReadIOPS
+	clp.DiskWriteIOPS = in.DiskWriteIOPS
+	clp.DiskQueueReadLatencyMs = in.DiskQueueReadLatencyMs
+	clp.DiskQueueWriteLatencyMs = in.DiskQueueWriteLatencyMs
+	clp.NetDroppedRx = in.NetDroppedRx
+	clp.NetDroppedTx = in.NetDroppedTx
+	clp.NetErrorsRx = in.NetErrorsRx
+	clp.NetErrorsTx = in.NetErrorsTx
 }
 
 // MessageToServerSprRecod конвертирует gRPC-сообщение pb.ServerSprRecords (запись справочника серверов) в доменную модель models.ServerSprRecords. При in == nil или out == nil ничего не делает.

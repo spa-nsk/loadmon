@@ -122,6 +122,8 @@ func CopyAndReCalcVMPerformance(out *vsphere.VMPoint, in *pb.VMPoint) {
 		perf.CPUReadyMs = p.CPUReadyMs
 		perf.MemBalloonKB = p.MemBalloonKB
 		perf.MemSwapKB = p.MemSwapKB
+		perf.CPUCostopMs = p.CPUCostopMs
+		perf.MemCompressedKB = p.MemCompressedKB
 		perf.DiskTotalReadLatency = p.DiskTotalReadLatency
 		if out.DiskTotalReadLatencyMaximum < perf.DiskTotalReadLatency {
 			out.DiskTotalReadLatencyMaximum = perf.DiskTotalReadLatency
@@ -189,6 +191,8 @@ func GetVMPerfRPC(in *pb.VMPerfSlice) []*vsphere.VMPerf {
 			CPUReadyMs:            p.CPUReadyMs,
 			MemBalloonKB:          p.MemBalloonKB,
 			MemSwapKB:             p.MemSwapKB,
+			CPUCostopMs:           p.CPUCostopMs,
+			MemCompressedKB:       p.MemCompressedKB,
 		})
 	}
 	return out

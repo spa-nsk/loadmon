@@ -82,6 +82,14 @@ func HostPerfToMessage(in *models.HostPerf, out *pb.HostPerf) {
 	out.NetUsage = in.Net_usage                           //float64
 	out.NetReceived = in.Net_received                     //float64
 	out.NetTransmitted = in.Net_transmitted               //float64
+	out.DiskReadIops = in.Disk_read_iops
+	out.DiskWriteIops = in.Disk_write_iops
+	out.DiskQueueReadLatencyMs = in.Disk_queue_read_latency_ms
+	out.DiskQueueWriteLatencyMs = in.Disk_queue_write_latency_ms
+	out.NetDroppedRx = in.Net_dropped_rx
+	out.NetDroppedTx = in.Net_dropped_tx
+	out.NetErrorsRx = in.Net_errors_rx
+	out.NetErrorsTx = in.Net_errors_tx
 
 }
 
@@ -104,6 +112,14 @@ func MessageToHostPerf(in *pb.HostPerf, out *models.HostPerf) {
 	out.Net_usage = in.NetUsage                           //float64
 	out.Net_received = in.NetReceived                     //float64
 	out.Net_transmitted = in.NetTransmitted               //float64
+	out.Disk_read_iops = in.DiskReadIops
+	out.Disk_write_iops = in.DiskWriteIops
+	out.Disk_queue_read_latency_ms = in.DiskQueueReadLatencyMs
+	out.Disk_queue_write_latency_ms = in.DiskQueueWriteLatencyMs
+	out.Net_dropped_rx = in.NetDroppedRx
+	out.Net_dropped_tx = in.NetDroppedTx
+	out.Net_errors_rx = in.NetErrorsRx
+	out.Net_errors_tx = in.NetErrorsTx
 
 }
 
@@ -132,6 +148,8 @@ func VMPerfRecordToMessage(in *models.VMPerfRecord, out *pb.VMPerfRecord) {
 	out.CpuReadyMs = in.Cpu_ready_ms
 	out.MemBalloonKb = in.Mem_balloon_kb
 	out.MemSwapKb = in.Mem_swap_kb
+	out.CpuCostopMs = in.Cpu_costop_ms
+	out.MemCompressedKb = in.Mem_compressed_kb
 
 }
 
@@ -160,5 +178,7 @@ func MessageToVMPerfRecord(in *pb.VMPerfRecord, out *models.VMPerfRecord) {
 	out.Cpu_ready_ms = in.CpuReadyMs
 	out.Mem_balloon_kb = in.MemBalloonKb
 	out.Mem_swap_kb = in.MemSwapKb
+	out.Cpu_costop_ms = in.CpuCostopMs
+	out.Mem_compressed_kb = in.MemCompressedKb
 
 }

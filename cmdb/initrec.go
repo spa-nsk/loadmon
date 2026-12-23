@@ -533,6 +533,14 @@ func ImportHostPerf(to *models.HostPerf, from *vsphere.HSPerf) {
 	to.Net_usage = from.NetUsage
 	to.Net_received = from.NetReceived
 	to.Net_transmitted = from.NetTransmitted
+	to.Disk_read_iops = from.DiskReadIOPS
+	to.Disk_write_iops = from.DiskWriteIOPS
+	to.Disk_queue_read_latency_ms = from.DiskQueueReadLatencyMs
+	to.Disk_queue_write_latency_ms = from.DiskQueueWriteLatencyMs
+	to.Net_dropped_rx = from.NetDroppedRx
+	to.Net_dropped_tx = from.NetDroppedTx
+	to.Net_errors_rx = from.NetErrorsRx
+	to.Net_errors_tx = from.NetErrorsTx
 }
 
 // ImportVMPerf переносит показатели производительности виртуальной машины (vsphere.VMPerf)
@@ -558,6 +566,8 @@ func ImportVMPerf(to *models.VMPerfRecord, from *vsphere.VMPerf) {
 	to.Cpu_ready_ms = from.CPUReadyMs
 	to.Mem_balloon_kb = from.MemBalloonKB
 	to.Mem_swap_kb = from.MemSwapKB
+	to.Cpu_costop_ms = from.CPUCostopMs
+	to.Mem_compressed_kb = from.MemCompressedKB
 }
 
 // блок для Игоря Титова

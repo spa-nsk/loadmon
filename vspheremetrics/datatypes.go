@@ -191,6 +191,8 @@ type VMPerf struct {
 	CPUReadyMs            float64 `form:"CPUReadyMs" csv:"CPU ready (ms)" format:"%.2f"`                   //CPU ready, миллисекунды за интервал
 	MemBalloonKB          float64 `form:"MemBalloonKB" csv:"Memory balloon (KB)" format:"%.2f"`            //Memory balloon, КБ
 	MemSwapKB             float64 `form:"MemSwapKB" csv:"Memory swapped (KB)" format:"%.2f"`               //Memory swapped, КБ
+	CPUCostopMs           float64 `form:"CPUCostopMs" csv:"CPU costop (ms)" format:"%.2f"`
+	MemCompressedKB       float64 `form:"MemCompressedKB" csv:"Memory compressed (KB)" format:"%.2f"`
 	//NetUsageMap          []Metric  `form:"NetUsageMap"`
 	//NetReceivedMap       []Metric  `form:"NetReceivedMap"`     //приём по сети kbps
 	//NetTransmittedMap    []Metric  `form:"NetTransmittedMap"` //передача по сети kbps
@@ -242,9 +244,17 @@ type HSPerf struct {
 	DiskRead  float64 `form:"DiskRead"`  //Скорость чтения данных с виртуального диска kbps
 	//DiskWriteMap        []Metric  `form:"DiskWriteMap"`
 	//DiskReadMap         []Metric  `form:"DiskReadMap"`
-	NetUsage       float64 `form:"NetUsage"`       //Использование сети (комбинированные скорости передачи и скорости приема) в течение интервала kbps
-	NetReceived    float64 `form:"NetReceived"`    //Использование сети (скорость приема) в течение интервала kbps
-	NetTransmitted float64 `form:"NetTransmitted"` //Использование сети (скорость передачи) в течение интервала kbps
+	NetUsage                float64 `form:"NetUsage"`       //Использование сети (комбинированные скорости передачи и скорости приема) в течение интервала kbps
+	NetReceived             float64 `form:"NetReceived"`    //Использование сети (скорость приема) в течение интервала kbps
+	NetTransmitted          float64 `form:"NetTransmitted"` //Использование сети (скорость передачи) в течение интервала kbps
+	DiskReadIOPS            float64 `form:"DiskReadIOPS"`
+	DiskWriteIOPS           float64 `form:"DiskWriteIOPS"`
+	DiskQueueReadLatencyMs  float64 `form:"DiskQueueReadLatencyMs"`
+	DiskQueueWriteLatencyMs float64 `form:"DiskQueueWriteLatencyMs"`
+	NetDroppedRx            float64 `form:"NetDroppedRx"`
+	NetDroppedTx            float64 `form:"NetDroppedTx"`
+	NetErrorsRx             float64 `form:"NetErrorsRx"`
+	NetErrorsTx             float64 `form:"NetErrorsTx"`
 	//NetUsageMap         []Metric  `form:"NetUsageMap"`
 	//NetReceivedMap      []Metric  `form:"NetReceivedMap"`     //приём по сети kbps
 	//NetTransmittedMap   []Metric  `form:"NetTransmittedMap"` //передача по сети kbps
