@@ -1958,6 +1958,8 @@ type VMPerf struct {
 	CPULatencyPct            float64                `protobuf:"fixed64,20,opt,name=CPULatencyPct,proto3" json:"CPULatencyPct,omitempty"`
 	MemCompressionRateKBps   float64                `protobuf:"fixed64,21,opt,name=MemCompressionRateKBps,proto3" json:"MemCompressionRateKBps,omitempty"`
 	MemDecompressionRateKBps float64                `protobuf:"fixed64,22,opt,name=MemDecompressionRateKBps,proto3" json:"MemDecompressionRateKBps,omitempty"`
+	DiskReadOIO              float64                `protobuf:"fixed64,23,opt,name=DiskReadOIO,proto3" json:"DiskReadOIO,omitempty"`
+	DiskWriteOIO             float64                `protobuf:"fixed64,24,opt,name=DiskWriteOIO,proto3" json:"DiskWriteOIO,omitempty"`
 	unknownFields            protoimpl.UnknownFields
 	sizeCache                protoimpl.SizeCache
 }
@@ -2142,6 +2144,20 @@ func (x *VMPerf) GetMemCompressionRateKBps() float64 {
 func (x *VMPerf) GetMemDecompressionRateKBps() float64 {
 	if x != nil {
 		return x.MemDecompressionRateKBps
+	}
+	return 0
+}
+
+func (x *VMPerf) GetDiskReadOIO() float64 {
+	if x != nil {
+		return x.DiskReadOIO
+	}
+	return 0
+}
+
+func (x *VMPerf) GetDiskWriteOIO() float64 {
+	if x != nil {
+		return x.DiskWriteOIO
 	}
 	return 0
 }
@@ -12931,7 +12947,7 @@ const file_vm_proto_rawDesc = "" +
 	"\aKeyRecs\x18\x02 \x03(\v2\x12.protocol.HSKeyRecR\aKeyRecs\"O\n" +
 	"\tCLListKey\x12\x14\n" +
 	"\x05Count\x18\x01 \x01(\x03R\x05Count\x12,\n" +
-	"\aKeyRecs\x18\x02 \x03(\v2\x12.protocol.CLKeyRecR\aKeyRecs\"\xbc\x06\n" +
+	"\aKeyRecs\x18\x02 \x03(\v2\x12.protocol.CLKeyRecR\aKeyRecs\"\x82\a\n" +
 	"\x06VMPerf\x12\x0e\n" +
 	"\x02Id\x18\x01 \x01(\x03R\x02Id\x120\n" +
 	"\x05Start\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x05Start\x12\x1a\n" +
@@ -12957,7 +12973,9 @@ const file_vm_proto_rawDesc = "" +
 	"\x0fMemCompressedKB\x18\x13 \x01(\x01R\x0fMemCompressedKB\x12$\n" +
 	"\rCPULatencyPct\x18\x14 \x01(\x01R\rCPULatencyPct\x126\n" +
 	"\x16MemCompressionRateKBps\x18\x15 \x01(\x01R\x16MemCompressionRateKBps\x12:\n" +
-	"\x18MemDecompressionRateKBps\x18\x16 \x01(\x01R\x18MemDecompressionRateKBps\"\xc8\x06\n" +
+	"\x18MemDecompressionRateKBps\x18\x16 \x01(\x01R\x18MemDecompressionRateKBps\x12 \n" +
+	"\vDiskReadOIO\x18\x17 \x01(\x01R\vDiskReadOIO\x12\"\n" +
+	"\fDiskWriteOIO\x18\x18 \x01(\x01R\fDiskWriteOIO\"\xc8\x06\n" +
 	"\x06HSPerf\x12\x0e\n" +
 	"\x02Id\x18\x01 \x01(\x03R\x02Id\x120\n" +
 	"\x05Start\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x05Start\x12\x1a\n" +

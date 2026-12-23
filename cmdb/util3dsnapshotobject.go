@@ -14,7 +14,7 @@ import (
 // snapshotVMPointPerf берёт средние значения из временного ряда VMPoint.
 // Агрегаты VMPoint могут быть ещё не пересчитаны (например, сразу после
 // обновления инвентаря), поэтому для снимка надёжнее усреднить Perf.
-func snapshotVMPointPerf(vp vsphere.VMPoint) (cpu, mem, disk, diskRead, diskWrite, net, ready, balloon, swap, readIOPS, writeIOPS, readLat, writeLat, costop, compressed, latency, compRate, decompRate float64) {
+func snapshotVMPointPerf(vp vsphere.VMPoint) (cpu, mem, disk, diskRead, diskWrite, net, ready, balloon, swap, readIOPS, writeIOPS, readLat, writeLat, costop, compressed, latency, compRate, decompRate, readOIO, writeOIO float64) {
 	n := 0
 	for _, p := range vp.Perf {
 		if p == nil {
@@ -39,18 +39,20 @@ func snapshotVMPointPerf(vp vsphere.VMPoint) (cpu, mem, disk, diskRead, diskWrit
 		latency += p.CPULatencyPct
 		compRate += p.MemCompressionRateKBps
 		decompRate += p.MemDecompressionRateKBps
+		readOIO += p.DiskReadOIO
+		writeOIO += p.DiskWriteOIO
 	}
 	if n == 0 {
 		return vp.CPUUsageAverage, vp.MemUsageAverage, vp.DiskUsageAverage,
 			vp.DiskReadAverage, vp.DiskWriteAverage, vp.NetUsageAverage,
 			vp.CPUReadyAverage, vp.MemBalloonAverage, vp.MemSwapAverage,
 			vp.DiskReadIOPSAverage, vp.DiskWriteIOPSAverage,
-			vp.DiskTotalReadLatencyAverage, vp.DiskTotalWriteLatencyAverage, 0, 0, 0, 0, 0
+			vp.DiskTotalReadLatencyAverage, vp.DiskTotalWriteLatencyAverage, 0, 0, 0, 0, 0, 0, 0
 	}
 	d := float64(n)
 	return cpu / d, mem / d, disk / d, diskRead / d, diskWrite / d, net / d,
 		ready / d, balloon / d, swap / d, readIOPS / d, writeIOPS / d, readLat / d, writeLat / d,
-		costop / d, compressed / d, latency / d, compRate / d, decompRate / d
+		costop / d, compressed / d, latency / d, compRate / d, decompRate / d, readOIO / d, writeOIO / d
 }
 
 // SaveUtil3DObjectSnapshot сохраняет текущие метрики ESXi-хостов и VM в
@@ -207,7 +209,7 @@ func SaveUtil3DObjectSnapshot() {
 			if exists {
 				continue
 			}
-			cpu, mem, disk, dRead, dWrite, net, ready, balloon, swap, rIops, wIops, rLat, wLat, costop, compressed, latency, compRate, decompRate := snapshotVMPointPerf(vp)
+			cpu, mem, disk, dRead, dWrite, net, ready, balloon, swap, rIops, wIops, rLat, wLat, costop, compressed, latency, compRate, decompRate, readOIO, writeOIO := snapshotVMPointPerf(vp)
 			if _, err := o.Insert(&models.VMPerfRecord{
 				VMId: vr.Id, Vm_EsxHost: vp.EsxHost, Start: bucket,
 				Cpu_usage: cpu, Mem_usage: mem, Disk_usage: disk,
@@ -218,6 +220,7 @@ func SaveUtil3DObjectSnapshot() {
 				Disk_read_iops: rIops, Disk_write_iops: wIops,
 				Cpu_costop_ms: costop, Mem_compressed_kb: compressed,
 				Cpu_latency_pct: latency, Mem_compression_rate_kbps: compRate, Mem_decompression_rate_kbps: decompRate,
+				Disk_read_oio: readOIO, Disk_write_oio: writeOIO,
 			}); err != nil {
 				log.Println("cmdb.SaveUtil3DObjectSnapshot: vm_perf", vp.Name, err)
 			}

@@ -175,6 +175,10 @@ func (this *MainController) SprSrvVMPerfDay() {
 			"Compression":   make([]vmPerfSeriesPoint, 0, len(todayPerf)),
 			"Decompression": make([]vmPerfSeriesPoint, 0, len(todayPerf)),
 		}},
+		{Title: "Диск, outstanding I/O", Unit: "шт", Series: map[string][]vmPerfSeriesPoint{
+			"Read outstanding IO":  make([]vmPerfSeriesPoint, 0, len(todayPerf)),
+			"Write outstanding IO": make([]vmPerfSeriesPoint, 0, len(todayPerf)),
+		}},
 	}
 
 	for _, p := range todayPerf {
@@ -199,6 +203,8 @@ func (this *MainController) SprSrvVMPerfDay() {
 		charts[12].Series["CPU latency"] = append(charts[12].Series["CPU latency"], vmPerfSeriesPoint{T: t, V: p.CPULatencyPct})
 		charts[13].Series["Compression"] = append(charts[13].Series["Compression"], vmPerfSeriesPoint{T: t, V: p.MemCompressionRateKBps})
 		charts[13].Series["Decompression"] = append(charts[13].Series["Decompression"], vmPerfSeriesPoint{T: t, V: p.MemDecompressionRateKBps})
+		charts[14].Series["Read outstanding IO"] = append(charts[14].Series["Read outstanding IO"], vmPerfSeriesPoint{T: t, V: p.DiskReadOIO})
+		charts[14].Series["Write outstanding IO"] = append(charts[14].Series["Write outstanding IO"], vmPerfSeriesPoint{T: t, V: p.DiskWriteOIO})
 	}
 
 	b, jerr := json.Marshal(charts)

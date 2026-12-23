@@ -312,6 +312,10 @@ func SetVMPerfMetrics(perf *VMPerf, metric performance.EntityMetric) {
 				perf.MemCompressionRateKBps = float64(maxValue(v.Value))
 			case "mem.decompressionRate.average":
 				perf.MemDecompressionRateKBps = float64(maxValue(v.Value))
+			case "virtualDisk.readOIO.latest":
+				perf.DiskReadOIO = float64(maxValue(v.Value))
+			case "virtualDisk.writeOIO.latest":
+				perf.DiskWriteOIO = float64(maxValue(v.Value))
 			}
 		}
 	}

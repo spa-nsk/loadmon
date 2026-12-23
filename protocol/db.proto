@@ -348,6 +348,10 @@ message VMRecord {
   double                    Mem_compression_rate_maximum_kbps=81;
   double                    Mem_decompression_rate_average_kbps=82;
   double                    Mem_decompression_rate_maximum_kbps=83;
+  double                    Disk_read_oio_average=84;
+  double                    Disk_read_oio_maximum=85;
+  double                    Disk_write_oio_average=86;
+  double                    Disk_write_oio_maximum=87;
 }
 
 // VMRecordPeriodReq - запрос записей ВМ за период (параметр GetDBVMRecord).
@@ -702,6 +706,8 @@ message VMPerfRecord{
   double              Cpu_latency_pct = 22;
   double              Mem_compression_rate_kbps = 23;
   double              Mem_decompression_rate_kbps = 24;
+  double              Disk_read_oio = 25;
+  double              Disk_write_oio = 26;
 }
 
 // VMPerfRecordSlice - массив детальных метрик ВМ (ответ GetDBVMPerf).

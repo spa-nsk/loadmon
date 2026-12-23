@@ -269,6 +269,10 @@ type VMRecord struct {
 	Mem_compression_rate_maximum_kbps   float64   `form:"Mem_compression_rate_maximum_kbps" csv:"VM MEM compression rate max (KBps)"`
 	Mem_decompression_rate_average_kbps float64   `form:"Mem_decompression_rate_average_kbps" csv:"VM MEM decompression rate avg (KBps)"`
 	Mem_decompression_rate_maximum_kbps float64   `form:"Mem_decompression_rate_maximum_kbps" csv:"VM MEM decompression rate max (KBps)"`
+	Disk_read_oio_average               float64   `form:"Disk_read_oio_average" csv:"VM DISK Read outstanding IO avg"`
+	Disk_read_oio_maximum               float64   `form:"Disk_read_oio_maximum" csv:"VM DISK Read outstanding IO max"`
+	Disk_write_oio_average              float64   `form:"Disk_write_oio_average" csv:"VM DISK Write outstanding IO avg"`
+	Disk_write_oio_maximum              float64   `form:"Disk_write_oio_maximum" csv:"VM DISK Write outstanding IO max"`
 	Net_usage_maximum                   float64   `form:"Net_usage_maximum" csv:"VM NET Usage max (MB/s)"`
 	Net_usage_maximum_time              time.Time `orm:"null" form:"Net_usage_maximum_time" csv:"VM NET Usage max time"`
 	Net_usage_average                   float64   `form:"Net_usage_average" csv:"VM NET Usage avg (MB/s)"`
@@ -928,6 +932,8 @@ type VMPerfRecord struct {
 	Cpu_latency_pct             float64   `form:"Cpu_latency_pct"`        //CPU latency, %
 	Mem_compression_rate_kbps   float64   `form:"Mem_compression_rate_kbps"`
 	Mem_decompression_rate_kbps float64   `form:"Mem_decompression_rate_kbps"`
+	Disk_read_oio               float64   `form:"Disk_read_oio"`
+	Disk_write_oio              float64   `form:"Disk_write_oio"`
 }
 
 // TableIndex возвращает список индексов для регистрации таблицы модели VMPerfRecord в beego ORM.

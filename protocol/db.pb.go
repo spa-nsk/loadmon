@@ -1556,6 +1556,10 @@ type VMRecord struct {
 	MemCompressionRateMaximumKbps    float64                `protobuf:"fixed64,81,opt,name=Mem_compression_rate_maximum_kbps,json=MemCompressionRateMaximumKbps,proto3" json:"Mem_compression_rate_maximum_kbps,omitempty"`
 	MemDecompressionRateAverageKbps  float64                `protobuf:"fixed64,82,opt,name=Mem_decompression_rate_average_kbps,json=MemDecompressionRateAverageKbps,proto3" json:"Mem_decompression_rate_average_kbps,omitempty"`
 	MemDecompressionRateMaximumKbps  float64                `protobuf:"fixed64,83,opt,name=Mem_decompression_rate_maximum_kbps,json=MemDecompressionRateMaximumKbps,proto3" json:"Mem_decompression_rate_maximum_kbps,omitempty"`
+	DiskReadOioAverage               float64                `protobuf:"fixed64,84,opt,name=Disk_read_oio_average,json=DiskReadOioAverage,proto3" json:"Disk_read_oio_average,omitempty"`
+	DiskReadOioMaximum               float64                `protobuf:"fixed64,85,opt,name=Disk_read_oio_maximum,json=DiskReadOioMaximum,proto3" json:"Disk_read_oio_maximum,omitempty"`
+	DiskWriteOioAverage              float64                `protobuf:"fixed64,86,opt,name=Disk_write_oio_average,json=DiskWriteOioAverage,proto3" json:"Disk_write_oio_average,omitempty"`
+	DiskWriteOioMaximum              float64                `protobuf:"fixed64,87,opt,name=Disk_write_oio_maximum,json=DiskWriteOioMaximum,proto3" json:"Disk_write_oio_maximum,omitempty"`
 	unknownFields                    protoimpl.UnknownFields
 	sizeCache                        protoimpl.SizeCache
 }
@@ -2167,6 +2171,34 @@ func (x *VMRecord) GetMemDecompressionRateAverageKbps() float64 {
 func (x *VMRecord) GetMemDecompressionRateMaximumKbps() float64 {
 	if x != nil {
 		return x.MemDecompressionRateMaximumKbps
+	}
+	return 0
+}
+
+func (x *VMRecord) GetDiskReadOioAverage() float64 {
+	if x != nil {
+		return x.DiskReadOioAverage
+	}
+	return 0
+}
+
+func (x *VMRecord) GetDiskReadOioMaximum() float64 {
+	if x != nil {
+		return x.DiskReadOioMaximum
+	}
+	return 0
+}
+
+func (x *VMRecord) GetDiskWriteOioAverage() float64 {
+	if x != nil {
+		return x.DiskWriteOioAverage
+	}
+	return 0
+}
+
+func (x *VMRecord) GetDiskWriteOioMaximum() float64 {
+	if x != nil {
+		return x.DiskWriteOioMaximum
 	}
 	return 0
 }
@@ -4831,6 +4863,8 @@ type VMPerfRecord struct {
 	CpuLatencyPct            float64                `protobuf:"fixed64,22,opt,name=Cpu_latency_pct,json=CpuLatencyPct,proto3" json:"Cpu_latency_pct,omitempty"`
 	MemCompressionRateKbps   float64                `protobuf:"fixed64,23,opt,name=Mem_compression_rate_kbps,json=MemCompressionRateKbps,proto3" json:"Mem_compression_rate_kbps,omitempty"`
 	MemDecompressionRateKbps float64                `protobuf:"fixed64,24,opt,name=Mem_decompression_rate_kbps,json=MemDecompressionRateKbps,proto3" json:"Mem_decompression_rate_kbps,omitempty"`
+	DiskReadOio              float64                `protobuf:"fixed64,25,opt,name=Disk_read_oio,json=DiskReadOio,proto3" json:"Disk_read_oio,omitempty"`
+	DiskWriteOio             float64                `protobuf:"fixed64,26,opt,name=Disk_write_oio,json=DiskWriteOio,proto3" json:"Disk_write_oio,omitempty"`
 	unknownFields            protoimpl.UnknownFields
 	sizeCache                protoimpl.SizeCache
 }
@@ -5029,6 +5063,20 @@ func (x *VMPerfRecord) GetMemCompressionRateKbps() float64 {
 func (x *VMPerfRecord) GetMemDecompressionRateKbps() float64 {
 	if x != nil {
 		return x.MemDecompressionRateKbps
+	}
+	return 0
+}
+
+func (x *VMPerfRecord) GetDiskReadOio() float64 {
+	if x != nil {
+		return x.DiskReadOio
+	}
+	return 0
+}
+
+func (x *VMPerfRecord) GetDiskWriteOio() float64 {
+	if x != nil {
+		return x.DiskWriteOio
 	}
 	return 0
 }
@@ -5279,7 +5327,7 @@ const file_db_proto_rawDesc = "" +
 	"\x0eDatacenterName\x18\f \x01(\tR\x0eDatacenterName\"Y\n" +
 	"\x1fClusterSprDatacenterNameRequest\x12\x0e\n" +
 	"\x02Id\x18\x01 \x01(\x03R\x02Id\x12&\n" +
-	"\x0eDatacenterName\x18\x02 \x01(\tR\x0eDatacenterName\"\xdb#\n" +
+	"\x0eDatacenterName\x18\x02 \x01(\tR\x0eDatacenterName\"\xab%\n" +
 	"\bVMRecord\x12\x0e\n" +
 	"\x02Id\x18\x01 \x01(\x03R\x02Id\x12\x1a\n" +
 	"\bServerId\x18\x02 \x01(\x03R\bServerId\x12\x18\n" +
@@ -5373,7 +5421,11 @@ const file_db_proto_rawDesc = "" +
 	"!Mem_compression_rate_average_kbps\x18P \x01(\x01R\x1dMemCompressionRateAverageKbps\x12H\n" +
 	"!Mem_compression_rate_maximum_kbps\x18Q \x01(\x01R\x1dMemCompressionRateMaximumKbps\x12L\n" +
 	"#Mem_decompression_rate_average_kbps\x18R \x01(\x01R\x1fMemDecompressionRateAverageKbps\x12L\n" +
-	"#Mem_decompression_rate_maximum_kbps\x18S \x01(\x01R\x1fMemDecompressionRateMaximumKbps\"\x85\x01\n" +
+	"#Mem_decompression_rate_maximum_kbps\x18S \x01(\x01R\x1fMemDecompressionRateMaximumKbps\x121\n" +
+	"\x15Disk_read_oio_average\x18T \x01(\x01R\x12DiskReadOioAverage\x121\n" +
+	"\x15Disk_read_oio_maximum\x18U \x01(\x01R\x12DiskReadOioMaximum\x123\n" +
+	"\x16Disk_write_oio_average\x18V \x01(\x01R\x13DiskWriteOioAverage\x123\n" +
+	"\x16Disk_write_oio_maximum\x18W \x01(\x01R\x13DiskWriteOioMaximum\"\x85\x01\n" +
 	"\x11VMRecordPeriodReq\x12\x10\n" +
 	"\x03Key\x18\x01 \x01(\tR\x03Key\x120\n" +
 	"\x05Start\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x05Start\x12,\n" +
@@ -5709,7 +5761,7 @@ const file_db_proto_rawDesc = "" +
 	"\x0eNet_dropped_tx\x18\x13 \x01(\x01R\fNetDroppedTx\x12\"\n" +
 	"\rNet_errors_rx\x18\x14 \x01(\x01R\vNetErrorsRx\x12\"\n" +
 	"\rNet_errors_tx\x18\x15 \x01(\x01R\vNetErrorsTx\x12/\n" +
-	"\x14Disk_max_queue_depth\x18\x16 \x01(\x01R\x11DiskMaxQueueDepth\"\x95\a\n" +
+	"\x14Disk_max_queue_depth\x18\x16 \x01(\x01R\x11DiskMaxQueueDepth\"\xdf\a\n" +
 	"\fVMPerfRecord\x12\x0e\n" +
 	"\x02Id\x18\x01 \x01(\x03R\x02Id\x12\x12\n" +
 	"\x04VMID\x18\x02 \x01(\x03R\x04VMID\x12\x1d\n" +
@@ -5739,7 +5791,9 @@ const file_db_proto_rawDesc = "" +
 	"\x11Mem_compressed_kb\x18\x15 \x01(\x01R\x0fMemCompressedKb\x12&\n" +
 	"\x0fCpu_latency_pct\x18\x16 \x01(\x01R\rCpuLatencyPct\x129\n" +
 	"\x19Mem_compression_rate_kbps\x18\x17 \x01(\x01R\x16MemCompressionRateKbps\x12=\n" +
-	"\x1bMem_decompression_rate_kbps\x18\x18 \x01(\x01R\x18MemDecompressionRateKbps\"U\n" +
+	"\x1bMem_decompression_rate_kbps\x18\x18 \x01(\x01R\x18MemDecompressionRateKbps\x12\"\n" +
+	"\rDisk_read_oio\x18\x19 \x01(\x01R\vDiskReadOio\x12$\n" +
+	"\x0eDisk_write_oio\x18\x1a \x01(\x01R\fDiskWriteOio\"U\n" +
 	"\x11VMPerfRecordSlice\x12\x14\n" +
 	"\x05Count\x18\x01 \x01(\x03R\x05Count\x12*\n" +
 	"\x04Perf\x18\x02 \x03(\v2\x16.protocol.VMPerfRecordR\x04Perf2\x8f\x06\n" +
