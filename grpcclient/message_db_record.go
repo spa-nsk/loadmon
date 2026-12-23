@@ -378,6 +378,22 @@ func HostRecordToMessage(in *models.HostRecord, out *pb.HostRecord) {
 	out.DiskBilling = in.DiskBilling                                                               //float64
 	out.NetBilling = in.NetBilling                                                                 //float64
 	out.IpAddress = in.IpAddress
+	out.DiskReadIopsAverage = in.Disk_read_iops_average
+	out.DiskReadIopsMaximum = in.Disk_read_iops_maximum
+	out.DiskWriteIopsAverage = in.Disk_write_iops_average
+	out.DiskWriteIopsMaximum = in.Disk_write_iops_maximum
+	out.DiskQueueReadLatencyMsAverage = in.Disk_queue_read_latency_ms_average
+	out.DiskQueueReadLatencyMsMaximum = in.Disk_queue_read_latency_ms_maximum
+	out.DiskQueueWriteLatencyMsAverage = in.Disk_queue_write_latency_ms_average
+	out.DiskQueueWriteLatencyMsMaximum = in.Disk_queue_write_latency_ms_maximum
+	out.NetDroppedRxAverage = in.Net_dropped_rx_average
+	out.NetDroppedRxMaximum = in.Net_dropped_rx_maximum
+	out.NetDroppedTxAverage = in.Net_dropped_tx_average
+	out.NetDroppedTxMaximum = in.Net_dropped_tx_maximum
+	out.NetErrorsRxAverage = in.Net_errors_rx_average
+	out.NetErrorsRxMaximum = in.Net_errors_rx_maximum
+	out.NetErrorsTxAverage = in.Net_errors_tx_average
+	out.NetErrorsTxMaximum = in.Net_errors_tx_maximum
 }
 
 // MessageToHostRecord конвертирует gRPC-сообщение pb.HostRecord в доменную модель models.HostRecord. При in == nil или out == nil ничего не делает.
@@ -450,6 +466,22 @@ func MessageToHostRecord(in *pb.HostRecord, out *models.HostRecord) {
 	out.DiskBilling = in.DiskBilling                                                       //float64
 	out.NetBilling = in.NetBilling                                                         //float64
 	out.IpAddress = in.IpAddress
+	out.Disk_read_iops_average = in.DiskReadIopsAverage
+	out.Disk_read_iops_maximum = in.DiskReadIopsMaximum
+	out.Disk_write_iops_average = in.DiskWriteIopsAverage
+	out.Disk_write_iops_maximum = in.DiskWriteIopsMaximum
+	out.Disk_queue_read_latency_ms_average = in.DiskQueueReadLatencyMsAverage
+	out.Disk_queue_read_latency_ms_maximum = in.DiskQueueReadLatencyMsMaximum
+	out.Disk_queue_write_latency_ms_average = in.DiskQueueWriteLatencyMsAverage
+	out.Disk_queue_write_latency_ms_maximum = in.DiskQueueWriteLatencyMsMaximum
+	out.Net_dropped_rx_average = in.NetDroppedRxAverage
+	out.Net_dropped_rx_maximum = in.NetDroppedRxMaximum
+	out.Net_dropped_tx_average = in.NetDroppedTxAverage
+	out.Net_dropped_tx_maximum = in.NetDroppedTxMaximum
+	out.Net_errors_rx_average = in.NetErrorsRxAverage
+	out.Net_errors_rx_maximum = in.NetErrorsRxMaximum
+	out.Net_errors_tx_average = in.NetErrorsTxAverage
+	out.Net_errors_tx_maximum = in.NetErrorsTxMaximum
 }
 
 // VMRecordToMessage конвертирует доменную модель models.VMRecord в gRPC-сообщение pb.VMRecord. При in == nil или out == nil ничего не делает.
@@ -531,6 +563,10 @@ func VMRecordToMessage(in *models.VMRecord, out *pb.VMRecord) {
 	out.DiskReadIopsMaximum = in.Disk_read_iops_maximum
 	out.DiskWriteIopsAverage = in.Disk_write_iops_average
 	out.DiskWriteIopsMaximum = in.Disk_write_iops_maximum
+	out.CpuCostopAverage = in.Cpu_costop_average
+	out.CpuCostopMaximum = in.Cpu_costop_maximum
+	out.MemCompressedAverageMb = in.Mem_compressed_average_mb
+	out.MemCompressedMaximumMb = in.Mem_compressed_maximum_mb
 }
 
 // MessageToVMRecord конвертирует gRPC-сообщение pb.VMRecord в доменную модель models.VMRecord. При in == nil или out == nil ничего не делает.
@@ -612,6 +648,10 @@ func MessageToVMRecord(in *pb.VMRecord, out *models.VMRecord) {
 	out.Disk_read_iops_maximum = in.DiskReadIopsMaximum
 	out.Disk_write_iops_average = in.DiskWriteIopsAverage
 	out.Disk_write_iops_maximum = in.DiskWriteIopsMaximum
+	out.Cpu_costop_average = in.CpuCostopAverage
+	out.Cpu_costop_maximum = in.CpuCostopMaximum
+	out.Mem_compressed_average_mb = in.MemCompressedAverageMb
+	out.Mem_compressed_maximum_mb = in.MemCompressedMaximumMb
 }
 
 // ClusterPerfToMessage конвертирует доменную модель models.ClusterPerf (метрика кластера для БД) в gRPC-сообщение pb.ClusterPerf. При in == nil или out == nil ничего не делает.

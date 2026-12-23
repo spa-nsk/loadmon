@@ -1546,6 +1546,10 @@ type VMRecord struct {
 	DiskReadIopsMaximum              float64                `protobuf:"fixed64,71,opt,name=Disk_read_iops_maximum,json=DiskReadIopsMaximum,proto3" json:"Disk_read_iops_maximum,omitempty"`
 	DiskWriteIopsAverage             float64                `protobuf:"fixed64,72,opt,name=Disk_write_iops_average,json=DiskWriteIopsAverage,proto3" json:"Disk_write_iops_average,omitempty"`
 	DiskWriteIopsMaximum             float64                `protobuf:"fixed64,73,opt,name=Disk_write_iops_maximum,json=DiskWriteIopsMaximum,proto3" json:"Disk_write_iops_maximum,omitempty"`
+	CpuCostopAverage                 float64                `protobuf:"fixed64,74,opt,name=Cpu_costop_average,json=CpuCostopAverage,proto3" json:"Cpu_costop_average,omitempty"`
+	CpuCostopMaximum                 float64                `protobuf:"fixed64,75,opt,name=Cpu_costop_maximum,json=CpuCostopMaximum,proto3" json:"Cpu_costop_maximum,omitempty"`
+	MemCompressedAverageMb           float64                `protobuf:"fixed64,76,opt,name=Mem_compressed_average_mb,json=MemCompressedAverageMb,proto3" json:"Mem_compressed_average_mb,omitempty"`
+	MemCompressedMaximumMb           float64                `protobuf:"fixed64,77,opt,name=Mem_compressed_maximum_mb,json=MemCompressedMaximumMb,proto3" json:"Mem_compressed_maximum_mb,omitempty"`
 	unknownFields                    protoimpl.UnknownFields
 	sizeCache                        protoimpl.SizeCache
 }
@@ -2091,6 +2095,34 @@ func (x *VMRecord) GetDiskWriteIopsMaximum() float64 {
 	return 0
 }
 
+func (x *VMRecord) GetCpuCostopAverage() float64 {
+	if x != nil {
+		return x.CpuCostopAverage
+	}
+	return 0
+}
+
+func (x *VMRecord) GetCpuCostopMaximum() float64 {
+	if x != nil {
+		return x.CpuCostopMaximum
+	}
+	return 0
+}
+
+func (x *VMRecord) GetMemCompressedAverageMb() float64 {
+	if x != nil {
+		return x.MemCompressedAverageMb
+	}
+	return 0
+}
+
+func (x *VMRecord) GetMemCompressedMaximumMb() float64 {
+	if x != nil {
+		return x.MemCompressedMaximumMb
+	}
+	return 0
+}
+
 // VMRecordPeriodReq - запрос записей ВМ за период (параметр GetDBVMRecord).
 type VMRecordPeriodReq struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -2271,6 +2303,22 @@ type HostRecord struct {
 	DiskBilling                      float64                `protobuf:"fixed64,62,opt,name=DiskBilling,proto3" json:"DiskBilling,omitempty"`
 	NetBilling                       float64                `protobuf:"fixed64,63,opt,name=NetBilling,proto3" json:"NetBilling,omitempty"`
 	IpAddress                        string                 `protobuf:"bytes,64,opt,name=IpAddress,proto3" json:"IpAddress,omitempty"`
+	DiskReadIopsAverage              float64                `protobuf:"fixed64,65,opt,name=Disk_read_iops_average,json=DiskReadIopsAverage,proto3" json:"Disk_read_iops_average,omitempty"`
+	DiskReadIopsMaximum              float64                `protobuf:"fixed64,66,opt,name=Disk_read_iops_maximum,json=DiskReadIopsMaximum,proto3" json:"Disk_read_iops_maximum,omitempty"`
+	DiskWriteIopsAverage             float64                `protobuf:"fixed64,67,opt,name=Disk_write_iops_average,json=DiskWriteIopsAverage,proto3" json:"Disk_write_iops_average,omitempty"`
+	DiskWriteIopsMaximum             float64                `protobuf:"fixed64,68,opt,name=Disk_write_iops_maximum,json=DiskWriteIopsMaximum,proto3" json:"Disk_write_iops_maximum,omitempty"`
+	DiskQueueReadLatencyMsAverage    float64                `protobuf:"fixed64,69,opt,name=Disk_queue_read_latency_ms_average,json=DiskQueueReadLatencyMsAverage,proto3" json:"Disk_queue_read_latency_ms_average,omitempty"`
+	DiskQueueReadLatencyMsMaximum    float64                `protobuf:"fixed64,70,opt,name=Disk_queue_read_latency_ms_maximum,json=DiskQueueReadLatencyMsMaximum,proto3" json:"Disk_queue_read_latency_ms_maximum,omitempty"`
+	DiskQueueWriteLatencyMsAverage   float64                `protobuf:"fixed64,71,opt,name=Disk_queue_write_latency_ms_average,json=DiskQueueWriteLatencyMsAverage,proto3" json:"Disk_queue_write_latency_ms_average,omitempty"`
+	DiskQueueWriteLatencyMsMaximum   float64                `protobuf:"fixed64,72,opt,name=Disk_queue_write_latency_ms_maximum,json=DiskQueueWriteLatencyMsMaximum,proto3" json:"Disk_queue_write_latency_ms_maximum,omitempty"`
+	NetDroppedRxAverage              float64                `protobuf:"fixed64,73,opt,name=Net_dropped_rx_average,json=NetDroppedRxAverage,proto3" json:"Net_dropped_rx_average,omitempty"`
+	NetDroppedRxMaximum              float64                `protobuf:"fixed64,74,opt,name=Net_dropped_rx_maximum,json=NetDroppedRxMaximum,proto3" json:"Net_dropped_rx_maximum,omitempty"`
+	NetDroppedTxAverage              float64                `protobuf:"fixed64,75,opt,name=Net_dropped_tx_average,json=NetDroppedTxAverage,proto3" json:"Net_dropped_tx_average,omitempty"`
+	NetDroppedTxMaximum              float64                `protobuf:"fixed64,76,opt,name=Net_dropped_tx_maximum,json=NetDroppedTxMaximum,proto3" json:"Net_dropped_tx_maximum,omitempty"`
+	NetErrorsRxAverage               float64                `protobuf:"fixed64,77,opt,name=Net_errors_rx_average,json=NetErrorsRxAverage,proto3" json:"Net_errors_rx_average,omitempty"`
+	NetErrorsRxMaximum               float64                `protobuf:"fixed64,78,opt,name=Net_errors_rx_maximum,json=NetErrorsRxMaximum,proto3" json:"Net_errors_rx_maximum,omitempty"`
+	NetErrorsTxAverage               float64                `protobuf:"fixed64,79,opt,name=Net_errors_tx_average,json=NetErrorsTxAverage,proto3" json:"Net_errors_tx_average,omitempty"`
+	NetErrorsTxMaximum               float64                `protobuf:"fixed64,80,opt,name=Net_errors_tx_maximum,json=NetErrorsTxMaximum,proto3" json:"Net_errors_tx_maximum,omitempty"`
 	unknownFields                    protoimpl.UnknownFields
 	sizeCache                        protoimpl.SizeCache
 }
@@ -2751,6 +2799,118 @@ func (x *HostRecord) GetIpAddress() string {
 		return x.IpAddress
 	}
 	return ""
+}
+
+func (x *HostRecord) GetDiskReadIopsAverage() float64 {
+	if x != nil {
+		return x.DiskReadIopsAverage
+	}
+	return 0
+}
+
+func (x *HostRecord) GetDiskReadIopsMaximum() float64 {
+	if x != nil {
+		return x.DiskReadIopsMaximum
+	}
+	return 0
+}
+
+func (x *HostRecord) GetDiskWriteIopsAverage() float64 {
+	if x != nil {
+		return x.DiskWriteIopsAverage
+	}
+	return 0
+}
+
+func (x *HostRecord) GetDiskWriteIopsMaximum() float64 {
+	if x != nil {
+		return x.DiskWriteIopsMaximum
+	}
+	return 0
+}
+
+func (x *HostRecord) GetDiskQueueReadLatencyMsAverage() float64 {
+	if x != nil {
+		return x.DiskQueueReadLatencyMsAverage
+	}
+	return 0
+}
+
+func (x *HostRecord) GetDiskQueueReadLatencyMsMaximum() float64 {
+	if x != nil {
+		return x.DiskQueueReadLatencyMsMaximum
+	}
+	return 0
+}
+
+func (x *HostRecord) GetDiskQueueWriteLatencyMsAverage() float64 {
+	if x != nil {
+		return x.DiskQueueWriteLatencyMsAverage
+	}
+	return 0
+}
+
+func (x *HostRecord) GetDiskQueueWriteLatencyMsMaximum() float64 {
+	if x != nil {
+		return x.DiskQueueWriteLatencyMsMaximum
+	}
+	return 0
+}
+
+func (x *HostRecord) GetNetDroppedRxAverage() float64 {
+	if x != nil {
+		return x.NetDroppedRxAverage
+	}
+	return 0
+}
+
+func (x *HostRecord) GetNetDroppedRxMaximum() float64 {
+	if x != nil {
+		return x.NetDroppedRxMaximum
+	}
+	return 0
+}
+
+func (x *HostRecord) GetNetDroppedTxAverage() float64 {
+	if x != nil {
+		return x.NetDroppedTxAverage
+	}
+	return 0
+}
+
+func (x *HostRecord) GetNetDroppedTxMaximum() float64 {
+	if x != nil {
+		return x.NetDroppedTxMaximum
+	}
+	return 0
+}
+
+func (x *HostRecord) GetNetErrorsRxAverage() float64 {
+	if x != nil {
+		return x.NetErrorsRxAverage
+	}
+	return 0
+}
+
+func (x *HostRecord) GetNetErrorsRxMaximum() float64 {
+	if x != nil {
+		return x.NetErrorsRxMaximum
+	}
+	return 0
+}
+
+func (x *HostRecord) GetNetErrorsTxAverage() float64 {
+	if x != nil {
+		return x.NetErrorsTxAverage
+	}
+	return 0
+}
+
+func (x *HostRecord) GetNetErrorsTxMaximum() float64 {
+	if x != nil {
+		return x.NetErrorsTxMaximum
+	}
+	return 0
 }
 
 type ClusterRecord struct {
@@ -4887,7 +5047,7 @@ const file_db_proto_rawDesc = "" +
 	"\x0eDatacenterName\x18\f \x01(\tR\x0eDatacenterName\"Y\n" +
 	"\x1fClusterSprDatacenterNameRequest\x12\x0e\n" +
 	"\x02Id\x18\x01 \x01(\x03R\x02Id\x12&\n" +
-	"\x0eDatacenterName\x18\x02 \x01(\tR\x0eDatacenterName\"\xeb\x1e\n" +
+	"\x0eDatacenterName\x18\x02 \x01(\tR\x0eDatacenterName\"\xbd \n" +
 	"\bVMRecord\x12\x0e\n" +
 	"\x02Id\x18\x01 \x01(\x03R\x02Id\x12\x1a\n" +
 	"\bServerId\x18\x02 \x01(\x03R\bServerId\x12\x18\n" +
@@ -4971,14 +5131,18 @@ const file_db_proto_rawDesc = "" +
 	"\x16Disk_read_iops_average\x18F \x01(\x01R\x13DiskReadIopsAverage\x123\n" +
 	"\x16Disk_read_iops_maximum\x18G \x01(\x01R\x13DiskReadIopsMaximum\x125\n" +
 	"\x17Disk_write_iops_average\x18H \x01(\x01R\x14DiskWriteIopsAverage\x125\n" +
-	"\x17Disk_write_iops_maximum\x18I \x01(\x01R\x14DiskWriteIopsMaximum\"\x85\x01\n" +
+	"\x17Disk_write_iops_maximum\x18I \x01(\x01R\x14DiskWriteIopsMaximum\x12,\n" +
+	"\x12Cpu_costop_average\x18J \x01(\x01R\x10CpuCostopAverage\x12,\n" +
+	"\x12Cpu_costop_maximum\x18K \x01(\x01R\x10CpuCostopMaximum\x129\n" +
+	"\x19Mem_compressed_average_mb\x18L \x01(\x01R\x16MemCompressedAverageMb\x129\n" +
+	"\x19Mem_compressed_maximum_mb\x18M \x01(\x01R\x16MemCompressedMaximumMb\"\x85\x01\n" +
 	"\x11VMRecordPeriodReq\x12\x10\n" +
 	"\x03Key\x18\x01 \x01(\tR\x03Key\x120\n" +
 	"\x05Start\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x05Start\x12,\n" +
 	"\x03End\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x03End\"S\n" +
 	"\rVMRecordSlice\x12\x14\n" +
 	"\x05Count\x18\x01 \x01(\x03R\x05Count\x12,\n" +
-	"\aRecords\x18\x02 \x03(\v2\x12.protocol.VMRecordR\aRecords\"\xae\x1a\n" +
+	"\aRecords\x18\x02 \x03(\v2\x12.protocol.VMRecordR\aRecords\"\xd6!\n" +
 	"\n" +
 	"HostRecord\x12\x0e\n" +
 	"\x02Id\x18\x01 \x01(\x03R\x02Id\x12\x1a\n" +
@@ -5055,7 +5219,23 @@ const file_db_proto_rawDesc = "" +
 	"\n" +
 	"NetBilling\x18? \x01(\x01R\n" +
 	"NetBilling\x12\x1c\n" +
-	"\tIpAddress\x18@ \x01(\tR\tIpAddress\"\xd8<\n" +
+	"\tIpAddress\x18@ \x01(\tR\tIpAddress\x123\n" +
+	"\x16Disk_read_iops_average\x18A \x01(\x01R\x13DiskReadIopsAverage\x123\n" +
+	"\x16Disk_read_iops_maximum\x18B \x01(\x01R\x13DiskReadIopsMaximum\x125\n" +
+	"\x17Disk_write_iops_average\x18C \x01(\x01R\x14DiskWriteIopsAverage\x125\n" +
+	"\x17Disk_write_iops_maximum\x18D \x01(\x01R\x14DiskWriteIopsMaximum\x12I\n" +
+	"\"Disk_queue_read_latency_ms_average\x18E \x01(\x01R\x1dDiskQueueReadLatencyMsAverage\x12I\n" +
+	"\"Disk_queue_read_latency_ms_maximum\x18F \x01(\x01R\x1dDiskQueueReadLatencyMsMaximum\x12K\n" +
+	"#Disk_queue_write_latency_ms_average\x18G \x01(\x01R\x1eDiskQueueWriteLatencyMsAverage\x12K\n" +
+	"#Disk_queue_write_latency_ms_maximum\x18H \x01(\x01R\x1eDiskQueueWriteLatencyMsMaximum\x123\n" +
+	"\x16Net_dropped_rx_average\x18I \x01(\x01R\x13NetDroppedRxAverage\x123\n" +
+	"\x16Net_dropped_rx_maximum\x18J \x01(\x01R\x13NetDroppedRxMaximum\x123\n" +
+	"\x16Net_dropped_tx_average\x18K \x01(\x01R\x13NetDroppedTxAverage\x123\n" +
+	"\x16Net_dropped_tx_maximum\x18L \x01(\x01R\x13NetDroppedTxMaximum\x121\n" +
+	"\x15Net_errors_rx_average\x18M \x01(\x01R\x12NetErrorsRxAverage\x121\n" +
+	"\x15Net_errors_rx_maximum\x18N \x01(\x01R\x12NetErrorsRxMaximum\x121\n" +
+	"\x15Net_errors_tx_average\x18O \x01(\x01R\x12NetErrorsTxAverage\x121\n" +
+	"\x15Net_errors_tx_maximum\x18P \x01(\x01R\x12NetErrorsTxMaximum\"\xd8<\n" +
 	"\rClusterRecord\x12\x0e\n" +
 	"\x02Id\x18\x01 \x01(\x03R\x02Id\x12\x1c\n" +
 	"\tClusterId\x18\x02 \x01(\x03R\tClusterId\x12.\n" +

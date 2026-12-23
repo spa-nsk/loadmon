@@ -338,6 +338,10 @@ message VMRecord {
   double                    Disk_read_iops_maximum=71;
   double                    Disk_write_iops_average=72;
   double                    Disk_write_iops_maximum=73;
+  double                    Cpu_costop_average=74;
+  double                    Cpu_costop_maximum=75;
+  double                    Mem_compressed_average_mb=76;
+  double                    Mem_compressed_maximum_mb=77;
 }
 
 // VMRecordPeriodReq - запрос записей ВМ за период (параметр GetDBVMRecord).
@@ -418,6 +422,22 @@ message HostRecord {
   double              DiskBilling=62;
   double              NetBilling=63;
   string              IpAddress=64;
+  double              Disk_read_iops_average=65;
+  double              Disk_read_iops_maximum=66;
+  double              Disk_write_iops_average=67;
+  double              Disk_write_iops_maximum=68;
+  double              Disk_queue_read_latency_ms_average=69;
+  double              Disk_queue_read_latency_ms_maximum=70;
+  double              Disk_queue_write_latency_ms_average=71;
+  double              Disk_queue_write_latency_ms_maximum=72;
+  double              Net_dropped_rx_average=73;
+  double              Net_dropped_rx_maximum=74;
+  double              Net_dropped_tx_average=75;
+  double              Net_dropped_tx_maximum=76;
+  double              Net_errors_rx_average=77;
+  double              Net_errors_rx_maximum=78;
+  double              Net_errors_tx_average=79;
+  double              Net_errors_tx_maximum=80;
 }
 
 message ClusterRecord {
