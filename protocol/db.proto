@@ -580,6 +580,14 @@ message HostPerf{
   double              Net_usage = 11;            //Использование сети (комбинированные скорости передачи и скорости приема) в течение интервала kbps
   double              Net_received = 12;         //Использование сети (скорость приема) в течение интервала kbps
   double              Net_transmitted = 13;      //Использование сети (скорость передачи) в течение интервала kbps
+  double              Disk_read_iops = 14;
+  double              Disk_write_iops = 15;
+  double              Disk_queue_read_latency_ms = 16;
+  double              Disk_queue_write_latency_ms = 17;
+  double              Net_dropped_rx = 18;
+  double              Net_dropped_tx = 19;
+  double              Net_errors_rx = 20;
+  double              Net_errors_tx = 21;
 }
 
 message VMPerfRecord{
@@ -602,6 +610,8 @@ message VMPerfRecord{
   double              Cpu_ready_ms = 16;         //CPU ready, миллисекунды
   double              Mem_balloon_kb = 17;       //Memory balloon, КБ
   double              Mem_swap_kb = 18;          //Memory swapped, КБ
+  double              Cpu_costop_ms = 20;        //CPU co-stop, миллисекунды
+  double              Mem_compressed_kb = 21;    //Memory compressed, КБ
 }
 
 // VMPerfRecordSlice - массив детальных метрик ВМ (ответ GetDBVMPerf).

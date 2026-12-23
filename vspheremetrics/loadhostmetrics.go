@@ -65,7 +65,11 @@ func (infra *VMInfrastructure) LoadHostMetricN(ctx context.Context, vc VCenter) 
 	sampleHosts, errh := perfManager.SampleByName(ctx, spec, []string{"cpu.usage.average", "cpu.utilization.average", "mem.usage.average",
 		"disk.deviceReadLatency.average", "disk.deviceWriteLatency.average",
 		"disk.write.average", "disk.read.average", "net.usage.average",
-		"disk.usage.average", "net.transmitted.average", "net.received.average"}, hostRefs)
+		"disk.usage.average", "net.transmitted.average", "net.received.average",
+		"disk.numberReadAveraged.average", "disk.numberWriteAveraged.average",
+		"disk.queueReadLatency.average", "disk.queueWriteLatency.average",
+		"net.droppedRx.summation", "net.droppedTx.summation",
+		"net.errorsRx.summation", "net.errorsTx.summation"}, hostRefs)
 	if errh != nil {
 		fmt.Println("perfManager.SampleByName HostSystem:", errh, vc.Hostname)
 		//continue

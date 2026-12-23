@@ -144,7 +144,10 @@ func (infra *VMInfrastructure) LoadVmMetric(ctx context.Context, vc VCenter) err
 		sample, err := perfManager.SampleByName(ctx, spec, []string{"cpu.usage.average", "mem.usage.average",
 			"virtualDisk.totalReadLatency.average", "virtualDisk.totalWriteLatency.average",
 			"virtualDisk.write.average", "virtualDisk.read.average", "net.usage.average",
-			"disk.usage.average", "net.transmitted.average", "net.received.average"}, vmsRefs) //метрики по всем виртуальным машинам
+			"disk.usage.average", "net.transmitted.average", "net.received.average",
+			"virtualDisk.numberReadAveraged.average", "virtualDisk.numberWriteAveraged.average",
+			"cpu.ready.summation", "mem.vmmemctl.average", "mem.swapped.average",
+			"cpu.costop.summation", "mem.compressed.average"}, vmsRefs) //метрики по всем виртуальным машинам
 		if err != nil {
 			fmt.Println("perfManager.SampleByName VirtualMachine:", err)
 			//continue

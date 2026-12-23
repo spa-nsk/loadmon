@@ -115,6 +115,22 @@ func SetHostPerfMetrics(perf *HSPerf, metric performance.EntityMetric) {
 				} else {
 					//perf.DiskReadMap = append(perf.DiskReadMap, Metric{v.Instance, float64(maxValue(v.Value)) / 1000.0})
 				}
+			case "disk.numberReadAveraged.average":
+				perf.DiskReadIOPS = float64(maxValue(v.Value))
+			case "disk.numberWriteAveraged.average":
+				perf.DiskWriteIOPS = float64(maxValue(v.Value))
+			case "disk.queueReadLatency.average":
+				perf.DiskQueueReadLatencyMs = float64(maxValue(v.Value))
+			case "disk.queueWriteLatency.average":
+				perf.DiskQueueWriteLatencyMs = float64(maxValue(v.Value))
+			case "net.droppedRx.summation":
+				perf.NetDroppedRx = float64(maxValue(v.Value))
+			case "net.droppedTx.summation":
+				perf.NetDroppedTx = float64(maxValue(v.Value))
+			case "net.errorsRx.summation":
+				perf.NetErrorsRx = float64(maxValue(v.Value))
+			case "net.errorsTx.summation":
+				perf.NetErrorsTx = float64(maxValue(v.Value))
 			}
 		}
 	}
@@ -284,6 +300,10 @@ func SetVMPerfMetrics(perf *VMPerf, metric performance.EntityMetric) {
 				perf.MemBalloonKB = float64(maxValue(v.Value)) //unit:"kiloBytes"
 			case "mem.swapped.average":
 				perf.MemSwapKB = float64(maxValue(v.Value)) //unit:"kiloBytes"
+			case "cpu.costop.summation":
+				perf.CPUCostopMs = float64(maxValue(v.Value)) //unit:"millisecond"
+			case "mem.compressed.average":
+				perf.MemCompressedKB = float64(maxValue(v.Value)) //unit:"kiloBytes"
 			}
 		}
 	}

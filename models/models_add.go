@@ -779,19 +779,27 @@ func (a *ClusterPerf) TableName() string {
 
 // HostPerf описывает запись/справочник БД loadmon, соответствующую сущности HostPerf.
 type HostPerf struct {
-	Id                     int64     `form:"Id"`
-	HostId                 int64     `form:"HostId"` //ссылка на HostRecord
-	Start                  time.Time `form:"Start"`
-	Cpu_usage              float64   `form:"Cpu_usage"`
-	Mem_usage              float64   `form:"Mem_usage"`
-	Disk_usage             float64   `form:"Disk_usage"`             //скорость диска MB/s
-	Disk_totalReadLatency  float64   `form:"Disk_totalReadLatency"`  //Среднее время чтения с виртуального диска
-	Disk_totalWriteLatency float64   `form:"Disk_totalWriteLatency"` //Среднее время записи на виртуальный диск
-	Disk_write             float64   `form:"Disk_write"`             //Скорость записи данных на виртуальный диск MB/s
-	Disk_read              float64   `form:"Disk_read"`              //Скорость чтения данных с виртуального диска MB/s
-	Net_usage              float64   `form:"Net_usage"`              //Использование сети (комбинированные скорости передачи и скорости приема) в течение интервала MB/s
-	Net_received           float64   `form:"Net_received"`           //Использование сети (скорость приема) в течение интервала MB/s
-	Net_transmitted        float64   `form:"Net_transmitted"`        //Использование сети (скорость передачи) в течение интервала MB/s
+	Id                          int64     `form:"Id"`
+	HostId                      int64     `form:"HostId"` //ссылка на HostRecord
+	Start                       time.Time `form:"Start"`
+	Cpu_usage                   float64   `form:"Cpu_usage"`
+	Mem_usage                   float64   `form:"Mem_usage"`
+	Disk_usage                  float64   `form:"Disk_usage"`             //скорость диска MB/s
+	Disk_totalReadLatency       float64   `form:"Disk_totalReadLatency"`  //Среднее время чтения с виртуального диска
+	Disk_totalWriteLatency      float64   `form:"Disk_totalWriteLatency"` //Среднее время записи на виртуальный диск
+	Disk_write                  float64   `form:"Disk_write"`             //Скорость записи данных на виртуальный диск MB/s
+	Disk_read                   float64   `form:"Disk_read"`              //Скорость чтения данных с виртуального диска MB/s
+	Net_usage                   float64   `form:"Net_usage"`              //Использование сети (комбинированные скорости передачи и скорости приема) в течение интервала MB/s
+	Net_received                float64   `form:"Net_received"`           //Использование сети (скорость приема) в течение интервала MB/s
+	Net_transmitted             float64   `form:"Net_transmitted"`        //Использование сети (скорость передачи) в течение интервала MB/s
+	Disk_read_iops              float64   `form:"Disk_read_iops"`
+	Disk_write_iops             float64   `form:"Disk_write_iops"`
+	Disk_queue_read_latency_ms  float64   `form:"Disk_queue_read_latency_ms"`
+	Disk_queue_write_latency_ms float64   `form:"Disk_queue_write_latency_ms"`
+	Net_dropped_rx              float64   `form:"Net_dropped_rx"`
+	Net_dropped_tx              float64   `form:"Net_dropped_tx"`
+	Net_errors_rx               float64   `form:"Net_errors_rx"`
+	Net_errors_tx               float64   `form:"Net_errors_tx"`
 }
 
 // TableIndex возвращает список индексов для регистрации таблицы модели HostPerf в beego ORM.
@@ -828,6 +836,8 @@ type VMPerfRecord struct {
 	Cpu_ready_ms           float64   `form:"Cpu_ready_ms"`           //CPU ready, миллисекунды
 	Mem_balloon_kb         float64   `form:"Mem_balloon_kb"`         //Memory balloon, КБ
 	Mem_swap_kb            float64   `form:"Mem_swap_kb"`            //Memory swapped, КБ
+	Cpu_costop_ms          float64   `form:"Cpu_costop_ms"`          //CPU co-stop, миллисекунды
+	Mem_compressed_kb      float64   `form:"Mem_compressed_kb"`      //Memory compressed, КБ
 }
 
 // TableIndex возвращает список индексов для регистрации таблицы модели VMPerfRecord в beego ORM.
