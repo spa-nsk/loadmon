@@ -97,7 +97,7 @@ func aggregateClusterPerfDaily(rec *models.ClusterRecord, perf []*vsphere.CLPerf
 	rec.Net_transmitted_maximum = netTrans.max
 }
 
-func SaveClusterRecord(cl *vsphere.Cluster, clId int64, currentTime time.Time) (int64, error) {
+func SaveClusterRecord(cl *vsphere.Cluster, clId int64, currentTime time.Time) (int64, []*vsphere.CLPerf, error) {
 	//flMetrics := int32(0)
 	//perf := make([]*vsphere.CLPerf, 0)
 	//go func() {
@@ -139,7 +139,7 @@ func SaveClusterRecord(cl *vsphere.Cluster, clId int64, currentTime time.Time) (
 	clusterId, err := o.Insert(&clusterRecord) // в переменной clusterId запоминаем id записи о кластере, далее этот номер будет использоваться для связи с хостами, харнилищами и виртуальными
 	if err != nil {
 		saveLog.Printf("SaveClusterRecord %s: ошибка вставки cluster_record: %v", cl.Name, err)
-		return 0, err
+		return 0, nil, err
 	}
 	//ждем окончания запроса по метрикам
 	//for i := int32(0); !atomic.CompareAndSwapInt32(&flMetrics, 1, 0); i++ { //ожидаем 1 в переменной flEnd
@@ -151,20 +151,33 @@ func SaveClusterRecord(cl *vsphere.Cluster, clId int64, currentTime time.Time) (
 	//runtime.Gosched() //передаём управление планировщику
 	// }
 
-	//записываем метрики по кластеру
+	saveLog.Printf("SaveClusterRecord %s: cluster_record id=%d, perf-точек=%d", cl.Name, clusterId, len(perf))
+	return clusterId, perf, nil
+}
+
+// SaveClusterPerf сохраняет сырые точки ClusterPerf (cluster_perf) для
+// суточного блока сохранения кластера. Вызывается из SaveClusterData, в том
+// числе в отдельном процессе metrics_saver, поэтому не использует
+// in-process vspheremetrics: perf приходит из grpcclient.LoadClusterMetrics.
+// Срок хранения raw-точек — 3 суток (ClearOldMetric), суточные агрегаты
+// остаются в cluster_record бессрочно.
+func SaveClusterPerf(clusterId int64, perf []*vsphere.CLPerf) {
+	if clusterId <= 0 || len(perf) == 0 {
+		return
+	}
+	o := orm.NewOrm()
 	for _, clPerf := range perf {
-		clusterPerf := models.ClusterPerf{ClusterId: clusterId}
-		ImportClusterPerf(&clusterPerf, clPerf)
-		_, err := o.Insert(&clusterPerf)
-		if err != nil {
-			// Одна битая точка не должна отменять остальные: данные живут
-			// недолго, сохраняем всё, что можем.
-			saveLog.Println("Ошибка вставки записи метрик по кластеру", cl.Name, err)
+		if clPerf == nil {
 			continue
 		}
+		clusterPerf := models.ClusterPerf{ClusterId: clusterId}
+		ImportClusterPerf(&clusterPerf, clPerf)
+		if _, err := o.Insert(&clusterPerf); err != nil {
+			// Одна битая точка не должна отменять остальные: данные живут
+			// недолго, сохраняем всё, что можем.
+			saveLog.Println("Ошибка вставки записи метрик по кластеру", clPerf.Start, err)
+		}
 	}
-	saveLog.Printf("SaveClusterRecord %s: cluster_record id=%d, perf-точек=%d", cl.Name, clusterId, len(perf))
-	return clusterId, nil
 }
 
 // CheckEnclosureSprRecord проверяет наличие в справочнике блейд-корзин (BladeSystems)
