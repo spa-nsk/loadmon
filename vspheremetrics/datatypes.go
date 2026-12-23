@@ -179,20 +179,23 @@ type VMPerf struct {
 	MemUsage  float64 `form:"MemUsage" csv:"MEM usage (%)" format:"%.2f"`
 	DiskUsage float64 `form:"DiskUsage" csv:"Disk usage (MB/s)" format:"%f"` //скорость диска kbps
 	//DiskUsageMap         []Metric  `form:"DiskUsageMap"`
-	DiskTotalReadLatency  float64 `form:"DiskTotalReadLatency" csv:"Disk read latency (ms)" format:"%f"`   //Среднее время чтения с виртуального диска ms
-	DiskTotalWriteLatency float64 `form:"DiskTotalWriteLatency" csv:"Disk write latency (ms)" format:"%f"` //Среднее время записи на виртуальный диск ms
-	DiskWrite             float64 `form:"DiskWrite" csv:"Disk write (MB/s)" format:"%f"`                   //Скорость записи данных на виртуальный диск kbps
-	DiskRead              float64 `form:"DiskRead" csv:"Disk read (MB/s)" format:"%f"`                     //Скорость чтения данных с виртуального диска kbps
-	DiskReadIOPS          float64 `form:"DiskReadIOPS" csv:"Disk read IOPS" format:"%.2f"`                 //Среднее число операций чтения в секунду
-	DiskWriteIOPS         float64 `form:"DiskWriteIOPS" csv:"Disk write IOPS" format:"%.2f"`               //Среднее число операций записи в секунду
-	NetUsage              float64 `form:"NetUsage" csv:"Net usage (MB/s)" format:"%f"`                     //Использование сети (комбинированные скорости передачи и скорости приема) в течение интервала kbps
-	NetReceived           float64 `form:"NetReceived" csv:"Net received (MB/s)" format:"%f"`               //Использование сети (скорость приема) в течение интервала kbps
-	NetTransmitted        float64 `form:"NetTransmitted" csv:"Net transmitted (MB/s)" format:"%f"`         //Использование сети (скорость передачи) в течение интервала kbps
-	CPUReadyMs            float64 `form:"CPUReadyMs" csv:"CPU ready (ms)" format:"%.2f"`                   //CPU ready, миллисекунды за интервал
-	MemBalloonKB          float64 `form:"MemBalloonKB" csv:"Memory balloon (KB)" format:"%.2f"`            //Memory balloon, КБ
-	MemSwapKB             float64 `form:"MemSwapKB" csv:"Memory swapped (KB)" format:"%.2f"`               //Memory swapped, КБ
-	CPUCostopMs           float64 `form:"CPUCostopMs" csv:"CPU costop (ms)" format:"%.2f"`
-	MemCompressedKB       float64 `form:"MemCompressedKB" csv:"Memory compressed (KB)" format:"%.2f"`
+	DiskTotalReadLatency     float64 `form:"DiskTotalReadLatency" csv:"Disk read latency (ms)" format:"%f"`   //Среднее время чтения с виртуального диска ms
+	DiskTotalWriteLatency    float64 `form:"DiskTotalWriteLatency" csv:"Disk write latency (ms)" format:"%f"` //Среднее время записи на виртуальный диск ms
+	DiskWrite                float64 `form:"DiskWrite" csv:"Disk write (MB/s)" format:"%f"`                   //Скорость записи данных на виртуальный диск kbps
+	DiskRead                 float64 `form:"DiskRead" csv:"Disk read (MB/s)" format:"%f"`                     //Скорость чтения данных с виртуального диска kbps
+	DiskReadIOPS             float64 `form:"DiskReadIOPS" csv:"Disk read IOPS" format:"%.2f"`                 //Среднее число операций чтения в секунду
+	DiskWriteIOPS            float64 `form:"DiskWriteIOPS" csv:"Disk write IOPS" format:"%.2f"`               //Среднее число операций записи в секунду
+	NetUsage                 float64 `form:"NetUsage" csv:"Net usage (MB/s)" format:"%f"`                     //Использование сети (комбинированные скорости передачи и скорости приема) в течение интервала kbps
+	NetReceived              float64 `form:"NetReceived" csv:"Net received (MB/s)" format:"%f"`               //Использование сети (скорость приема) в течение интервала kbps
+	NetTransmitted           float64 `form:"NetTransmitted" csv:"Net transmitted (MB/s)" format:"%f"`         //Использование сети (скорость передачи) в течение интервала kbps
+	CPUReadyMs               float64 `form:"CPUReadyMs" csv:"CPU ready (ms)" format:"%.2f"`                   //CPU ready, миллисекунды за интервал
+	MemBalloonKB             float64 `form:"MemBalloonKB" csv:"Memory balloon (KB)" format:"%.2f"`            //Memory balloon, КБ
+	MemSwapKB                float64 `form:"MemSwapKB" csv:"Memory swapped (KB)" format:"%.2f"`               //Memory swapped, КБ
+	CPUCostopMs              float64 `form:"CPUCostopMs" csv:"CPU costop (ms)" format:"%.2f"`
+	MemCompressedKB          float64 `form:"MemCompressedKB" csv:"Memory compressed (KB)" format:"%.2f"`
+	CPULatencyPct            float64 `form:"CPULatencyPct" csv:"CPU latency (%)" format:"%.2f"`
+	MemCompressionRateKBps   float64 `form:"MemCompressionRateKBps" csv:"Memory compression rate (KBps)" format:"%.2f"`
+	MemDecompressionRateKBps float64 `form:"MemDecompressionRateKBps" csv:"Memory decompression rate (KBps)" format:"%.2f"`
 	//NetUsageMap          []Metric  `form:"NetUsageMap"`
 	//NetReceivedMap       []Metric  `form:"NetReceivedMap"`     //приём по сети kbps
 	//NetTransmittedMap    []Metric  `form:"NetTransmittedMap"` //передача по сети kbps

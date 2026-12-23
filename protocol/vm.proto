@@ -369,6 +369,9 @@ message VMPerf {
   double MemSwapKB = 17;
   double CPUCostopMs = 18;
   double MemCompressedKB = 19;
+  double CPULatencyPct = 20;
+  double MemCompressionRateKBps = 21;
+  double MemDecompressionRateKBps = 22;
 }
 
 //

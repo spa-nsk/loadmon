@@ -577,6 +577,12 @@ func VMRecordToMessage(in *models.VMRecord, out *pb.VMRecord) {
 	out.CpuCostopMaximum = in.Cpu_costop_maximum
 	out.MemCompressedAverageMb = in.Mem_compressed_average_mb
 	out.MemCompressedMaximumMb = in.Mem_compressed_maximum_mb
+	out.CpuLatencyAveragePct = in.Cpu_latency_average_pct
+	out.CpuLatencyMaximumPct = in.Cpu_latency_maximum_pct
+	out.MemCompressionRateAverageKbps = in.Mem_compression_rate_average_kbps
+	out.MemCompressionRateMaximumKbps = in.Mem_compression_rate_maximum_kbps
+	out.MemDecompressionRateAverageKbps = in.Mem_decompression_rate_average_kbps
+	out.MemDecompressionRateMaximumKbps = in.Mem_decompression_rate_maximum_kbps
 }
 
 // MessageToVMRecord конвертирует gRPC-сообщение pb.VMRecord в доменную модель models.VMRecord. При in == nil или out == nil ничего не делает.
@@ -662,6 +668,12 @@ func MessageToVMRecord(in *pb.VMRecord, out *models.VMRecord) {
 	out.Cpu_costop_maximum = in.CpuCostopMaximum
 	out.Mem_compressed_average_mb = in.MemCompressedAverageMb
 	out.Mem_compressed_maximum_mb = in.MemCompressedMaximumMb
+	out.Cpu_latency_average_pct = in.CpuLatencyAveragePct
+	out.Cpu_latency_maximum_pct = in.CpuLatencyMaximumPct
+	out.Mem_compression_rate_average_kbps = in.MemCompressionRateAverageKbps
+	out.Mem_compression_rate_maximum_kbps = in.MemCompressionRateMaximumKbps
+	out.Mem_decompression_rate_average_kbps = in.MemDecompressionRateAverageKbps
+	out.Mem_decompression_rate_maximum_kbps = in.MemDecompressionRateMaximumKbps
 }
 
 // ClusterPerfToMessage конвертирует доменную модель models.ClusterPerf (метрика кластера для БД) в gRPC-сообщение pb.ClusterPerf. При in == nil или out == nil ничего не делает.

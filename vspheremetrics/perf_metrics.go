@@ -306,6 +306,12 @@ func SetVMPerfMetrics(perf *VMPerf, metric performance.EntityMetric) {
 				perf.CPUCostopMs = float64(maxValue(v.Value)) //unit:"millisecond"
 			case "mem.compressed.average":
 				perf.MemCompressedKB = float64(maxValue(v.Value)) //unit:"kiloBytes"
+			case "cpu.latency.average":
+				perf.CPULatencyPct = float64(maxValue(v.Value)) //unit:"percent"
+			case "mem.compressionRate.average":
+				perf.MemCompressionRateKBps = float64(maxValue(v.Value))
+			case "mem.decompressionRate.average":
+				perf.MemDecompressionRateKBps = float64(maxValue(v.Value))
 			}
 		}
 	}

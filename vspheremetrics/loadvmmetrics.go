@@ -151,7 +151,8 @@ func (infra *VMInfrastructure) LoadVmMetricV4(ctx context.Context, vc VCenter) e
 			// эти счётчики, даже если SetVMPerfMetrics умеет их разбирать.
 			"virtualDisk.numberReadAveraged.average", "virtualDisk.numberWriteAveraged.average",
 			"cpu.ready.summation", "mem.vmmemctl.average", "mem.swapped.average",
-			"cpu.costop.summation", "mem.compressed.average"}, vmsRefs) //метрики по всем виртуальным машинам
+			"cpu.costop.summation", "mem.compressed.average",
+			"cpu.latency.average", "mem.compressionRate.average", "mem.decompressionRate.average"}, vmsRefs) //метрики по всем виртуальным машинам
 		if errmetric != nil {
 			//fmt.Println("Ошибка perfManager.SampleByName VirtualMachine:", vc.Hostname, errmetric)
 			return

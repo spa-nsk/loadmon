@@ -168,6 +168,13 @@ func (this *MainController) SprSrvVMPerfDay() {
 		{Title: "Память, compressed", Unit: "МБ", Series: map[string][]vmPerfSeriesPoint{
 			"Memory compressed": make([]vmPerfSeriesPoint, 0, len(todayPerf)),
 		}},
+		{Title: "CPU, latency", Unit: "%", Series: map[string][]vmPerfSeriesPoint{
+			"CPU latency": make([]vmPerfSeriesPoint, 0, len(todayPerf)),
+		}},
+		{Title: "Память, compression/decompression", Unit: "КБ/с", Series: map[string][]vmPerfSeriesPoint{
+			"Compression":   make([]vmPerfSeriesPoint, 0, len(todayPerf)),
+			"Decompression": make([]vmPerfSeriesPoint, 0, len(todayPerf)),
+		}},
 	}
 
 	for _, p := range todayPerf {
@@ -189,6 +196,9 @@ func (this *MainController) SprSrvVMPerfDay() {
 		charts[9].Series["Net transmitted"] = append(charts[9].Series["Net transmitted"], vmPerfSeriesPoint{T: t, V: p.NetTransmitted})
 		charts[10].Series["CPU co-stop"] = append(charts[10].Series["CPU co-stop"], vmPerfSeriesPoint{T: t, V: p.CPUCostopMs})
 		charts[11].Series["Memory compressed"] = append(charts[11].Series["Memory compressed"], vmPerfSeriesPoint{T: t, V: p.MemCompressedKB / 1024.0})
+		charts[12].Series["CPU latency"] = append(charts[12].Series["CPU latency"], vmPerfSeriesPoint{T: t, V: p.CPULatencyPct})
+		charts[13].Series["Compression"] = append(charts[13].Series["Compression"], vmPerfSeriesPoint{T: t, V: p.MemCompressionRateKBps})
+		charts[13].Series["Decompression"] = append(charts[13].Series["Decompression"], vmPerfSeriesPoint{T: t, V: p.MemDecompressionRateKBps})
 	}
 
 	b, jerr := json.Marshal(charts)

@@ -124,6 +124,9 @@ func CopyAndReCalcVMPerformance(out *vsphere.VMPoint, in *pb.VMPoint) {
 		perf.MemSwapKB = p.MemSwapKB
 		perf.CPUCostopMs = p.CPUCostopMs
 		perf.MemCompressedKB = p.MemCompressedKB
+		perf.CPULatencyPct = p.CPULatencyPct
+		perf.MemCompressionRateKBps = p.MemCompressionRateKBps
+		perf.MemDecompressionRateKBps = p.MemDecompressionRateKBps
 		perf.DiskTotalReadLatency = p.DiskTotalReadLatency
 		if out.DiskTotalReadLatencyMaximum < perf.DiskTotalReadLatency {
 			out.DiskTotalReadLatencyMaximum = perf.DiskTotalReadLatency
@@ -174,25 +177,28 @@ func GetVMPerfRPC(in *pb.VMPerfSlice) []*vsphere.VMPerf {
 			continue
 		}
 		out = append(out, &vsphere.VMPerf{
-			ID:                    p.Id,
-			Start:                 p.Start.AsTime().Local(),
-			CPUUsage:              p.CpuUsage,
-			MemUsage:              p.MemUsage,
-			DiskUsage:             p.DiskUsage,
-			DiskWrite:             p.DiskWrite,
-			DiskRead:              p.DiskRead,
-			NetUsage:              p.NetUsage,
-			NetReceived:           p.NetReceived,
-			NetTransmitted:        p.NetTransmitted,
-			DiskTotalReadLatency:  p.DiskTotalReadLatency,
-			DiskTotalWriteLatency: p.DiskTotalWriteLatency,
-			DiskReadIOPS:          p.DiskReadIOPS,
-			DiskWriteIOPS:         p.DiskWriteIOPS,
-			CPUReadyMs:            p.CPUReadyMs,
-			MemBalloonKB:          p.MemBalloonKB,
-			MemSwapKB:             p.MemSwapKB,
-			CPUCostopMs:           p.CPUCostopMs,
-			MemCompressedKB:       p.MemCompressedKB,
+			ID:                       p.Id,
+			Start:                    p.Start.AsTime().Local(),
+			CPUUsage:                 p.CpuUsage,
+			MemUsage:                 p.MemUsage,
+			DiskUsage:                p.DiskUsage,
+			DiskWrite:                p.DiskWrite,
+			DiskRead:                 p.DiskRead,
+			NetUsage:                 p.NetUsage,
+			NetReceived:              p.NetReceived,
+			NetTransmitted:           p.NetTransmitted,
+			DiskTotalReadLatency:     p.DiskTotalReadLatency,
+			DiskTotalWriteLatency:    p.DiskTotalWriteLatency,
+			DiskReadIOPS:             p.DiskReadIOPS,
+			DiskWriteIOPS:            p.DiskWriteIOPS,
+			CPUReadyMs:               p.CPUReadyMs,
+			MemBalloonKB:             p.MemBalloonKB,
+			MemSwapKB:                p.MemSwapKB,
+			CPUCostopMs:              p.CPUCostopMs,
+			MemCompressedKB:          p.MemCompressedKB,
+			CPULatencyPct:            p.CPULatencyPct,
+			MemCompressionRateKBps:   p.MemCompressionRateKBps,
+			MemDecompressionRateKBps: p.MemDecompressionRateKBps,
 		})
 	}
 	return out

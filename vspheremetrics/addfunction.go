@@ -147,7 +147,8 @@ func (infra *VMInfrastructure) LoadVmMetric(ctx context.Context, vc VCenter) err
 			"disk.usage.average", "net.transmitted.average", "net.received.average",
 			"virtualDisk.numberReadAveraged.average", "virtualDisk.numberWriteAveraged.average",
 			"cpu.ready.summation", "mem.vmmemctl.average", "mem.swapped.average",
-			"cpu.costop.summation", "mem.compressed.average"}, vmsRefs) //метрики по всем виртуальным машинам
+			"cpu.costop.summation", "mem.compressed.average",
+			"cpu.latency.average", "mem.compressionRate.average", "mem.decompressionRate.average"}, vmsRefs) //метрики по всем виртуальным машинам
 		if err != nil {
 			fmt.Println("perfManager.SampleByName VirtualMachine:", err)
 			//continue
