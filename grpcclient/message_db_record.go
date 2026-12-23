@@ -119,6 +119,12 @@ func ClusterRecordToMessage(in *models.ClusterRecord, out *pb.ClusterRecord) {
 	out.AllocatedMemorySizeGb = int32(in.AllocatedMemorySizeGb)
 	out.CoreTransferRate = in.CoreTransferRate
 	out.MemoryTransferRate = in.MemoryTransferRate
+	out.StorageReadIops = in.StorageReadIops
+	out.StorageWriteIops = in.StorageWriteIops
+	out.StorageReadMBps = in.StorageReadMBps
+	out.StorageWriteMBps = in.StorageWriteMBps
+	out.StorageReadLatencyMs = in.StorageReadLatencyMs
+	out.StorageWriteLatencyMs = in.StorageWriteLatencyMs
 }
 
 // MessageToClusterRecord конвертирует gRPC-сообщение pb.ClusterRecord в доменную модель models.ClusterRecord. При in == nil или out == nil ничего не делает.
@@ -234,6 +240,12 @@ func MessageToClusterRecord(in *pb.ClusterRecord, out *models.ClusterRecord) {
 	out.AllocatedMemorySizeGb = int(in.AllocatedMemorySizeGb)
 	out.CoreTransferRate = in.CoreTransferRate
 	out.MemoryTransferRate = in.MemoryTransferRate
+	out.StorageReadIops = in.StorageReadIops
+	out.StorageWriteIops = in.StorageWriteIops
+	out.StorageReadMBps = in.StorageReadMBps
+	out.StorageWriteMBps = in.StorageWriteMBps
+	out.StorageReadLatencyMs = in.StorageReadLatencyMs
+	out.StorageWriteLatencyMs = in.StorageWriteLatencyMs
 }
 
 // HostRecordToMessage конвертирует доменную модель models.HostRecord в gRPC-сообщение pb.HostRecord. При in == nil или out == nil ничего не делает.

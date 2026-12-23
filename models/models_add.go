@@ -538,6 +538,12 @@ type ClusterRecord struct {
 	AllocatedMemorySizeGb               int       `form:"AllocatedMemorySizeGb"`
 	CoreTransferRate                    float64   `form:"CoreTransferRate"`
 	MemoryTransferRate                  float64   `form:"MemoryTransferRate"`
+	StorageReadIops                     float64   `form:"StorageReadIops"`
+	StorageWriteIops                    float64   `form:"StorageWriteIops"`
+	StorageReadMBps                     float64   `form:"StorageReadMBps"`
+	StorageWriteMBps                    float64   `form:"StorageWriteMBps"`
+	StorageReadLatencyMs                float64   `form:"StorageReadLatencyMs"`
+	StorageWriteLatencyMs               float64   `form:"StorageWriteLatencyMs"`
 }
 
 // TableName возвращает имя таблицы БД для модели ClusterRecord (используется beego ORM).

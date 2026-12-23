@@ -526,6 +526,12 @@ type Cluster struct {
 	AllocatedMemorySizeGb            int          `form:"AllocatedMemorySizeGb"` //выделено оперативной памяти для виртуальных машин
 	CoreTransferRate                 float64      `form:"CoreTransferRate"`      //коэффициент перевыдачи процессорных ресурсов
 	MemoryTransferRate               float64      `form:"MemoryTransferRate"`    //коэффициент перевыдачи процессорных ресурсов
+	StorageReadIops                  float64      `form:"StorageReadIops"`
+	StorageWriteIops                 float64      `form:"StorageWriteIops"`
+	StorageReadMBps                  float64      `form:"StorageReadMBps"`
+	StorageWriteMBps                 float64      `form:"StorageWriteMBps"`
+	StorageReadLatencyMs             float64      `form:"StorageReadLatencyMs"`
+	StorageWriteLatencyMs            float64      `form:"StorageWriteLatencyMs"`
 	CPUUsageMaximum                  float64      `form:"CPUUsageMaximum"`
 	CPUUsageMaximumTime              time.Time    `form:"CPUUsageMaximumTime"`
 	CPUUsageAverage                  float64      `form:"CPUUsageAverage"`

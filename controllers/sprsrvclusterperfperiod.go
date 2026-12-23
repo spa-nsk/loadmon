@@ -117,6 +117,9 @@ func (this *MainController) SprSrvClusterPerfPeriod() {
 			ClusterMaintenanceModeStatus: last.ClusterMaintenanceModeStatus, OverallStatus: last.OverallStatus,
 			AllocatedCoreCount: int64(last.AllocatedCoreCount), AllocatedMemorySizeGb: int64(last.AllocatedMemorySizeGb),
 			CoreTransferRate: last.CoreTransferRate, MemoryTransferRate: last.MemoryTransferRate,
+			StorageReadIops: last.StorageReadIops, StorageWriteIops: last.StorageWriteIops,
+			StorageReadMBps: last.StorageReadMBps, StorageWriteMBps: last.StorageWriteMBps,
+			StorageReadLatencyMs: last.StorageReadLatencyMs, StorageWriteLatencyMs: last.StorageWriteLatencyMs,
 		})
 	}
 

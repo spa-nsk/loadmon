@@ -6560,6 +6560,12 @@ type Cluster struct {
 	CurrentFailoverLevel             int64                  `protobuf:"varint,84,opt,name=CurrentFailoverLevel,proto3" json:"CurrentFailoverLevel,omitempty"`
 	ClusterMaintenanceModeStatus     string                 `protobuf:"bytes,85,opt,name=ClusterMaintenanceModeStatus,proto3" json:"ClusterMaintenanceModeStatus,omitempty"`
 	OverallStatus                    string                 `protobuf:"bytes,86,opt,name=OverallStatus,proto3" json:"OverallStatus,omitempty"`
+	StorageReadIops                  float64                `protobuf:"fixed64,87,opt,name=StorageReadIops,proto3" json:"StorageReadIops,omitempty"`
+	StorageWriteIops                 float64                `protobuf:"fixed64,88,opt,name=StorageWriteIops,proto3" json:"StorageWriteIops,omitempty"`
+	StorageReadMBps                  float64                `protobuf:"fixed64,89,opt,name=StorageReadMBps,proto3" json:"StorageReadMBps,omitempty"`
+	StorageWriteMBps                 float64                `protobuf:"fixed64,90,opt,name=StorageWriteMBps,proto3" json:"StorageWriteMBps,omitempty"`
+	StorageReadLatencyMs             float64                `protobuf:"fixed64,91,opt,name=StorageReadLatencyMs,proto3" json:"StorageReadLatencyMs,omitempty"`
+	StorageWriteLatencyMs            float64                `protobuf:"fixed64,92,opt,name=StorageWriteLatencyMs,proto3" json:"StorageWriteLatencyMs,omitempty"`
 	unknownFields                    protoimpl.UnknownFields
 	sizeCache                        protoimpl.SizeCache
 }
@@ -7196,6 +7202,48 @@ func (x *Cluster) GetOverallStatus() string {
 	return ""
 }
 
+func (x *Cluster) GetStorageReadIops() float64 {
+	if x != nil {
+		return x.StorageReadIops
+	}
+	return 0
+}
+
+func (x *Cluster) GetStorageWriteIops() float64 {
+	if x != nil {
+		return x.StorageWriteIops
+	}
+	return 0
+}
+
+func (x *Cluster) GetStorageReadMBps() float64 {
+	if x != nil {
+		return x.StorageReadMBps
+	}
+	return 0
+}
+
+func (x *Cluster) GetStorageWriteMBps() float64 {
+	if x != nil {
+		return x.StorageWriteMBps
+	}
+	return 0
+}
+
+func (x *Cluster) GetStorageReadLatencyMs() float64 {
+	if x != nil {
+		return x.StorageReadLatencyMs
+	}
+	return 0
+}
+
+func (x *Cluster) GetStorageWriteLatencyMs() float64 {
+	if x != nil {
+		return x.StorageWriteLatencyMs
+	}
+	return 0
+}
+
 type ClusterFull struct {
 	state                 protoimpl.MessageState `protogen:"open.v1"`
 	Id                    int64                  `protobuf:"varint,1,opt,name=Id,proto3" json:"Id,omitempty"`
@@ -7287,6 +7335,12 @@ type ClusterFull struct {
 	CurrentFailoverLevel             int64                  `protobuf:"varint,86,opt,name=CurrentFailoverLevel,proto3" json:"CurrentFailoverLevel,omitempty"`
 	ClusterMaintenanceModeStatus     string                 `protobuf:"bytes,87,opt,name=ClusterMaintenanceModeStatus,proto3" json:"ClusterMaintenanceModeStatus,omitempty"`
 	OverallStatus                    string                 `protobuf:"bytes,88,opt,name=OverallStatus,proto3" json:"OverallStatus,omitempty"`
+	StorageReadIops                  float64                `protobuf:"fixed64,89,opt,name=StorageReadIops,proto3" json:"StorageReadIops,omitempty"`
+	StorageWriteIops                 float64                `protobuf:"fixed64,90,opt,name=StorageWriteIops,proto3" json:"StorageWriteIops,omitempty"`
+	StorageReadMBps                  float64                `protobuf:"fixed64,91,opt,name=StorageReadMBps,proto3" json:"StorageReadMBps,omitempty"`
+	StorageWriteMBps                 float64                `protobuf:"fixed64,92,opt,name=StorageWriteMBps,proto3" json:"StorageWriteMBps,omitempty"`
+	StorageReadLatencyMs             float64                `protobuf:"fixed64,93,opt,name=StorageReadLatencyMs,proto3" json:"StorageReadLatencyMs,omitempty"`
+	StorageWriteLatencyMs            float64                `protobuf:"fixed64,94,opt,name=StorageWriteLatencyMs,proto3" json:"StorageWriteLatencyMs,omitempty"`
 	unknownFields                    protoimpl.UnknownFields
 	sizeCache                        protoimpl.SizeCache
 }
@@ -7935,6 +7989,48 @@ func (x *ClusterFull) GetOverallStatus() string {
 		return x.OverallStatus
 	}
 	return ""
+}
+
+func (x *ClusterFull) GetStorageReadIops() float64 {
+	if x != nil {
+		return x.StorageReadIops
+	}
+	return 0
+}
+
+func (x *ClusterFull) GetStorageWriteIops() float64 {
+	if x != nil {
+		return x.StorageWriteIops
+	}
+	return 0
+}
+
+func (x *ClusterFull) GetStorageReadMBps() float64 {
+	if x != nil {
+		return x.StorageReadMBps
+	}
+	return 0
+}
+
+func (x *ClusterFull) GetStorageWriteMBps() float64 {
+	if x != nil {
+		return x.StorageWriteMBps
+	}
+	return 0
+}
+
+func (x *ClusterFull) GetStorageReadLatencyMs() float64 {
+	if x != nil {
+		return x.StorageReadLatencyMs
+	}
+	return 0
+}
+
+func (x *ClusterFull) GetStorageWriteLatencyMs() float64 {
+	if x != nil {
+		return x.StorageWriteLatencyMs
+	}
+	return 0
 }
 
 type ClusterShort struct {
@@ -13183,7 +13279,7 @@ const file_vm_proto_rawDesc = "" +
 	"\x1cDiskTotalWriteLatencyAverage\x18J \x01(\x01R\x1cDiskTotalWriteLatencyAverage\x12B\n" +
 	"\x1cDiskTotalWriteLatencyMinimum\x18K \x01(\x01R\x1cDiskTotalWriteLatencyMinimum\x12f\n" +
 	" DiskTotalWriteLatencyMinimumTime\x18L \x01(\v2\x1a.google.protobuf.TimestampR DiskTotalWriteLatencyMinimumTime\x12/\n" +
-	"\aProduct\x18M \x01(\v2\x15.protocol.HostProductR\aProduct\"\xb3!\n" +
+	"\aProduct\x18M \x01(\v2\x15.protocol.HostProductR\aProduct\"\xc9#\n" +
 	"\aCluster\x12\x0e\n" +
 	"\x02Id\x18\x01 \x01(\x03R\x02Id\x12.\n" +
 	"\x04Date\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x04Date\x12\x18\n" +
@@ -13279,7 +13375,13 @@ const file_vm_proto_rawDesc = "" +
 	"\vNumVmotions\x18S \x01(\x03R\vNumVmotions\x122\n" +
 	"\x14CurrentFailoverLevel\x18T \x01(\x03R\x14CurrentFailoverLevel\x12B\n" +
 	"\x1cClusterMaintenanceModeStatus\x18U \x01(\tR\x1cClusterMaintenanceModeStatus\x12$\n" +
-	"\rOverallStatus\x18V \x01(\tR\rOverallStatus\"\x8e\"\n" +
+	"\rOverallStatus\x18V \x01(\tR\rOverallStatus\x12(\n" +
+	"\x0fStorageReadIops\x18W \x01(\x01R\x0fStorageReadIops\x12*\n" +
+	"\x10StorageWriteIops\x18X \x01(\x01R\x10StorageWriteIops\x12(\n" +
+	"\x0fStorageReadMBps\x18Y \x01(\x01R\x0fStorageReadMBps\x12*\n" +
+	"\x10StorageWriteMBps\x18Z \x01(\x01R\x10StorageWriteMBps\x122\n" +
+	"\x14StorageReadLatencyMs\x18[ \x01(\x01R\x14StorageReadLatencyMs\x124\n" +
+	"\x15StorageWriteLatencyMs\x18\\ \x01(\x01R\x15StorageWriteLatencyMs\"\xa4$\n" +
 	"\vClusterFull\x12\x0e\n" +
 	"\x02Id\x18\x01 \x01(\x03R\x02Id\x12.\n" +
 	"\x04Date\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x04Date\x12\x18\n" +
@@ -13377,7 +13479,13 @@ const file_vm_proto_rawDesc = "" +
 	"\vNumVmotions\x18U \x01(\x03R\vNumVmotions\x122\n" +
 	"\x14CurrentFailoverLevel\x18V \x01(\x03R\x14CurrentFailoverLevel\x12B\n" +
 	"\x1cClusterMaintenanceModeStatus\x18W \x01(\tR\x1cClusterMaintenanceModeStatus\x12$\n" +
-	"\rOverallStatus\x18X \x01(\tR\rOverallStatus\"\xb6\x01\n" +
+	"\rOverallStatus\x18X \x01(\tR\rOverallStatus\x12(\n" +
+	"\x0fStorageReadIops\x18Y \x01(\x01R\x0fStorageReadIops\x12*\n" +
+	"\x10StorageWriteIops\x18Z \x01(\x01R\x10StorageWriteIops\x12(\n" +
+	"\x0fStorageReadMBps\x18[ \x01(\x01R\x0fStorageReadMBps\x12*\n" +
+	"\x10StorageWriteMBps\x18\\ \x01(\x01R\x10StorageWriteMBps\x122\n" +
+	"\x14StorageReadLatencyMs\x18] \x01(\x01R\x14StorageReadLatencyMs\x124\n" +
+	"\x15StorageWriteLatencyMs\x18^ \x01(\x01R\x15StorageWriteLatencyMs\"\xb6\x01\n" +
 	"\fClusterShort\x12\x18\n" +
 	"\aVcenter\x18\x01 \x01(\tR\aVcenter\x12\x1e\n" +
 	"\n" +
