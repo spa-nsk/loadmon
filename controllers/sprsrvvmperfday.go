@@ -35,9 +35,10 @@ type vmPerfChartData struct {
 // запрашиваются одним точечным вызовом (grpcclient.GetVMByKey) - без
 // потоковой загрузки всего списка ВМ, так как нужна только одна запись.
 //
-// Метрики группируются по смыслу в отдельные графики: CPU, память, диск
-// (использование/задержки/чтение-запись отдельно), сеть (использование/
-// приём/передача) - в сумме 6 графиков на базе 10 полей VMPerf.
+// Метрики группируются по смыслу в отдельные графики: CPU (использование,
+// готовность/ready), память (использование, balloon/swap), диск
+// (использование, чтение/запись, IOPS, задержки), сеть (использование,
+// приём/передача) - в сумме 10 графиков на базе всех 15 полей VMPerf.
 //
 // Маршрут: /sprsrv/vmperfday/:Vcenter/:Datacenter/:Cluster/:VM
 func (this *MainController) SprSrvVMPerfDay() {
@@ -129,8 +130,15 @@ func (this *MainController) SprSrvVMPerfDay() {
 		{Title: "CPU, использование", Unit: "%", Series: map[string][]vmPerfSeriesPoint{
 			"CPU usage": make([]vmPerfSeriesPoint, 0, len(todayPerf)),
 		}},
+		{Title: "CPU, ready", Unit: "мс", Series: map[string][]vmPerfSeriesPoint{
+			"CPU ready": make([]vmPerfSeriesPoint, 0, len(todayPerf)),
+		}},
 		{Title: "Память, использование", Unit: "%", Series: map[string][]vmPerfSeriesPoint{
 			"MEM usage": make([]vmPerfSeriesPoint, 0, len(todayPerf)),
+		}},
+		{Title: "Память, balloon/swap", Unit: "КБ", Series: map[string][]vmPerfSeriesPoint{
+			"Memory balloon": make([]vmPerfSeriesPoint, 0, len(todayPerf)),
+			"Memory swapped": make([]vmPerfSeriesPoint, 0, len(todayPerf)),
 		}},
 		{Title: "Диск, использование", Unit: "МБ/с", Series: map[string][]vmPerfSeriesPoint{
 			"Disk usage": make([]vmPerfSeriesPoint, 0, len(todayPerf)),
@@ -138,6 +146,10 @@ func (this *MainController) SprSrvVMPerfDay() {
 		{Title: "Диск, чтение/запись", Unit: "МБ/с", Series: map[string][]vmPerfSeriesPoint{
 			"Disk read":  make([]vmPerfSeriesPoint, 0, len(todayPerf)),
 			"Disk write": make([]vmPerfSeriesPoint, 0, len(todayPerf)),
+		}},
+		{Title: "Диск, IOPS", Unit: "IOPS", Series: map[string][]vmPerfSeriesPoint{
+			"Read IOPS":  make([]vmPerfSeriesPoint, 0, len(todayPerf)),
+			"Write IOPS": make([]vmPerfSeriesPoint, 0, len(todayPerf)),
 		}},
 		{Title: "Диск, задержки", Unit: "мс", Series: map[string][]vmPerfSeriesPoint{
 			"Read latency":  make([]vmPerfSeriesPoint, 0, len(todayPerf)),
@@ -155,15 +167,20 @@ func (this *MainController) SprSrvVMPerfDay() {
 	for _, p := range todayPerf {
 		t := p.Start.UnixMilli()
 		charts[0].Series["CPU usage"] = append(charts[0].Series["CPU usage"], vmPerfSeriesPoint{T: t, V: p.CPUUsage})
-		charts[1].Series["MEM usage"] = append(charts[1].Series["MEM usage"], vmPerfSeriesPoint{T: t, V: p.MemUsage})
-		charts[2].Series["Disk usage"] = append(charts[2].Series["Disk usage"], vmPerfSeriesPoint{T: t, V: p.DiskUsage})
-		charts[3].Series["Disk read"] = append(charts[3].Series["Disk read"], vmPerfSeriesPoint{T: t, V: p.DiskRead})
-		charts[3].Series["Disk write"] = append(charts[3].Series["Disk write"], vmPerfSeriesPoint{T: t, V: p.DiskWrite})
-		charts[4].Series["Read latency"] = append(charts[4].Series["Read latency"], vmPerfSeriesPoint{T: t, V: p.DiskTotalReadLatency})
-		charts[4].Series["Write latency"] = append(charts[4].Series["Write latency"], vmPerfSeriesPoint{T: t, V: p.DiskTotalWriteLatency})
-		charts[5].Series["Net usage"] = append(charts[5].Series["Net usage"], vmPerfSeriesPoint{T: t, V: p.NetUsage})
-		charts[6].Series["Net received"] = append(charts[6].Series["Net received"], vmPerfSeriesPoint{T: t, V: p.NetReceived})
-		charts[6].Series["Net transmitted"] = append(charts[6].Series["Net transmitted"], vmPerfSeriesPoint{T: t, V: p.NetTransmitted})
+		charts[1].Series["CPU ready"] = append(charts[1].Series["CPU ready"], vmPerfSeriesPoint{T: t, V: p.CPUReadyMs})
+		charts[2].Series["MEM usage"] = append(charts[2].Series["MEM usage"], vmPerfSeriesPoint{T: t, V: p.MemUsage})
+		charts[3].Series["Memory balloon"] = append(charts[3].Series["Memory balloon"], vmPerfSeriesPoint{T: t, V: p.MemBalloonKB})
+		charts[3].Series["Memory swapped"] = append(charts[3].Series["Memory swapped"], vmPerfSeriesPoint{T: t, V: p.MemSwapKB})
+		charts[4].Series["Disk usage"] = append(charts[4].Series["Disk usage"], vmPerfSeriesPoint{T: t, V: p.DiskUsage})
+		charts[5].Series["Disk read"] = append(charts[5].Series["Disk read"], vmPerfSeriesPoint{T: t, V: p.DiskRead})
+		charts[5].Series["Disk write"] = append(charts[5].Series["Disk write"], vmPerfSeriesPoint{T: t, V: p.DiskWrite})
+		charts[6].Series["Read IOPS"] = append(charts[6].Series["Read IOPS"], vmPerfSeriesPoint{T: t, V: p.DiskReadIOPS})
+		charts[6].Series["Write IOPS"] = append(charts[6].Series["Write IOPS"], vmPerfSeriesPoint{T: t, V: p.DiskWriteIOPS})
+		charts[7].Series["Read latency"] = append(charts[7].Series["Read latency"], vmPerfSeriesPoint{T: t, V: p.DiskTotalReadLatency})
+		charts[7].Series["Write latency"] = append(charts[7].Series["Write latency"], vmPerfSeriesPoint{T: t, V: p.DiskTotalWriteLatency})
+		charts[8].Series["Net usage"] = append(charts[8].Series["Net usage"], vmPerfSeriesPoint{T: t, V: p.NetUsage})
+		charts[9].Series["Net received"] = append(charts[9].Series["Net received"], vmPerfSeriesPoint{T: t, V: p.NetReceived})
+		charts[9].Series["Net transmitted"] = append(charts[9].Series["Net transmitted"], vmPerfSeriesPoint{T: t, V: p.NetTransmitted})
 	}
 
 	b, jerr := json.Marshal(charts)
