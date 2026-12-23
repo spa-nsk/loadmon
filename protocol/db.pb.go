@@ -1550,6 +1550,12 @@ type VMRecord struct {
 	CpuCostopMaximum                 float64                `protobuf:"fixed64,75,opt,name=Cpu_costop_maximum,json=CpuCostopMaximum,proto3" json:"Cpu_costop_maximum,omitempty"`
 	MemCompressedAverageMb           float64                `protobuf:"fixed64,76,opt,name=Mem_compressed_average_mb,json=MemCompressedAverageMb,proto3" json:"Mem_compressed_average_mb,omitempty"`
 	MemCompressedMaximumMb           float64                `protobuf:"fixed64,77,opt,name=Mem_compressed_maximum_mb,json=MemCompressedMaximumMb,proto3" json:"Mem_compressed_maximum_mb,omitempty"`
+	CpuLatencyAveragePct             float64                `protobuf:"fixed64,78,opt,name=Cpu_latency_average_pct,json=CpuLatencyAveragePct,proto3" json:"Cpu_latency_average_pct,omitempty"`
+	CpuLatencyMaximumPct             float64                `protobuf:"fixed64,79,opt,name=Cpu_latency_maximum_pct,json=CpuLatencyMaximumPct,proto3" json:"Cpu_latency_maximum_pct,omitempty"`
+	MemCompressionRateAverageKbps    float64                `protobuf:"fixed64,80,opt,name=Mem_compression_rate_average_kbps,json=MemCompressionRateAverageKbps,proto3" json:"Mem_compression_rate_average_kbps,omitempty"`
+	MemCompressionRateMaximumKbps    float64                `protobuf:"fixed64,81,opt,name=Mem_compression_rate_maximum_kbps,json=MemCompressionRateMaximumKbps,proto3" json:"Mem_compression_rate_maximum_kbps,omitempty"`
+	MemDecompressionRateAverageKbps  float64                `protobuf:"fixed64,82,opt,name=Mem_decompression_rate_average_kbps,json=MemDecompressionRateAverageKbps,proto3" json:"Mem_decompression_rate_average_kbps,omitempty"`
+	MemDecompressionRateMaximumKbps  float64                `protobuf:"fixed64,83,opt,name=Mem_decompression_rate_maximum_kbps,json=MemDecompressionRateMaximumKbps,proto3" json:"Mem_decompression_rate_maximum_kbps,omitempty"`
 	unknownFields                    protoimpl.UnknownFields
 	sizeCache                        protoimpl.SizeCache
 }
@@ -2119,6 +2125,48 @@ func (x *VMRecord) GetMemCompressedAverageMb() float64 {
 func (x *VMRecord) GetMemCompressedMaximumMb() float64 {
 	if x != nil {
 		return x.MemCompressedMaximumMb
+	}
+	return 0
+}
+
+func (x *VMRecord) GetCpuLatencyAveragePct() float64 {
+	if x != nil {
+		return x.CpuLatencyAveragePct
+	}
+	return 0
+}
+
+func (x *VMRecord) GetCpuLatencyMaximumPct() float64 {
+	if x != nil {
+		return x.CpuLatencyMaximumPct
+	}
+	return 0
+}
+
+func (x *VMRecord) GetMemCompressionRateAverageKbps() float64 {
+	if x != nil {
+		return x.MemCompressionRateAverageKbps
+	}
+	return 0
+}
+
+func (x *VMRecord) GetMemCompressionRateMaximumKbps() float64 {
+	if x != nil {
+		return x.MemCompressionRateMaximumKbps
+	}
+	return 0
+}
+
+func (x *VMRecord) GetMemDecompressionRateAverageKbps() float64 {
+	if x != nil {
+		return x.MemDecompressionRateAverageKbps
+	}
+	return 0
+}
+
+func (x *VMRecord) GetMemDecompressionRateMaximumKbps() float64 {
+	if x != nil {
+		return x.MemDecompressionRateMaximumKbps
 	}
 	return 0
 }
@@ -4654,30 +4702,33 @@ func (x *HostPerf) GetDiskMaxQueueDepth() float64 {
 }
 
 type VMPerfRecord struct {
-	state                 protoimpl.MessageState `protogen:"open.v1"`
-	Id                    int64                  `protobuf:"varint,1,opt,name=Id,proto3" json:"Id,omitempty"`
-	VMID                  int64                  `protobuf:"varint,2,opt,name=VMID,proto3" json:"VMID,omitempty"` //ссылка на VMRecord
-	Vm_EsxHost            string                 `protobuf:"bytes,19,opt,name=Vm_EsxHost,json=VmEsxHost,proto3" json:"Vm_EsxHost,omitempty"`
-	Start                 *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=Start,proto3" json:"Start,omitempty"`
-	CpuUsage              float64                `protobuf:"fixed64,4,opt,name=Cpu_usage,json=CpuUsage,proto3" json:"Cpu_usage,omitempty"`
-	MemUsage              float64                `protobuf:"fixed64,5,opt,name=Mem_usage,json=MemUsage,proto3" json:"Mem_usage,omitempty"`
-	DiskUsage             float64                `protobuf:"fixed64,6,opt,name=Disk_usage,json=DiskUsage,proto3" json:"Disk_usage,omitempty"`                                     //скорость диска kbps
-	DiskTotalReadLatency  float64                `protobuf:"fixed64,7,opt,name=Disk_totalReadLatency,json=DiskTotalReadLatency,proto3" json:"Disk_totalReadLatency,omitempty"`    //Среднее время чтения с виртуального диска
-	DiskTotalWriteLatency float64                `protobuf:"fixed64,8,opt,name=Disk_totalWriteLatency,json=DiskTotalWriteLatency,proto3" json:"Disk_totalWriteLatency,omitempty"` //Среднее время записи на виртуальный диск
-	DiskWrite             float64                `protobuf:"fixed64,9,opt,name=Disk_write,json=DiskWrite,proto3" json:"Disk_write,omitempty"`                                     //Скорость записи данных на виртуальный диск kbps
-	DiskRead              float64                `protobuf:"fixed64,10,opt,name=Disk_read,json=DiskRead,proto3" json:"Disk_read,omitempty"`                                       //Скорость чтения данных с виртуального диска kbps
-	NetUsage              float64                `protobuf:"fixed64,11,opt,name=Net_usage,json=NetUsage,proto3" json:"Net_usage,omitempty"`                                       //Использование сети (комбинированные скорости передачи и скорости приема) в течение интервала kbps
-	NetReceived           float64                `protobuf:"fixed64,12,opt,name=Net_received,json=NetReceived,proto3" json:"Net_received,omitempty"`                              //Использование сети (скорость приема) в течение интервала kbps
-	NetTransmitted        float64                `protobuf:"fixed64,13,opt,name=Net_transmitted,json=NetTransmitted,proto3" json:"Net_transmitted,omitempty"`                     //Использование сети (скорость передачи) в течение интервала kbps
-	DiskReadIops          float64                `protobuf:"fixed64,14,opt,name=Disk_read_iops,json=DiskReadIops,proto3" json:"Disk_read_iops,omitempty"`                         //Среднее число операций чтения в секунду
-	DiskWriteIops         float64                `protobuf:"fixed64,15,opt,name=Disk_write_iops,json=DiskWriteIops,proto3" json:"Disk_write_iops,omitempty"`                      //Среднее число операций записи в секунду
-	CpuReadyMs            float64                `protobuf:"fixed64,16,opt,name=Cpu_ready_ms,json=CpuReadyMs,proto3" json:"Cpu_ready_ms,omitempty"`                               //CPU ready, миллисекунды
-	MemBalloonKb          float64                `protobuf:"fixed64,17,opt,name=Mem_balloon_kb,json=MemBalloonKb,proto3" json:"Mem_balloon_kb,omitempty"`                         //Memory balloon, КБ
-	MemSwapKb             float64                `protobuf:"fixed64,18,opt,name=Mem_swap_kb,json=MemSwapKb,proto3" json:"Mem_swap_kb,omitempty"`                                  //Memory swapped, КБ
-	CpuCostopMs           float64                `protobuf:"fixed64,20,opt,name=Cpu_costop_ms,json=CpuCostopMs,proto3" json:"Cpu_costop_ms,omitempty"`                            //CPU co-stop, миллисекунды
-	MemCompressedKb       float64                `protobuf:"fixed64,21,opt,name=Mem_compressed_kb,json=MemCompressedKb,proto3" json:"Mem_compressed_kb,omitempty"`                //Memory compressed, КБ
-	unknownFields         protoimpl.UnknownFields
-	sizeCache             protoimpl.SizeCache
+	state                    protoimpl.MessageState `protogen:"open.v1"`
+	Id                       int64                  `protobuf:"varint,1,opt,name=Id,proto3" json:"Id,omitempty"`
+	VMID                     int64                  `protobuf:"varint,2,opt,name=VMID,proto3" json:"VMID,omitempty"` //ссылка на VMRecord
+	Vm_EsxHost               string                 `protobuf:"bytes,19,opt,name=Vm_EsxHost,json=VmEsxHost,proto3" json:"Vm_EsxHost,omitempty"`
+	Start                    *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=Start,proto3" json:"Start,omitempty"`
+	CpuUsage                 float64                `protobuf:"fixed64,4,opt,name=Cpu_usage,json=CpuUsage,proto3" json:"Cpu_usage,omitempty"`
+	MemUsage                 float64                `protobuf:"fixed64,5,opt,name=Mem_usage,json=MemUsage,proto3" json:"Mem_usage,omitempty"`
+	DiskUsage                float64                `protobuf:"fixed64,6,opt,name=Disk_usage,json=DiskUsage,proto3" json:"Disk_usage,omitempty"`                                     //скорость диска kbps
+	DiskTotalReadLatency     float64                `protobuf:"fixed64,7,opt,name=Disk_totalReadLatency,json=DiskTotalReadLatency,proto3" json:"Disk_totalReadLatency,omitempty"`    //Среднее время чтения с виртуального диска
+	DiskTotalWriteLatency    float64                `protobuf:"fixed64,8,opt,name=Disk_totalWriteLatency,json=DiskTotalWriteLatency,proto3" json:"Disk_totalWriteLatency,omitempty"` //Среднее время записи на виртуальный диск
+	DiskWrite                float64                `protobuf:"fixed64,9,opt,name=Disk_write,json=DiskWrite,proto3" json:"Disk_write,omitempty"`                                     //Скорость записи данных на виртуальный диск kbps
+	DiskRead                 float64                `protobuf:"fixed64,10,opt,name=Disk_read,json=DiskRead,proto3" json:"Disk_read,omitempty"`                                       //Скорость чтения данных с виртуального диска kbps
+	NetUsage                 float64                `protobuf:"fixed64,11,opt,name=Net_usage,json=NetUsage,proto3" json:"Net_usage,omitempty"`                                       //Использование сети (комбинированные скорости передачи и скорости приема) в течение интервала kbps
+	NetReceived              float64                `protobuf:"fixed64,12,opt,name=Net_received,json=NetReceived,proto3" json:"Net_received,omitempty"`                              //Использование сети (скорость приема) в течение интервала kbps
+	NetTransmitted           float64                `protobuf:"fixed64,13,opt,name=Net_transmitted,json=NetTransmitted,proto3" json:"Net_transmitted,omitempty"`                     //Использование сети (скорость передачи) в течение интервала kbps
+	DiskReadIops             float64                `protobuf:"fixed64,14,opt,name=Disk_read_iops,json=DiskReadIops,proto3" json:"Disk_read_iops,omitempty"`                         //Среднее число операций чтения в секунду
+	DiskWriteIops            float64                `protobuf:"fixed64,15,opt,name=Disk_write_iops,json=DiskWriteIops,proto3" json:"Disk_write_iops,omitempty"`                      //Среднее число операций записи в секунду
+	CpuReadyMs               float64                `protobuf:"fixed64,16,opt,name=Cpu_ready_ms,json=CpuReadyMs,proto3" json:"Cpu_ready_ms,omitempty"`                               //CPU ready, миллисекунды
+	MemBalloonKb             float64                `protobuf:"fixed64,17,opt,name=Mem_balloon_kb,json=MemBalloonKb,proto3" json:"Mem_balloon_kb,omitempty"`                         //Memory balloon, КБ
+	MemSwapKb                float64                `protobuf:"fixed64,18,opt,name=Mem_swap_kb,json=MemSwapKb,proto3" json:"Mem_swap_kb,omitempty"`                                  //Memory swapped, КБ
+	CpuCostopMs              float64                `protobuf:"fixed64,20,opt,name=Cpu_costop_ms,json=CpuCostopMs,proto3" json:"Cpu_costop_ms,omitempty"`                            //CPU co-stop, миллисекунды
+	MemCompressedKb          float64                `protobuf:"fixed64,21,opt,name=Mem_compressed_kb,json=MemCompressedKb,proto3" json:"Mem_compressed_kb,omitempty"`                //Memory compressed, КБ
+	CpuLatencyPct            float64                `protobuf:"fixed64,22,opt,name=Cpu_latency_pct,json=CpuLatencyPct,proto3" json:"Cpu_latency_pct,omitempty"`
+	MemCompressionRateKbps   float64                `protobuf:"fixed64,23,opt,name=Mem_compression_rate_kbps,json=MemCompressionRateKbps,proto3" json:"Mem_compression_rate_kbps,omitempty"`
+	MemDecompressionRateKbps float64                `protobuf:"fixed64,24,opt,name=Mem_decompression_rate_kbps,json=MemDecompressionRateKbps,proto3" json:"Mem_decompression_rate_kbps,omitempty"`
+	unknownFields            protoimpl.UnknownFields
+	sizeCache                protoimpl.SizeCache
 }
 
 func (x *VMPerfRecord) Reset() {
@@ -4853,6 +4904,27 @@ func (x *VMPerfRecord) GetCpuCostopMs() float64 {
 func (x *VMPerfRecord) GetMemCompressedKb() float64 {
 	if x != nil {
 		return x.MemCompressedKb
+	}
+	return 0
+}
+
+func (x *VMPerfRecord) GetCpuLatencyPct() float64 {
+	if x != nil {
+		return x.CpuLatencyPct
+	}
+	return 0
+}
+
+func (x *VMPerfRecord) GetMemCompressionRateKbps() float64 {
+	if x != nil {
+		return x.MemCompressionRateKbps
+	}
+	return 0
+}
+
+func (x *VMPerfRecord) GetMemDecompressionRateKbps() float64 {
+	if x != nil {
+		return x.MemDecompressionRateKbps
 	}
 	return 0
 }
@@ -5103,7 +5175,7 @@ const file_db_proto_rawDesc = "" +
 	"\x0eDatacenterName\x18\f \x01(\tR\x0eDatacenterName\"Y\n" +
 	"\x1fClusterSprDatacenterNameRequest\x12\x0e\n" +
 	"\x02Id\x18\x01 \x01(\x03R\x02Id\x12&\n" +
-	"\x0eDatacenterName\x18\x02 \x01(\tR\x0eDatacenterName\"\xbd \n" +
+	"\x0eDatacenterName\x18\x02 \x01(\tR\x0eDatacenterName\"\xdb#\n" +
 	"\bVMRecord\x12\x0e\n" +
 	"\x02Id\x18\x01 \x01(\x03R\x02Id\x12\x1a\n" +
 	"\bServerId\x18\x02 \x01(\x03R\bServerId\x12\x18\n" +
@@ -5191,7 +5263,13 @@ const file_db_proto_rawDesc = "" +
 	"\x12Cpu_costop_average\x18J \x01(\x01R\x10CpuCostopAverage\x12,\n" +
 	"\x12Cpu_costop_maximum\x18K \x01(\x01R\x10CpuCostopMaximum\x129\n" +
 	"\x19Mem_compressed_average_mb\x18L \x01(\x01R\x16MemCompressedAverageMb\x129\n" +
-	"\x19Mem_compressed_maximum_mb\x18M \x01(\x01R\x16MemCompressedMaximumMb\"\x85\x01\n" +
+	"\x19Mem_compressed_maximum_mb\x18M \x01(\x01R\x16MemCompressedMaximumMb\x125\n" +
+	"\x17Cpu_latency_average_pct\x18N \x01(\x01R\x14CpuLatencyAveragePct\x125\n" +
+	"\x17Cpu_latency_maximum_pct\x18O \x01(\x01R\x14CpuLatencyMaximumPct\x12H\n" +
+	"!Mem_compression_rate_average_kbps\x18P \x01(\x01R\x1dMemCompressionRateAverageKbps\x12H\n" +
+	"!Mem_compression_rate_maximum_kbps\x18Q \x01(\x01R\x1dMemCompressionRateMaximumKbps\x12L\n" +
+	"#Mem_decompression_rate_average_kbps\x18R \x01(\x01R\x1fMemDecompressionRateAverageKbps\x12L\n" +
+	"#Mem_decompression_rate_maximum_kbps\x18S \x01(\x01R\x1fMemDecompressionRateMaximumKbps\"\x85\x01\n" +
 	"\x11VMRecordPeriodReq\x12\x10\n" +
 	"\x03Key\x18\x01 \x01(\tR\x03Key\x120\n" +
 	"\x05Start\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x05Start\x12,\n" +
@@ -5515,7 +5593,7 @@ const file_db_proto_rawDesc = "" +
 	"\x0eNet_dropped_tx\x18\x13 \x01(\x01R\fNetDroppedTx\x12\"\n" +
 	"\rNet_errors_rx\x18\x14 \x01(\x01R\vNetErrorsRx\x12\"\n" +
 	"\rNet_errors_tx\x18\x15 \x01(\x01R\vNetErrorsTx\x12/\n" +
-	"\x14Disk_max_queue_depth\x18\x16 \x01(\x01R\x11DiskMaxQueueDepth\"\xf3\x05\n" +
+	"\x14Disk_max_queue_depth\x18\x16 \x01(\x01R\x11DiskMaxQueueDepth\"\x95\a\n" +
 	"\fVMPerfRecord\x12\x0e\n" +
 	"\x02Id\x18\x01 \x01(\x03R\x02Id\x12\x12\n" +
 	"\x04VMID\x18\x02 \x01(\x03R\x04VMID\x12\x1d\n" +
@@ -5542,7 +5620,10 @@ const file_db_proto_rawDesc = "" +
 	"\x0eMem_balloon_kb\x18\x11 \x01(\x01R\fMemBalloonKb\x12\x1e\n" +
 	"\vMem_swap_kb\x18\x12 \x01(\x01R\tMemSwapKb\x12\"\n" +
 	"\rCpu_costop_ms\x18\x14 \x01(\x01R\vCpuCostopMs\x12*\n" +
-	"\x11Mem_compressed_kb\x18\x15 \x01(\x01R\x0fMemCompressedKb\"U\n" +
+	"\x11Mem_compressed_kb\x18\x15 \x01(\x01R\x0fMemCompressedKb\x12&\n" +
+	"\x0fCpu_latency_pct\x18\x16 \x01(\x01R\rCpuLatencyPct\x129\n" +
+	"\x19Mem_compression_rate_kbps\x18\x17 \x01(\x01R\x16MemCompressionRateKbps\x12=\n" +
+	"\x1bMem_decompression_rate_kbps\x18\x18 \x01(\x01R\x18MemDecompressionRateKbps\"U\n" +
 	"\x11VMPerfRecordSlice\x12\x14\n" +
 	"\x05Count\x18\x01 \x01(\x03R\x05Count\x12*\n" +
 	"\x04Perf\x18\x02 \x03(\v2\x16.protocol.VMPerfRecordR\x04Perf2\x8f\x06\n" +

@@ -581,6 +581,9 @@ func ImportVMPerf(to *models.VMPerfRecord, from *vsphere.VMPerf) {
 	to.Mem_swap_kb = from.MemSwapKB
 	to.Cpu_costop_ms = from.CPUCostopMs
 	to.Mem_compressed_kb = from.MemCompressedKB
+	to.Cpu_latency_pct = from.CPULatencyPct
+	to.Mem_compression_rate_kbps = from.MemCompressionRateKBps
+	to.Mem_decompression_rate_kbps = from.MemDecompressionRateKBps
 }
 
 // блок для Игоря Титова
@@ -625,6 +628,7 @@ func importVMRecord(from *vsphere.VMPoint, to *models.VMRecord) {
 
 	from.VMClearPerfomance()
 	var costopSum, costopMax, compressedSum, compressedMax float64
+	var latencySum, latencyMax, compRateSum, compRateMax, decompRateSum, decompRateMax float64
 	for _, perf := range from.Perf {
 		if perf == nil {
 			continue
@@ -637,6 +641,18 @@ func importVMRecord(from *vsphere.VMPoint, to *models.VMRecord) {
 		compressedSum += perf.MemCompressedKB
 		if perf.MemCompressedKB > compressedMax {
 			compressedMax = perf.MemCompressedKB
+		}
+		latencySum += perf.CPULatencyPct
+		if perf.CPULatencyPct > latencyMax {
+			latencyMax = perf.CPULatencyPct
+		}
+		compRateSum += perf.MemCompressionRateKBps
+		if perf.MemCompressionRateKBps > compRateMax {
+			compRateMax = perf.MemCompressionRateKBps
+		}
+		decompRateSum += perf.MemDecompressionRateKBps
+		if perf.MemDecompressionRateKBps > decompRateMax {
+			decompRateMax = perf.MemDecompressionRateKBps
 		}
 	}
 	from.PerfCount = (int64)(len(from.Perf))
@@ -735,6 +751,12 @@ func importVMRecord(from *vsphere.VMPoint, to *models.VMRecord) {
 		to.Cpu_costop_maximum = costopMax
 		to.Mem_compressed_average_mb = compressedSum / float64(n) / 1024.0
 		to.Mem_compressed_maximum_mb = compressedMax / 1024.0
+		to.Cpu_latency_average_pct = latencySum / float64(n)
+		to.Cpu_latency_maximum_pct = latencyMax
+		to.Mem_compression_rate_average_kbps = compRateSum / float64(n)
+		to.Mem_compression_rate_maximum_kbps = compRateMax
+		to.Mem_decompression_rate_average_kbps = decompRateSum / float64(n)
+		to.Mem_decompression_rate_maximum_kbps = decompRateMax
 	}
 
 	to.Vm_EsxHost = from.EsxHost

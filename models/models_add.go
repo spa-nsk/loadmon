@@ -263,6 +263,12 @@ type VMRecord struct {
 	Cpu_costop_maximum                  float64   `form:"Cpu_costop_maximum" csv:"VM CPU costop max (ms)"`
 	Mem_compressed_average_mb           float64   `form:"Mem_compressed_average_mb" csv:"VM MEM compressed avg (MB)"`
 	Mem_compressed_maximum_mb           float64   `form:"Mem_compressed_maximum_mb" csv:"VM MEM compressed max (MB)"`
+	Cpu_latency_average_pct             float64   `form:"Cpu_latency_average_pct" csv:"VM CPU latency avg (%)"`
+	Cpu_latency_maximum_pct             float64   `form:"Cpu_latency_maximum_pct" csv:"VM CPU latency max (%)"`
+	Mem_compression_rate_average_kbps   float64   `form:"Mem_compression_rate_average_kbps" csv:"VM MEM compression rate avg (KBps)"`
+	Mem_compression_rate_maximum_kbps   float64   `form:"Mem_compression_rate_maximum_kbps" csv:"VM MEM compression rate max (KBps)"`
+	Mem_decompression_rate_average_kbps float64   `form:"Mem_decompression_rate_average_kbps" csv:"VM MEM decompression rate avg (KBps)"`
+	Mem_decompression_rate_maximum_kbps float64   `form:"Mem_decompression_rate_maximum_kbps" csv:"VM MEM decompression rate max (KBps)"`
 	Net_usage_maximum                   float64   `form:"Net_usage_maximum" csv:"VM NET Usage max (MB/s)"`
 	Net_usage_maximum_time              time.Time `orm:"null" form:"Net_usage_maximum_time" csv:"VM NET Usage max time"`
 	Net_usage_average                   float64   `form:"Net_usage_average" csv:"VM NET Usage avg (MB/s)"`
@@ -885,27 +891,30 @@ func (a *HostPerf) TableName() string {
 
 // VMPerfRecord описывает запись/справочник БД loadmon, соответствующую сущности VMPerfRecord.
 type VMPerfRecord struct {
-	Id                     int64     `form:"Id"`
-	VMId                   int64     `form:"VMId"`
-	Vm_EsxHost             string    `form:"Vm_EsxHost"` // ESXi-хост на момент замера
-	Start                  time.Time `form:"Start"`
-	Cpu_usage              float64   `form:"Cpu_usage"`
-	Mem_usage              float64   `form:"Mem_usage"`
-	Disk_usage             float64   `form:"Disk_usage"`             //скорость диска MB/s
-	Disk_totalReadLatency  float64   `form:"Disk_totalReadLatency"`  //Среднее время чтения с виртуального диска
-	Disk_totalWriteLatency float64   `form:"Disk_totalWriteLatency"` //Среднее время записи на виртуальный диск
-	Disk_write             float64   `form:"Disk_write"`             //Скорость записи данных на виртуальный диск MB/s
-	Disk_read              float64   `form:"Disk_read"`              //Скорость чтения данных с виртуального диска MB/s
-	Disk_read_iops         float64   `form:"Disk_read_iops"`         //Среднее число операций чтения в секунду
-	Disk_write_iops        float64   `form:"Disk_write_iops"`        //Среднее число операций записи в секунду
-	Net_usage              float64   `form:"Net_usage"`              //Использование сети (комбинированные скорости передачи и скорости приема) в течение интервала MB/s
-	Net_received           float64   `form:"Net_received"`           //Использование сети (скорость приема) в течение интервала MB/s
-	Net_transmitted        float64   `form:"Net_transmitted"`        //Использование сети (скорость передачи) в течение интервала MB/s
-	Cpu_ready_ms           float64   `form:"Cpu_ready_ms"`           //CPU ready, миллисекунды
-	Mem_balloon_kb         float64   `form:"Mem_balloon_kb"`         //Memory balloon, КБ
-	Mem_swap_kb            float64   `form:"Mem_swap_kb"`            //Memory swapped, КБ
-	Cpu_costop_ms          float64   `form:"Cpu_costop_ms"`          //CPU co-stop, миллисекунды
-	Mem_compressed_kb      float64   `form:"Mem_compressed_kb"`      //Memory compressed, КБ
+	Id                          int64     `form:"Id"`
+	VMId                        int64     `form:"VMId"`
+	Vm_EsxHost                  string    `form:"Vm_EsxHost"` // ESXi-хост на момент замера
+	Start                       time.Time `form:"Start"`
+	Cpu_usage                   float64   `form:"Cpu_usage"`
+	Mem_usage                   float64   `form:"Mem_usage"`
+	Disk_usage                  float64   `form:"Disk_usage"`             //скорость диска MB/s
+	Disk_totalReadLatency       float64   `form:"Disk_totalReadLatency"`  //Среднее время чтения с виртуального диска
+	Disk_totalWriteLatency      float64   `form:"Disk_totalWriteLatency"` //Среднее время записи на виртуальный диск
+	Disk_write                  float64   `form:"Disk_write"`             //Скорость записи данных на виртуальный диск MB/s
+	Disk_read                   float64   `form:"Disk_read"`              //Скорость чтения данных с виртуального диска MB/s
+	Disk_read_iops              float64   `form:"Disk_read_iops"`         //Среднее число операций чтения в секунду
+	Disk_write_iops             float64   `form:"Disk_write_iops"`        //Среднее число операций записи в секунду
+	Net_usage                   float64   `form:"Net_usage"`              //Использование сети (комбинированные скорости передачи и скорости приема) в течение интервала MB/s
+	Net_received                float64   `form:"Net_received"`           //Использование сети (скорость приема) в течение интервала MB/s
+	Net_transmitted             float64   `form:"Net_transmitted"`        //Использование сети (скорость передачи) в течение интервала MB/s
+	Cpu_ready_ms                float64   `form:"Cpu_ready_ms"`           //CPU ready, миллисекунды
+	Mem_balloon_kb              float64   `form:"Mem_balloon_kb"`         //Memory balloon, КБ
+	Mem_swap_kb                 float64   `form:"Mem_swap_kb"`            //Memory swapped, КБ
+	Cpu_costop_ms               float64   `form:"Cpu_costop_ms"`          //CPU co-stop, миллисекунды
+	Mem_compressed_kb           float64   `form:"Mem_compressed_kb"`      //Memory compressed, КБ
+	Cpu_latency_pct             float64   `form:"Cpu_latency_pct"`        //CPU latency, %
+	Mem_compression_rate_kbps   float64   `form:"Mem_compression_rate_kbps"`
+	Mem_decompression_rate_kbps float64   `form:"Mem_decompression_rate_kbps"`
 }
 
 // TableIndex возвращает список индексов для регистрации таблицы модели VMPerfRecord в beego ORM.

@@ -176,6 +176,9 @@ func VMPerfRecordToMessage(in *models.VMPerfRecord, out *pb.VMPerfRecord) {
 	out.MemSwapKb = in.Mem_swap_kb
 	out.CpuCostopMs = in.Cpu_costop_ms
 	out.MemCompressedKb = in.Mem_compressed_kb
+	out.CpuLatencyPct = in.Cpu_latency_pct
+	out.MemCompressionRateKbps = in.Mem_compression_rate_kbps
+	out.MemDecompressionRateKbps = in.Mem_decompression_rate_kbps
 
 }
 
@@ -206,5 +209,8 @@ func MessageToVMPerfRecord(in *pb.VMPerfRecord, out *models.VMPerfRecord) {
 	out.Mem_swap_kb = in.MemSwapKb
 	out.Cpu_costop_ms = in.CpuCostopMs
 	out.Mem_compressed_kb = in.MemCompressedKb
+	out.Cpu_latency_pct = in.CpuLatencyPct
+	out.Mem_compression_rate_kbps = in.MemCompressionRateKbps
+	out.Mem_decompression_rate_kbps = in.MemDecompressionRateKbps
 
 }

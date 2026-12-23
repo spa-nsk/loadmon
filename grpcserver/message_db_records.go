@@ -579,6 +579,12 @@ func VMRecordToMessage(in *models.VMRecord, out *pb.VMRecord) {
 	out.CpuCostopMaximum = in.Cpu_costop_maximum
 	out.MemCompressedAverageMb = in.Mem_compressed_average_mb
 	out.MemCompressedMaximumMb = in.Mem_compressed_maximum_mb
+	out.CpuLatencyAveragePct = in.Cpu_latency_average_pct
+	out.CpuLatencyMaximumPct = in.Cpu_latency_maximum_pct
+	out.MemCompressionRateAverageKbps = in.Mem_compression_rate_average_kbps
+	out.MemCompressionRateMaximumKbps = in.Mem_compression_rate_maximum_kbps
+	out.MemDecompressionRateAverageKbps = in.Mem_decompression_rate_average_kbps
+	out.MemDecompressionRateMaximumKbps = in.Mem_decompression_rate_maximum_kbps
 }
 
 // MessageToVMRecord выполняет обратную конвертацию pb.VMRecord в models.VMRecord.
@@ -664,6 +670,12 @@ func MessageToVMRecord(in *pb.VMRecord, out *models.VMRecord) {
 	out.Cpu_costop_maximum = in.CpuCostopMaximum
 	out.Mem_compressed_average_mb = in.MemCompressedAverageMb
 	out.Mem_compressed_maximum_mb = in.MemCompressedMaximumMb
+	out.Cpu_latency_average_pct = in.CpuLatencyAveragePct
+	out.Cpu_latency_maximum_pct = in.CpuLatencyMaximumPct
+	out.Mem_compression_rate_average_kbps = in.MemCompressionRateAverageKbps
+	out.Mem_compression_rate_maximum_kbps = in.MemCompressionRateMaximumKbps
+	out.Mem_decompression_rate_average_kbps = in.MemDecompressionRateAverageKbps
+	out.Mem_decompression_rate_maximum_kbps = in.MemDecompressionRateMaximumKbps
 }
 
 // ClusterPerfToMessage конвертирует models.ClusterPerf в gRPC-сообщение pb.ClusterPerf.
@@ -834,6 +846,9 @@ func VMPerfRecordToMessage(in *models.VMPerfRecord, out *pb.VMPerfRecord) {
 	out.MemSwapKb = in.Mem_swap_kb
 	out.CpuCostopMs = in.Cpu_costop_ms
 	out.MemCompressedKb = in.Mem_compressed_kb
+	out.CpuLatencyPct = in.Cpu_latency_pct
+	out.MemCompressionRateKbps = in.Mem_compression_rate_kbps
+	out.MemDecompressionRateKbps = in.Mem_decompression_rate_kbps
 }
 
 // MessageToVMPerfRecord выполняет обратную конвертацию pb.VMPerfRecord в models.VMPerfRecord.
@@ -864,6 +879,9 @@ func MessageToVMPerfRecord(in *pb.VMPerfRecord, out *models.VMPerfRecord) {
 	out.Mem_swap_kb = in.MemSwapKb
 	out.Cpu_costop_ms = in.CpuCostopMs
 	out.Mem_compressed_kb = in.MemCompressedKb
+	out.Cpu_latency_pct = in.CpuLatencyPct
+	out.Mem_compression_rate_kbps = in.MemCompressionRateKbps
+	out.Mem_decompression_rate_kbps = in.MemDecompressionRateKbps
 }
 
 // MessageToServerSprRecord выполняет обратную конвертацию pb.ServerSprRecords в models.ServerSprRecords.

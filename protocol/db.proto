@@ -342,6 +342,12 @@ message VMRecord {
   double                    Cpu_costop_maximum=75;
   double                    Mem_compressed_average_mb=76;
   double                    Mem_compressed_maximum_mb=77;
+  double                    Cpu_latency_average_pct=78;
+  double                    Cpu_latency_maximum_pct=79;
+  double                    Mem_compression_rate_average_kbps=80;
+  double                    Mem_compression_rate_maximum_kbps=81;
+  double                    Mem_decompression_rate_average_kbps=82;
+  double                    Mem_decompression_rate_maximum_kbps=83;
 }
 
 // VMRecordPeriodReq - запрос записей ВМ за период (параметр GetDBVMRecord).
@@ -680,6 +686,9 @@ message VMPerfRecord{
   double              Mem_swap_kb = 18;          //Memory swapped, КБ
   double              Cpu_costop_ms = 20;        //CPU co-stop, миллисекунды
   double              Mem_compressed_kb = 21;    //Memory compressed, КБ
+  double              Cpu_latency_pct = 22;
+  double              Mem_compression_rate_kbps = 23;
+  double              Mem_decompression_rate_kbps = 24;
 }
 
 // VMPerfRecordSlice - массив детальных метрик ВМ (ответ GetDBVMPerf).

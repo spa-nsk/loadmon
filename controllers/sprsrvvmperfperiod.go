@@ -187,6 +187,9 @@ func (this *MainController) SprSrvVMPerfPeriod() {
 		{Title: "Сеть, передача", Unit: "МБ/с"},
 		{Title: "CPU, co-stop", Unit: "мс"},
 		{Title: "Память, compressed", Unit: "МБ"},
+		{Title: "CPU, latency", Unit: "%"},
+		{Title: "Память, compression", Unit: "КБ/с"},
+		{Title: "Память, decompression", Unit: "КБ/с"},
 	}
 	for _, c := range charts {
 		c.Min = make([]vmPerfSeriesPoint, 0, len(vmRecs))
@@ -248,6 +251,12 @@ func (this *MainController) SprSrvVMPerfPeriod() {
 		charts[15].Max = append(charts[15].Max, vmPerfSeriesPoint{T: t, V: r.Cpu_costop_maximum})
 		charts[16].Avg = append(charts[16].Avg, vmPerfSeriesPoint{T: t, V: r.Mem_compressed_average_mb})
 		charts[16].Max = append(charts[16].Max, vmPerfSeriesPoint{T: t, V: r.Mem_compressed_maximum_mb})
+		charts[17].Avg = append(charts[17].Avg, vmPerfSeriesPoint{T: t, V: r.Cpu_latency_average_pct})
+		charts[17].Max = append(charts[17].Max, vmPerfSeriesPoint{T: t, V: r.Cpu_latency_maximum_pct})
+		charts[18].Avg = append(charts[18].Avg, vmPerfSeriesPoint{T: t, V: r.Mem_compression_rate_average_kbps})
+		charts[18].Max = append(charts[18].Max, vmPerfSeriesPoint{T: t, V: r.Mem_compression_rate_maximum_kbps})
+		charts[19].Avg = append(charts[19].Avg, vmPerfSeriesPoint{T: t, V: r.Mem_decompression_rate_average_kbps})
+		charts[19].Max = append(charts[19].Max, vmPerfSeriesPoint{T: t, V: r.Mem_decompression_rate_maximum_kbps})
 	}
 
 	for _, p := range perfRecs {
@@ -271,6 +280,9 @@ func (this *MainController) SprSrvVMPerfPeriod() {
 		charts[14].Raw = append(charts[14].Raw, vmPerfSeriesPoint{T: t, V: p.Net_transmitted})
 		charts[15].Raw = append(charts[15].Raw, vmPerfSeriesPoint{T: t, V: p.Cpu_costop_ms})
 		charts[16].Raw = append(charts[16].Raw, vmPerfSeriesPoint{T: t, V: p.Mem_compressed_kb / 1024.0})
+		charts[17].Raw = append(charts[17].Raw, vmPerfSeriesPoint{T: t, V: p.Cpu_latency_pct})
+		charts[18].Raw = append(charts[18].Raw, vmPerfSeriesPoint{T: t, V: p.Mem_compression_rate_kbps})
+		charts[19].Raw = append(charts[19].Raw, vmPerfSeriesPoint{T: t, V: p.Mem_decompression_rate_kbps})
 	}
 
 	b, jerr := json.Marshal(charts)
