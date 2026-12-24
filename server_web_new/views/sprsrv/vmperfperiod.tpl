@@ -238,7 +238,7 @@
             var apexChart = new ApexCharts(wrap, options);
             apexChart.render();
             if (window.LoadmonApexTheme) LoadmonApexTheme.register(apexChart);
-            renderedCharts.push({ title: chart.title + (chart.unit ? ' (' + chart.unit + ')' : ''), chart: apexChart });
+            renderedCharts.push({ title: chart.title + (chart.unit ? ' (' + chart.unit + ')' : ''), hint: chart.hint || '', chart: apexChart });
         });
 
         // Сохранение всего набора графиков в один стильный PDF-документ - см.
@@ -259,6 +259,14 @@
                 periodLabel: 'Период: с {{.FromDate}} по {{.ToDate}} (записей: {{.RecordCount}})'
             };
 
+            var legendEntries = renderedCharts.filter(function (item) { return item.hint; })
+                .map(function (item) { return { title: item.title, hint: item.hint }; });
+            var legendChunks = [];
+            for (var li = 0; li < legendEntries.length; li += 12) {
+                legendChunks.push(legendEntries.slice(li, li + 12));
+            }
+            var totalPages = renderedCharts.length + legendChunks.length;
+
             var chain = Promise.resolve();
             renderedCharts.forEach(function (item, i) {
                 chain = chain.then(function () {
@@ -270,12 +278,28 @@
                             chartTitle: item.title,
                             chartImgURI: imgURI,
                             pageNum: i + 1,
-                            totalPages: renderedCharts.length,
+                            totalPages: totalPages,
                             isFirstPage: i === 0
                         });
                     });
                 });
             });
+
+            if (window.vmBuildPdfLegendPage) {
+                legendChunks.forEach(function (chunk, li) {
+                    chain = chain.then(function () {
+                        return window.vmBuildPdfLegendPage(pdf, {
+                            subTitle: meta.subTitle,
+                            resourcesLabel: meta.resourcesLabel,
+                            periodLabel: meta.periodLabel,
+                            entries: chunk,
+                            pageNum: renderedCharts.length + li + 1,
+                            totalPages: totalPages,
+                            isFirstPage: false
+                        });
+                    });
+                });
+            }
 
             chain.then(function () {
                 var fname = 'vm_perf_period_{{.CurVM}}_{{.FromDate}}_{{.ToDate}}.pdf';
