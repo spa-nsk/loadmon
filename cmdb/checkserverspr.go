@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"loadmon/grpcclient"
 	"loadmon/models"
+	"strings"
 
 	"github.com/beego/beego/v2/client/orm"
 	oneview "github.com/spa-nsk/oneview2"
@@ -258,8 +259,16 @@ func checkVirtualServerLink(rec models.ServerSprRecords) {
 	}
 
 	qs := o.QueryTable("vm_spr_record")
-	qs = qs.OrderBy("Vcenter", "Vm_Uuid")
-	qs = qs.Filter("Vcenter", vmrec.Vcenter).Filter("Vm_Uuid", vmrec.Vm_Uuid)
+	// dual-read: для записей с Instance UUID ищем по нему, чтобы не склеивать
+	// разные экземпляры с одинаковым BIOS UUID (клон/restore); старые записи
+	// без Instance UUID продолжают искаться по BIOS UUID.
+	if strings.TrimSpace(vmrec.Vm_InstanceUuid) != "" {
+		qs = qs.OrderBy("Vcenter", "Vm_InstanceUuid")
+		qs = qs.Filter("Vcenter", vmrec.Vcenter).Filter("Vm_InstanceUuid", vmrec.Vm_InstanceUuid)
+	} else {
+		qs = qs.OrderBy("Vcenter", "Vm_Uuid")
+		qs = qs.Filter("Vcenter", vmrec.Vcenter).Filter("Vm_Uuid", vmrec.Vm_Uuid)
+	}
 	num, err := qs.All(&vmrs)
 	if err != nil || num < 1 { //возможно избыточно
 		srv := models.ServerSprRecords{Id: rec.Id}

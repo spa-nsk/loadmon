@@ -22,15 +22,15 @@ type VMCardMergeItem struct {
 
 // VMCardMerge — результат поиска/слияния дублей карточек одной ВМ.
 type VMCardMerge struct {
-	VMSprID  int64
-	VMName   string
-	UUID     string
+	VMSprID      int64
+	VMName       string
+	UUID         string
 	InstanceUUID string
-	KeepID   int64
-	KeepName string
-	Items    []VMCardMergeItem
-	Migrated map[string]int64 // таблица -> сколько строк перенесено на оставленную карточку
-	Warnings []string
+	KeepID       int64
+	KeepName     string
+	Items        []VMCardMergeItem
+	Migrated     map[string]int64 // таблица -> сколько строк перенесено на оставленную карточку
+	Warnings     []string
 }
 
 // vmCardRefTables — таблицы, строки которых ссылаются на карточку сервера и
@@ -165,6 +165,7 @@ func MergeVMServerCards(o orm.Ormer, vmSprID int64, apply bool) (*VMCardMerge, e
 	if err := o.QueryTable("vm_spr_record").Filter("Id", vmSprID).One(&vmSpr); err == nil {
 		res.VMName = vmSpr.Vm_Name
 		res.UUID = vmSpr.Vm_Uuid
+		res.InstanceUUID = vmSpr.Vm_InstanceUuid
 	}
 	keeper := pickVMKeeper(o, cards, vmSpr.ServerId)
 	res.KeepID = keeper.Id

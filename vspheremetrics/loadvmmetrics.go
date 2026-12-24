@@ -331,6 +331,14 @@ func (infra *VMInfrastructure) LoadVmMetricV4(ctx context.Context, vc VCenter) e
 		default:
 			keyNameUUID = fmt.Sprintf("%s/%s", vc.Hostname, vm.Summary.Config.Uuid)
 		}
+		// Переходный период Instance UUID: в карте храним оба ключа (BIOS и
+		// Instance), поиск — сначала по Instance UUID, затем по BIOS/legacy
+		// keyNameUUID. Vcenter всегда входит в ключ.
+		biosKey := vmUUIDMapKey(vc.Hostname, vm.Config.Uuid)
+		instanceKey := ""
+		if u := strings.TrimSpace(vm.Config.InstanceUuid); u != "" {
+			instanceKey = vmUUIDMapKey(vc.Hostname, u)
+		}
 
 		if errt == nil {
 			tvm, ok := infra.TagsVM.Get(keyName)
@@ -385,24 +393,38 @@ func (infra *VMInfrastructure) LoadVmMetricV4(ctx context.Context, vc VCenter) e
 		*/
 		//------------------------
 		//vmP, ok := infra.VMMapList.Get(keyName) //найти виртуальную машину
-		vmP, ok := infra.VMUUIDMapList.Get(keyNameUUID) //найти виртуальную машину по UUID уникальный идентификатор VM в рамках vcenter
+		var vmP *VMPoint
+		ok = false
+		if instanceKey != "" {
+			vmP, ok = infra.VMUUIDMapList.Get(instanceKey)
+		}
+		if !ok {
+			vmP, ok = infra.VMUUIDMapList.Get(keyNameUUID) // legacy BIOS/manual ключ
+		}
+		if !ok && biosKey != keyNameUUID {
+			vmP, ok = infra.VMUUIDMapList.Get(biosKey)
+		}
 
 		//обход ситуации с созданием новых машин в VDI с одинаковым именем
 		if !ok {
 			vmP, ok = infra.VMMapList.Get(keyName) //найти виртуальную машину по имени в обход
 			if ok {
-				keyNameUUID2 := fmt.Sprintf("%s/%s", vc.Hostname, vmP.UUID) //делаем подмену UUID
-				infra.VMUUIDMapList.Remove(keyNameUUID2)                    //
-				vmP.UUID = vm.Config.Uuid                                   //
-				vmP.InstanceUUID = vm.Config.InstanceUuid                   //
-				infra.VMUUIDMapList.Set(keyNameUUID, vmP)                   //
+				oldBios, oldInstance := vmP.UUID, vmP.InstanceUUID
+				removeVMUUIDMapKeys(infra, vc.Hostname, oldBios, oldInstance, vmP)
+				vmP.UUID = vm.Config.Uuid
+				vmP.InstanceUUID = vm.Config.InstanceUuid
+				setVMUUIDMapKeys(infra, vc.Hostname, vmP)
+				// сохраняем и legacy/manual ключ для старых ссылок
+				if keyNameUUID != "" {
+					infra.VMUUIDMapList.Set(keyNameUUID, vmP)
+				}
 			}
 		}
 		//
 		if !ok { //если новая виртуальная машина, добавляем её
 
 			//idVM := int64(infra.VMMapList.Count())
-			idVM := int64(infra.VMUUIDMapList.Count())
+			idVM := int64(infra.VMMapList.Count())
 
 			vmP = &VMPoint{ID: idVM, Vcenter: vc.Hostname, Datacenter: dcname, Cluster: clname, WorkStation: workstation, ClusterID: cl.ClusterID, TypeWork: cl.TypeWork}
 			if len(tags) > 0 {
@@ -433,10 +455,14 @@ func (infra *VMInfrastructure) LoadVmMetricV4(ctx context.Context, vc VCenter) e
 			infra.AppendMetricToVM(vmP, resultVM, float64(hi.CPUMhz))
 
 			infra.VMMapList.Set(vmP.KeyName, vmP)
-			infra.VMUUIDMapList.Set(keyNameUUID, vmP) //запоминаем с ключом UUID
+			setVMUUIDMapKeys(infra, vc.Hostname, vmP)
+			if keyNameUUID != "" {
+				infra.VMUUIDMapList.Set(keyNameUUID, vmP) // legacy/manual ключ
+			}
 
 			fmt.Printf("Добавлена виртуальная машина %s %s %s %s %s\n", vm.Reference().Value, vmP.Name, vmP.Cluster, vmP.Datacenter, vmP.Vcenter)
 		} else {
+			oldBios, oldInstance := vmP.UUID, vmP.InstanceUUID
 			if vmP.KeyName != keyName { //произошло переименование или перенос в другой датацентр или cluster
 				fmt.Printf("Переименование или перенос:\n%s  UUID %s\n%s  UUID %s\n", vmP.KeyName, vmP.UUID, keyName, vm.Summary.Config.Uuid)
 				infra.VMMapList.Remove(vmP.KeyName)   //удалить виртуальную машину по старому ключу
@@ -449,6 +475,14 @@ func (infra *VMInfrastructure) LoadVmMetricV4(ctx context.Context, vc VCenter) e
 				vmP.ClusterID = cl.ClusterID
 			}
 			vmP.ImportData(vm, infra, vc.Hostname, dcname, clname) //обновляем данные
+			if !strings.EqualFold(strings.TrimSpace(oldBios), strings.TrimSpace(vmP.UUID)) ||
+				!strings.EqualFold(strings.TrimSpace(oldInstance), strings.TrimSpace(vmP.InstanceUUID)) {
+				removeVMUUIDMapKeys(infra, vc.Hostname, oldBios, oldInstance, vmP)
+			}
+			setVMUUIDMapKeys(infra, vc.Hostname, vmP)
+			if keyNameUUID != "" {
+				infra.VMUUIDMapList.Set(keyNameUUID, vmP)
+			}
 			vmP.EsxHost = hi.Name
 			vmP.WorkStation = workstation
 			vmP.ClusterID = cl.ClusterID

@@ -37,6 +37,9 @@ func checkAndCorrectVmSpr(records []*models.VMSprRecord, vm vsphere.VMPoint) int
 		if records[i].Vm_IpAddress != "" {
 			foundIndex[i]++
 		}
+		if strings.TrimSpace(vm.InstanceUUID) != "" && strings.EqualFold(strings.TrimSpace(records[i].Vm_InstanceUuid), strings.TrimSpace(vm.InstanceUUID)) {
+			foundIndex[i] += 100
+		}
 	}
 	max := 0
 	idx := 0
@@ -61,6 +64,13 @@ func checkAndCorrectVmSpr(records []*models.VMSprRecord, vm vsphere.VMPoint) int
 			}
 		}
 		if exclude {
+			continue
+		}
+		// Не склеиваем разные экземпляры с одинаковым BIOS UUID (clone/restore):
+		// если у текущей ВМ и дубля есть разные непустые Instance UUID,
+		// оставляем дубль для ручного разбора.
+		if strings.TrimSpace(vm.InstanceUUID) != "" && strings.TrimSpace(records[i].Vm_InstanceUuid) != "" &&
+			!strings.EqualFold(strings.TrimSpace(records[i].Vm_InstanceUuid), strings.TrimSpace(vm.InstanceUUID)) {
 			continue
 		}
 		vmspr := models.VMSprRecord{Id: records[i].Id}
@@ -213,24 +223,35 @@ func UpdateSprVM() {
 			}
 		}
 		var vmRecs []*models.VMSprRecord
-		qs := o.QueryTable("vm_spr_record")
-		qs = qs.Filter("Vcenter", vm.Vcenter).Filter("Datacenter", vm.Datacenter).Filter("Cluster", vm.Cluster).Filter("Vm_Name", vm.Name)
-		vmCount, vmErr := qs.All(&vmRecs)
-		_ = vmErr
-
-		// 2026-10-05: точный поиск по имени регистрозависим, поэтому при
-		// смене только регистра имени ВМ ("SRV-01" -> "srv-01") не находилась
-		// и заводилась новая пара vm_spr_record + server_spr_records, а
-		// старая оставалась дублем. Если по имени ничего нет - пробуем найти
-		// запись ровно по UUID в том же vCenter (как savevmrecord.go); берём
-		// только однозначное совпадение (одна запись), чтобы не трогать уже
-		// существующие дубли - их разбирают отдельно.
-		if vmCount == 0 && vm.UUID != "" {
-			var byUUID []*models.VMSprRecord
-			if n, err := o.QueryTable("vm_spr_record").Filter("Vcenter", vm.Vcenter).Filter("Vm_Uuid", vm.UUID).All(&byUUID); err == nil && n == 1 {
-				vmRecs = byUUID
-				vmCount = 1
+		vmCount := int64(0)
+		// dual-read: Instance UUID имеет приоритет, BIOS UUID — fallback.
+		// Ищем по идентификаторам раньше имени, чтобы клон/restore с тем же
+		// именем и BIOS UUID не перезаписал другую карточку.
+		for _, ident := range []struct {
+			field string
+			value string
+		}{
+			{"Vm_InstanceUuid", vm.InstanceUUID},
+			{"Vm_Uuid", vm.UUID},
+		} {
+			if strings.TrimSpace(ident.value) == "" {
+				continue
 			}
+			var byIdent []*models.VMSprRecord
+			if n, err := o.QueryTable("vm_spr_record").Filter("Vcenter", vm.Vcenter).Filter(ident.field, ident.value).All(&byIdent); err == nil && n > 0 {
+				vmRecs = byIdent
+				vmCount = n
+				break
+			}
+		}
+		// Старый сценарий: точный поиск по имени регистрозависим; если по
+		// имени ничего нет - пробуем имя и fallback по UUID. Оставляем имя как
+		// fallback для исторических записей без Instance UUID.
+		if vmCount == 0 {
+			qs := o.QueryTable("vm_spr_record")
+			qs = qs.Filter("Vcenter", vm.Vcenter).Filter("Datacenter", vm.Datacenter).Filter("Cluster", vm.Cluster).Filter("Vm_Name", vm.Name)
+			n, _ := qs.All(&vmRecs)
+			vmCount = n
 		}
 
 		id := int64(0)
@@ -279,7 +300,7 @@ func UpdateSprVM() {
 			continue
 		}
 
-		qs = models.ServerSprQS(o)
+		qs := models.ServerSprQS(o)
 		qs = qs.OrderBy("name") //сортировка по кратким именам серверов
 		//		qs = qs.Filter("type__eq", 1).Filter("VMSprId__eq", VMSprId).Filter("name__icontains", vmName) // type == 1 виртуальные серверы + краткое имя без учета регистра
 

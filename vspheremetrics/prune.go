@@ -149,15 +149,9 @@ func (infra *VMInfrastructure) PruneStaleObjects(ctx context.Context, vc VCenter
 		vmP, ok := infra.VMMapList.Get(key)
 		infra.VMMapList.Remove(key)
 		if ok && vmP != nil {
-			uuidKey := vc.Hostname + "/" + vmP.UUID
-			// Удаляем запись в VMUUIDMapList, только если она всё ещё
-			// указывает именно на эту (устаревшую) ВМ - при дублирующихся
-			// UUID тот же ключ прямо сейчас может принадлежать другой,
-			// реально существующей ВМ (см. комментарий к функции выше), и
-			// её задевать нельзя.
-			if cur, curOk := infra.VMUUIDMapList.Get(uuidKey); curOk && cur == vmP {
-				infra.VMUUIDMapList.Remove(uuidKey)
-			}
+			// Удаляем оба ключа переходного периода (BIOS и Instance), только
+			// если они всё ещё указывают именно на эту (устаревшую) ВМ.
+			removeVMUUIDMapKeys(infra, vc.Hostname, vmP.UUID, vmP.InstanceUUID, vmP)
 		}
 		log.Println("PruneStaleObjects: удалена отсутствующая в VMware ВМ:", key)
 	}
