@@ -501,7 +501,10 @@
             xaxis: {
                 categories: items.map(function (x) { return x.name; }),
                 max: (opts && opts.unit === '%') ? 100 : undefined,
-                labels: { style: { colors: c.muted || c.foreColor } }
+                labels: {
+                    formatter: function (v) { return (v === undefined || v === null) ? '' : LoadmonApexTheme.formatAxis(v); },
+                    style: { colors: c.muted || c.foreColor }
+                }
             },
             yaxis: { labels: { style: { colors: c.foreColor } } },
             grid: { borderColor: gridColor },

@@ -203,7 +203,7 @@
                 },
                 yaxis: {
                     min: 0,
-                    labels: { formatter: function (v) { return (v === undefined || v === null) ? '' : v.toFixed(0); } }
+                    labels: { formatter: function (v) { return (v === undefined || v === null) ? '' : LoadmonApexTheme.formatAxis(v); } }
                 },
                 tooltip: {
                     theme: apexTheme,
