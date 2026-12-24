@@ -132,6 +132,16 @@
 
             var title = document.createElement('h6');
             title.textContent = chart.title + (chart.unit ? ' (' + chart.unit + ')' : '');
+            if (chart.hint) {
+                title.title = chart.hint;
+                title.style.cursor = 'help';
+                var hint = document.createElement('span');
+                hint.className = 'text-muted ms-1';
+                hint.style.fontSize = '0.8em';
+                hint.title = chart.hint;
+                hint.textContent = 'ⓘ';
+                title.appendChild(hint);
+            }
             card.appendChild(title);
 
             var wrap = document.createElement('div');
