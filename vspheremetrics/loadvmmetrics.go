@@ -335,9 +335,10 @@ func (infra *VMInfrastructure) LoadVmMetricV4(ctx context.Context, vc VCenter) e
 		// Instance), поиск — сначала по Instance UUID, затем по BIOS/legacy
 		// keyNameUUID. Vcenter всегда входит в ключ.
 		biosKey := vmUUIDMapKey(vc.Hostname, vm.Config.Uuid)
+		instanceUUID := strings.TrimSpace(vm.Config.InstanceUuid)
 		instanceKey := ""
-		if u := strings.TrimSpace(vm.Config.InstanceUuid); u != "" {
-			instanceKey = vmUUIDMapKey(vc.Hostname, u)
+		if instanceUUID != "" {
+			instanceKey = vmUUIDMapKey(vc.Hostname, instanceUUID)
 		}
 
 		if errt == nil {
@@ -395,19 +396,39 @@ func (infra *VMInfrastructure) LoadVmMetricV4(ctx context.Context, vc VCenter) e
 		//vmP, ok := infra.VMMapList.Get(keyName) //найти виртуальную машину
 		var vmP *VMPoint
 		ok = false
-		if instanceKey != "" {
+		// Ручные keyNameUUID-исключения — это специальные legacy-алиасы для
+		// ВМ с совпадающим BIOS UUID (например, restored-копия). Для них
+		// сначала используем именно name-based alias: Instance UUID у таких
+		// копий тоже может совпадать, и глобальный instance-ключ склеил бы их.
+		// Для обычных ВМ Instance UUID остаётся основным ключом.
+		manualAlias := keyNameUUID != "" && keyNameUUID != biosKey
+		if manualAlias {
+			vmP, ok = infra.VMUUIDMapList.Get(keyNameUUID)
+		} else if instanceKey != "" {
 			vmP, ok = infra.VMUUIDMapList.Get(instanceKey)
 		}
-		if !ok {
-			vmP, ok = infra.VMUUIDMapList.Get(keyNameUUID) // legacy BIOS/manual ключ
+		if !ok && !manualAlias {
+			vmP, ok = infra.VMUUIDMapList.Get(keyNameUUID) // legacy BIOS ключ
+			if ok && !vmPointMatchesInstance(vmP, instanceUUID) {
+				ok = false
+				vmP = nil
+			}
 		}
-		if !ok && biosKey != keyNameUUID {
+		if !ok && !manualAlias && biosKey != keyNameUUID {
 			vmP, ok = infra.VMUUIDMapList.Get(biosKey)
+			if ok && !vmPointMatchesInstance(vmP, instanceUUID) {
+				ok = false
+				vmP = nil
+			}
 		}
 
 		//обход ситуации с созданием новых машин в VDI с одинаковым именем
 		if !ok {
 			vmP, ok = infra.VMMapList.Get(keyName) //найти виртуальную машину по имени в обход
+			if ok && !vmPointMatchesInstance(vmP, instanceUUID) {
+				ok = false
+				vmP = nil
+			}
 			if ok {
 				oldBios, oldInstance := vmP.UUID, vmP.InstanceUUID
 				removeVMUUIDMapKeys(infra, vc.Hostname, oldBios, oldInstance, vmP)
