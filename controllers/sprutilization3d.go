@@ -31,47 +31,51 @@ type util3DRack struct {
 }
 
 type util3DVM struct {
-	Id            int64   `json:"id"`
-	Name          string  `json:"name"`
-	Vcenter       string  `json:"vcenter"`
-	Datacenter    string  `json:"datacenter"`
-	Cluster       string  `json:"cluster"`
-	VCpu          int     `json:"vcpu"`
-	RamGb         float64 `json:"ramGb"`
-	DiskGb        float64 `json:"diskGb"`
-	DiskReadMb    float64 `json:"diskReadMb"`
-	DiskWriteMb   float64 `json:"diskWriteMb"`
-	DiskReadIops  float64 `json:"diskReadIops"`
-	DiskWriteIops float64 `json:"diskWriteIops"`
-	NetMb         float64 `json:"netMb"`
-	CpuPct        float64 `json:"cpuPct"`
-	MemPct        float64 `json:"memPct"`
-	DiskPct       float64 `json:"diskPct"`
-	CpuReadyMs    float64 `json:"cpuReadyMs"`
-	BalloonMb     float64 `json:"balloonMb"`
-	SwapMb        float64 `json:"swapMb"`
-	Source        string  `json:"source,omitempty"`
+	Id             int64   `json:"id"`
+	Name           string  `json:"name"`
+	Vcenter        string  `json:"vcenter"`
+	Datacenter     string  `json:"datacenter"`
+	Cluster        string  `json:"cluster"`
+	VCpu           int     `json:"vcpu"`
+	RamGb          float64 `json:"ramGb"`
+	DiskGb         float64 `json:"diskGb"`
+	DiskReadMb     float64 `json:"diskReadMb"`
+	DiskWriteMb    float64 `json:"diskWriteMb"`
+	DiskReadIops   float64 `json:"diskReadIops"`
+	DiskWriteIops  float64 `json:"diskWriteIops"`
+	NetMb          float64 `json:"netMb"`
+	CpuPct         float64 `json:"cpuPct"`
+	MemPct         float64 `json:"memPct"`
+	DiskPct        float64 `json:"diskPct"`
+	CpuReadyMs     float64 `json:"cpuReadyMs"`
+	BalloonMb      float64 `json:"balloonMb"`
+	SwapMb         float64 `json:"swapMb"`
+	TagName        string  `json:"tagName,omitempty"`
+	TagDescription string  `json:"tagDescription,omitempty"`
+	Source         string  `json:"source,omitempty"`
 }
 
 type util3DHost struct {
-	Id            int64      `json:"id"`
-	Name          string     `json:"name"`
-	RackId        int64      `json:"rackId"`
-	Unit          int        `json:"unit"`
-	Cores         int        `json:"cores"`
-	RamGb         float64    `json:"ramGb"`
-	DiskReadMb    float64    `json:"diskReadMb"`
-	DiskWriteMb   float64    `json:"diskWriteMb"`
-	DiskReadIops  float64    `json:"diskReadIops"`
-	DiskWriteIops float64    `json:"diskWriteIops"`
-	NetMb         float64    `json:"netMb"`
-	CpuPct        float64    `json:"cpuPct"`
-	MemPct        float64    `json:"memPct"`
-	CpuReadyMs    float64    `json:"cpuReadyMs"`
-	BalloonMb     float64    `json:"balloonMb"`
-	SwapMb        float64    `json:"swapMb"`
-	Source        string     `json:"source,omitempty"`
-	VMs           []util3DVM `json:"vms"`
+	Id             int64      `json:"id"`
+	Name           string     `json:"name"`
+	RackId         int64      `json:"rackId"`
+	Unit           int        `json:"unit"`
+	Cores          int        `json:"cores"`
+	RamGb          float64    `json:"ramGb"`
+	DiskReadMb     float64    `json:"diskReadMb"`
+	DiskWriteMb    float64    `json:"diskWriteMb"`
+	DiskReadIops   float64    `json:"diskReadIops"`
+	DiskWriteIops  float64    `json:"diskWriteIops"`
+	NetMb          float64    `json:"netMb"`
+	CpuPct         float64    `json:"cpuPct"`
+	MemPct         float64    `json:"memPct"`
+	CpuReadyMs     float64    `json:"cpuReadyMs"`
+	BalloonMb      float64    `json:"balloonMb"`
+	SwapMb         float64    `json:"swapMb"`
+	TagName        string     `json:"tagName,omitempty"`
+	TagDescription string     `json:"tagDescription,omitempty"`
+	Source         string     `json:"source,omitempty"`
+	VMs            []util3DVM `json:"vms"`
 }
 
 type util3DDatastore struct {
@@ -333,6 +337,17 @@ func buildUtil3DData(o orm.Ormer, mode string, from, to, now time.Time) (*util3D
 		}
 	}
 
+	// Теги из справочника карточек серверов (в суточных VMRecord/HostRecord
+	// их нет; для ВМ используется VMRecord.ServerId -> ServerSprRecords).
+	vmServerIDs := make([]int64, 0, len(latestVMs))
+	for _, v := range latestVMs {
+		if v.ServerId > 0 {
+			vmServerIDs = append(vmServerIDs, v.ServerId)
+		}
+	}
+	hostTags := loadUtil3DServerTagMap(o, serverIds)
+	vmTags := loadUtil3DServerTagMap(o, vmServerIDs)
+
 	// Собираем кластеры по площадкам.
 	siteOut := map[int64]*util3DSite{}
 	clusterIndex := map[int64]*util3DCluster{}
@@ -378,6 +393,9 @@ func buildUtil3DData(o orm.Ormer, mode string, from, to, now time.Time) (*util3D
 			NetMb:  h.Net_usage_average,
 			CpuPct: utilDcPct(h.Cpu_usage_average), MemPct: utilDcPct(h.Mem_usage_average),
 			Source: "daily",
+		}
+		if tag, ok := hostTags[h.ServerId]; ok {
+			host.TagName, host.TagDescription = tag.Name, tag.Description
 		}
 		if hp, ok := hostPerfByID[h.Id]; ok {
 			host.CpuPct = utilDcPct(hp.Cpu_usage)
@@ -426,6 +444,9 @@ func buildUtil3DData(o orm.Ormer, mode string, from, to, now time.Time) (*util3D
 			DiskPct:    utilDcPct(v.Vm_PercentUsed),
 			CpuReadyMs: v.Cpu_ready_average, BalloonMb: v.Mem_balloon_average_mb, SwapMb: v.Mem_swap_average_mb,
 			Source: "daily",
+		}
+		if tag, ok := vmTags[v.ServerId]; ok {
+			vm.TagName, vm.TagDescription = tag.Name, tag.Description
 		}
 		if vp, ok := vmPerfByID[v.Id]; ok {
 			vm.CpuPct = utilDcPct(vp.Cpu_usage)
@@ -697,6 +718,7 @@ func buildUtil3DCurrentData(o orm.Ormer, now time.Time) (*util3DPayload, error) 
 				Cores: int(h.NumCPUCores), RamGb: h.MemorySizeGB,
 				DiskReadMb: dr, DiskWriteMb: dw, NetMb: net,
 				CpuPct: utilDcPct(cpu), MemPct: utilDcPct(mem), Source: "current",
+				TagName: h.TagName, TagDescription: h.TagDescription,
 			}
 			if cl.Datacenter == "" {
 				cl.Datacenter = h.Datacenter
@@ -728,6 +750,7 @@ func buildUtil3DCurrentData(o orm.Ormer, now time.Time) (*util3DPayload, error) 
 					DiskReadMb: dr, DiskWriteMb: dw, DiskReadIops: riops, DiskWriteIops: wiops, NetMb: net,
 					CpuPct: utilDcPct(cpu), MemPct: utilDcPct(mem), DiskPct: utilDcPct(vm.PercentUsed),
 					CpuReadyMs: ready, BalloonMb: balloon / 1024.0, SwapMb: swap / 1024.0, Source: "current",
+					TagName: vm.TagName, TagDescription: vm.TagDescription,
 				})
 				host.CpuReadyMs += ready
 				host.BalloonMb += balloon / 1024.0
@@ -1084,4 +1107,23 @@ func applyUtil3DDatastores(o orm.Ormer, clusters []*util3DCluster) {
 		sort.Slice(dsOut, func(i, j int) bool { return dsOut[i].Name < dsOut[j].Name })
 		cl.Datastores = dsOut
 	}
+}
+
+type util3DTag struct{ Name, Description string }
+
+func loadUtil3DServerTagMap(o orm.Ormer, ids []int64) map[int64]util3DTag {
+	out := map[int64]util3DTag{}
+	if len(ids) == 0 {
+		return out
+	}
+	var rows []models.ServerSprRecords
+	if _, err := models.ServerSprQS(o).Filter("Id__in", ids).All(&rows, "Id", "TagName", "TagDescription"); err != nil {
+		return out
+	}
+	for _, r := range rows {
+		if r.TagName != "" || r.TagDescription != "" {
+			out[r.Id] = util3DTag{Name: r.TagName, Description: r.TagDescription}
+		}
+	}
+	return out
 }
