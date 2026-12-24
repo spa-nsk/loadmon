@@ -201,7 +201,7 @@
                     min: 0,
                     max: chart.unit === '%' ? 100 : undefined,
                     labels: {
-                        formatter: function (v) { return (v === undefined || v === null) ? '' : v.toFixed(1); }
+                        formatter: function (v) { return (v === undefined || v === null) ? '' : LoadmonApexTheme.formatAxis(v); }
                     }
                 },
                 tooltip: {

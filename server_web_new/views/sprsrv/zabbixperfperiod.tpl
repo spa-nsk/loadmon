@@ -260,8 +260,7 @@ function zabbixPeriodNavigate() {
                         // единице измерения графика
                         formatter: function (v) {
                             if (v === undefined || v === null) return '';
-                            var digits = (chart.unit === 'МБ/с' || chart.unit === 'ГБ') ? 2 : 1;
-                            return v.toFixed(digits);
+                            return LoadmonApexTheme.formatAxis(v);
                         }
                     }
                 },

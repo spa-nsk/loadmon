@@ -52,20 +52,55 @@
         tooltip: { theme: "light" }
     };
 
+    // Мержит оформление осей с текущей конфигурацией графика, сохраняя
+    // formatter, min/max и другие настройки. Иначе updateOptions с одним
+    // yaxis.labels заменяет весь объект оси и PDF получает «сырые» числа
+    // вида 13.000000000000000.
+    function mergeExportAxis(axes) {
+        function one(axis) {
+            if (!axis || typeof axis !== "object") return axis;
+            var out = Object.assign({}, axis);
+            out.labels = Object.assign({}, axis.labels || {});
+            out.labels.style = Object.assign({}, out.labels.style || {}, { colors: EXPORT_TEXT_COLOR, fontWeight: 600 });
+            if (out.axisBorder) out.axisBorder = Object.assign({}, out.axisBorder, { color: EXPORT_GRID_COLOR });
+            if (out.axisTicks) out.axisTicks = Object.assign({}, out.axisTicks, { color: EXPORT_GRID_COLOR });
+            return out;
+        }
+        if (Array.isArray(axes)) return axes.map(one);
+        return one(axes);
+    }
+
+    function cloneConfig(value, seen) {
+        if (window.LoadmonApexTheme && window.LoadmonApexTheme.cloneConfig) {
+            return window.LoadmonApexTheme.cloneConfig(value);
+        }
+        try {
+            return JSON.parse(JSON.stringify(value));
+        } catch (e) {
+            return null;
+        }
+    }
+
     // Временно переключает график chart на контрастную "печатную" цветовую
     // схему, делает снимок (PNG dataURI) и возвращает исходное оформление
     // обратно - на экране пользователь по-прежнему видит график в своей
     // теме, в PDF попадает уже контрастный вариант. Возвращает Promise<string>
     // (data URI изображения).
     window.vmCaptureChartImage = function (chart, scale) {
-        var originalConfig;
+        var originalConfig = null;
         try {
-            originalConfig = JSON.parse(JSON.stringify(chart.w.config));
+            originalConfig = cloneConfig(chart.w.config);
         } catch (e) {
             originalConfig = null;
         }
 
-        return chart.updateOptions(EXPORT_STYLE_OVERRIDES, true, false).then(function () {
+        var overrides = Object.assign({}, EXPORT_STYLE_OVERRIDES);
+        if (chart.w && chart.w.config) {
+            if (chart.w.config.xaxis) overrides.xaxis = mergeExportAxis(chart.w.config.xaxis);
+            if (chart.w.config.yaxis) overrides.yaxis = mergeExportAxis(chart.w.config.yaxis);
+        }
+
+        return chart.updateOptions(overrides, true, false).then(function () {
             return chart.dataURI({ scale: scale || 2 });
         }).then(function (res) {
             var restore = originalConfig ? chart.updateOptions(originalConfig, true, false) : Promise.resolve();
