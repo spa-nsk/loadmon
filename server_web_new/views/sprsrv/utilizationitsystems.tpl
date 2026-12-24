@@ -45,9 +45,9 @@
 
 <div class="u3d-toolbar">
     <div class="btn-group btn-group-sm" role="group" id="u3dMode">
-        <button type="button" class="btn btn-outline-primary active" data-mode="3d">3 суток</button>
+        <button type="button" class="btn btn-outline-primary" data-mode="3d">3 суток</button>
         <button type="button" class="btn btn-outline-primary" data-mode="daily">Суточный</button>
-        <button type="button" class="btn btn-outline-primary" data-mode="current">Сейчас</button>
+        <button type="button" class="btn btn-outline-primary active" data-mode="current">Сейчас</button>
     </div>
     <span id="u3dDateRange" class="d-inline-flex align-items-center gap-1" hidden>
         <label class="small text-muted mb-0" for="u3dFrom">с</label>
@@ -60,7 +60,7 @@
         <option value="15">15 сек</option>
         <option value="30">30 сек</option>
         <option value="60">60 сек</option>
-        <option value="0">выкл</option>
+        <option value="0" selected>выкл</option>
     </select>
     <span class="small text-muted" id="u3dStatus">загрузка…</span>
 </div>
@@ -115,9 +115,9 @@
 <script>
 (function () {
     var state = {
-        mode: '3d', thresholds: { low: 5, warn: 75, crit: 95 },
+        mode: 'current', thresholds: { low: 5, warn: 75, crit: 95 },
         fromDate: '', toDate: '', itKey: '', serverNames: '', itData: null, openDetails: {},
-        reqSeq: 0, loading: false, lastLoadedAt: '', refreshSec: 15, timer: null
+        reqSeq: 0, loading: false, lastLoadedAt: '', refreshSec: 0, timer: null
     };
 
     function pctOf(v) {
