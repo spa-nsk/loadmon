@@ -120,6 +120,12 @@
 
             var title = document.createElement('h6');
             title.textContent = chart.title + (chart.unit ? ' (' + chart.unit + ')' : '');
+
+            if (chart.hint && window.LoadmonChartHints) {
+
+                LoadmonChartHints.attach(title, chart.hint);
+
+            }
             card.appendChild(title);
 
             var wrap = document.createElement('div');
@@ -212,7 +218,7 @@
             var apexChart = new ApexCharts(wrap, options);
             apexChart.render();
             if (window.LoadmonApexTheme) LoadmonApexTheme.register(apexChart);
-            renderedCharts.push({ title: chart.title + (chart.unit ? ' (' + chart.unit + ')' : ''), chart: apexChart });
+            renderedCharts.push({ title: chart.title + (chart.unit ? ' (' + chart.unit + ')' : ''), hint: chart.hint || '', chart: apexChart });
         });
 
         window.vmSaveChartsToPdf = function () {
@@ -228,6 +234,11 @@
                 periodLabel: 'Период: с {{.FromDate}} по {{.ToDate}} (записей: {{.RecordCount}})'
             };
 
+            var legendEntries = renderedCharts.filter(function (item) { return item.hint; })
+                .map(function (item) { return { title: item.title, hint: item.hint }; });
+            var legendPages = window.vmPdfLegendPageCount ? window.vmPdfLegendPageCount(legendEntries) : 0;
+            var totalPages = renderedCharts.length + legendPages;
+
             var chain = Promise.resolve();
             renderedCharts.forEach(function (item, i) {
                 chain = chain.then(function () {
@@ -238,12 +249,25 @@
                             chartTitle: item.title,
                             chartImgURI: imgURI,
                             pageNum: i + 1,
-                            totalPages: renderedCharts.length,
+                            totalPages: totalPages,
                             isFirstPage: i === 0
                         });
                     });
                 });
             });
+
+            if (window.vmAppendPdfLegend) {
+                chain = chain.then(function () {
+                    return window.vmAppendPdfLegend(pdf, {
+                        subTitle: meta.subTitle,
+                        resourcesLabel: meta.resourcesLabel,
+                        periodLabel: meta.periodLabel,
+                        entries: legendEntries,
+                        pageNumStart: renderedCharts.length + 1,
+                        totalPages: totalPages
+                    });
+                });
+            }
 
             chain.then(function () {
                 var fname = 'cluster_perf_period_{{.ClusterName}}_{{.FromDate}}_{{.ToDate}}.pdf';

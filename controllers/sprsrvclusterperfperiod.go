@@ -179,6 +179,7 @@ func (this *MainController) SprSrvClusterPerfPeriod() {
 		{Title: "Диск, OIO запись", Unit: "шт"},
 	}
 	for _, c := range charts {
+		c.Hint = reportChartHint(c.Title)
 		c.Min = make([]vmPerfSeriesPoint, 0, len(clRecs))
 		c.Avg = make([]vmPerfSeriesPoint, 0, len(clRecs))
 		c.Max = make([]vmPerfSeriesPoint, 0, len(clRecs))

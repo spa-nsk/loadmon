@@ -32,6 +32,8 @@
   <script src="/static/js/sidebars.js?v={{.StaticVer}}" class="astro-vvvwv3sm"></script>
   <script src="/static/js/color-modes.js?v={{.StaticVer}}"></script>
   <script src="/static/js/apex-theme.js?v={{.StaticVer}}"></script>
+  <link rel="stylesheet" href="/static/css/report-chart-hints.css?v={{.StaticVer}}">
+  <script src="/static/js/report-chart-hints.js?v={{.StaticVer}}"></script>
   <script src="/static/js2/jquery.min.js?v={{.StaticVer}}"></script>
 
   <style>

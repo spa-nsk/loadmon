@@ -78,6 +78,9 @@ func (this *MainController) SprSrvHostPerfDay() {
 		{Title: "Сеть, использование", Unit: "МБ/с", Series: map[string][]vmPerfSeriesPoint{"Net usage": make([]vmPerfSeriesPoint, 0, len(today))}},
 		{Title: "Сеть, dropped/errors", Unit: "пакеты", Series: map[string][]vmPerfSeriesPoint{"Dropped Rx": make([]vmPerfSeriesPoint, 0, len(today)), "Dropped Tx": make([]vmPerfSeriesPoint, 0, len(today)), "Errors Rx": make([]vmPerfSeriesPoint, 0, len(today)), "Errors Tx": make([]vmPerfSeriesPoint, 0, len(today))}},
 	}
+	for i := range charts {
+		charts[i].Hint = reportChartHint(charts[i].Title)
+	}
 	for _, p := range today {
 		t := p.Start.UnixMilli()
 		charts[0].Series["CPU usage"] = append(charts[0].Series["CPU usage"], vmPerfSeriesPoint{T: t, V: p.CPUUsage})

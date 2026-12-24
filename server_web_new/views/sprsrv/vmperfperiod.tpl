@@ -91,23 +91,6 @@
         background: var(--bs-secondary-bg) !important;
     }
 
-    .vm-perf-hint-popup {
-        position: fixed;
-        display: none;
-        z-index: 3000;
-        max-width: min(640px, calc(100vw - 32px));
-        padding: 0.7rem 0.85rem;
-        border: 1px solid var(--bs-border-color);
-        border-radius: 0.5rem;
-        background: var(--bs-body-bg);
-        color: var(--bs-body-color);
-        box-shadow: 0 0.5rem 1.5rem rgba(0, 0, 0, 0.22);
-        font-size: 0.875rem;
-        font-weight: 400;
-        line-height: 1.4;
-        white-space: normal;
-        pointer-events: none;
-    }
 </style>
 
 <script>
@@ -137,32 +120,6 @@
         // см. vmSaveChartsToPdf ниже)
         var renderedCharts = [];
 
-        // Полная расшифровка графика при наведении на его заголовок. Текст
-        // тот же, что попадает в PDF-раздел «Расшифровка графиков», без
-        // сокращения и обрезки.
-        var hintPopup = document.createElement('div');
-        hintPopup.className = 'vm-perf-hint-popup';
-        document.body.appendChild(hintPopup);
-        function showHintPopup(el) {
-            var text = el.getAttribute('data-hint');
-            if (!text) return;
-            hintPopup.textContent = text;
-            hintPopup.style.display = 'block';
-            var rect = el.getBoundingClientRect();
-            var popupRect = hintPopup.getBoundingClientRect();
-            var left = Math.min(Math.max(8, rect.left), window.innerWidth - popupRect.width - 8);
-            var top = rect.bottom + 8;
-            if (top + popupRect.height > window.innerHeight - 8) {
-                top = Math.max(8, rect.top - popupRect.height - 8);
-            }
-            hintPopup.style.left = left + 'px';
-            hintPopup.style.top = top + 'px';
-        }
-        function hideHintPopup() {
-            hintPopup.style.display = 'none';
-        }
-        window.addEventListener('scroll', hideHintPopup, true);
-        window.addEventListener('resize', hideHintPopup);
 
         chartsData.forEach(function (chart, idx) {
             var hasAgg = (chart.min && chart.min.length) || (chart.avg && chart.avg.length) || (chart.max && chart.max.length);
@@ -177,19 +134,8 @@
 
             var title = document.createElement('h6');
             title.textContent = chart.title + (chart.unit ? ' (' + chart.unit + ')' : '');
-            if (chart.hint) {
-                title.setAttribute('data-hint', chart.hint);
-                title.style.cursor = 'help';
-                title.addEventListener('mouseenter', function () { showHintPopup(title); });
-                title.addEventListener('mouseleave', hideHintPopup);
-                title.addEventListener('focus', function () { showHintPopup(title); });
-                title.addEventListener('blur', hideHintPopup);
-                title.tabIndex = 0;
-                var hint = document.createElement('span');
-                hint.className = 'text-muted ms-1';
-                hint.style.fontSize = '0.8em';
-                hint.textContent = 'ⓘ';
-                title.appendChild(hint);
+            if (chart.hint && window.LoadmonChartHints) {
+                LoadmonChartHints.attach(title, chart.hint);
             }
             card.appendChild(title);
 

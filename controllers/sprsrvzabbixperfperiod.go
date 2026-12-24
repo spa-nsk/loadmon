@@ -249,7 +249,7 @@ func (this *MainController) SprSrvZabbixPerfPeriod() {
 			if mk.keyParam != "" {
 				title = title + " — " + mk.keyParam
 			}
-			chart = &vmPerfChartData{Title: title, Unit: displayUnit(key.Units), Series: make(map[string][]vmPerfSeriesPoint)}
+			chart = &vmPerfChartData{Title: title, Unit: displayUnit(key.Units), Hint: reportChartHint(title), Series: make(map[string][]vmPerfSeriesPoint)}
 			chartByMetric[mk] = chart
 			chartOrder = append(chartOrder, mk)
 		}

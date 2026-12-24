@@ -320,4 +320,34 @@
             resolve();
         });
     };
+
+    // Количество страниц приложения с расшифровками (по 8 пунктов на страницу).
+    window.vmPdfLegendPageCount = function (entries) {
+        return Math.ceil((entries || []).length / 8);
+    };
+
+    // Добавляет в PDF страницы-приложения «Расшифровка графиков» с полным
+    // текстом пояснений. Возвращает Promise после добавления всех страниц.
+    window.vmAppendPdfLegend = function (pdf, opts) {
+        var entries = opts.entries || [];
+        var chunks = [];
+        for (var i = 0; i < entries.length; i += 8) {
+            chunks.push(entries.slice(i, i + 8));
+        }
+        var chain = Promise.resolve();
+        chunks.forEach(function (chunk, idx) {
+            chain = chain.then(function () {
+                return window.vmBuildPdfLegendPage(pdf, {
+                    subTitle: opts.subTitle,
+                    resourcesLabel: opts.resourcesLabel,
+                    periodLabel: opts.periodLabel,
+                    entries: chunk,
+                    pageNum: opts.pageNumStart + idx,
+                    totalPages: opts.totalPages,
+                    isFirstPage: false
+                });
+            });
+        });
+        return chain;
+    };
 })();

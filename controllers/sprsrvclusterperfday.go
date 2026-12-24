@@ -251,6 +251,9 @@ func (this *MainController) SprSrvClusterPerfDay() {
 			"Write outstanding IO": make([]vmPerfSeriesPoint, 0, len(todayPerf)),
 		}},
 	}
+	for i := range charts {
+		charts[i].Hint = reportChartHint(charts[i].Title)
+	}
 
 	for _, p := range todayPerf {
 		t := p.Start.UnixMilli()

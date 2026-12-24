@@ -99,6 +99,7 @@ func (this *MainController) SprLunMetricsRecent() {
 	charts := make([]*storageRecentChart, len(datastorePerfChartDefs))
 	for i := range charts {
 		charts[i] = &storageRecentChart{Title: datastorePerfChartDefs[i].Title, Unit: datastorePerfChartDefs[i].Unit,
+			Hint:   reportChartHint(datastorePerfChartDefs[i].Title),
 			Points: make([]vmPerfSeriesPoint, 0, len(samples))}
 	}
 	for i := range samples {
@@ -158,7 +159,8 @@ func (this *MainController) SprLunMetricsView() {
 
 	charts := make([]*vmPerfPeriodChart, len(datastorePerfChartDefs))
 	for i := range charts {
-		charts[i] = &vmPerfPeriodChart{Title: datastorePerfChartDefs[i].Title, Unit: datastorePerfChartDefs[i].Unit}
+		charts[i] = &vmPerfPeriodChart{Title: datastorePerfChartDefs[i].Title, Unit: datastorePerfChartDefs[i].Unit,
+			Hint: reportChartHint(datastorePerfChartDefs[i].Title)}
 	}
 
 	if to.Sub(from) <= 48*time.Hour {
