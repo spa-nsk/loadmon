@@ -748,8 +748,9 @@ type VMSprRecord struct {
 	KeyName              string `form:"KeyName"`       // формат Vcenter/Datacenter/Cluster/Vm_Name
 	Vm_Uuid              string `form:"Vm_Uuid"`
 	// Vm_InstanceUuid - VC-specific instance UUID (vSphere Config.InstanceUuid).
-	// Добавлено аддитивно 2026-12-11 для перехода на instance UUID; Vm_Uuid
-	// остаётся BIOS/SMBIOS UUID и пока используется для сопоставления.
+	// С 2026-12-24 используется как основной ключ сопоставления; Vm_Uuid
+	// остаётся BIOS/SMBIOS UUID для отображения и fallback (в т.ч. для
+	// исторических записей без Instance UUID).
 	Vm_InstanceUuid      string  `form:"Vm_InstanceUuid"`
 	Vm_GuestId           string  `form:"Vm_GuestId"`
 	Vm_Annotation        string  `form:"Vm_Annotation" csv:"-"`

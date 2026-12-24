@@ -38,14 +38,10 @@ import (
 // целиком, чтобы не удалить актуальные данные из-за временной
 // недоступности vCenter.
 //
-// ⚠️ ВМ сверяются по составному ключу "vCenter/Датацентр/Кластер/Имя" (тот
-// же формат, что использует VMMapList), а НЕ по UUID: в исходных данных
-// VMware встречаются виртуальные машины с дублирующимся UUID (известная,
-// пока не устранённая проблема данных), из-за чего UUID не может служить
-// надёжным уникальным идентификатором для сверки существования - при
-// коллизии UUID можно было бы случайно удалить ещё существующую ВМ только
-// потому, что другая ВМ с тем же UUID пропала. Уникальным для этой сверки
-// считается именно vCenter+Датацентр+Кластер+Имя.
+// ВМ сверяются по Instance UUID (vCenter+InstanceUuid) как основному ключу;
+// для исторических ВМ без Instance UUID остаётся fallback по
+// vCenter/Датацентр/Кластер/Имя. BIOS UUID для сверки существования не
+// используется (может совпадать у клонов/восстановленных копий).
 func (infra *VMInfrastructure) PruneStaleObjects(ctx context.Context, vc VCenter) error {
 	if infra.IsLockGetMetric() {
 		return nil
@@ -88,6 +84,7 @@ func (infra *VMInfrastructure) PruneStaleObjects(ctx context.Context, vc VCenter
 		return err
 	}
 	liveVMNameKeys := make(map[string]struct{}, len(vmRefs))
+	liveVMInstanceKeys := make(map[string]struct{}, len(vmRefs))
 	if len(vmRefs) > 0 {
 		var vms []mo.VirtualMachine
 		// "name" и "summary.runtime.host" достаточно, чтобы построить тот же
@@ -96,7 +93,7 @@ func (infra *VMInfrastructure) PruneStaleObjects(ctx context.Context, vc VCenter
 		// заполненный на этом же цикле опроса infra.HostMapList по хосту
 		// ВМ) - используем тот же приём здесь, чтобы ключи гарантированно
 		// совпадали по формату.
-		if err := pc.Retrieve(ctx, vmRefs, []string{"name", "summary.runtime.host"}, &vms); err != nil {
+		if err := pc.Retrieve(ctx, vmRefs, []string{"name", "summary.runtime.host", "config.instanceUuid"}, &vms); err != nil {
 			log.Printf("PruneStaleObjects: ошибка чтения имён ВМ %s: %v", vc.Hostname, err)
 			return err
 		}
@@ -109,6 +106,9 @@ func (infra *VMInfrastructure) PruneStaleObjects(ctx context.Context, vc VCenter
 				continue // хост этой ВМ ещё не в пуле - не можем построить ключ, пропускаем (сверка по ней в этом цикле не делается)
 			}
 			liveVMNameKeys[fmt.Sprintf("%s/%s/%s/%s", vc.Hostname, hi.Datacenter, hi.Cluster, vm.Name)] = struct{}{}
+			if vm.Config != nil && strings.TrimSpace(vm.Config.InstanceUuid) != "" {
+				liveVMInstanceKeys[vmUUIDMapKey(vc.Hostname, vm.Config.InstanceUuid)] = struct{}{}
+			}
 		}
 	}
 
@@ -143,10 +143,16 @@ func (infra *VMInfrastructure) PruneStaleObjects(ctx context.Context, vc VCenter
 		if !strings.HasPrefix(key, prefix) {
 			continue
 		}
-		if _, ok := liveVMNameKeys[key]; ok {
+		vmP, ok := infra.VMMapList.Get(key)
+		if ok && vmP != nil && strings.TrimSpace(vmP.InstanceUUID) != "" && len(liveVMInstanceKeys) > 0 {
+			// Instance UUID — основной ключ; BIOS/имя — fallback только для
+			// исторических ВМ без Instance UUID.
+			if _, live := liveVMInstanceKeys[vmUUIDMapKey(vc.Hostname, vmP.InstanceUUID)]; live {
+				continue
+			}
+		} else if _, live := liveVMNameKeys[key]; live {
 			continue
 		}
-		vmP, ok := infra.VMMapList.Get(key)
 		infra.VMMapList.Remove(key)
 		if ok && vmP != nil {
 			// Удаляем оба ключа переходного периода (BIOS и Instance), только
