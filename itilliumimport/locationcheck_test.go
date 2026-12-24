@@ -5,6 +5,8 @@ import (
 	"testing"
 
 	"loadmon/itilium"
+	"loadmon/locality"
+	"loadmon/models"
 )
 
 func locationCheckRow(code, status, where, placement string) itilium.CURow {
@@ -81,5 +83,41 @@ func TestAnalyzeCULocationNonStorageMultipleSegments(t *testing.T) {
 	out := analyzeCULocationRow(itilium.CUClassServers, row, nil)
 	if !hasText(out.Errors, "несколько шкафов") {
 		t.Fatalf("для не-СХД несколько шкафов должны быть ошибкой: %v", out.Errors)
+	}
+}
+
+func TestLocalityMatchWarningMoscow(t *testing.T) {
+	moscow := &locality.Match{Loc: &models.Locality{RegionCode: "45", Name: "Москва"}, Candidates: 2}
+	if got := localityMatchWarning("Москва", moscow); got != "" {
+		t.Fatalf("для Москвы с кодом ОКТМО предупреждений быть не должно: %q", got)
+	}
+	other := &locality.Match{Loc: &models.Locality{RegionCode: "50", Name: "Другой"}, Candidates: 2}
+	if got := localityMatchWarning("Другой", other); !strings.Contains(got, "неоднозначно") {
+		t.Fatalf("для нефедерального города неоднозначность остаётся предупреждением: %q", got)
+	}
+}
+
+func TestAnalyzeCULocationInStockOptional(t *testing.T) {
+	row := locationCheckRow("IT-7", "На складе", "", "")
+	out := analyzeCULocationRow(itilium.CUClassServers, row, nil)
+	if !out.Skipped || len(out.Errors) > 0 || len(out.Warnings) > 0 {
+		t.Fatalf("для статуса «На складе» пустые поля — норма: %+v", out)
+	}
+}
+
+func TestAnalyzeBladePlacementFromEnclosure(t *testing.T) {
+	row := itilium.CURow{
+		Code:   itilium.LabelValue{Value: "BL-1"},
+		Name:   itilium.LabelValue{Value: "blade-1"},
+		Status: itilium.LabelValue{Label: "В работе (эксплуатации)"},
+		Bucket: itilium.LabelValue{Value: "C7000-01"},
+	}
+	out := analyzeBladeLocationRow(row, map[string]bool{"C7000-01": true}, true)
+	if len(out.Errors) > 0 || len(out.Warnings) > 0 {
+		t.Fatalf("блейд без where/linksUnit должен быть корректен, если корзина найдена: %+v", out)
+	}
+	out = analyzeBladeLocationRow(row, map[string]bool{}, true)
+	if !hasText(out.Warnings, "корзина") {
+		t.Fatalf("отсутствующая корзина должна давать предупреждение: %v", out.Warnings)
 	}
 }
