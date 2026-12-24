@@ -121,7 +121,7 @@
         <div id="dvEditStatus" class="alert alert-info py-1 px-2 small d-none" role="status"></div>
         {{end}}
         <div class="dv-stage" id="dvStage">
-            <canvas id="dvCanvas"></canvas>
+            <canvas id="dvCanvas" title="Правая кнопка мыши по шкафу — меню действий"></canvas>
             <div id="dvTip" class="dv-tip" hidden></div>
             {{if .ITMode}}<div id="itCard" class="dv-tip it-card" hidden></div>{{end}}
             <div id="dvZoomInd" class="dv-zoom-ind">Масштаб: 100%</div>

@@ -189,7 +189,7 @@
             var cpuCell = '<td class="u3d-num' + (has ? problemCellClass(sv.cpuPct) : '') + '">' + (has ? fmt(sv.cpuPct) : '—') + '</td>';
             var memCell = '<td class="u3d-num' + (has ? problemCellClass(sv.memPct) : '') + '">' + (has ? fmt(sv.memPct) : '—') + '</td>';
             var diskCell = '<td class="u3d-num' + (hasDisk ? problemCellClass(sv.diskPct) : '') + '">' + (hasDisk ? fmt(sv.diskPct) : '—') + '</td>';
-            var attrs = ' class="u3d-it-server-row" data-id="' + escapeItHtml(sv.id) +
+            var attrs = ' class="u3d-it-server-row" title="Правая кнопка мыши — меню действий" data-id="' + escapeItHtml(sv.id) +
                 '" data-kind="' + escapeItHtml(sv.kind || '') +
                 '" data-vcenter="' + escapeItHtml(sv.vcenter || '') +
                 '" data-datacenter="' + escapeItHtml(sv.datacenter || '') +
@@ -249,7 +249,7 @@
             '<th class="u3d-num">чтение, МБ/с</th><th class="u3d-num">запись, МБ/с</th></tr>';
         list.forEach(function (d) {
             var hp = !!d.hasPerf;
-            var dsAttrs = ' class="u3d-it-ds-row"' +
+            var dsAttrs = ' class="u3d-it-ds-row" title="Правая кнопка мыши — меню действий"' +
                 ' data-vcenter="' + escapeItHtml(d.vcenter || '') + '"' +
                 ' data-datacenter="' + escapeItHtml(d.datacenter || '') + '"' +
                 ' data-cluster="' + escapeItHtml(d.cluster || '') + '"' +
@@ -272,7 +272,7 @@
             '<th class="u3d-num">чтение, МБ/с</th><th class="u3d-num">запись, МБ/с</th></tr>';
         list.forEach(function (l) {
             var hp = !!l.hasPerf;
-            var lunAttrs = ' class="u3d-it-lun-row"' +
+            var lunAttrs = ' class="u3d-it-lun-row" title="Правая кнопка мыши — меню действий"' +
                 ' data-storage-id="' + escapeItHtml(l.storageSystemsId || 0) + '"' +
                 ' data-vendor-lun-id="' + escapeItHtml(l.vendorLunId || '') + '"' +
                 ' data-lun-name="' + escapeItHtml(l.name || '') + '"';

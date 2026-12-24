@@ -126,7 +126,7 @@
         </thead>
         <tbody>
             {{range $st := .StorageSystemsList}}
-            <tr class="row-context-target" data-menu-id="stRowMenu{{$st.Id}}">
+            <tr class="row-context-target" data-menu-id="stRowMenu{{$st.Id}}" title="Правая кнопка мыши — меню действий">
                 <td class="text-end">{{$st.Id}}</td>
                 <td>
                     <svg class="bi power-led {{if eq $st.Power 1}}is-on{{else}}is-off{{end}}" aria-hidden="true" title="{{if eq $st.Power 1}}Включен{{else}}Выключен{{end}}"><use href="#power"></use></svg>

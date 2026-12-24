@@ -101,7 +101,7 @@
         </thead>
         <tbody>
             {{range $tl := .TapeLibrariesList}}
-            <tr class="row-context-target" data-menu-id="tlRowMenu{{$tl.Id}}">
+            <tr class="row-context-target" data-menu-id="tlRowMenu{{$tl.Id}}" title="Правая кнопка мыши — меню действий">
                 <td class="text-end">{{$tl.Id}}</td>
                 <td>
                     <span class="badge {{if eq $tl.ItiliumStatus 1}}text-bg-success{{else if eq $tl.ItiliumStatus 3}}text-bg-dark{{else if or (eq $tl.ItiliumStatus 2) (eq $tl.ItiliumStatus 5)}}text-bg-secondary{{else}}text-bg-light{{end}}">

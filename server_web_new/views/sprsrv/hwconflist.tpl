@@ -142,7 +142,7 @@
             </thead>
             <tbody>
                 {{range $hw := .HWConfigList}}
-                <tr class="row-context-target" data-menu-id="hwRowMenu{{$hw.Id}}">
+                <tr class="row-context-target" data-menu-id="hwRowMenu{{$hw.Id}}" title="Правая кнопка мыши — меню действий">
                     <td class="text-center"><input type="checkbox" class="hw-select" value="{{$hw.Id}}" onchange="hwUpdateBulkBtn()"></td>
                     <td class="text-end">{{$hw.Id}}</td>
                     <td>

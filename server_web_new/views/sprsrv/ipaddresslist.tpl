@@ -73,7 +73,7 @@
         </thead>
         <tbody>
             {{range $ip := .IPList}}
-            <tr class="row-context-target" data-menu-id="ipRowMenu{{$ip.Id}}">
+            <tr class="row-context-target" data-menu-id="ipRowMenu{{$ip.Id}}" title="Правая кнопка мыши — меню действий">
                 <td class="text-end">{{$ip.Id}}</td>
                 <td><a href="/sprsrv/ipaddressedit/{{$ip.Id}}" target="_blank">{{$ip.IPAddress}}</a></td>
                 <td>{{if $ip.MacAddress}}{{$ip.MacAddress}}{{else}}&mdash;{{end}}</td>

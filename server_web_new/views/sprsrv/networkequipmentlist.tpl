@@ -108,7 +108,7 @@
         </thead>
         <tbody>
             {{range $sw := .NetworkEquipmentList}}
-            <tr class="row-context-target" data-menu-id="swRowMenu{{$sw.Id}}">
+            <tr class="row-context-target" data-menu-id="swRowMenu{{$sw.Id}}" title="Правая кнопка мыши — меню действий">
                 <td class="text-end">{{$sw.Id}}</td>
                 <td>{{$sw.TypeName}}</td>
                 <td>

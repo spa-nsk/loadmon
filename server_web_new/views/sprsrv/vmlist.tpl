@@ -97,7 +97,7 @@
         </thead>
         <tbody>
             {{range $vm := .VMList}}
-            <tr class="row-context-target {{if $vm.PowerState}}vm-row-on{{end}}" data-menu-id="vmRowMenu{{$vm.ID}}" title="Правая кнопка мыши - меню действий">
+            <tr class="row-context-target {{if $vm.PowerState}}vm-row-on{{end}}" data-menu-id="vmRowMenu{{$vm.ID}}" title="Правая кнопка мыши — меню действий">
                 <td class="text-end">{{$vm.ID}}</td>
                 <td style="min-width:220px;">
                     <svg class="bi power-led {{if $vm.PowerState}}is-on{{else}}is-off{{end}}" aria-hidden="true" title="{{if $vm.PowerState}}Включена{{else}}Выключена{{end}}"><use href="#power"></use></svg>

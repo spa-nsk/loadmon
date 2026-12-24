@@ -55,7 +55,7 @@
         </thead>
         <tbody>
             {{range $l := .LocalityList}}
-            <tr class="row-context-target" data-menu-id="locRowMenu{{$l.Id}}">
+            <tr class="row-context-target" data-menu-id="locRowMenu{{$l.Id}}" title="Правая кнопка мыши — меню действий">
                 <td class="text-end">{{$l.Id}}</td>
                 <td><a href="/admin/localityedit/{{$l.Id}}" target="_blank">{{$l.Oktmo}}</a></td>
                 <td>{{$l.TypeShort}}</td>

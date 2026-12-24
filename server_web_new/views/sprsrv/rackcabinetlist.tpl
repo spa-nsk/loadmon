@@ -77,7 +77,7 @@
         </thead>
         <tbody>
             {{range $rc := .RackCabinetList}}
-            <tr class="row-context-target" data-menu-id="rcRowMenu{{$rc.Id}}">
+            <tr class="row-context-target" data-menu-id="rcRowMenu{{$rc.Id}}" title="Правая кнопка мыши — меню действий">
                 <td class="text-end">{{$rc.Id}}</td>
                 <td><a href="/sprsrv/rackcabinetedit/{{$rc.Id}}" target="_blank">{{$rc.Name}}</a></td>
                 <td>{{$rc.AltName}}</td>

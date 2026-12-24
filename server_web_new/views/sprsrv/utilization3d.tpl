@@ -1458,7 +1458,7 @@
                     '<th class="u3d-num" title="Скорость записи по данным vSphere PerformanceManager">запись, МБ/с</th></tr>';
                 datastores.forEach(function (ds) {
                     var hp = !!ds.hasPerf;
-                    html += '<tr class="u3d-ds-row" data-storage-id="' + (ds.storageSystemsId || 0) + '" data-storage-name="' + (ds.storageSystem || '') + '">' +
+                    html += '<tr class="u3d-ds-row" title="Правая кнопка мыши — меню действий" data-storage-id="' + (ds.storageSystemsId || 0) + '" data-storage-name="' + (ds.storageSystem || '') + '">' +
                         '<td>' + (ds.name || ds.uid || '—') + '</td><td>' + (ds.storageSystem || '—') + '</td>' +
                         '<td class="u3d-num">' + fmt(ds.capacityGb, 0) + '</td><td class="u3d-num">' + fmt(ds.freeSpaceGb, 0) + '</td>' +
                         '<td class="u3d-num' + problemCellClass(ds.percentUsed) + '">' + fmt(ds.percentUsed) + '</td>' +
@@ -1481,7 +1481,7 @@
                 var vopen = (state.expandAll || state.openDetails[vkey]) ? ' open' : '';
                 html += '<details data-key="vm" data-site="' + site.name + '" data-cluster="' + cl.name + '"' + vopen + '><summary>VM (' + vms.length + ')</summary><table><tr><th>VM</th><th class="u3d-num">vCPU, шт.</th><th class="u3d-num">RAM, ГБ</th><th class="u3d-num">CPU, %</th><th class="u3d-num">RAM, %</th><th class="u3d-num">диск, %</th><th class="u3d-num">ready, мс</th><th class="u3d-num">IOPS</th><th class="u3d-num">сеть, МБ/с</th></tr>';
                 vms.forEach(function (v) {
-                    var vmAttrs = ' class="u3d-vm-row"' +
+                    var vmAttrs = ' class="u3d-vm-row" title="Правая кнопка мыши — меню действий"' +
                         ' data-vcenter="' + escAttr(v.vcenter) + '"' +
                         ' data-datacenter="' + escAttr(v.datacenter) + '"' +
                         ' data-cluster="' + escAttr(v.cluster) + '"' +

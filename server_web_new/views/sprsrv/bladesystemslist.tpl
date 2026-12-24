@@ -93,7 +93,7 @@
         </thead>
         <tbody>
             {{range $bs := .BladeSystemsList}}
-            <tr class="row-context-target" data-menu-id="bsRowMenu{{$bs.Id}}">
+            <tr class="row-context-target" data-menu-id="bsRowMenu{{$bs.Id}}" title="Правая кнопка мыши — меню действий">
                 <td class="text-end">{{$bs.Id}}</td>
                 <td><a href="/sprsrv/bladesystemsedit-tab/{{$bs.Id}}" target="_blank">{{$bs.Name}}</a></td>
                 <td>

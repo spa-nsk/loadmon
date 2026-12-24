@@ -83,7 +83,7 @@
         </thead>
         <tbody>
             {{range $cl := .ClusterSprList}}
-            <tr class="row-context-target" data-menu-id="clRowMenu{{$cl.Id}}">
+            <tr class="row-context-target" data-menu-id="clRowMenu{{$cl.Id}}" title="Правая кнопка мыши — меню действий">
                 <td class="text-end">{{$cl.Id}}</td>
                 <td><a href="/sprsrv/clusterspredit/{{$cl.Id}}" target="_blank">{{$cl.Name}}</a></td>
                 <td>{{$cl.Vcenter}}</td>

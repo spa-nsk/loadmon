@@ -93,7 +93,7 @@
         </thead>
         <tbody>
             {{range $sv := .StorageVolumesList}}
-            <tr class="row-context-target" data-menu-id="svRowMenu{{$sv.Id}}">
+            <tr class="row-context-target" data-menu-id="svRowMenu{{$sv.Id}}" title="Правая кнопка мыши — меню действий">
                 <td class="text-center"><input type="checkbox" class="sv-select" value="{{$sv.Id}}" onchange="svUpdateBulkBtn()"></td>
                 <td class="text-end">{{$sv.Id}}</td>
                 <td>
