@@ -33,20 +33,20 @@
 <div class="row g-3 mb-3">
     <div class="col-12 col-xl-6">
         <div class="util-card">
-            <h6>СХД - заполненность, %</h6>
+            <h6 data-hint="Показывает заполнение СХД и пулов, %. Высокое или растущее значение — риск нехватки места и отказа размещения данных; низкое — резерв, который можно использовать для консолидации. Смотреть вместе с топ-30 LUN и заполнением пулов.">СХД - заполненность, %<span class="loadmon-chart-hint-icon">ⓘ</span></h6>
             <div id="utilHeatmapStorage" class="util-heatmap"></div>
         </div>
     </div>
     <div class="col-12 col-xl-6">
         <div class="util-card">
-            <h6>LUN - заполненность, % (топ-30 самых занятых)</h6>
+            <h6 data-hint="Топ-30 наиболее заполненных LUN, %. Показывает, где раньше всего закончится место; высокие значения — кандидаты на расширение, перенос данных или очистку. Для руководителя это карта рисков по системе хранения.">LUN - заполненность, % (топ-30 самых занятых)<span class="loadmon-chart-hint-icon">ⓘ</span></h6>
             <div id="utilHeatmapLun" class="util-heatmap"></div>
         </div>
     </div>
 </div>
 
 <div class="util-card mb-3">
-    <h6>Структура оборудования: vCenter → кластер → хост / VM</h6>
+    <h6 data-hint="Иерархия vCenter → кластер → хост/ВМ с цветовой индикацией: перегруз, недоиспользование или норма. Помогает быстро увидеть, на каком уровне и у какого объекта сосредоточена нагрузка или свободный резерв.">Структура оборудования: vCenter → кластер → хост / VM<span class="loadmon-chart-hint-icon">ⓘ</span></h6>
     <div class="text-muted small mb-2"><span class="util-legend-dot util-legend-danger"></span>перегруз &nbsp;<span class="util-legend-dot util-legend-warning"></span>недоиспользование &nbsp;<span class="util-legend-dot util-legend-normal"></span>норма</div>
     <div id="utilTree" class="util-tree"></div>
 </div>
@@ -54,13 +54,13 @@
 <div class="row g-3 mb-3">
     <div class="col-12 col-xl-6">
         <div class="util-card">
-            <h6>Кластеры и хосты по загрузке CPU, %</h6>
+            <h6 data-hint="Сравнение загрузки CPU кластеров и хостов, %. Высокие значения указывают на риск нехватки CPU и задержек, низкие — на резерв для консолидации. Смотреть вместе с CPU ready и latency.">Кластеры и хосты по загрузке CPU, %<span class="loadmon-chart-hint-icon">ⓘ</span></h6>
             <div id="utilBarClustersHosts" class="util-chart-box"></div>
         </div>
     </div>
     <div class="col-12 col-xl-6">
         <div class="util-card">
-            <h6>Перегруженные VM (CPU avg ≥ 85%)</h6>
+            <h6 data-hint="ВМ с высокой средней загрузкой CPU (≥85%). Это кандидаты на увеличение vCPU, перенос на менее загруженный хост или пересмотр профиля нагрузки; важно проверить CPU ready/latency, чтобы отличить полезную нагрузку от конкуренции.">Перегруженные VM (CPU avg ≥ 85%)<span class="loadmon-chart-hint-icon">ⓘ</span></h6>
             <div id="utilBarVmTop" class="util-chart-box"></div>
         </div>
     </div>
@@ -69,14 +69,14 @@
 <div class="row g-3 mb-3">
     <div class="col-12 col-xl-6">
         <div class="util-card">
-            <h6>Кандидаты на right-sizing / отключение (CPU max &lt; 5%)</h6>
+            <h6 data-hint="ВМ с очень низкой максимальной загрузкой CPU (ниже 5%). Кандидаты на уменьшение vCPU, консолидацию или отключение; перед решением проверьте память, диск и бизнес-критичность ВМ.">Кандидаты на right-sizing / отключение (CPU max &lt; 5%)<span class="loadmon-chart-hint-icon">ⓘ</span></h6>
             <div id="utilBarVmIdle" class="util-chart-box"></div>
         </div>
     </div>
 </div>
 
 <div class="util-card mb-3">
-    <h6>Риски и рекомендации по оптимизации</h6>
+    <h6 data-hint="Сводная таблица выявленных рисков перегруза и недоиспользования с рекомендациями. Используйте как список приоритетов для руководителя: сначала категории с высоким риском и наибольшим эффектом от оптимизации.">Риски и рекомендации по оптимизации<span class="loadmon-chart-hint-icon">ⓘ</span></h6>
     {{if gt .RisksTotal .RisksShown}}
     <div class="text-muted small mb-2">Показаны {{.RisksShown}} наиболее критичных записей из {{.RisksTotal}} - отсортировано по степени риска, затем по значению метрики.</div>
     {{end}}
@@ -101,7 +101,7 @@
 </div>
 
 <div class="util-card mb-3">
-    <h6>Данных недостаточно? Предложения по дополнительным методам сбора</h6>
+    <h6 data-hint="Перечень показателей, которых не хватает для полной оценки утилизации. Помогает понять ограничения отчёта и спланировать доработки сбора метрик; не является ошибкой данных.">Данных недостаточно? Предложения по дополнительным методам сбора<span class="loadmon-chart-hint-icon">ⓘ</span></h6>
     <div class="text-muted small mb-2">Оценка построена на данных, которые уже собирает loadmon (суточные агрегаты ClusterRecord/HostRecord/VMRecord, справочники StorageSystems/StorageVolumes). Ниже - выявленные пробелы, для устранения которых потребуются доработки сбора метрик.</div>
     <ul id="utilDataGapsList" class="util-gaps-list mb-0"></ul>
 </div>

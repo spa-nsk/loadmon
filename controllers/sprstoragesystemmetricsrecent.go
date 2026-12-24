@@ -18,6 +18,7 @@ import (
 type storageRecentChart struct {
 	Title  string              `json:"title"`
 	Unit   string              `json:"unit"`
+	Hint   string              `json:"hint,omitempty"`
 	Points []vmPerfSeriesPoint `json:"points"`
 }
 
@@ -110,6 +111,7 @@ func (this *MainController) SprStorageSystemMetricsRecent() {
 		{Title: "Задержка записи", Unit: "мс"},
 	}
 	for _, c := range charts {
+		c.Hint = reportChartHint(c.Title)
 		c.Points = make([]vmPerfSeriesPoint, 0, len(samples))
 	}
 

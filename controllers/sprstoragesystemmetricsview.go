@@ -128,6 +128,7 @@ func (this *MainController) SprStorageSystemMetricsView() {
 		{Title: "Задержка записи", Unit: "мс"},
 	}
 	for _, c := range charts {
+		c.Hint = reportChartHint(c.Title)
 		c.Min = make([]vmPerfSeriesPoint, 0, len(recs))
 		c.Avg = make([]vmPerfSeriesPoint, 0, len(recs))
 		c.Max = make([]vmPerfSeriesPoint, 0, len(recs))

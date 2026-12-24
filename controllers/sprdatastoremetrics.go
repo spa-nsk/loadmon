@@ -92,6 +92,7 @@ func (this *MainController) SprDatastoreMetricsRecent() {
 	charts := make([]*storageRecentChart, len(datastorePerfChartDefs))
 	for i := range charts {
 		charts[i] = &storageRecentChart{Title: datastorePerfChartDefs[i].Title, Unit: datastorePerfChartDefs[i].Unit,
+			Hint:   reportChartHint(datastorePerfChartDefs[i].Title),
 			Points: make([]vmPerfSeriesPoint, 0, len(samples))}
 	}
 	for i := range samples {
@@ -213,9 +214,10 @@ func (this *MainController) SprDatastoreMetricsView() {
 	charts := make([]*vmPerfPeriodChart, len(datastorePerfChartDefs))
 	for i := range charts {
 		charts[i] = &vmPerfPeriodChart{Title: datastorePerfChartDefs[i].Title, Unit: datastorePerfChartDefs[i].Unit,
-			Min: make([]vmPerfSeriesPoint, 0, len(keys)),
-			Avg: make([]vmPerfSeriesPoint, 0, len(keys)),
-			Max: make([]vmPerfSeriesPoint, 0, len(keys))}
+			Hint: reportChartHint(datastorePerfChartDefs[i].Title),
+			Min:  make([]vmPerfSeriesPoint, 0, len(keys)),
+			Avg:  make([]vmPerfSeriesPoint, 0, len(keys)),
+			Max:  make([]vmPerfSeriesPoint, 0, len(keys))}
 	}
 	for _, k := range keys {
 		bucket := byBucket[k]

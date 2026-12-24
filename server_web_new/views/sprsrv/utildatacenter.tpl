@@ -424,6 +424,21 @@
 
 <script>
 (function () {
+    var UDC_CHART_HINTS = {
+        "CPU площадки": "Загрузка физических CPU площадки, %. Низкая — резерв для консолидации; высокая — риск нехватки CPU и задержек. Смотреть вместе с CPU ready/latency.",
+        "RAM площадки": "Использование оперативной памяти площадки, %. Высокое или растущее значение — риск нехватки памяти и деградации ВМ; низкое — резерв для размещения.",
+        "СХД площадки": "Заполнение системы хранения площадки, %. Высокое или растущее значение — риск нехватки места; низкое — резерв для консолидации данных.",
+        "CPU": "Загрузка CPU кластера, %. Рост — риск CPU-конкуренции и задержек; низкая — резерв для консолидации.",
+        "RAM": "Загрузка RAM кластера, %. Рост — риск нехватки памяти; низкая — резерв для консолидации.",
+        "Кластеры": "Список кластеров площадки с количеством хостов/ВМ и загрузкой CPU/RAM. Помогает увидеть перегруженные и недоиспользуемые кластеры.",
+        "Сравнение": "Сравнение загрузки площадок по CPU/RAM/СХД, %. Показывает перекос нагрузки между площадками: высокие значения — кандидаты на перераспределение, низкие — на консолидацию.",
+        "Разница": "Таблица показывает разницу утилизации между площадками относительно наименее загруженной. Помогает руководителю увидеть, где нагрузка распределена неравномерно."
+    };
+    function attachUdcHint(el, key) {
+        if (el && window.LoadmonChartHints && UDC_CHART_HINTS[key]) {
+            LoadmonChartHints.attach(el, UDC_CHART_HINTS[key]);
+        }
+    }
     var dcData = {{.DcDataJSON}};
     var dcNames = {{.DcNamesJSON}};
     var dcCompare = {{.DcCompareJSON}};
@@ -517,6 +532,7 @@
             '<div class="udc-gauge-title">' + title + '</div>' +
             '<div class="udc-gauge-figures">' + usedText + ' <small>из ' + totalText + '</small></div>' +
             '<span class="udc-badge udc-badge-' + t + '">' + LABEL[t] + '</span>';
+        attachUdcHint(meta.querySelector('.udc-gauge-title'), title);
         wrap.appendChild(meta);
 
         canvas._redraw = function () { drawGauge(canvas, pct, size); };
@@ -545,6 +561,7 @@
         var nameEl = document.createElement('div');
         nameEl.className = 'udc-mini-gauge-name';
         nameEl.textContent = name;
+        attachUdcHint(nameEl, name);
         wrap.appendChild(nameEl);
         var figEl = document.createElement('div');
         figEl.className = 'udc-mini-gauge-figures';
@@ -613,6 +630,7 @@
         var clustersCard = document.createElement('div');
         clustersCard.className = 'udc-card';
         clustersCard.innerHTML = '<h6>Кластеры на площадке «' + name + '»</h6>';
+        attachUdcHint(clustersCard.querySelector('h6'), 'Кластеры');
         var grid = document.createElement('div');
         grid.className = 'udc-cluster-grid';
         if (!(dc.clusters || []).length) {
@@ -731,6 +749,7 @@
         var chartCard = document.createElement('div');
         chartCard.className = 'udc-card mb-3';
         chartCard.innerHTML = '<h6>Сравнение загрузки площадок по CPU / RAM / СХД, %</h6>';
+        attachUdcHint(chartCard.querySelector('h6'), 'Сравнение');
         var redrawList = [];
         dcs.forEach(function (dc) {
             var row = document.createElement('div');
@@ -781,6 +800,7 @@
         tableCard.className = 'udc-card';
         tableCard.innerHTML = '<h6>Разница утилизации между площадками</h6>' +
             '<div class="text-muted small mb-2">Ячейка окрашена по собственному порогу значения (как индикаторы выше). Колонки "Разница с мин." показывают, насколько сильнее загружена эта площадка по сравнению с наименее загруженной - помогает быстро увидеть перекос нагрузки между площадками.</div>';
+        attachUdcHint(tableCard.querySelector('h6'), 'Разница');
         var wrap = document.createElement('div');
         wrap.className = 'table-responsive';
         var table = document.createElement('table');

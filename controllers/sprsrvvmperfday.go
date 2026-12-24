@@ -26,6 +26,7 @@ type vmPerfSeriesPoint struct {
 type vmPerfChartData struct {
 	Title  string                         `json:"title"`
 	Unit   string                         `json:"unit"`
+	Hint   string                         `json:"hint,omitempty"`
 	Series map[string][]vmPerfSeriesPoint `json:"series"`
 }
 
@@ -179,6 +180,9 @@ func (this *MainController) SprSrvVMPerfDay() {
 			"Read outstanding IO":  make([]vmPerfSeriesPoint, 0, len(todayPerf)),
 			"Write outstanding IO": make([]vmPerfSeriesPoint, 0, len(todayPerf)),
 		}},
+	}
+	for i := range charts {
+		charts[i].Hint = reportChartHint(charts[i].Title)
 	}
 
 	for _, p := range todayPerf {

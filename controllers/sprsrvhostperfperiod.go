@@ -100,6 +100,7 @@ func (this *MainController) SprSrvHostPerfPeriod() {
 		{Title: "Сеть, errors Tx", Unit: "пакеты"},
 	}
 	for _, c := range charts {
+		c.Hint = reportChartHint(c.Title)
 		c.Min = make([]vmPerfSeriesPoint, 0, len(recs))
 		c.Avg = make([]vmPerfSeriesPoint, 0, len(recs))
 		c.Max = make([]vmPerfSeriesPoint, 0, len(recs))

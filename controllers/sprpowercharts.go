@@ -435,7 +435,7 @@ func (this *MainController) powerPage(mode string) {
 		return
 	}
 
-	chart := &vmPerfPeriodChart{Title: "Потребляемая мощность", Unit: "Вт"}
+	chart := &vmPerfPeriodChart{Title: "Потребляемая мощность", Unit: "Вт", Hint: reportChartHint("Потребляемая мощность")}
 	count := 0
 	if kind != "blade" { // у корзины детальных данных нет
 		raw, err := powerRaw(o, members, rawFrom, rawTo)
