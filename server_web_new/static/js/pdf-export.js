@@ -244,4 +244,80 @@
             img.src = opts.chartImgURI;
         });
     };
+
+    // Строит страницу-приложение PDF со списком графиков и их расшифровками.
+    // Использует тот же header/footer, что и страницы с графиками. На одной
+    // странице — две колонки; вызывающий код передаёт уже разбитый на страницы
+    // массив entries.
+    window.vmBuildPdfLegendPage = function (pdf, opts) {
+        return new Promise(function (resolve) {
+            var canvas = document.createElement("canvas");
+            canvas.width = PAGE_W;
+            canvas.height = PAGE_H;
+            var ctx = canvas.getContext("2d");
+
+            var generatedAt = new Date().toLocaleString("ru-RU", {
+                day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit"
+            });
+            var area = drawHeaderFooter(ctx, {
+                subTitle: opts.subTitle,
+                resourcesLabel: opts.resourcesLabel,
+                periodLabel: opts.periodLabel,
+                chartTitle: "Расшифровка графиков",
+                pageNum: opts.pageNum,
+                totalPages: opts.totalPages,
+                generatedAt: generatedAt
+            });
+
+            var entries = opts.entries || [];
+            var gap = 36;
+            var colW = (PAGE_W - area.marginX * 2 - gap) / 2;
+            var half = Math.ceil(entries.length / 2);
+            var columns = [entries.slice(0, half), entries.slice(half)];
+
+            function wrapLines(text, maxWidth) {
+                var words = String(text || "").split(/\s+/);
+                var lines = [];
+                var line = "";
+                words.forEach(function (word) {
+                    if (!word) return;
+                    var test = line ? line + " " + word : word;
+                    if (line && ctx.measureText(test).width > maxWidth) {
+                        lines.push(line);
+                        line = word;
+                    } else {
+                        line = test;
+                    }
+                });
+                if (line) lines.push(line);
+                return lines;
+            }
+
+            columns.forEach(function (column, ci) {
+                var x = area.marginX + ci * (colW + gap);
+                var y = area.chartAreaTop + 4;
+                column.forEach(function (entry) {
+                    var fitted = fitText(ctx, entry.title || "", colW, 18, 14, "700");
+                    ctx.fillStyle = COLOR_ACCENT;
+                    ctx.font = "700 " + fitted.px + "px " + FONT_STACK;
+                    ctx.fillText(fitted.text, x, y);
+                    y += 24;
+                    ctx.fillStyle = COLOR_TEXT;
+                    ctx.font = "15px " + FONT_STACK;
+                    var lines = wrapLines(entry.hint, colW);
+                    lines.forEach(function (line) {
+                        ctx.fillText(line, x, y);
+                        y += 20;
+                    });
+                    y += 16;
+                });
+            });
+
+            if (!opts.isFirstPage) pdf.addPage();
+            var pdfW = pdf.internal.pageSize.getWidth();
+            var pdfH = pdf.internal.pageSize.getHeight();
+            pdf.addImage(canvas.toDataURL("image/jpeg", 0.95), "JPEG", 0, 0, pdfW, pdfH);
+            resolve();
+        });
+    };
 })();
