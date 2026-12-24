@@ -173,12 +173,17 @@ func loadServerStateSources(o orm.Ormer) *serverStateSources {
 
 	// --- справочники, на которые ссылаются записи ---
 	var vms []*models.VMSprRecord
-	if _, err := o.QueryTable(new(models.VMSprRecord)).All(&vms, "Id", "Vcenter", "Datacenter", "Cluster", "ClusterId", "Vm_Name", "Vm_Uuid", "Vm_PowerState"); err != nil {
+	if _, err := o.QueryTable(new(models.VMSprRecord)).All(&vms, "Id", "Vcenter", "Datacenter", "Cluster", "ClusterId", "Vm_Name", "Vm_Uuid", "Vm_InstanceUuid", "Vm_PowerState"); err != nil {
 		log.Println("serverstate: чтение vm_spr_record:", err)
 	}
 	for _, v := range vms {
 		s.vmSpr[v.Id] = v
 	}
+	localVMs := make([]*vsphere.VMPoint, 0, len(s.vmByKey))
+	for _, vm := range s.vmByKey {
+		localVMs = append(localVMs, vm)
+	}
+	logInstanceUUIDDiagnostics(vms, localVMs)
 	// основная запись vm_spr_record для каждой ВМ пула: с точным совпадением
 	// ключа (с учётом регистра имени), при равенстве - с большим Id (новее)
 	s.vmPrimary = map[*vsphere.VMPoint]int64{}
