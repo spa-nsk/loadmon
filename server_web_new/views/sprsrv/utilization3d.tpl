@@ -86,13 +86,13 @@
 
 <div class="u3d-toolbar">
     <div class="btn-group btn-group-sm" role="group" id="u3dMode">
-        <button type="button" class="btn btn-outline-primary active" data-mode="3d">3 суток</button>
+        <button type="button" class="btn btn-outline-primary" data-mode="3d">3 суток</button>
         <button type="button" class="btn btn-outline-primary" data-mode="daily">Суточный</button>
-        <button type="button" class="btn btn-outline-primary" data-mode="current">Сейчас</button>
+        <button type="button" class="btn btn-outline-primary active" data-mode="current">Сейчас</button>
     </div>
     <div class="btn-group btn-group-sm" role="group" id="u3dView">
-        <button type="button" class="btn btn-outline-primary active" data-view="3d">3D</button>
-        <button type="button" class="btn btn-outline-primary" data-view="cards">Карточки</button>
+        <button type="button" class="btn btn-outline-primary" data-view="3d">3D</button>
+        <button type="button" class="btn btn-outline-primary active" data-view="cards">Карточки</button>
         <button type="button" class="btn btn-outline-primary" data-view="equipment">Оборудование</button>
     </div>
     <select id="u3dCardSort" class="form-select form-select-sm" style="display:none;max-width:170px">
@@ -206,7 +206,7 @@
     // обрывало весь скрипт и страница навсегда оставалась «загрузка…».
     var THREE = window.THREE;
 
-    var state = { mode: '3d', metric: 'cpu', site: '', data: null, series: [], timeIndex: 0, timer: null, fitCamera: true, onlyProblems: false, vmLabels: false, thresholds: { low: 5, warn: 75, crit: 95 }, clusterPos: {}, clusterId: '', view: 'cards', cardSort: 'name', openDetails: {}, paused: false, search: '', playing: false, playTimer: null, refreshSec: 15, expandAll: false, fromDate: '', toDate: '', reqSeq: 0, loading: false, lastLoadedAt: '', lastLoadedLabel: '', isAdmin: false, webglError: '' };
+    var state = { mode: 'current', metric: 'cpu', site: '', data: null, series: [], timeIndex: 0, timer: null, fitCamera: true, onlyProblems: false, vmLabels: false, thresholds: { low: 5, warn: 75, crit: 95 }, clusterPos: {}, clusterId: '', view: 'cards', cardSort: 'name', openDetails: {}, paused: false, search: '', playing: false, playTimer: null, refreshSec: 0, expandAll: false, fromDate: '', toDate: '', reqSeq: 0, loading: false, lastLoadedAt: '', lastLoadedLabel: '', isAdmin: false, webglError: '' };
     var scene, camera, renderer, root, raycaster, pointer = THREE ? new THREE.Vector2() : null, objects = [];
     var selected = null, downPos = null, moved = false, labels = [];
 
@@ -1541,7 +1541,7 @@
         document.querySelectorAll('#u3dView button').forEach(function (b) {
             b.classList.toggle('active', b.dataset.view === state.view);
         });
-        try { localStorage.setItem('u3dView', state.view); } catch (e) {}
+        try { localStorage.setItem('u3dViewV2', state.view); } catch (e) {}
         if (isCards && state.data) {
             if (state.site === '__all__') {
                 renderAllCards();
@@ -1562,14 +1562,17 @@
         }
     }
 
+    // V2-ключи: с 2026-12-24 дефолты страницы — «Сейчас», автообновление
+    // выключено, вид «Карточки». Старые сохранённые u3dView/u3dRefreshSec
+    // игнорируются, чтобы новые дефолты применились сразу.
     function loadViewPrefs() {
         try {
-            var v = localStorage.getItem('u3dView');
+            var v = localStorage.getItem('u3dViewV2');
             if (v === 'cards' || v === '3d' || v === 'equipment') state.view = v;
             else state.view = 'cards'; // по умолчанию показываем читаемые карточки
             var s = localStorage.getItem('u3dCardSort');
             if (s) state.cardSort = s;
-            var rs = localStorage.getItem('u3dRefreshSec');
+            var rs = localStorage.getItem('u3dRefreshSecV2');
             if (rs !== null) state.refreshSec = parseInt(rs, 10) || 0;
         } catch (e) {}
         var sortSel = document.getElementById('u3dCardSort');
@@ -1827,7 +1830,7 @@
     document.getElementById('u3dTime').addEventListener('input', function (e) { stopPlayback(); state.timeIndex = Number(e.target.value); showTimelineValue(); applyTimeline(); });
     document.getElementById('u3dRefreshSec').addEventListener('change', function (e) {
         state.refreshSec = parseInt(e.target.value, 10) || 0;
-        try { localStorage.setItem('u3dRefreshSec', String(state.refreshSec)); } catch (e2) {}
+        try { localStorage.setItem('u3dRefreshSecV2', String(state.refreshSec)); } catch (e2) {}
         restartTimer();
         document.getElementById('u3dStatus').textContent = state.refreshSec
             ? 'автообновление каждые ' + state.refreshSec + ' с'
