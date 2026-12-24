@@ -262,8 +262,8 @@
             var legendEntries = renderedCharts.filter(function (item) { return item.hint; })
                 .map(function (item) { return { title: item.title, hint: item.hint }; });
             var legendChunks = [];
-            for (var li = 0; li < legendEntries.length; li += 12) {
-                legendChunks.push(legendEntries.slice(li, li + 12));
+            for (var li = 0; li < legendEntries.length; li += 8) {
+                legendChunks.push(legendEntries.slice(li, li + 8));
             }
             var totalPages = renderedCharts.length + legendChunks.length;
 
