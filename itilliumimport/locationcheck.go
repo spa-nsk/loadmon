@@ -123,20 +123,50 @@ func CheckCULocations(ctx context.Context) (*CULocationCheckResult, error) {
 		cuStatus = itilium.CUStatusAll
 	}
 
-	res := &CULocationCheckResult{GeneratedAt: time.Now().Local()}
+	type fetchedClass struct {
+		cuClass int
+		rows    []itilium.CURow
+		err     error
+	}
+	fetched := make([]fetchedClass, 0, len(syncCUClasses))
 	for _, cuClass := range syncCUClasses {
+		rows, fetchErr := fetchAllCU(ctx, api, cuClass, cuStatus)
+		fetched = append(fetched, fetchedClass{cuClass: cuClass, rows: rows, err: fetchErr})
+	}
+
+	// Для блейд-серверов размещение берётся из корзины: заранее собираем
+	// имена корзин (КЕ 159), чтобы проверить ссылку Bucket у КЕ 142.
+	enclosureNames := map[string]bool{}
+	enclosuresKnown := false
+	for _, fc := range fetched {
+		if fc.cuClass != itilium.CUClassBladeEnclosures || fc.err != nil {
+			continue
+		}
+		enclosuresKnown = true
+		for _, row := range fc.rows {
+			if name := cuTrim(row.Name); name != "" {
+				enclosureNames[name] = true
+			}
+		}
+	}
+
+	res := &CULocationCheckResult{GeneratedAt: time.Now().Local()}
+	for _, fc := range fetched {
+		cuClass := fc.cuClass
 		cs := CULocationClassSummary{CUClass: cuClass, ClassName: itilium.CUClassName(cuClass)}
 		if cs.ClassName == "" {
 			cs.ClassName = fmt.Sprintf("КЕ %d", cuClass)
 		}
-		rows, fetchErr := fetchAllCU(ctx, api, cuClass, cuStatus)
-		if fetchErr != nil {
-			cs.FetchError = fetchErr.Error()
+		if fc.err != nil {
+			cs.FetchError = fc.err.Error()
 			res.Classes = append(res.Classes, cs)
 			continue
 		}
-		for _, row := range rows {
+		for _, row := range fc.rows {
 			rr := analyzeCULocationRow(cuClass, row, rs)
+			if cuClass == itilium.CUClassBlades {
+				rr = analyzeBladeLocationRow(row, enclosureNames, enclosuresKnown)
+			}
 			rr.ClassName = cs.ClassName
 			res.Rows = append(res.Rows, rr)
 			cs.Total++
@@ -211,6 +241,79 @@ func cuLocationParsed(where string, rs *locality.Resolver) *locality.Location {
 	return locality.ParseLocation(where, isLocality)
 }
 
+// isFederalCityMatch — города федерального значения (Москва, СПб,
+// Севастополь) заводятся в справочнике с отдельным кодом ОКТМО (см.
+// locality/load.go:federalCities). Одноимённые записи не должны давать
+// предупреждение «неоднозначно» для Москвы и других федеральных городов.
+func isFederalCityMatch(m *locality.Match) bool {
+	if m == nil || m.Loc == nil {
+		return false
+	}
+	switch strings.TrimSpace(m.Loc.RegionCode) {
+	case "45", "40", "67":
+		return true
+	default:
+		return false
+	}
+}
+
+func localityMatchWarning(name string, m *locality.Match) string {
+	if m == nil {
+		return fmt.Sprintf("населённый пункт «%s» не найден в справочнике", name)
+	}
+	if m.Fuzzy {
+		return fmt.Sprintf("населённый пункт «%s» найден приблизительно как «%s»", name, m.Loc.Name)
+	}
+	if m.Candidates > 1 && !isFederalCityMatch(m) {
+		return fmt.Sprintf("название населённого пункта «%s» неоднозначно (%d совпадений)", name, m.Candidates)
+	}
+	return ""
+}
+
+// analyzeBladeLocationRow: размещение блейд-сервера наследуется от блейд-
+// корзины (КЕ 159), поля where/linksUnit самой блейд-ВМ не обязательны.
+func analyzeBladeLocationRow(row itilium.CURow, enclosures map[string]bool, enclosuresKnown bool) CULocationCheckRow {
+	out := CULocationCheckRow{
+		CUClass:   itilium.CUClassBlades,
+		Key:       cuLocationRowKey(row),
+		Name:      cuLocationRowName(row),
+		Status:    strings.TrimSpace(row.Status.Label),
+		Where:     cuTrim(row.Where),
+		Placement: cuLinksUnit(row),
+	}
+	if name := itilium.CUClassName(itilium.CUClassBlades); name != "" {
+		out.ClassName = name
+	}
+	mapped, known := MapCUStatusLabel(out.Status)
+	itiliumStatus := 0
+	if known {
+		itiliumStatus = mapped.ItiliumStatus
+	} else {
+		out.Warnings = append(out.Warnings, fmt.Sprintf("неизвестный статус «%s»", out.Status))
+	}
+	if known && itiliumStatus != models.ItiliumStatusInService {
+		if out.Where == "" && out.Placement == "" {
+			out.Skipped = true
+			out.Note = fmt.Sprintf("статус «%s» — размещение не требуется", out.Status)
+			return out
+		}
+	}
+	bucket := parseBladeBucketName(cuTrim(row.Bucket))
+	if bucket == "" {
+		if known && itiliumStatus != models.ItiliumStatusInService {
+			out.Skipped = true
+			out.Note = fmt.Sprintf("статус «%s» — размещение не требуется", out.Status)
+			return out
+		}
+		out.Warnings = append(out.Warnings, "не указана блейд-корзина (Bucket) — размещение не определить")
+		return out
+	}
+	if enclosuresKnown && !enclosures[bucket] {
+		out.Warnings = append(out.Warnings, fmt.Sprintf("блейд-корзина «%s» не найдена среди КЕ 159", bucket))
+	}
+	return out
+}
+
 // analyzeCULocationRow разбирает одну строку getCU и возвращает замечания.
 // Проверяются: наличие/формат Местоположения, наличие/формат Размещения,
 // совпадение шкафа и диапазона юнитов между полями, корректность диапазона.
@@ -255,10 +358,18 @@ func analyzeCULocationRow(cuClass int, row itilium.CURow, rs *locality.Resolver)
 	}
 
 	required := known && itiliumStatus == models.ItiliumStatusInService
+	// Для статусов вне эксплуатации (включая «На складе») размещение и
+	// местоположение могут отсутствовать — это нормально.
+	optional := known && itiliumStatus != models.ItiliumStatusInService
 	addError := func(msg string) { out.Errors = append(out.Errors, msg) }
 	addWarning := func(msg string) { out.Warnings = append(out.Warnings, msg) }
 	if out.Where == "" && out.Placement == "" {
 		msg := "не заполнены поля «Местоположение» и «Размещение»"
+		if optional {
+			out.Skipped = true
+			out.Note = fmt.Sprintf("статус «%s» — размещение не требуется", out.Status)
+			return out
+		}
 		if required {
 			addError(msg)
 		} else {
@@ -269,11 +380,13 @@ func analyzeCULocationRow(cuClass int, row itilium.CURow, rs *locality.Resolver)
 
 	var loc *locality.Location
 	if out.Where == "" {
-		msg := "не заполнено поле «Местоположение»"
-		if required {
-			addError(msg)
-		} else {
-			addWarning(msg)
+		if !optional {
+			msg := "не заполнено поле «Местоположение»"
+			if required {
+				addError(msg)
+			} else {
+				addWarning(msg)
+			}
 		}
 	} else {
 		loc = cuLocationParsed(out.Where, rs)
@@ -285,12 +398,8 @@ func analyzeCULocationRow(cuClass int, row itilium.CURow, rs *locality.Resolver)
 		if strings.TrimSpace(loc.Locality) == "" {
 			addError("в «Местоположении» не удалось определить населённый пункт")
 		} else if rs != nil {
-			if m := rs.Find(loc.Locality); m == nil {
-				addWarning(fmt.Sprintf("населённый пункт «%s» не найден в справочнике", loc.Locality))
-			} else if m.Fuzzy {
-				addWarning(fmt.Sprintf("населённый пункт «%s» найден приблизительно как «%s»", loc.Locality, m.Loc.Name))
-			} else if m.Candidates > 1 {
-				addWarning(fmt.Sprintf("название населённого пункта «%s» неоднозначно (%d совпадений)", loc.Locality, m.Candidates))
+			if w := localityMatchWarning(loc.Locality, rs.Find(loc.Locality)); w != "" {
+				addWarning(w)
 			}
 		}
 		if msg := cuPosError(loc.Pos); msg != "" {
@@ -299,9 +408,11 @@ func analyzeCULocationRow(cuClass int, row itilium.CURow, rs *locality.Resolver)
 	}
 
 	if out.Placement == "" {
-		addWarning("не заполнено поле «Размещение»")
-		if loc != nil && (strings.TrimSpace(loc.Cabinet) != "" || loc.Pos != nil) {
-			addWarning("шкаф/юниты будут взяты из «Местоположения» (fallback)")
+		if !optional {
+			addWarning("не заполнено поле «Размещение»")
+			if loc != nil && (strings.TrimSpace(loc.Cabinet) != "" || loc.Pos != nil) {
+				addWarning("шкаф/юниты будут взяты из «Местоположения» (fallback)")
+			}
 		}
 		return out
 	}
