@@ -45,3 +45,20 @@ func removeVMUUIDMapKeys(infra *VMInfrastructure, vcenter, bios, instance string
 		}
 	}
 }
+
+// vmPointMatchesInstance проверяет, можно ли считать существующий VMPoint
+// той же ВМ по Instance UUID. Если у обоих известен Instance UUID и они
+// различаются — это другой экземпляр (clone/restore), даже при совпадающем
+// BIOS UUID. Если Instance UUID ещё не заполнен (историческая запись) —
+// разрешаем legacy fallback по BIOS/имени.
+func vmPointMatchesInstance(vm *VMPoint, instanceUUID string) bool {
+	if vm == nil {
+		return false
+	}
+	want := strings.TrimSpace(instanceUUID)
+	have := strings.TrimSpace(vm.InstanceUUID)
+	if want == "" || have == "" {
+		return true
+	}
+	return strings.EqualFold(want, have)
+}
