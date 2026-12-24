@@ -557,6 +557,11 @@
                 Итилиум (getCU)</a>
             </li>
             <li>
+              <a href="/admin/checkitiliumlocations"
+                class="link-body-emphasis d-inline-flex text-decoration-none rounded link-menu">Проверка
+                местоположения и размещения (Итилиум)</a>
+            </li>
+            <li>
               <a href="/admin/vcenteralarms"
                 class="link-body-emphasis d-inline-flex text-decoration-none rounded link-menu">Алерты vCenter</a>
             </li>
