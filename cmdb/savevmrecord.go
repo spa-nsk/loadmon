@@ -573,11 +573,30 @@ func saveVMSprTx(o orm.Ormer, vm vsphere.VMPoint, cl *vsphere.Cluster, vmSpr *mo
 	}
 	defer trn.RollbackUnlessCommit()
 
-	err = trn.Read(vmSpr, "Vcenter", "Vm_Uuid")
-	// обработка для виртуалок с одним полным именем и разными UUID
-	if err != nil {
+	// Переходный dual-read: сначала ищем по Instance UUID, затем по BIOS UUID,
+	// затем по естественному ключу. При совпадении по BIOS CopyVmToSprVm
+	// обновит Instance UUID в записи.
+	found := false
+	if strings.TrimSpace(vmSpr.Vm_InstanceUuid) != "" {
+		if e := trn.Read(vmSpr, "Vcenter", "Vm_InstanceUuid"); e == nil {
+			found = true
+		}
+	}
+	if !found && strings.TrimSpace(vmSpr.Vm_Uuid) != "" {
+		if e := trn.Read(vmSpr, "Vcenter", "Vm_Uuid"); e == nil {
+			found = true
+		}
+	}
+	if !found {
 		vmSpr.KeyName = fmt.Sprintf("%s/%s/%s/%s", vm.Vcenter, vm.Datacenter, vm.Cluster, vm.Name)
-		err = trn.Read(vmSpr, "KeyName")
+		if e := trn.Read(vmSpr, "KeyName"); e == nil {
+			found = true
+		}
+	}
+	if !found {
+		err = fmt.Errorf("vm_spr_record не найдена")
+	} else {
+		err = nil
 	}
 	//
 	if err != nil { //Новая виртуальная машина

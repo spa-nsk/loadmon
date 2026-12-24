@@ -1,6 +1,7 @@
 package models
 
 import (
+	"strings"
 	"time"
 )
 
@@ -778,6 +779,18 @@ type VMSprRecord struct {
 	// ПЕРЕИМЕНОВАНО (2026-09-30) из DatastoreName - опечатка, поле не имеет
 	// отношения к датасторам vSphere, только к ЦОД.
 	DatacenterName string `form:"DatacenterName"`
+}
+
+// VMIdentityKey возвращает Instance UUID, если заполнен, иначе BIOS UUID.
+// Vcenter учитывается отдельно (Instance UUID уникален в рамках vCenter).
+func (r *VMSprRecord) VMIdentityKey() string {
+	if r == nil {
+		return ""
+	}
+	if s := strings.TrimSpace(r.Vm_InstanceUuid); s != "" {
+		return s
+	}
+	return strings.TrimSpace(r.Vm_Uuid)
 }
 
 // TableName возвращает имя таблицы БД для модели VMSprRecord (используется beego ORM).

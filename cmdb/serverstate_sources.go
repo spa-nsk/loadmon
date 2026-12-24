@@ -44,11 +44,12 @@ type serverStateSources struct {
 	syncedVC    map[string]bool // ... и недавно успешно сверены
 	allVCSynced bool            // есть хотя бы один локальный vCenter и все сверены
 
-	vmByKey    map[string]*vsphere.VMPoint // ключ VMMapList: vcenter/datacenter/cluster/name
-	vmByVcUUID map[string]*vsphere.VMPoint // vcenter/uuid
-	vmByVcName map[string]*vsphere.VMPoint // vcenter/имя в нижнем регистре
-	hostBySN   map[string]*vsphere.HostInfo
-	hostByName map[string]*vsphere.HostInfo // полное и короткое имя в нижнем регистре
+	vmByKey            map[string]*vsphere.VMPoint // ключ VMMapList: vcenter/datacenter/cluster/name
+	vmByVcUUID         map[string]*vsphere.VMPoint // vcenter/BIOS UUID (fallback)
+	vmByVcInstanceUUID map[string]*vsphere.VMPoint // vcenter/Instance UUID (dual-read)
+	vmByVcName         map[string]*vsphere.VMPoint // vcenter/имя в нижнем регистре
+	hostBySN           map[string]*vsphere.HostInfo
+	hostByName         map[string]*vsphere.HostInfo // полное и короткое имя в нижнем регистре
 
 	ovCertain bool // OneView не настроен или последний сбор успешен и свеж
 	ovBySN    map[string]*oneview.Server
@@ -77,20 +78,34 @@ type serverStateSources struct {
 // противоречат (иначе это другой объект с тем же именем). Возвращает ВМ и
 // оценку совпадения: 2 - точный ключ (с учётом регистра имени), 1 - прочее.
 func (s *serverStateSources) resolveLocalVM(vs *models.VMSprRecord) (*vsphere.VMPoint, int) {
+	// sameVM: Instance UUID имеет приоритет; если в записи и/или текущей ВМ
+	// Instance UUID отсутствует (историческая запись), сравниваем BIOS UUID.
 	sameVM := func(vm *vsphere.VMPoint) *vsphere.VMPoint {
 		if vm == nil {
 			return nil
 		}
-		if vs.Vm_Uuid != "" && vm.UUID != "" && !strings.EqualFold(vs.Vm_Uuid, vm.UUID) {
+		recInst := strings.TrimSpace(vs.Vm_InstanceUuid)
+		vmInst := strings.TrimSpace(vm.InstanceUUID)
+		if recInst != "" && vmInst != "" && !strings.EqualFold(recInst, vmInst) {
 			return nil
+		}
+		if vs.Vm_Uuid != "" && vm.UUID != "" && !strings.EqualFold(vs.Vm_Uuid, vm.UUID) {
+			if recInst == "" || vmInst == "" {
+				return nil
+			}
 		}
 		return vm
 	}
 	if vm := sameVM(s.vmByKey[vs.Vcenter+"/"+vs.Datacenter+"/"+vs.Cluster+"/"+vs.Vm_Name]); vm != nil {
 		return vm, 2
 	}
+	if inst := strings.TrimSpace(vs.Vm_InstanceUuid); inst != "" {
+		if vm := sameVM(s.vmByVcInstanceUUID[vs.Vcenter+"/"+inst]); vm != nil {
+			return vm, 2
+		}
+	}
 	if vs.Vm_Uuid != "" {
-		if vm := s.vmByVcUUID[vs.Vcenter+"/"+vs.Vm_Uuid]; vm != nil {
+		if vm := sameVM(s.vmByVcUUID[vs.Vcenter+"/"+vs.Vm_Uuid]); vm != nil {
 			return vm, 1
 		}
 	}
@@ -105,7 +120,7 @@ func (s *serverStateSources) resolveLocalVM(vs *models.VMSprRecord) (*vsphere.VM
 func loadServerStateSources(o orm.Ormer) *serverStateSources {
 	s := &serverStateSources{
 		localVC: map[string]bool{}, syncedVC: map[string]bool{},
-		vmByKey: map[string]*vsphere.VMPoint{}, vmByVcUUID: map[string]*vsphere.VMPoint{}, vmByVcName: map[string]*vsphere.VMPoint{},
+		vmByKey: map[string]*vsphere.VMPoint{}, vmByVcUUID: map[string]*vsphere.VMPoint{}, vmByVcInstanceUUID: map[string]*vsphere.VMPoint{}, vmByVcName: map[string]*vsphere.VMPoint{},
 		hostBySN: map[string]*vsphere.HostInfo{}, hostByName: map[string]*vsphere.HostInfo{},
 		ovBySN: map[string]*oneview.Server{}, ovByVSN: map[string]*oneview.Server{}, ovByName: map[string]*oneview.Server{},
 		vmSpr: map[int64]*models.VMSprRecord{}, hw: map[int64]*models.ServerHardware{},
@@ -128,6 +143,9 @@ func loadServerStateSources(o orm.Ormer) *serverStateSources {
 			s.vmByKey[key] = vm
 			if vm.UUID != "" {
 				s.vmByVcUUID[vm.Vcenter+"/"+vm.UUID] = vm
+			}
+			if vm.InstanceUUID != "" {
+				s.vmByVcInstanceUUID[vm.Vcenter+"/"+vm.InstanceUUID] = vm
 			}
 			if vm.Name != "" {
 				s.vmByVcName[vm.Vcenter+"/"+strings.ToLower(vm.Name)] = vm
@@ -287,7 +305,9 @@ func (s *serverStateSources) evidence(srv *models.ServerSprRecords) serverEviden
 			if vm == nil && !s.localVC[vs.Vcenter] && vs.Vcenter != "" && vs.Cluster != "" && vs.Vm_Name != "" {
 				// vCenter опрашивает другой экземпляр metrics_grpc - спрашиваем его
 				if p, err := grpcclient.GetVMByKeyDirect(vs.Vcenter, vs.Datacenter, vs.Cluster, vs.Vm_Name); err == nil {
-					if vs.Vm_Uuid == "" || p.UUID == "" || strings.EqualFold(vs.Vm_Uuid, p.UUID) {
+					instOK := vs.Vm_InstanceUuid == "" || p.InstanceUUID == "" || strings.EqualFold(vs.Vm_InstanceUuid, p.InstanceUUID)
+					biosOK := vs.Vm_Uuid == "" || p.UUID == "" || strings.EqualFold(vs.Vm_Uuid, p.UUID)
+					if instOK && biosOK {
 						vm = &p
 					}
 				}
