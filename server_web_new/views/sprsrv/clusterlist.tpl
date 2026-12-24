@@ -73,7 +73,7 @@
             {{range $i, $cl := .ClusterFullList}}
             {{$sprKey := printf "%s/%s/%s" $cl.Vcenter $cl.Datacenter $cl.Name}}
             {{$spr := index $.ClusterSprMap $sprKey}}
-            <tr class="row-context-target" data-menu-id="clusterRowMenu{{$i}}" title="Правая кнопка мыши - меню действий">
+            <tr class="row-context-target" data-menu-id="clusterRowMenu{{$i}}" title="Правая кнопка мыши — меню действий">
                 <td class="text-end">{{$cl.ID}}</td>
                 <td style="min-width:220px;">
                     <span>

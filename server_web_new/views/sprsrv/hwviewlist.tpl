@@ -110,7 +110,7 @@
             </thead>
             <tbody id="myTable">
                 {{range $ind, $hw := .HWList}}
-                <tr class="row-context-target" data-menu-id="hwvRowMenu{{$ind}}" title="Правая кнопка мыши - меню действий">
+                <tr class="row-context-target" data-menu-id="hwvRowMenu{{$ind}}" title="Правая кнопка мыши — меню действий">
                     <td>
                         <span class="badge {{if eq $hw.Identity.Status "OK"}}text-bg-success{{else if eq $hw.Identity.Status "Warning"}}text-bg-warning{{else if eq $hw.Identity.Status "Critical"}}text-bg-danger{{else}}text-bg-secondary{{end}}">{{$hw.Identity.Status}}</span>
                     </td>

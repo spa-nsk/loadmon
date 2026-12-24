@@ -59,7 +59,7 @@
         </thead>
         <tbody>
             {{range $nw := .NetworkList}}
-            <tr class="row-context-target" data-menu-id="nwRowMenu{{$nw.Id}}">
+            <tr class="row-context-target" data-menu-id="nwRowMenu{{$nw.Id}}" title="Правая кнопка мыши — меню действий">
                 <td class="text-end">{{$nw.Id}}</td>
                 <td><a href="/sprsrv/networkedit/{{$nw.Id}}" target="_blank">{{$nw.Name}}</a></td>
                 <td class="text-end">{{$nw.Vlan}}</td>

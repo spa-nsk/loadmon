@@ -78,7 +78,7 @@
         </thead>
         <tbody>
             {{range $dc := .DatacenterSiteList}}
-            <tr class="row-context-target" data-menu-id="dcRowMenu{{$dc.Id}}">
+            <tr class="row-context-target" data-menu-id="dcRowMenu{{$dc.Id}}" title="Правая кнопка мыши — меню действий">
                 <td class="text-center"><input class="form-check-input dc-row-select" type="checkbox" name="chSelection" value="{{$dc.Id}}" title="Выделить для группового редактирования"></td>
                 <td class="text-end">{{$dc.Id}}</td>
                 <td><a href="/sprsrv/datacentersiteedit/{{$dc.Id}}" target="_blank">{{$dc.Name}}</a></td>

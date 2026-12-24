@@ -27,7 +27,7 @@
     </thead>
     <tbody>
         {{range $t := .TypeList}}
-        <tr class="row-context-target" data-menu-id="netTypeRowMenu{{$t.Id}}">
+        <tr class="row-context-target" data-menu-id="netTypeRowMenu{{$t.Id}}" title="Правая кнопка мыши — меню действий">
             <td class="text-end">{{$t.Id}}</td>
             <td><a href="/sprsrv/networkequipmenttypeedit/{{$t.Id}}">{{$t.Name}}</a></td>
             <td>{{$t.Annotation}}</td>

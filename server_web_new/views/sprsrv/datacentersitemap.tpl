@@ -31,7 +31,7 @@
         <span class="text-muted small ms-auto">Выбор запоминается</span>
     </div>
     <div class="sm-stage" id="smStage">
-        <canvas id="smCanvas"></canvas>
+        <canvas id="smCanvas" title="Правая кнопка мыши по объекту — меню действий"></canvas>
         <canvas id="smVScroll" title="Положение по высоте карты"></canvas>
         <div id="smTip" class="sm-tip" hidden></div>
         <div id="smPanel" class="sm-tip sm-panel" hidden></div>

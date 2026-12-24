@@ -91,7 +91,7 @@
         </thead>
         <tbody>
             {{range $ind, $r := .Rows}}
-            <tr class="row-context-target" data-menu-id="deactRowMenu{{$ind}}" title="Правая кнопка мыши - меню действий">
+            <tr class="row-context-target" data-menu-id="deactRowMenu{{$ind}}" title="Правая кнопка мыши — меню действий">
                 <td class="text-center"><input name="chSelection{{$r.Id}}" class="form-check-input" type="checkbox" id="Selection{{$r.Id}}" value="on"></td>
                 <td class="text-center">
                     {{if eq $r.Type 1}}виртуальный{{else if eq $r.Type 2}}гипервизор{{else}}аппаратный{{end}}

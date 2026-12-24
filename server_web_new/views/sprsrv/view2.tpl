@@ -729,7 +729,7 @@ document.addEventListener('DOMContentLoaded', function () {
         <tbody id="myTable">
             {{range $record := .records}}
             {{if ne $record.S.Stat 666}}
-            <tr class="row-context-target" data-menu-id="rowMenu{{$record.S.Id}}" title="Правая кнопка мыши - меню действий">
+            <tr class="row-context-target" data-menu-id="rowMenu{{$record.S.Id}}" title="Правая кнопка мыши — меню действий">
                 <td class="text-center"><input name="chSelection{{$record.S.Id}}" title="chSelection{{$record.S.Id}}" class="form-check-input" type="checkbox" id="Selection{{$record.S.Id}}" value="on"></td>
                 <td class="text-center">
                     {{if eq $record.S.Type 1}}{{if $record.VM.WorkStation}}виртуальная рабочая станция{{else}}виртуальный сервер{{end}}{{else if eq $record.S.Type 2}}гипервизор{{else if eq $record.S.Type 3}}сервер во внешнем облаке{{else}}аппаратный сервер {{end}}{{if gt $record.S.ZabbixHostId 0}}<br><span class="badge rounded-pill text-bg-info" title="Сервер зарегистрирован в Zabbix (ZabbixHostId={{$record.S.ZabbixHostId}}) - метрики загрузки поступают из Zabbix">Zabbix</span>{{end}}{{if eq $record.S.Stat 666}}<del>{{end}}
