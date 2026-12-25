@@ -200,15 +200,11 @@ func helpDocSearch(q string) []helpDocView {
 	return out
 }
 
-// helpDocForRoute подбирает встроенную справку по маршруту страницы. Для
-// страниц самой справки/админки справки возвращает обзорную статью "/" (как
-// и ссылки «Справка по этой странице» на этих страницах, см. HelpIndex).
+// helpDocForRoute подбирает встроенную справку по конкретному маршруту
+// страницы. Для /help, /help/request, /admin/help есть отдельные статьи;
+// совпадение по префиксу используется только для карточек с :id.
 func helpDocForRoute(route string) *helpcontent.Doc {
-	route = strings.TrimSpace(route)
-	if strings.HasPrefix(route, "/help") || strings.HasPrefix(route, "/admin/help") {
-		route = "/"
-	}
-	return helpcontent.DocForRoute(helpcontent.RouteFromURL(route))
+	return helpcontent.DocForRoute(helpcontent.RouteFromURL(strings.TrimSpace(route)))
 }
 
 func helpPublishedArticles(o orm.Ormer, q string) []helpKBView {
