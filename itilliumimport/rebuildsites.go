@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"loadmon/config"
 	"loadmon/locality"
 	"loadmon/models"
 
@@ -156,15 +157,17 @@ func BackupSites(path string) (*SitesBackup, error) {
 
 // ClearReport - сколько записей затронуто ClearSites.
 type ClearReport struct {
-	ServersUnlinked, BladesUnlinked, SwitchesUnlinked int64
-	StoragePlacements                                 int64
-	Cabinets, Sites                                   int64
-	RackPower, SitePower                              int64
+	ServersUnlinked, BladesUnlinked, TapeLibrariesUnlinked, SwitchesUnlinked int64
+	StoragePlacements                                                        int64
+	Cabinets, Sites                                                          int64
+	RackPower, SitePower                                                     int64
 }
 
 // ClearSites обнуляет привязки оборудования к шкафам/площадкам (серверы,
-// блейд-корзины, коммутаторы), удаляет размещения СХД, шкафы, площадки и
-// историю мощности шкафов/площадок (rack_power_record, site_power_record).
+// блейд-корзины, ленточные библиотеки, коммутаторы/сетевое оборудование),
+// включая позиции в юнитах (StartUnitPos/EndUnitPos/SizeUnit), удаляет
+// размещения СХД, шкафы, площадки и историю мощности шкафов/площадок
+// (rack_power_record, site_power_record).
 // Всё в одной транзакции; при dryRun только считает записи.
 func ClearSites(dryRun bool) (*ClearReport, error) {
 	o := orm.NewOrm()
@@ -177,47 +180,72 @@ func ClearSites(dryRun bool) (*ClearReport, error) {
 		tx.Rollback()
 		return rep, err
 	}
-	step := func(dst *int64, model any, filterField string, update bool) error {
-		qs := tx.QueryTable(model).Filter(filterField+"__gt", 0)
-		if dryRun {
-			n, err := qs.Count()
-			*dst = n
-			return err
-		}
-		var n int64
-		var err error
-		if update {
-			n, err = qs.Update(orm.Params{filterField: 0})
-		} else {
-			n, err = qs.Delete()
-		}
-		*dst = n
-		return err
+	// Убрать и физически оставшиеся в БД колонки старой схемы размещения:
+	// RunSyncdb их не удаляет, а config.migrateStorageSystemsPlacement при
+	// следующем старте может перенести storage_systems.rack_cabinet_id
+	// обратно в storage_system_placement. При dryRun изменения откатятся
+	// вместе со всей транзакцией.
+	if err := clearLegacyPlacementColumns(tx); err != nil {
+		return fail(fmt.Errorf("старые колонки размещения: %w", err))
 	}
 	steps := []struct {
 		dst    *int64
 		model  any
-		field  string
-		update bool
 		what   string
+		update orm.Params // nil - удалить записи
+		fields []string   // OR-условие: хотя бы одно поле > 0
 	}{
-		{&rep.ServersUnlinked, new(models.ServerHardware), "RackCabinetId", true, "серверы"},
-		{&rep.BladesUnlinked, new(models.BladeSystems), "RackCabinetId", true, "блейд-корзины"},
-		{&rep.SwitchesUnlinked, new(models.SwitchSprRecords), "RackCabinetId", true, "коммутаторы (шкаф)"},
-		{nil, new(models.SwitchSprRecords), "DatacenterSiteId", true, "коммутаторы (площадка)"},
-		{&rep.StoragePlacements, new(models.StorageSystemPlacement), "Id", false, "размещения СХД"},
-		{&rep.RackPower, new(models.RackPowerRecord), "Id", false, "история мощности шкафов"},
-		{&rep.SitePower, new(models.SitePowerRecord), "Id", false, "история мощности площадок"},
-		{&rep.Cabinets, new(models.RackCabinet), "Id", false, "шкафы"},
-		{&rep.Sites, new(models.DatacenterSite), "Id", false, "площадки"},
+		{
+			&rep.ServersUnlinked, new(models.ServerHardware), "серверы",
+			orm.Params{"RackCabinetId": 0, "StartUnitPos": 0, "SizeUnit": 0},
+			[]string{"RackCabinetId", "StartUnitPos", "SizeUnit"},
+		},
+		{
+			&rep.BladesUnlinked, new(models.BladeSystems), "блейд-корзины",
+			orm.Params{"RackCabinetId": 0, "StartUnitPos": 0, "EndUnitPos": 0, "SizeUnit": 0},
+			[]string{"RackCabinetId", "StartUnitPos", "EndUnitPos", "SizeUnit"},
+		},
+		{
+			&rep.TapeLibrariesUnlinked, new(models.TapeLibrary), "ленточные библиотеки",
+			orm.Params{"RackCabinetId": 0, "StartUnitPos": 0, "SizeUnit": 0},
+			[]string{"RackCabinetId", "StartUnitPos", "SizeUnit"},
+		},
+		{
+			&rep.SwitchesUnlinked, new(models.SwitchSprRecords), "коммутаторы/сетевое оборудование",
+			orm.Params{"DatacenterSiteId": 0, "RackCabinetId": 0, "StartUnitPos": 0, "SizeUnit": 0},
+			[]string{"DatacenterSiteId", "RackCabinetId", "StartUnitPos", "SizeUnit"},
+		},
+		{&rep.StoragePlacements, new(models.StorageSystemPlacement), "размещения СХД", nil, nil},
+		{&rep.RackPower, new(models.RackPowerRecord), "история мощности шкафов", nil, nil},
+		{&rep.SitePower, new(models.SitePowerRecord), "история мощности площадок", nil, nil},
+		{&rep.Cabinets, new(models.RackCabinet), "шкафы", nil, nil},
+		{&rep.Sites, new(models.DatacenterSite), "площадки", nil, nil},
 	}
 	for _, st := range steps {
-		dst := st.dst
-		if dst == nil {
-			dst = new(int64)
+		qs := tx.QueryTable(st.model)
+		if len(st.fields) > 0 {
+			cond := orm.NewCondition()
+			for _, f := range st.fields {
+				cond = cond.Or(f+"__gt", 0)
+			}
+			qs = qs.SetCond(cond)
+		} else if st.update == nil {
+			// QuerySeter.Delete не выполняет удаление без условия.
+			qs = qs.Filter("Id__gt", 0)
 		}
-		if err := step(dst, st.model, st.field, st.update); err != nil {
+		var n int64
+		if dryRun {
+			n, err = qs.Count()
+		} else if st.update != nil {
+			n, err = qs.Update(st.update)
+		} else {
+			n, err = qs.Delete()
+		}
+		if err != nil {
 			return fail(fmt.Errorf("%s: %w", st.what, err))
+		}
+		if st.dst != nil {
+			*st.dst = n
 		}
 	}
 	if dryRun {
@@ -225,6 +253,70 @@ func ClearSites(dryRun bool) (*ClearReport, error) {
 		return rep, nil
 	}
 	return rep, tx.Commit()
+}
+
+// clearLegacyPlacementColumns обнуляет колонки размещения, которые были
+// удалены из моделей, но могли физически остаться в БД после RunSyncdb
+// (ServerHardware/BladeSystems/StorageSystems до перехода на RackCabinetId).
+// Тип колонки определяется по метаданным БД (text/char -> пустая строка, иначе 0),
+// поэтому один и тот же код работает и с PostgreSQL, и с SQLite. Отсутствие
+// колонок - штатная ситуация для свежей базы.
+func clearLegacyPlacementColumns(qe orm.QueryExecutor) error {
+	legacy := map[string][]string{
+		"server_hardware": {"datacenter_room", "datacenter_name", "rack_name", "rack_num", "start_unit"},
+		"blade_systems":   {"datacenter_room", "rack_num", "start_unit"},
+		"storage_systems": {"rack_cabinet_id", "start_unit_pos", "end_unit_pos", "size_unit", "city", "datacenter_room", "rack_num", "start_unit"},
+	}
+	for table, columns := range legacy {
+		types := tableColumnTypes(qe, table)
+		for _, column := range columns {
+			dataType, exists := types[column]
+			if !exists {
+				continue
+			}
+			var sql string
+			if isTextColumnType(dataType) {
+				sql = fmt.Sprintf("UPDATE %s SET %s = '' WHERE coalesce(%s, '') <> ''", table, column, column)
+			} else {
+				sql = fmt.Sprintf("UPDATE %s SET %s = 0 WHERE coalesce(%s, 0) <> 0", table, column, column)
+			}
+			if _, err := qe.Raw(sql).Exec(); err != nil {
+				return fmt.Errorf("%s.%s: %w", table, column, err)
+			}
+		}
+	}
+	return nil
+}
+
+// tableColumnTypes возвращает map "имя колонки (lowercase)" -> "тип (lowercase)"
+// для таблицы. Для PostgreSQL читает information_schema, для SQLite - PRAGMA.
+func tableColumnTypes(qe orm.QueryExecutor, table string) map[string]string {
+	types := map[string]string{}
+	var rows []orm.Params
+	if config.ConfigData.DriverName == "sqlite3" {
+		if _, err := qe.Raw("pragma table_info(" + table + ")").Values(&rows); err != nil {
+			return types
+		}
+		for _, r := range rows {
+			types[strings.ToLower(fmt.Sprint(r["name"]))] = strings.ToLower(fmt.Sprint(r["type"]))
+		}
+		return types
+	}
+	if _, err := qe.Raw(`SELECT column_name AS name, data_type AS coltype
+		FROM information_schema.columns
+		WHERE table_schema = current_schema() AND table_name = ?`, table).Values(&rows); err != nil {
+		return types
+	}
+	for _, r := range rows {
+		types[strings.ToLower(fmt.Sprint(r["name"]))] = strings.ToLower(fmt.Sprint(r["coltype"]))
+	}
+	return types
+}
+
+// isTextColumnType грубо определяет строковый тип по имени типа из БД.
+func isTextColumnType(dataType string) bool {
+	return strings.Contains(dataType, "char") || strings.Contains(dataType, "text") ||
+		strings.Contains(dataType, "clob")
 }
 
 // RestoreReport - итог RestoreManual.
