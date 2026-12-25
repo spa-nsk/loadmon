@@ -31,6 +31,7 @@
 .zabbix-filter-bar,
 .checkitilium-filter-bar,
 .metricsexport-filter-bar,
+.itsystemtags-filter-bar,
 .viewexport-toolbar-bar,
 .deactivated-filter-bar {
     position: sticky;
@@ -47,6 +48,7 @@
 .zabbix-filter-bar.zabbix-filter-bar-unpinned,
 .checkitilium-filter-bar.checkitilium-filter-bar-unpinned,
 .metricsexport-filter-bar.metricsexport-filter-bar-unpinned,
+.itsystemtags-filter-bar.itsystemtags-filter-bar-unpinned,
 .viewexport-toolbar-bar.viewexport-toolbar-bar-unpinned,
 .deactivated-filter-bar.deactivated-filter-bar-unpinned {
     position: static;

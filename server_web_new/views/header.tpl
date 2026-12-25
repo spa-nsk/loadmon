@@ -464,6 +464,20 @@
       </li>
       <li class="mb-1">
         <button class="btn btn-toggle d-inline-flex align-items-center rounded border-0 collapsed"
+          data-bs-toggle="collapse" data-bs-target="#reports-collapse" aria-expanded="false">
+          Отчеты
+        </button>
+        <div class="collapse hide" id="reports-collapse">
+          <ul class="btn-toggle-nav list-unstyled fw-normal pb-1 small">
+            <li>
+              <a href="/sprsrv/itsystemtags"
+                class="link-body-emphasis d-inline-flex text-decoration-none rounded link-menu">Связь ИТ систем и тэгов</a>
+            </li>
+          </ul>
+        </div>
+      </li>
+      <li class="mb-1">
+        <button class="btn btn-toggle d-inline-flex align-items-center rounded border-0 collapsed"
           data-bs-toggle="collapse" data-bs-target="#spr-collapse" aria-expanded="false">
           Справочники
         </button>

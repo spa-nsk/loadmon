@@ -14461,7 +14461,7 @@ const file_vm_proto_rawDesc = "" +
 	"\bPeak24hW\x18\x02 \x01(\x01R\bPeak24hW\x12\x1c\n" +
 	"\tRatedMaxW\x18\x03 \x01(\x01R\tRatedMaxW\x12\x16\n" +
 	"\x06Source\x18\x04 \x01(\tR\x06Source\x12 \n" +
-	"\vRatedSource\x18\x05 \x01(\tR\vRatedSource2\x9e\x1a\n" +
+	"\vRatedSource\x18\x05 \x01(\tR\vRatedSource2\xec\x1a\n" +
 	"\aLoadmon\x125\n" +
 	"\vGetVCenters\x12\x0f.protocol.VCReq\x1a\x11.protocol.VCenter\"\x000\x01\x12:\n" +
 	"\rGetDatacenter\x12\x0f.protocol.DCReq\x1a\x14.protocol.Datacenter\"\x000\x01\x129\n" +
@@ -14478,7 +14478,8 @@ const file_vm_proto_rawDesc = "" +
 	"GetVMByKey\x12\x12.protocol.VMReqKey\x1a\x11.protocol.VMPoint\"\x00\x12?\n" +
 	"\x10GetVMByKeyDirect\x12\x16.protocol.VMReqListKey\x1a\x11.protocol.VMPoint\"\x00\x12E\n" +
 	"\x14GetVMsSliceByKeyList\x12\x13.protocol.VMListKey\x1a\x16.protocol.VMPointSlice\"\x00\x12B\n" +
-	"\x14GetVMStreamByKeyList\x12\x13.protocol.VMListKey\x1a\x11.protocol.VMPoint\"\x000\x01\x12?\n" +
+	"\x14GetVMStreamByKeyList\x12\x13.protocol.VMListKey\x1a\x11.protocol.VMPoint\"\x000\x01\x12L\n" +
+	"\x19GetVMShortStreamByKeyList\x12\x13.protocol.VMListKey\x1a\x16.protocol.VMPointShort\"\x000\x01\x12?\n" +
 	"\x0fGetVMShortByKey\x12\x12.protocol.VMReqKey\x1a\x16.protocol.VMPointShort\"\x00\x12=\n" +
 	"\fGetVMListKey\x12\x16.protocol.VMReqListKey\x1a\x13.protocol.VMListKey\"\x00\x12?\n" +
 	"\x0eGetHostListKey\x12\x16.protocol.HSReqListKey\x1a\x13.protocol.HSListKey\"\x00\x12B\n" +
@@ -14842,96 +14843,98 @@ var file_vm_proto_depIdxs = []int32{
 	22,  // 201: protocol.Loadmon.GetVMByKeyDirect:input_type -> protocol.VMReqListKey
 	32,  // 202: protocol.Loadmon.GetVMsSliceByKeyList:input_type -> protocol.VMListKey
 	32,  // 203: protocol.Loadmon.GetVMStreamByKeyList:input_type -> protocol.VMListKey
-	19,  // 204: protocol.Loadmon.GetVMShortByKey:input_type -> protocol.VMReqKey
-	22,  // 205: protocol.Loadmon.GetVMListKey:input_type -> protocol.VMReqListKey
-	23,  // 206: protocol.Loadmon.GetHostListKey:input_type -> protocol.HSReqListKey
-	24,  // 207: protocol.Loadmon.GetClusterListKey:input_type -> protocol.CLReqListKey
-	25,  // 208: protocol.Loadmon.GetVMListKeyByVMName:input_type -> protocol.VMReqVMName
-	28,  // 209: protocol.Loadmon.GetVMListKeyByCluster:input_type -> protocol.VMReqCluster
-	26,  // 210: protocol.Loadmon.GetVMListKeyByVcenter:input_type -> protocol.VMReqVcenter
-	27,  // 211: protocol.Loadmon.GetVMListKeyByDatacenter:input_type -> protocol.VMReqDatacenter
-	19,  // 212: protocol.Loadmon.GetVMPerfByKey:input_type -> protocol.VMReqKey
-	19,  // 213: protocol.Loadmon.GetVMFiles:input_type -> protocol.VMReqKey
-	19,  // 214: protocol.Loadmon.GetVMGuestDiskInfo:input_type -> protocol.VMReqKey
-	19,  // 215: protocol.Loadmon.GetVMUsageOnDatastore:input_type -> protocol.VMReqKey
-	20,  // 216: protocol.Loadmon.GetHostPerf:input_type -> protocol.HSReqKey
-	20,  // 217: protocol.Loadmon.GetHostPerfByKey:input_type -> protocol.HSReqKey
-	21,  // 218: protocol.Loadmon.GetClusterPerfByKey:input_type -> protocol.CLReqKey
-	20,  // 219: protocol.Loadmon.GetHostByKey:input_type -> protocol.HSReqKey
-	18,  // 220: protocol.Loadmon.GetHostByKeyDirect:input_type -> protocol.HSReq
-	62,  // 221: protocol.Loadmon.GetHostBySN:input_type -> protocol.SerialNumber
-	21,  // 222: protocol.Loadmon.GetClusterByKey:input_type -> protocol.CLReqKey
-	11,  // 223: protocol.Loadmon.GetDSData:input_type -> protocol.KeyString
-	11,  // 224: protocol.Loadmon.GetAllDSData:input_type -> protocol.KeyString
-	6,   // 225: protocol.Loadmon.ClearMetric:input_type -> protocol.Duration
-	5,   // 226: protocol.Loadmon.ClearMetricByKey:input_type -> protocol.ClearMetricKey
-	5,   // 227: protocol.Loadmon.ClearAllMetricByKey:input_type -> protocol.ClearMetricKey
-	3,   // 228: protocol.Loadmon.PruneStaleClusters:input_type -> protocol.Empty
-	3,   // 229: protocol.Loadmon.GetSaveDataStatus:input_type -> protocol.Empty
-	3,   // 230: protocol.Loadmon.CheckHealth:input_type -> protocol.Empty
-	62,  // 231: protocol.Loadmon.GetServerHardwareBySN:input_type -> protocol.SerialNumber
-	63,  // 232: protocol.Loadmon.GetServerHardwareByName:input_type -> protocol.ServerName
-	62,  // 233: protocol.Loadmon.GetServerHardwareByVirtualSN:input_type -> protocol.SerialNumber
-	2,   // 234: protocol.Loadmon.GetServerHardwareList:input_type -> protocol.HWReq
-	3,   // 235: protocol.Loadmon.GetHWDatacenterNames:input_type -> protocol.Empty
-	3,   // 236: protocol.Loadmon.GetHWRackNames:input_type -> protocol.Empty
-	63,  // 237: protocol.Loadmon.GetBladeEnclosureByName:input_type -> protocol.ServerName
-	62,  // 238: protocol.Loadmon.GetBladeEnclosureBySN:input_type -> protocol.SerialNumber
-	1,   // 239: protocol.Loadmon.RegisterWorkProcess:input_type -> protocol.RegisterEndpoint
-	0,   // 240: protocol.Loadmon.GetClusterSprRecords:input_type -> protocol.EndpointReq
-	13,  // 241: protocol.Loadmon.GetVCenters:output_type -> protocol.VCenter
-	16,  // 242: protocol.Loadmon.GetDatacenter:output_type -> protocol.Datacenter
-	61,  // 243: protocol.Loadmon.GetCluster:output_type -> protocol.ClusterShort
-	61,  // 244: protocol.Loadmon.GetClusterSortSize:output_type -> protocol.ClusterShort
-	59,  // 245: protocol.Loadmon.GetClusterMedium:output_type -> protocol.Cluster
-	37,  // 246: protocol.Loadmon.GetClusterMetrics:output_type -> protocol.CLPerf
-	60,  // 247: protocol.Loadmon.GetClusterFull:output_type -> protocol.ClusterFull
-	47,  // 248: protocol.Loadmon.GetClusterStorages:output_type -> protocol.Datastore
-	57,  // 249: protocol.Loadmon.GetClusterHost:output_type -> protocol.Host
-	58,  // 250: protocol.Loadmon.GetHostFull:output_type -> protocol.HostFull
-	53,  // 251: protocol.Loadmon.GetVMByKey:output_type -> protocol.VMPoint
-	53,  // 252: protocol.Loadmon.GetVMByKeyDirect:output_type -> protocol.VMPoint
-	56,  // 253: protocol.Loadmon.GetVMsSliceByKeyList:output_type -> protocol.VMPointSlice
-	53,  // 254: protocol.Loadmon.GetVMStreamByKeyList:output_type -> protocol.VMPoint
-	55,  // 255: protocol.Loadmon.GetVMShortByKey:output_type -> protocol.VMPointShort
-	32,  // 256: protocol.Loadmon.GetVMListKey:output_type -> protocol.VMListKey
-	33,  // 257: protocol.Loadmon.GetHostListKey:output_type -> protocol.HSListKey
-	34,  // 258: protocol.Loadmon.GetClusterListKey:output_type -> protocol.CLListKey
-	32,  // 259: protocol.Loadmon.GetVMListKeyByVMName:output_type -> protocol.VMListKey
-	32,  // 260: protocol.Loadmon.GetVMListKeyByCluster:output_type -> protocol.VMListKey
-	32,  // 261: protocol.Loadmon.GetVMListKeyByVcenter:output_type -> protocol.VMListKey
-	32,  // 262: protocol.Loadmon.GetVMListKeyByDatacenter:output_type -> protocol.VMListKey
-	38,  // 263: protocol.Loadmon.GetVMPerfByKey:output_type -> protocol.VMPerfSlice
-	46,  // 264: protocol.Loadmon.GetVMFiles:output_type -> protocol.VMFileSlice
-	42,  // 265: protocol.Loadmon.GetVMGuestDiskInfo:output_type -> protocol.GuestDiskSlice
-	44,  // 266: protocol.Loadmon.GetVMUsageOnDatastore:output_type -> protocol.VMUsageOnDatastoreSlice
-	36,  // 267: protocol.Loadmon.GetHostPerf:output_type -> protocol.HSPerf
-	39,  // 268: protocol.Loadmon.GetHostPerfByKey:output_type -> protocol.HSPerfSlice
-	40,  // 269: protocol.Loadmon.GetClusterPerfByKey:output_type -> protocol.CLPerfSlice
-	57,  // 270: protocol.Loadmon.GetHostByKey:output_type -> protocol.Host
-	57,  // 271: protocol.Loadmon.GetHostByKeyDirect:output_type -> protocol.Host
-	57,  // 272: protocol.Loadmon.GetHostBySN:output_type -> protocol.Host
-	59,  // 273: protocol.Loadmon.GetClusterByKey:output_type -> protocol.Cluster
-	47,  // 274: protocol.Loadmon.GetDSData:output_type -> protocol.Datastore
-	47,  // 275: protocol.Loadmon.GetAllDSData:output_type -> protocol.Datastore
-	7,   // 276: protocol.Loadmon.ClearMetric:output_type -> protocol.StatusWork
-	7,   // 277: protocol.Loadmon.ClearMetricByKey:output_type -> protocol.StatusWork
-	7,   // 278: protocol.Loadmon.ClearAllMetricByKey:output_type -> protocol.StatusWork
-	8,   // 279: protocol.Loadmon.PruneStaleClusters:output_type -> protocol.PruneResult
-	9,   // 280: protocol.Loadmon.GetSaveDataStatus:output_type -> protocol.SaveDataStatus
-	10,  // 281: protocol.Loadmon.CheckHealth:output_type -> protocol.HealthStatus
-	66,  // 282: protocol.Loadmon.GetServerHardwareBySN:output_type -> protocol.ServerHardware
-	66,  // 283: protocol.Loadmon.GetServerHardwareByName:output_type -> protocol.ServerHardware
-	66,  // 284: protocol.Loadmon.GetServerHardwareByVirtualSN:output_type -> protocol.ServerHardware
-	66,  // 285: protocol.Loadmon.GetServerHardwareList:output_type -> protocol.ServerHardware
-	4,   // 286: protocol.Loadmon.GetHWDatacenterNames:output_type -> protocol.NameList
-	4,   // 287: protocol.Loadmon.GetHWRackNames:output_type -> protocol.NameList
-	65,  // 288: protocol.Loadmon.GetBladeEnclosureByName:output_type -> protocol.BladeEnclosure
-	65,  // 289: protocol.Loadmon.GetBladeEnclosureBySN:output_type -> protocol.BladeEnclosure
-	7,   // 290: protocol.Loadmon.RegisterWorkProcess:output_type -> protocol.StatusWork
-	1,   // 291: protocol.Loadmon.GetClusterSprRecords:output_type -> protocol.RegisterEndpoint
-	241, // [241:292] is the sub-list for method output_type
-	190, // [190:241] is the sub-list for method input_type
+	32,  // 204: protocol.Loadmon.GetVMShortStreamByKeyList:input_type -> protocol.VMListKey
+	19,  // 205: protocol.Loadmon.GetVMShortByKey:input_type -> protocol.VMReqKey
+	22,  // 206: protocol.Loadmon.GetVMListKey:input_type -> protocol.VMReqListKey
+	23,  // 207: protocol.Loadmon.GetHostListKey:input_type -> protocol.HSReqListKey
+	24,  // 208: protocol.Loadmon.GetClusterListKey:input_type -> protocol.CLReqListKey
+	25,  // 209: protocol.Loadmon.GetVMListKeyByVMName:input_type -> protocol.VMReqVMName
+	28,  // 210: protocol.Loadmon.GetVMListKeyByCluster:input_type -> protocol.VMReqCluster
+	26,  // 211: protocol.Loadmon.GetVMListKeyByVcenter:input_type -> protocol.VMReqVcenter
+	27,  // 212: protocol.Loadmon.GetVMListKeyByDatacenter:input_type -> protocol.VMReqDatacenter
+	19,  // 213: protocol.Loadmon.GetVMPerfByKey:input_type -> protocol.VMReqKey
+	19,  // 214: protocol.Loadmon.GetVMFiles:input_type -> protocol.VMReqKey
+	19,  // 215: protocol.Loadmon.GetVMGuestDiskInfo:input_type -> protocol.VMReqKey
+	19,  // 216: protocol.Loadmon.GetVMUsageOnDatastore:input_type -> protocol.VMReqKey
+	20,  // 217: protocol.Loadmon.GetHostPerf:input_type -> protocol.HSReqKey
+	20,  // 218: protocol.Loadmon.GetHostPerfByKey:input_type -> protocol.HSReqKey
+	21,  // 219: protocol.Loadmon.GetClusterPerfByKey:input_type -> protocol.CLReqKey
+	20,  // 220: protocol.Loadmon.GetHostByKey:input_type -> protocol.HSReqKey
+	18,  // 221: protocol.Loadmon.GetHostByKeyDirect:input_type -> protocol.HSReq
+	62,  // 222: protocol.Loadmon.GetHostBySN:input_type -> protocol.SerialNumber
+	21,  // 223: protocol.Loadmon.GetClusterByKey:input_type -> protocol.CLReqKey
+	11,  // 224: protocol.Loadmon.GetDSData:input_type -> protocol.KeyString
+	11,  // 225: protocol.Loadmon.GetAllDSData:input_type -> protocol.KeyString
+	6,   // 226: protocol.Loadmon.ClearMetric:input_type -> protocol.Duration
+	5,   // 227: protocol.Loadmon.ClearMetricByKey:input_type -> protocol.ClearMetricKey
+	5,   // 228: protocol.Loadmon.ClearAllMetricByKey:input_type -> protocol.ClearMetricKey
+	3,   // 229: protocol.Loadmon.PruneStaleClusters:input_type -> protocol.Empty
+	3,   // 230: protocol.Loadmon.GetSaveDataStatus:input_type -> protocol.Empty
+	3,   // 231: protocol.Loadmon.CheckHealth:input_type -> protocol.Empty
+	62,  // 232: protocol.Loadmon.GetServerHardwareBySN:input_type -> protocol.SerialNumber
+	63,  // 233: protocol.Loadmon.GetServerHardwareByName:input_type -> protocol.ServerName
+	62,  // 234: protocol.Loadmon.GetServerHardwareByVirtualSN:input_type -> protocol.SerialNumber
+	2,   // 235: protocol.Loadmon.GetServerHardwareList:input_type -> protocol.HWReq
+	3,   // 236: protocol.Loadmon.GetHWDatacenterNames:input_type -> protocol.Empty
+	3,   // 237: protocol.Loadmon.GetHWRackNames:input_type -> protocol.Empty
+	63,  // 238: protocol.Loadmon.GetBladeEnclosureByName:input_type -> protocol.ServerName
+	62,  // 239: protocol.Loadmon.GetBladeEnclosureBySN:input_type -> protocol.SerialNumber
+	1,   // 240: protocol.Loadmon.RegisterWorkProcess:input_type -> protocol.RegisterEndpoint
+	0,   // 241: protocol.Loadmon.GetClusterSprRecords:input_type -> protocol.EndpointReq
+	13,  // 242: protocol.Loadmon.GetVCenters:output_type -> protocol.VCenter
+	16,  // 243: protocol.Loadmon.GetDatacenter:output_type -> protocol.Datacenter
+	61,  // 244: protocol.Loadmon.GetCluster:output_type -> protocol.ClusterShort
+	61,  // 245: protocol.Loadmon.GetClusterSortSize:output_type -> protocol.ClusterShort
+	59,  // 246: protocol.Loadmon.GetClusterMedium:output_type -> protocol.Cluster
+	37,  // 247: protocol.Loadmon.GetClusterMetrics:output_type -> protocol.CLPerf
+	60,  // 248: protocol.Loadmon.GetClusterFull:output_type -> protocol.ClusterFull
+	47,  // 249: protocol.Loadmon.GetClusterStorages:output_type -> protocol.Datastore
+	57,  // 250: protocol.Loadmon.GetClusterHost:output_type -> protocol.Host
+	58,  // 251: protocol.Loadmon.GetHostFull:output_type -> protocol.HostFull
+	53,  // 252: protocol.Loadmon.GetVMByKey:output_type -> protocol.VMPoint
+	53,  // 253: protocol.Loadmon.GetVMByKeyDirect:output_type -> protocol.VMPoint
+	56,  // 254: protocol.Loadmon.GetVMsSliceByKeyList:output_type -> protocol.VMPointSlice
+	53,  // 255: protocol.Loadmon.GetVMStreamByKeyList:output_type -> protocol.VMPoint
+	55,  // 256: protocol.Loadmon.GetVMShortStreamByKeyList:output_type -> protocol.VMPointShort
+	55,  // 257: protocol.Loadmon.GetVMShortByKey:output_type -> protocol.VMPointShort
+	32,  // 258: protocol.Loadmon.GetVMListKey:output_type -> protocol.VMListKey
+	33,  // 259: protocol.Loadmon.GetHostListKey:output_type -> protocol.HSListKey
+	34,  // 260: protocol.Loadmon.GetClusterListKey:output_type -> protocol.CLListKey
+	32,  // 261: protocol.Loadmon.GetVMListKeyByVMName:output_type -> protocol.VMListKey
+	32,  // 262: protocol.Loadmon.GetVMListKeyByCluster:output_type -> protocol.VMListKey
+	32,  // 263: protocol.Loadmon.GetVMListKeyByVcenter:output_type -> protocol.VMListKey
+	32,  // 264: protocol.Loadmon.GetVMListKeyByDatacenter:output_type -> protocol.VMListKey
+	38,  // 265: protocol.Loadmon.GetVMPerfByKey:output_type -> protocol.VMPerfSlice
+	46,  // 266: protocol.Loadmon.GetVMFiles:output_type -> protocol.VMFileSlice
+	42,  // 267: protocol.Loadmon.GetVMGuestDiskInfo:output_type -> protocol.GuestDiskSlice
+	44,  // 268: protocol.Loadmon.GetVMUsageOnDatastore:output_type -> protocol.VMUsageOnDatastoreSlice
+	36,  // 269: protocol.Loadmon.GetHostPerf:output_type -> protocol.HSPerf
+	39,  // 270: protocol.Loadmon.GetHostPerfByKey:output_type -> protocol.HSPerfSlice
+	40,  // 271: protocol.Loadmon.GetClusterPerfByKey:output_type -> protocol.CLPerfSlice
+	57,  // 272: protocol.Loadmon.GetHostByKey:output_type -> protocol.Host
+	57,  // 273: protocol.Loadmon.GetHostByKeyDirect:output_type -> protocol.Host
+	57,  // 274: protocol.Loadmon.GetHostBySN:output_type -> protocol.Host
+	59,  // 275: protocol.Loadmon.GetClusterByKey:output_type -> protocol.Cluster
+	47,  // 276: protocol.Loadmon.GetDSData:output_type -> protocol.Datastore
+	47,  // 277: protocol.Loadmon.GetAllDSData:output_type -> protocol.Datastore
+	7,   // 278: protocol.Loadmon.ClearMetric:output_type -> protocol.StatusWork
+	7,   // 279: protocol.Loadmon.ClearMetricByKey:output_type -> protocol.StatusWork
+	7,   // 280: protocol.Loadmon.ClearAllMetricByKey:output_type -> protocol.StatusWork
+	8,   // 281: protocol.Loadmon.PruneStaleClusters:output_type -> protocol.PruneResult
+	9,   // 282: protocol.Loadmon.GetSaveDataStatus:output_type -> protocol.SaveDataStatus
+	10,  // 283: protocol.Loadmon.CheckHealth:output_type -> protocol.HealthStatus
+	66,  // 284: protocol.Loadmon.GetServerHardwareBySN:output_type -> protocol.ServerHardware
+	66,  // 285: protocol.Loadmon.GetServerHardwareByName:output_type -> protocol.ServerHardware
+	66,  // 286: protocol.Loadmon.GetServerHardwareByVirtualSN:output_type -> protocol.ServerHardware
+	66,  // 287: protocol.Loadmon.GetServerHardwareList:output_type -> protocol.ServerHardware
+	4,   // 288: protocol.Loadmon.GetHWDatacenterNames:output_type -> protocol.NameList
+	4,   // 289: protocol.Loadmon.GetHWRackNames:output_type -> protocol.NameList
+	65,  // 290: protocol.Loadmon.GetBladeEnclosureByName:output_type -> protocol.BladeEnclosure
+	65,  // 291: protocol.Loadmon.GetBladeEnclosureBySN:output_type -> protocol.BladeEnclosure
+	7,   // 292: protocol.Loadmon.RegisterWorkProcess:output_type -> protocol.StatusWork
+	1,   // 293: protocol.Loadmon.GetClusterSprRecords:output_type -> protocol.RegisterEndpoint
+	242, // [242:294] is the sub-list for method output_type
+	190, // [190:242] is the sub-list for method input_type
 	190, // [190:190] is the sub-list for extension type_name
 	190, // [190:190] is the sub-list for extension extendee
 	0,   // [0:190] is the sub-list for field type_name

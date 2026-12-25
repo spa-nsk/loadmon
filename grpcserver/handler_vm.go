@@ -367,6 +367,59 @@ func (s *server) GetVMStreamByKeyList(in *pb.VMListKey, stream grpc.ServerStream
 	return nil
 }
 
+// GetVMShortStreamByKeyList отдаёт потоком укороченные данные ВМ (VMPointShort)
+// по списку ключей. Используется отчётом «Связь ИТ систем и тэгов», которому
+// нужны только теги из памяти metrics_grpc, без тяжёлых Perf/дисков/снапшотов.
+func (s *server) GetVMShortStreamByKeyList(in *pb.VMListKey, stream grpc.ServerStreamingServer[pb.VMPointShort]) error {
+	if config.Switch.Endpoint.Count() > 0 {
+		for _, key := range config.Switch.Endpoint.Keys() {
+			endpoint, ok := config.Switch.Endpoint.Get(key)
+			if !ok {
+				continue
+			}
+			conn, err := grpc.NewClient(endpoint.GetSrvApiAddr(), grpc.WithTransportCredentials(insecure.NewCredentials()))
+			if err != nil {
+				log.Printf("did not connect: %v\n", err)
+				return err
+			}
+			defer conn.Close()
+
+			c := pb.NewLoadmonClient(conn)
+			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+			defer cancel()
+			streamcl, err := c.GetVMShortStreamByKeyList(ctx, in)
+			if err == nil {
+				for {
+					vm, err := streamcl.Recv()
+					if err == io.EOF {
+						break
+					}
+					if err != nil {
+						return err
+					}
+					if err := stream.Send(vm); err != nil {
+						return err
+					}
+				}
+			}
+		}
+		return nil
+	}
+	infra := vsphere.GetGlobalVMInfrastructure()
+	for _, key := range in.KeyRecs {
+		vm, err := infra.GetVMKey(key.Key)
+		if err != nil {
+			return err
+		}
+		out := pb.VMPointShort{}
+		VMToMessageShort(vm, &out)
+		if err := stream.Send(&out); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // GetVMShortByKey возвращает укороченную информацию о виртуальной машине по её ключу. Если сконфигурированы удалённые обработчики (config.Switch.Endpoint), запрос ретранслируется на каждый из них через gRPC-клиент, иначе данные берутся из локальной инфраструктуры vsphere.GetGlobalVMInfrastructure().
 func (s *server) GetVMShortByKey(_ context.Context, in *pb.VMReqKey) (*pb.VMPointShort, error) {
 	if config.Switch.Endpoint.Count() > 0 {

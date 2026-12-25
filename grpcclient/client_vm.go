@@ -88,6 +88,38 @@ func LoadVMByKeyRecs(keyRecs []*pb.VMKeyRec) []*vsphere.VMPoint {
 	return vmlist
 }
 
+// LoadVMShortByKeyRecs догружает укороченные данные ВМ (VMPointShort) по
+// списку ключей одним потоком. В отличие от LoadVMByKeyRecs не запрашивает
+// Perf/диски/снапшоты; используется отчётами, которым нужны только теги из
+// памяти metrics_grpc.
+func LoadVMShortByKeyRecs(keyRecs []*pb.VMKeyRec) []vsphere.VMPoint {
+	out := make([]vsphere.VMPoint, 0, len(keyRecs))
+	if len(keyRecs) == 0 {
+		return out
+	}
+	c, conn, ctx, cancel, err := dialAPI()
+	if err != nil {
+		return out
+	}
+	defer conn.Close()
+	defer cancel()
+	stream, err := c.GetVMShortStreamByKeyList(ctx, &pb.VMListKey{KeyRecs: keyRecs, Count: int64(len(keyRecs))})
+	if err == nil {
+		for {
+			vmp, err := stream.Recv()
+			if err == io.EOF {
+				break
+			}
+			if err != nil {
+				log.Printf("GetVMShortStreamByKeyList: ошибка чтения потока: %v", err)
+				break
+			}
+			out = append(out, GetVMPointShortRPC(vmp))
+		}
+	}
+	return out
+}
+
 // LoadVMList запрашивает у сервера полный список виртуальных машин по
 // фильтрам vcenter/datacenter/cluster/vmname и возвращает их доменные
 // представления. При ошибке подключения или вызова возвращает пустой срез.

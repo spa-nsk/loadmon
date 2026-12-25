@@ -47,6 +47,7 @@ const (
 	Loadmon_GetVMByKeyDirect_FullMethodName             = "/protocol.Loadmon/GetVMByKeyDirect"
 	Loadmon_GetVMsSliceByKeyList_FullMethodName         = "/protocol.Loadmon/GetVMsSliceByKeyList"
 	Loadmon_GetVMStreamByKeyList_FullMethodName         = "/protocol.Loadmon/GetVMStreamByKeyList"
+	Loadmon_GetVMShortStreamByKeyList_FullMethodName    = "/protocol.Loadmon/GetVMShortStreamByKeyList"
 	Loadmon_GetVMShortByKey_FullMethodName              = "/protocol.Loadmon/GetVMShortByKey"
 	Loadmon_GetVMListKey_FullMethodName                 = "/protocol.Loadmon/GetVMListKey"
 	Loadmon_GetHostListKey_FullMethodName               = "/protocol.Loadmon/GetHostListKey"
@@ -142,6 +143,10 @@ type LoadmonClient interface {
 	GetVMByKeyDirect(ctx context.Context, in *VMReqListKey, opts ...grpc.CallOption) (*VMPoint, error)
 	GetVMsSliceByKeyList(ctx context.Context, in *VMListKey, opts ...grpc.CallOption) (*VMPointSlice, error)
 	GetVMStreamByKeyList(ctx context.Context, in *VMListKey, opts ...grpc.CallOption) (grpc.ServerStreamingClient[VMPoint], error)
+	// Лёгкий поток по списку ключей: только VMPointShort (идентификация,
+	// ресурсы, готовые агрегаты и Tags), без Perf/дисков/снапшотов. Нужен
+	// отчётам, которым нужны теги из памяти metrics_grpc, а не полные payload'ы.
+	GetVMShortStreamByKeyList(ctx context.Context, in *VMListKey, opts ...grpc.CallOption) (grpc.ServerStreamingClient[VMPointShort], error)
 	GetVMShortByKey(ctx context.Context, in *VMReqKey, opts ...grpc.CallOption) (*VMPointShort, error)
 	GetVMListKey(ctx context.Context, in *VMReqListKey, opts ...grpc.CallOption) (*VMListKey, error)
 	GetHostListKey(ctx context.Context, in *HSReqListKey, opts ...grpc.CallOption) (*HSListKey, error)
@@ -449,6 +454,25 @@ func (c *loadmonClient) GetVMStreamByKeyList(ctx context.Context, in *VMListKey,
 // This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
 type Loadmon_GetVMStreamByKeyListClient = grpc.ServerStreamingClient[VMPoint]
 
+func (c *loadmonClient) GetVMShortStreamByKeyList(ctx context.Context, in *VMListKey, opts ...grpc.CallOption) (grpc.ServerStreamingClient[VMPointShort], error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	stream, err := c.cc.NewStream(ctx, &Loadmon_ServiceDesc.Streams[11], Loadmon_GetVMShortStreamByKeyList_FullMethodName, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	x := &grpc.GenericClientStream[VMListKey, VMPointShort]{ClientStream: stream}
+	if err := x.ClientStream.SendMsg(in); err != nil {
+		return nil, err
+	}
+	if err := x.ClientStream.CloseSend(); err != nil {
+		return nil, err
+	}
+	return x, nil
+}
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type Loadmon_GetVMShortStreamByKeyListClient = grpc.ServerStreamingClient[VMPointShort]
+
 func (c *loadmonClient) GetVMShortByKey(ctx context.Context, in *VMReqKey, opts ...grpc.CallOption) (*VMPointShort, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(VMPointShort)
@@ -571,7 +595,7 @@ func (c *loadmonClient) GetVMUsageOnDatastore(ctx context.Context, in *VMReqKey,
 
 func (c *loadmonClient) GetHostPerf(ctx context.Context, in *HSReqKey, opts ...grpc.CallOption) (grpc.ServerStreamingClient[HSPerf], error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	stream, err := c.cc.NewStream(ctx, &Loadmon_ServiceDesc.Streams[11], Loadmon_GetHostPerf_FullMethodName, cOpts...)
+	stream, err := c.cc.NewStream(ctx, &Loadmon_ServiceDesc.Streams[12], Loadmon_GetHostPerf_FullMethodName, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -660,7 +684,7 @@ func (c *loadmonClient) GetDSData(ctx context.Context, in *KeyString, opts ...gr
 
 func (c *loadmonClient) GetAllDSData(ctx context.Context, in *KeyString, opts ...grpc.CallOption) (grpc.ServerStreamingClient[Datastore], error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	stream, err := c.cc.NewStream(ctx, &Loadmon_ServiceDesc.Streams[12], Loadmon_GetAllDSData_FullMethodName, cOpts...)
+	stream, err := c.cc.NewStream(ctx, &Loadmon_ServiceDesc.Streams[13], Loadmon_GetAllDSData_FullMethodName, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -769,7 +793,7 @@ func (c *loadmonClient) GetServerHardwareByVirtualSN(ctx context.Context, in *Se
 
 func (c *loadmonClient) GetServerHardwareList(ctx context.Context, in *HWReq, opts ...grpc.CallOption) (grpc.ServerStreamingClient[ServerHardware], error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	stream, err := c.cc.NewStream(ctx, &Loadmon_ServiceDesc.Streams[13], Loadmon_GetServerHardwareList_FullMethodName, cOpts...)
+	stream, err := c.cc.NewStream(ctx, &Loadmon_ServiceDesc.Streams[14], Loadmon_GetServerHardwareList_FullMethodName, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -838,7 +862,7 @@ func (c *loadmonClient) RegisterWorkProcess(ctx context.Context, in *RegisterEnd
 
 func (c *loadmonClient) GetClusterSprRecords(ctx context.Context, in *EndpointReq, opts ...grpc.CallOption) (grpc.ServerStreamingClient[RegisterEndpoint], error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	stream, err := c.cc.NewStream(ctx, &Loadmon_ServiceDesc.Streams[14], Loadmon_GetClusterSprRecords_FullMethodName, cOpts...)
+	stream, err := c.cc.NewStream(ctx, &Loadmon_ServiceDesc.Streams[15], Loadmon_GetClusterSprRecords_FullMethodName, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -911,6 +935,10 @@ type LoadmonServer interface {
 	GetVMByKeyDirect(context.Context, *VMReqListKey) (*VMPoint, error)
 	GetVMsSliceByKeyList(context.Context, *VMListKey) (*VMPointSlice, error)
 	GetVMStreamByKeyList(*VMListKey, grpc.ServerStreamingServer[VMPoint]) error
+	// Лёгкий поток по списку ключей: только VMPointShort (идентификация,
+	// ресурсы, готовые агрегаты и Tags), без Perf/дисков/снапшотов. Нужен
+	// отчётам, которым нужны теги из памяти metrics_grpc, а не полные payload'ы.
+	GetVMShortStreamByKeyList(*VMListKey, grpc.ServerStreamingServer[VMPointShort]) error
 	GetVMShortByKey(context.Context, *VMReqKey) (*VMPointShort, error)
 	GetVMListKey(context.Context, *VMReqListKey) (*VMListKey, error)
 	GetHostListKey(context.Context, *HSReqListKey) (*HSListKey, error)
@@ -1020,6 +1048,9 @@ func (UnimplementedLoadmonServer) GetVMsSliceByKeyList(context.Context, *VMListK
 }
 func (UnimplementedLoadmonServer) GetVMStreamByKeyList(*VMListKey, grpc.ServerStreamingServer[VMPoint]) error {
 	return status.Error(codes.Unimplemented, "method GetVMStreamByKeyList not implemented")
+}
+func (UnimplementedLoadmonServer) GetVMShortStreamByKeyList(*VMListKey, grpc.ServerStreamingServer[VMPointShort]) error {
+	return status.Error(codes.Unimplemented, "method GetVMShortStreamByKeyList not implemented")
 }
 func (UnimplementedLoadmonServer) GetVMShortByKey(context.Context, *VMReqKey) (*VMPointShort, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetVMShortByKey not implemented")
@@ -1327,6 +1358,17 @@ func _Loadmon_GetVMStreamByKeyList_Handler(srv interface{}, stream grpc.ServerSt
 
 // This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
 type Loadmon_GetVMStreamByKeyListServer = grpc.ServerStreamingServer[VMPoint]
+
+func _Loadmon_GetVMShortStreamByKeyList_Handler(srv interface{}, stream grpc.ServerStream) error {
+	m := new(VMListKey)
+	if err := stream.RecvMsg(m); err != nil {
+		return err
+	}
+	return srv.(LoadmonServer).GetVMShortStreamByKeyList(m, &grpc.GenericServerStream[VMListKey, VMPointShort]{ServerStream: stream})
+}
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type Loadmon_GetVMShortStreamByKeyListServer = grpc.ServerStreamingServer[VMPointShort]
 
 func _Loadmon_GetVMShortByKey_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(VMReqKey)
@@ -2172,6 +2214,11 @@ var Loadmon_ServiceDesc = grpc.ServiceDesc{
 		{
 			StreamName:    "GetVMStreamByKeyList",
 			Handler:       _Loadmon_GetVMStreamByKeyList_Handler,
+			ServerStreams: true,
+		},
+		{
+			StreamName:    "GetVMShortStreamByKeyList",
+			Handler:       _Loadmon_GetVMShortStreamByKeyList_Handler,
 			ServerStreams: true,
 		},
 		{
