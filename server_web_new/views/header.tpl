@@ -657,6 +657,45 @@
         </div>
       </li>
 {{end}}
+      <li class="mb-1">
+        <button class="btn btn-toggle d-inline-flex align-items-center rounded border-0 collapsed"
+          data-bs-toggle="collapse" data-bs-target="#help-collapse" aria-expanded="false">
+          Справка
+        </button>
+        <div class="collapse hide" id="help-collapse">
+          <ul class="btn-toggle-nav list-unstyled fw-normal pb-1 small">
+            <li>
+              <a href="/help" class="link-body-emphasis d-inline-flex text-decoration-none rounded link-menu">Центр справки</a>
+            </li>
+            <li>
+              <a href="/help?tab=ui&route={{.CurrentRoute}}"
+                class="link-body-emphasis d-inline-flex text-decoration-none rounded link-menu">Справка по этой странице</a>
+            </li>
+            <li>
+              <a href="/help?tab=ui"
+                class="link-body-emphasis d-inline-flex text-decoration-none rounded link-menu">Интерфейс и карточки</a>
+            </li>
+            <li>
+              <a href="/help?tab=kb"
+                class="link-body-emphasis d-inline-flex text-decoration-none rounded link-menu">База знаний</a>
+            </li>
+            <li>
+              <a href="/help?tab=requests"
+                class="link-body-emphasis d-inline-flex text-decoration-none rounded link-menu">Мои запросы</a>
+            </li>
+            <li>
+              <a href="/help/request?route={{.CurrentRoute}}"
+                class="link-body-emphasis d-inline-flex text-decoration-none rounded link-menu">Предложить дополнение</a>
+            </li>
+            {{if eq .Privilage 3}}
+            <li>
+              <a href="/admin/help"
+                class="link-body-emphasis d-inline-flex text-decoration-none rounded link-menu">Управление базой знаний</a>
+            </li>
+            {{end}}
+          </ul>
+        </div>
+      </li>
 {{end}}
     </ul>
     <div class="sidebar-footer text-center">

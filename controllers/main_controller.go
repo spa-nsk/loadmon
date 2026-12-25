@@ -28,6 +28,7 @@ import (
 	//	"github.com/astaxie/beego/validation"
 	"loadmon/config"
 	"loadmon/events"
+	"loadmon/helpcontent"
 	//	exportres "loadmon/export"
 	models "loadmon/models"
 )
@@ -155,6 +156,8 @@ func (this *MainController) activeContent(view string) {
 	this.TplName = view + ".tpl"
 	this.Data["domainname"] = "https://spa.usvc.global.bcs"
 	this.Data["StaticVer"] = currentStaticVersion() // cache-busting для ссылок на /static/... (см. комментарий у staticAssetVersion)
+	// Текущий путь — для ссылок «Справка по этой странице» в footer.tpl.
+	this.Data["CurrentRoute"] = helpcontent.NormalizeRoute(this.Ctx.Request.URL.Path)
 	// IsLocalAuth — режим авторизации из конфигурации (true - локальная
 	// логин/пароль, false - доменная Kerberos/SPNEGO, см. RequireLocalAuth
 	// выше и config.ConfigData.IsLocalAuth()). Кладётся в Data для ВСЕХ

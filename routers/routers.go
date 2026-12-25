@@ -45,6 +45,20 @@ func init() {
 	//beego.Router("/detailsvmid/:Mode/:Id", &controllers.MainController{}, "get,post:ServerDetailsVMId") // метод ServerDetailsVMId не реализован в controllers
 	beego.Router("/notice", &controllers.MainController{}, "get:Notice")
 	beego.Router("/sprsrv/view2/:mode/:id([0-9]+)", &controllers.MainController{}, "get,post:SprSrvViewV2")
+	// Центр справки, база знаний и запросы на дополнение (см. controllers/help.go).
+	beego.Router("/help", &controllers.MainController{}, "get:HelpIndex")
+	beego.Router("/help/ui", &controllers.MainController{}, "get:HelpIndex")
+	beego.Router("/help/article/:slug", &controllers.MainController{}, "get:HelpArticle")
+	beego.Router("/help/article/:slug/feedback", &controllers.MainController{}, "post:HelpArticleFeedback")
+	beego.Router("/help/request", &controllers.MainController{}, "get,post:HelpRequestCreate")
+	beego.Router("/help/requests", &controllers.MainController{}, "get:HelpRequests")
+	beego.Router("/help/request/:id([0-9]+)", &controllers.MainController{}, "get,post:HelpRequestView")
+	beego.Router("/help/attachment/:id([0-9]+)", &controllers.MainController{}, "get:HelpAttachmentDownload")
+	beego.Router("/admin/help", &controllers.MainController{}, "get:AdminHelpIndex")
+	beego.Router("/admin/help/article/new", &controllers.MainController{}, "get,post:AdminHelpArticleEdit")
+	beego.Router("/admin/help/article/:id([0-9]+)", &controllers.MainController{}, "get,post:AdminHelpArticleEdit")
+	beego.Router("/admin/help/request/:id([0-9]+)", &controllers.MainController{}, "get,post:AdminHelpRequestView")
+	beego.Router("/admin/help/attachment/:id([0-9]+)/delete", &controllers.MainController{}, "post:AdminHelpAttachmentDelete")
 	beego.Router("/sprsrv/view2clusters", &controllers.MainController{}, "get:SprSrvView2ClusterList") // JSON: ленивая параллельная загрузка кластеров для чекбоксов фильтра view2
 	beego.Router("/sprsrv/addserver/:backmode/:name", &controllers.MainController{}, "get,post:SprAddServer")
 	beego.Router("/sprsrv/updatebase/:backmode/:id([0-9]+)", &controllers.MainController{}, "get,post:SprSrvUpdateBase")

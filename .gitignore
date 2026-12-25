@@ -42,3 +42,6 @@ Thumbs.db
 
 # Локальный toolchain protobuf (.tools/protoc, .tools/bin)
 .tools/
+
+# Загруженные вложения справки/базы знаний
+/uploads/
