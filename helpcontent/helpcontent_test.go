@@ -100,3 +100,22 @@ func TestAllMenuRoutesCovered(t *testing.T) {
 		}
 	}
 }
+
+func TestDirectoryDocsDescribeContextMenu(t *testing.T) {
+	need := []string{
+		"view2", "clusterlist", "vm-list", "hwconflist", "networklist", "datacentersitelist",
+		"networkequipmentlist", "rackcabinetlist", "storagevolumeslist", "hwviewlist",
+		"bladesystemslist", "clustersprlist", "networkequipmenttypelist", "tapelibrarieslist",
+		"storagesystemslist", "ipaddresslist", "admin-localities", "admin-deactivatedservers",
+	}
+	for _, slug := range need {
+		d := DocBySlug(slug)
+		if d == nil {
+			t.Errorf("нет статьи %s", slug)
+			continue
+		}
+		if !strings.Contains(d.Body, "## Правая кнопка мыши") {
+			t.Errorf("в статье %s нет раздела о правой кнопке мыши", slug)
+		}
+	}
+}
