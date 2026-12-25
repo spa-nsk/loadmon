@@ -2,6 +2,7 @@
 slug: datacentersiteview
 title: Оборудование площадки/ЦОД (/sprsrv/datacentersiteview)
 route: /sprsrv/datacentersiteview
+routes: /sprsrv/datacenterequipview, /sprsrv/itsystemequipview, /sprsrv/datacentersiterackmap
 kind: page
 order: 72
 summary: 3D-просмотр шкафов и стеллажей площадки, фильтры оборудования, авторазмещение шкафов.
