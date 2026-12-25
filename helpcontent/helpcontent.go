@@ -141,6 +141,19 @@ func NormalizeRoute(p string) string {
 // вложенными путями используется совпадение по префиксу.
 func DocForRoute(route string) *Doc {
 	p := NormalizeRoute(route)
+	// Сначала точное совпадение: это важно для /help/request, /help/ui и
+	// /admin/help, чтобы они не перехватывались общим /help или /admin.
+	for i := range docs {
+		candidates := docs[i].Routes
+		if len(candidates) == 0 {
+			candidates = []string{docs[i].Route}
+		}
+		for _, candidate := range candidates {
+			if NormalizeRoute(candidate) == p {
+				return &docs[i]
+			}
+		}
+	}
 	for i := range docs {
 		candidates := docs[i].Routes
 		if len(candidates) == 0 {
@@ -148,16 +161,10 @@ func DocForRoute(route string) *Doc {
 		}
 		for _, candidate := range candidates {
 			r := NormalizeRoute(candidate)
-			if r == "" {
+			if r == "" || r == "/" {
 				continue
 			}
-			if r == "/" {
-				if p == "/" {
-					return &docs[i]
-				}
-				continue
-			}
-			if p == r || strings.HasPrefix(p, r+"/") {
+			if strings.HasPrefix(p, r+"/") {
 				return &docs[i]
 			}
 		}

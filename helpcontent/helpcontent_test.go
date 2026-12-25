@@ -86,8 +86,17 @@ func TestAllMenuRoutesCovered(t *testing.T) {
 			continue
 		}
 		seen[h] = true
-		if DocForRoute(h) == nil {
+		doc := DocForRoute(h)
+		if doc == nil {
 			t.Errorf("пункт меню %s не покрыт справкой", h)
+			continue
+		}
+		// Для каждого меню должна быть отдельная карточка с основным route,
+		// а не общая статья-пакет с несколькими routes.
+		primary := NormalizeRoute(doc.Route)
+		p := NormalizeRoute(h)
+		if primary != "/" && p != primary && !strings.HasPrefix(p, primary+"/") {
+			t.Errorf("пункт меню %s использует пакетную/чужую справку: slug=%s route=%s", h, doc.Slug, doc.Route)
 		}
 	}
 }
