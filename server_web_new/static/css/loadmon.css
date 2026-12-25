@@ -544,22 +544,82 @@ html:not([data-bs-theme="dark"]) .apexcharts-tooltip.apexcharts-theme-dark {
     min-height: 7rem;
 }
 
-.content-help-modal .help-doc-content h2 {
+/* Справка — вспомогательный текст, а не самостоятельная страница: кегли
+   заголовков и таблиц подогнаны под основной интерфейс, чтобы разделы
+   «Назначение»/«Правая кнопка мыши» не выглядели сильно крупнее полей формы. */
+.help-doc-content,
+.help-article-content {
+    font-size: .9rem;
+    line-height: 1.5;
+}
+
+.help-doc-content h1,
+.help-article-content h1 {
+    font-size: 1.15rem;
     margin-top: 1rem;
+    margin-bottom: .5rem;
+}
+
+.help-doc-content h2,
+.help-article-content h2 {
+    font-size: 1.05rem;
+    margin-top: .9rem;
+    margin-bottom: .45rem;
+}
+
+.help-doc-content h3,
+.help-article-content h3 {
+    font-size: .98rem;
+    margin-top: .8rem;
+    margin-bottom: .4rem;
+}
+
+.help-doc-content h4,
+.help-article-content h4 {
+    font-size: .92rem;
+    margin-top: .7rem;
+    margin-bottom: .35rem;
+}
+
+.help-doc-content p,
+.help-doc-content ul,
+.help-doc-content ol,
+.help-article-content p,
+.help-article-content ul,
+.help-article-content ol {
+    margin-bottom: .65rem;
+}
+
+.help-doc-content table,
+.help-article-content table {
+    font-size: .84rem;
+}
+
+.content-help-modal #contentHelpDocTitle {
+    font-size: 1.1rem;
+    line-height: 1.3;
+}
+
+.content-help-modal #contentHelpDocTitle + #contentHelpDocSummary,
+.content-help-modal #contentHelpDocSummary {
+    font-size: .88rem;
+}
+
+.content-help-modal .help-doc-content h2 {
+    margin-top: .85rem;
 }
 
 .content-help-modal .help-doc-content h3 {
-    margin-top: .9rem;
-    font-size: 1.1rem;
+    margin-top: .7rem;
 }
 
 .content-help-modal .help-doc-content table {
-    font-size: .9rem;
+    font-size: .84rem;
 }
 
 .content-help-modal .help-doc-content ul,
 .content-help-modal .help-doc-content ol {
-    margin-bottom: .75rem;
+    margin-bottom: .65rem;
 }
 
 .content-help-modal .help-doc-content > :last-child {
