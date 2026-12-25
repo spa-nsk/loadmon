@@ -70,6 +70,10 @@ service Loadmon {
   rpc GetVMByKeyDirect (VMReqListKey) returns (VMPoint) {} //
   rpc GetVMsSliceByKeyList (VMListKey) returns (VMPointSlice) {} //
   rpc GetVMStreamByKeyList (VMListKey) returns (stream VMPoint) {} //
+  // Лёгкий поток по списку ключей: только VMPointShort (идентификация,
+  // ресурсы, готовые агрегаты и Tags), без Perf/дисков/снапшотов. Нужен
+  // отчётам, которым нужны теги из памяти metrics_grpc, а не полные payload'ы.
+  rpc GetVMShortStreamByKeyList (VMListKey) returns (stream VMPointShort) {} //
   rpc GetVMShortByKey (VMReqKey) returns (VMPointShort) {} //
   rpc GetVMListKey (VMReqListKey) returns (VMListKey) {} //
   rpc GetHostListKey (HSReqListKey) returns (HSListKey) {} //
