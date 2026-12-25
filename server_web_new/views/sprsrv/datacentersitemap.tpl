@@ -374,6 +374,13 @@
                     s.shelves = s.racks.filter(function (r) { return r.shelf; });
                     var n = s.normal.length, su = 0;
                     s.shelves.forEach(function (r) { packShelf(r); su += r.units; });
+                    if (s.mapEnabled && window.LoadmonRackLayout &&
+                        !window.LoadmonRackLayout.hasMeaningfulMap(s.normal)) {
+                        // Все шкафы в одной клетке (например, старые 0;0) —
+                        // считаем, что сохранённого плана нет, и используем
+                        // компактную автоматическую сетку.
+                        s.mapEnabled = false;
+                    }
                     if (s.mapEnabled) {                                                // сохранённый план размещения
                         s.cols = s.mapWidth;
                         s.rows = s.mapHeight;

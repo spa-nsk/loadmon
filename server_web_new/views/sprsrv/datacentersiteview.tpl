@@ -676,6 +676,12 @@
     // План размещения площадки (редактор /sprsrv/datacentersiterackmap):
     // если он сохранён — шкафы ставятся по своим координатам, пол площадки
     // получает размеры плана и точку входа; иначе прежняя автоматическая сетка.
+    // Если все шкафы стоят в одной клетке (старые 0;0), это не сохранённый
+    // план, а отсутствие размещения — используем компактную сетку.
+    if (!IT && DATA.mapEnabled && !DATA.editMode && window.LoadmonRackLayout &&
+        !window.LoadmonRackLayout.hasMeaningfulMap(racks)) {
+        DATA.mapEnabled = false;
+    }
     var MAPMODE = !IT && (!!DATA.editMode || !!DATA.mapEnabled) && DATA.mapWidth > 0 && DATA.mapHeight > 0;
     groups.forEach(function (g) {
         var n = g.racks.length;

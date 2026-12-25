@@ -108,13 +108,17 @@ func (this *MainController) SprDatacenterSiteRackMap() {
 	data.EntranceY = clampRackMapEdge(data.EntranceY, float64(data.MapHeight))
 
 	n := len(racks)
-	anyPlaced := false
+	// Осмысленный план: есть хотя бы один размещённый шкаф, но это не
+	// ситуация «все шкафы стоят в одной и той же клетке» (старые 0;0).
+	placedCount := 0
+	uniqueCells := map[[2]int64]bool{}
 	for _, r := range racks {
 		if r.MapX >= 0 && r.MapY >= 0 {
-			anyPlaced = true
-			break
+			placedCount++
+			uniqueCells[[2]int64{int64(math.Round(r.MapX)), int64(math.Round(r.MapY))}] = true
 		}
 	}
+	anyPlaced := placedCount > 0 && !(n > 1 && placedCount == n && len(uniqueCells) == 1)
 
 	// План пуст — первоначальное автозаполнение (пока не сохранено): шкафы
 	// укладываются плотно друг к другу без отступов, а габариты площадки
@@ -133,9 +137,14 @@ func (this *MainController) SprDatacenterSiteRackMap() {
 	data.MapFilled = anyPlaced
 
 	occupied := map[[2]int64]bool{}
-	for _, r := range racks {
-		if r.MapX >= 0 && r.MapY >= 0 {
-			occupied[[2]int64{int64(math.Round(r.MapX)), int64(math.Round(r.MapY))}] = true
+	keepPos := make([]bool, len(racks))
+	for i, r := range racks {
+		if anyPlaced && r.MapX >= 0 && r.MapY >= 0 {
+			key := [2]int64{int64(math.Round(r.MapX)), int64(math.Round(r.MapY))}
+			if !occupied[key] {
+				occupied[key] = true
+				keepPos[i] = true
+			}
 		}
 	}
 	auto := autoRackMapPositions(n, data.MapWidth, data.MapHeight, occupied)
@@ -145,7 +154,7 @@ func (this *MainController) SprDatacenterSiteRackMap() {
 			u = 42
 		}
 		x, y := r.MapX, r.MapY
-		placed := x >= 0 && y >= 0
+		placed := keepPos[i]
 		if !placed {
 			if !anyPlaced && cols > 0 {
 				x, y = float64(i%cols), float64(i/cols)
@@ -375,6 +384,7 @@ func autoRackMapPositions(n, width, height int, occupied map[[2]int64]bool) [][2
 		rows = 1
 	}
 	cursor := 0
+	extra := 0
 	for i := 0; i < n; i++ {
 		placed := false
 		for cursor < cols*rows {
@@ -391,9 +401,18 @@ func autoRackMapPositions(n, width, height int, occupied map[[2]int64]bool) [][2
 			break
 		}
 		if !placed {
-			extra := cursor - cols*rows
-			cursor++
-			out[i] = [2]float64{float64(1 + extra%cols), float64(1 + (extra/cols)%rows)}
+			for {
+				x := 1 + extra%cols
+				y := 1 + extra/cols
+				extra++
+				key := [2]int64{int64(x), int64(y)}
+				if occupied[key] {
+					continue
+				}
+				occupied[key] = true
+				out[i] = [2]float64{float64(x), float64(y)}
+				break
+			}
 		}
 	}
 	return out

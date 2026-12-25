@@ -17,3 +17,19 @@ func TestAutoRackMapPositionsSkipsOccupied(t *testing.T) {
 		t.Fatalf("явно занятые клетки не должны использоваться: %v", positions)
 	}
 }
+
+func TestAutoRackMapPositionsTreatsDuplicateAsUnplaced(t *testing.T) {
+	occupied := map[[2]int64]bool{{0, 0}: true}
+	positions := autoRackMapPositions(3, 4, 3, occupied)
+	if positions[0][0] < 0 || positions[1][0] < 0 {
+		t.Fatalf("некорректные позиции: %v", positions)
+	}
+	seen := map[[2]int64]bool{}
+	for _, p := range positions {
+		key := [2]int64{int64(p[0]), int64(p[1])}
+		if seen[key] {
+			t.Fatalf("дубликат позиции: %v", positions)
+		}
+		seen[key] = true
+	}
+}
