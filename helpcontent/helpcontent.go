@@ -24,7 +24,8 @@ type Doc struct {
 	Slug    string
 	Title   string
 	Route   string
-	Kind    string // menu, page, card
+	Routes  []string // дополнительные маршруты, для которых действует эта же статья
+	Kind    string   // menu, page, card
 	Summary string
 	Order   int
 	Updated string
@@ -71,8 +72,22 @@ func loadDocs() []Doc {
 			title = slug
 		}
 		order, _ := strconv.Atoi(meta["order"])
+		route := meta["route"]
+		var routes []string
+		if route != "" {
+			routes = append(routes, route)
+		}
+		for _, r := range strings.FieldsFunc(meta["routes"], func(ch rune) bool { return ch == ',' || ch == ';' }) {
+			r = strings.TrimSpace(r)
+			if r != "" {
+				routes = append(routes, r)
+			}
+		}
+		if route == "" && len(routes) > 0 {
+			route = routes[0]
+		}
 		out = append(out, Doc{
-			Slug: slug, Title: title, Route: meta["route"], Kind: meta["kind"],
+			Slug: slug, Title: title, Route: route, Routes: routes, Kind: meta["kind"],
 			Summary: meta["summary"], Order: order, Updated: meta["updated"],
 			Body: body, HTML: RenderMarkdown(body),
 		})
@@ -127,18 +142,24 @@ func NormalizeRoute(p string) string {
 func DocForRoute(route string) *Doc {
 	p := NormalizeRoute(route)
 	for i := range docs {
-		r := NormalizeRoute(docs[i].Route)
-		if r == "" {
-			continue
+		candidates := docs[i].Routes
+		if len(candidates) == 0 {
+			candidates = []string{docs[i].Route}
 		}
-		if r == "/" {
-			if p == "/" {
+		for _, candidate := range candidates {
+			r := NormalizeRoute(candidate)
+			if r == "" {
+				continue
+			}
+			if r == "/" {
+				if p == "/" {
+					return &docs[i]
+				}
+				continue
+			}
+			if p == r || strings.HasPrefix(p, r+"/") {
 				return &docs[i]
 			}
-			continue
-		}
-		if p == r || strings.HasPrefix(p, r+"/") {
-			return &docs[i]
 		}
 	}
 	return nil

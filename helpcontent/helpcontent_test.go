@@ -1,6 +1,8 @@
 package helpcontent
 
 import (
+	"os"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -30,7 +32,8 @@ func TestDocsCoverage(t *testing.T) {
 		"/sprsrv/vm", "/sprsrv/cluster", "/sprsrv/clusterperfperiod",
 		"/sprsrv/hostperfperiod", "/sprsrv/storagesystemconfigview",
 		"/sprsrv/equipmentplacement", "/sprsrv/hwviewlist", "/sprsrv/storagesystemslist",
-		"/sprsrv/datacentersiteview",
+		"/sprsrv/datacentersiteview", "/sprsrv/utilization", "/sprsrv/utildatacenter",
+		"/sprsrv/clusterperfday", "/sprsrv/hostperfday", "/sprsrv/storagesystemmetricsview",
 	}
 	for _, r := range need {
 		if DocForRoute(r) == nil {
@@ -47,8 +50,8 @@ func TestDocsCoverage(t *testing.T) {
 
 func TestKBSeedsPresent(t *testing.T) {
 	seeds := KBSeeds()
-	if len(seeds) < 16 {
-		t.Fatalf("стартовых статей базы знаний=%d, ожидали не менее 16", len(seeds))
+	if len(seeds) < 21 {
+		t.Fatalf("стартовых статей базы знаний=%d, ожидали не менее 21", len(seeds))
 	}
 	foundServerSearch := false
 	for _, seed := range seeds {
@@ -62,6 +65,29 @@ func TestKBSeedsPresent(t *testing.T) {
 	for _, s := range seeds {
 		if s.Slug == "" || s.Title == "" || s.Goal == "" || s.Steps == "" {
 			t.Fatalf("неполная стартовая статья: %+v", s)
+		}
+	}
+}
+
+func TestAllMenuRoutesCovered(t *testing.T) {
+	raw, err := os.ReadFile("../server_web_new/views/header.tpl")
+	if err != nil {
+		t.Skipf("header.tpl недоступен: %v", err)
+	}
+	re := regexp.MustCompile(`href="(/[^"#]+)"`)
+	seen := map[string]bool{}
+	for _, m := range re.FindAllStringSubmatch(string(raw), -1) {
+		h := strings.SplitN(m[1], "?", 2)[0]
+		if strings.HasPrefix(h, "/static") || strings.HasPrefix(h, "/user") || h == "/" {
+			continue
+		}
+		h = strings.ReplaceAll(h, "{{$m.Name}}", "")
+		if h == "" || seen[h] {
+			continue
+		}
+		seen[h] = true
+		if DocForRoute(h) == nil {
+			t.Errorf("пункт меню %s не покрыт справкой", h)
 		}
 	}
 }
