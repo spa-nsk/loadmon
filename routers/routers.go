@@ -48,6 +48,7 @@ func init() {
 	// Центр справки, база знаний и запросы на дополнение (см. controllers/help.go).
 	beego.Router("/help", &controllers.MainController{}, "get:HelpIndex")
 	beego.Router("/help/ui", &controllers.MainController{}, "get:HelpIndex")
+	beego.Router("/help/panel", &controllers.MainController{}, "get:HelpPanel") // JSON для всплывающей справки по иконке «?» (не уводит со страницы)
 	beego.Router("/help/article/:slug", &controllers.MainController{}, "get:HelpArticle")
 	beego.Router("/help/article/:slug/feedback", &controllers.MainController{}, "post:HelpArticleFeedback")
 	beego.Router("/help/request", &controllers.MainController{}, "get,post:HelpRequestCreate")

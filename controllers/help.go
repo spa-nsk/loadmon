@@ -196,6 +196,17 @@ func helpDocSearch(q string) []helpDocView {
 	return out
 }
 
+// helpDocForRoute подбирает встроенную справку по маршруту страницы. Для
+// страниц самой справки/админки справки возвращает обзорную статью "/" (как
+// и ссылки «Справка по этой странице» на этих страницах, см. HelpIndex).
+func helpDocForRoute(route string) *helpcontent.Doc {
+	route = strings.TrimSpace(route)
+	if strings.HasPrefix(route, "/help") || strings.HasPrefix(route, "/admin/help") {
+		route = "/"
+	}
+	return helpcontent.DocForRoute(helpcontent.RouteFromURL(route))
+}
+
 func helpPublishedArticles(o orm.Ormer, q string) []helpKBView {
 	q = strings.ToLower(strings.TrimSpace(q))
 	var rows []models.HelpArticle
@@ -243,16 +254,11 @@ func (this *MainController) HelpIndex() {
 	if tab == "ui" {
 		route := strings.TrimSpace(this.GetString("route"))
 		slug := strings.TrimSpace(this.GetString("slug"))
-		// Ссылки «Справка по этой странице» на самих страницах справки и
-		// админки справки ведут к обзорной статье, а не к «нет статьи».
-		if strings.HasPrefix(route, "/help") || strings.HasPrefix(route, "/admin/help") {
-			route = "/"
-		}
 		var doc *helpcontent.Doc
 		if slug != "" {
 			doc = helpcontent.DocBySlug(slug)
 		} else if route != "" {
-			doc = helpcontent.DocForRoute(helpcontent.RouteFromURL(route))
+			doc = helpDocForRoute(route)
 			if doc == nil {
 				this.Data["HelpDocMissing"] = true
 			}
@@ -276,6 +282,35 @@ func (this *MainController) HelpIndex() {
 			this.Data["MyRequests"] = views
 		}
 	}
+}
+
+// HelpPanel — JSON для всплывающей справки по иконке «?» на текущей странице.
+// Форма при этом не перезагружается: JS открывает модальное окно и по закрытию
+// возвращает пользователя в то же состояние формы (фильтры, прокрутка, карта).
+//
+// Маршрут: GET /help/panel?route=<текущий путь>
+func (this *MainController) HelpPanel() {
+	route := strings.TrimSpace(this.GetString("route"))
+	normalized := helpcontent.NormalizeRoute(helpcontent.RouteFromURL(route))
+	doc := helpDocForRoute(route)
+	if doc == nil {
+		this.Data["json"] = map[string]interface{}{
+			"found": false,
+			"route": normalized,
+		}
+		this.ServeJSON()
+		return
+	}
+	this.Data["json"] = map[string]interface{}{
+		"found":   true,
+		"slug":    doc.Slug,
+		"title":   doc.Title,
+		"summary": doc.Summary,
+		"updated": doc.Updated,
+		"html":    doc.HTML,
+		"route":   normalized,
+	}
+	this.ServeJSON()
 }
 
 // HelpArticle — просмотр опубликованной статьи базы знаний.

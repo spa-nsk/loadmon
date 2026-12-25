@@ -17,10 +17,13 @@ func TestRenderMarkdownSafetyAndTable(t *testing.T) {
 	if !strings.Contains(out, `href="/sprsrv/view2"`) || !strings.Contains(out, "<ul>") {
 		t.Fatalf("ссылка/список не отрендерены: %s", out)
 	}
+	if !strings.Contains(out, "Поля") || !strings.Contains(out, "Имя") {
+		t.Fatalf("кириллица повреждена при рендере: %s", out)
+	}
 }
 
 func TestDocsCoverage(t *testing.T) {
-	need := []string{"/", "/sprsrv/view2", "/sprsrv/updatebase-tab", "/sprsrv/vmperfday", "/sprsrv/vmperfperiod", "/sprsrv/hwconfedit-tab", "/sprsrv/zabbixperfperiod"}
+	need := []string{"/", "/sprsrv/view2", "/sprsrv/updatebase-tab", "/sprsrv/vmperfday", "/sprsrv/vmperfperiod", "/sprsrv/hwconfedit-tab", "/sprsrv/zabbixperfperiod", "/sprsrv/datacentersitemap"}
 	for _, r := range need {
 		if DocForRoute(r) == nil {
 			t.Errorf("нет встроенной справки для %s", r)

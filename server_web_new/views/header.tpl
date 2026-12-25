@@ -769,3 +769,10 @@
   <div class="b-vertical-divider b-main-vr"></div>
 
   <div class="flex-grow-1 p-3 p-md-4 content-panel" style="height:100vh;">
+    {{if .InSession}}
+    <div class="content-help-anchor">
+      <a class="content-help-btn" href="/help?tab=ui&route={{.CurrentRoute}}"
+        data-content-help-route="{{.CurrentRoute}}"
+        title="Справка по этой странице" aria-label="Справка по этой странице">?</a>
+    </div>
+    {{end}}

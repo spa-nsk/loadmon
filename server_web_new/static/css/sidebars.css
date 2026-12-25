@@ -21,6 +21,65 @@ main {
   overflow: auto;
 }
 
+/* Иконка «?» в левом верхнем углу области контента: открывает справку по
+   текущему маршруту. Якорь с нулевой высотой не сдвигает содержимое и не
+   требует position: relative у .content-panel (у него внутри есть страницы
+   с absolute-элементами, привязанными к своим контейнерам). Смещение
+   отрицательное - ровно на величину padding самого .content-panel. */
+.content-help-anchor {
+  position: relative;
+  height: 0;
+}
+
+.content-help-btn {
+  position: absolute;
+  top: -1rem;
+  left: -1rem;
+  z-index: 7;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1rem;
+  height: 1rem;
+  padding: 0;
+  border: 1px solid var(--bs-border-color);
+  border-radius: 50%;
+  background-color: var(--bs-tertiary-bg);
+  color: var(--bs-secondary-color);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1;
+  text-decoration: none;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+  transition: color .15s ease, background-color .15s ease, border-color .15s ease, box-shadow .15s ease;
+}
+
+/* Расширяем область клика, не увеличивая саму иконку. */
+.content-help-btn::after {
+  content: "";
+  position: absolute;
+  inset: -0.4rem;
+}
+
+.content-help-btn:hover,
+.content-help-btn:focus-visible {
+  color: var(--bs-primary);
+  border-color: var(--bs-primary);
+  background-color: var(--bs-body-bg);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
+  outline: none;
+}
+
+@media (min-width: 768px) {
+  .content-help-btn {
+    top: -1.5rem;
+    left: -1.5rem;
+    width: 1.5rem;
+    height: 1.5rem;
+    font-size: 0.9rem;
+  }
+}
+
 .dropdown-toggle { outline: 0; }
 
 .btn-toggle {
