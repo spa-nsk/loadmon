@@ -6,8 +6,10 @@
 //  1. Очистка (по умолчанию - пробный прогон, показывает сколько записей затронет):
 //     go run ./tools/siterebuild -clear
 //     go run ./tools/siterebuild -clear -apply     # резервная копия + очистка
-//     Очистка: обнуляет привязки серверов, блейд-корзин и коммутаторов к шкафам,
-//     удаляет размещения СХД, шкафы, площадки, историю мощности шкафов и площадок.
+//     Очистка: обнуляет привязки серверов, блейд-корзин, ленточных библиотек и
+//     коммутаторов/сетевого оборудования к шкафам и площадкам, а также позиции
+//     в юнитах; удаляет размещения СХД, шкафы, площадки, историю мощности
+//     шкафов и площадок.
 //     Перед очисткой ВСЕГДА пишется резервная копия (файл -backup).
 //  2. Импорт четырёх выгрузок Итиллиум через меню Администрирование -> Импорт
 //     (rack-серверы, blade-корзины, blade-серверы, СХД).
@@ -32,7 +34,7 @@ import (
 )
 
 func main() {
-	clearFlag := flag.Bool("clear", false, "очистить привязки, шкафы, площадки и историю мощности")
+	clearFlag := flag.Bool("clear", false, "очистить привязки и позиции оборудования, шкафы, площадки и историю мощности")
 	restore := flag.String("restore", "", "файл резервной копии: вернуть ручные атрибуты после повторного импорта")
 	backup := flag.String("backup", fmt.Sprintf("siterebuild_backup_%s.json", time.Now().Format("20060102_150405")), "файл резервной копии")
 	apply := flag.Bool("apply", false, "применить (по умолчанию - пробный прогон)")
@@ -80,8 +82,8 @@ func main() {
 		if *apply {
 			mode = "ОЧИЩЕНО"
 		}
-		log.Printf("siterebuild: %s. Серверов отвязано %d, блейд-корзин %d, коммутаторов (шкаф) %d; удалено: размещений СХД %d, шкафов %d, площадок %d, истории мощности шкафов %d и площадок %d",
-			mode, rep.ServersUnlinked, rep.BladesUnlinked, rep.SwitchesUnlinked, rep.StoragePlacements, rep.Cabinets, rep.Sites, rep.RackPower, rep.SitePower)
+		log.Printf("siterebuild: %s. Серверов отвязано %d, блейд-корзин %d, ленточных библиотек %d, коммутаторов/сетевого оборудования %d; удалено: размещений СХД %d, шкафов %d, площадок %d, истории мощности шкафов %d и площадок %d",
+			mode, rep.ServersUnlinked, rep.BladesUnlinked, rep.TapeLibrariesUnlinked, rep.SwitchesUnlinked, rep.StoragePlacements, rep.Cabinets, rep.Sites, rep.RackPower, rep.SitePower)
 		if *apply {
 			log.Printf("siterebuild: теперь загрузите 4 выгрузки Итиллиум, затем: go run ./tools/siterebuild -restore %s -apply", *backup)
 		}
