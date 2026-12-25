@@ -23,7 +23,14 @@ func TestRenderMarkdownSafetyAndTable(t *testing.T) {
 }
 
 func TestDocsCoverage(t *testing.T) {
-	need := []string{"/", "/sprsrv/view2", "/sprsrv/updatebase-tab", "/sprsrv/vmperfday", "/sprsrv/vmperfperiod", "/sprsrv/hwconfedit-tab", "/sprsrv/zabbixperfperiod", "/sprsrv/datacentersitemap"}
+	need := []string{
+		"/", "/sprsrv/view2", "/sprsrv/updatebase-tab", "/sprsrv/vmperfday",
+		"/sprsrv/vmperfperiod", "/sprsrv/hwconfedit-tab", "/sprsrv/zabbixperfperiod",
+		"/sprsrv/datacentersitemap", "/sprsrv/utilization3d", "/sprsrv/utilizationitsystems",
+		"/sprsrv/vm", "/sprsrv/cluster", "/sprsrv/clusterperfperiod",
+		"/sprsrv/hostperfperiod", "/sprsrv/storagesystemconfigview",
+		"/sprsrv/equipmentplacement", "/sprsrv/hwviewlist", "/sprsrv/storagesystemslist",
+	}
 	for _, r := range need {
 		if DocForRoute(r) == nil {
 			t.Errorf("нет встроенной справки для %s", r)
@@ -39,8 +46,8 @@ func TestDocsCoverage(t *testing.T) {
 
 func TestKBSeedsPresent(t *testing.T) {
 	seeds := KBSeeds()
-	if len(seeds) < 6 {
-		t.Fatalf("стартовых статей базы знаний=%d, ожидали не менее 6", len(seeds))
+	if len(seeds) < 15 {
+		t.Fatalf("стартовых статей базы знаний=%d, ожидали не менее 15", len(seeds))
 	}
 	for _, s := range seeds {
 		if s.Slug == "" || s.Title == "" || s.Goal == "" || s.Steps == "" {
