@@ -1,11 +1,25 @@
 <div class="hero-text mb-3">
-    <h2>Связь ИТ систем и тэгов</h2>
+    <h2>{{if eq .View "detail"}}Детальная расшифровка: сервер → тег → ИТ-система{{else}}Связь ИТ систем и тэгов{{end}}</h2>
     <p class="text-muted small mb-0">
+    {{if eq .View "detail"}}
+        Строки: сервер/объект → тег → ИТ-система. Теги ВМ и хостов — из памяти <b>metrics_grpc</b>,
+        привязка объектов — по активным карточкам серверов.
+    {{else}}
         Коды и наименования ИТ-систем — из справочника ИТ-систем; привязка объектов — по активным
         карточкам серверов; теги ВМ и хостов — из памяти <b>metrics_grpc</b>. Показаны все ИТ-системы,
         включая системы без тегов.
+    {{end}}
     </p>
 </div>
+
+<ul class="nav nav-tabs mb-3">
+    <li class="nav-item">
+        <a class="nav-link {{if ne .View "detail"}}active{{end}}" href="{{.SummaryURL}}">Сводка по ИТ-системам</a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link {{if eq .View "detail"}}active{{end}}" href="{{.DetailURL}}">Детальная расшифровка: сервер → тег → ИТ-система</a>
+    </li>
+</ul>
 
 {{if .flash.error}}
 <blockquote class="blockquote text-danger">{{.flash.error}}</blockquote>
@@ -44,10 +58,28 @@
             <div class="col-12 col-md-2 d-flex gap-2">
                 <button class="btn btn-primary btn-sm" type="submit"
                         onclick="document.getElementById('itSystemTagsPageField').value=1;">Показать</button>
-                <a class="btn btn-outline-secondary btn-sm" href="/sprsrv/itsystemtags">Сброс</a>
+                <a class="btn btn-outline-secondary btn-sm" href="{{if eq .View "detail"}}/sprsrv/itsystemtags?view=detail{{else}}/sprsrv/itsystemtags{{end}}">Сброс</a>
             </div>
         </div>
+        {{if eq .View "detail"}}
+        <div class="row g-2 align-items-end mt-2">
+            <div class="col-12 col-md-3">
+                <label class="form-label small mb-1" for="itSystemTagsObject">Сервер/объект</label>
+                <input class="form-control form-control-sm" id="itSystemTagsObject" name="object"
+                       value="{{.Filter.Object}}" placeholder="имя ВМ или хоста" autocomplete="off">
+            </div>
+            <div class="col-12 col-md-2">
+                <label class="form-label small mb-1" for="itSystemTagsObjectKind">Тип объекта</label>
+                <select class="form-select form-select-sm" id="itSystemTagsObjectKind" name="object_type">
+                    <option value="all" {{if eq .Filter.ObjectKind "all"}}selected{{end}}>все</option>
+                    <option value="vm" {{if eq .Filter.ObjectKind "vm"}}selected{{end}}>ВМ</option>
+                    <option value="host" {{if eq .Filter.ObjectKind "host"}}selected{{end}}>хост</option>
+                </select>
+            </div>
+        </div>
+        {{end}}
         <div class="row g-2 align-items-center mt-2">
+            {{if ne .View "detail"}}
             <div class="col-12 col-md-auto">
                 <div class="form-check mb-0">
                     <input class="form-check-input" type="checkbox" id="itSystemTagsWithoutTags"
@@ -55,6 +87,7 @@
                     <label class="form-check-label small" for="itSystemTagsWithoutTags">Только без тегов</label>
                 </div>
             </div>
+            {{end}}
             <div class="col-12 col-md-auto">
                 <label class="small text-muted mb-0" for="itSystemTagsPageSize">На странице:</label>
                 <select id="itSystemTagsPageSize" name="pagesize" class="form-select form-select-sm d-inline-block"
@@ -73,7 +106,11 @@
         </div>
         <div class="row mt-2">
             <div class="col-12 d-flex flex-wrap align-items-center gap-3">
+                {{if eq .View "detail"}}
+                <span class="text-muted small">Найдено строк: {{.TotalRecords}} · объектов: {{.DetailObjects}} · ИТ-систем: {{.DetailSystems}}</span>
+                {{else}}
                 <span class="text-muted small">Найдено ИТ-систем: {{.TotalRecords}} · с тегами: {{.HasTags}} · без тегов: {{.WithoutTagsCount}}</span>
+                {{end}}
                 <div class="form-check form-switch ms-auto mb-0">
                     <input class="form-check-input" type="checkbox" id="itSystemTagsFilterStickyToggle"
                            onchange="itSystemTagsToggleFilterSticky(this.checked)">
@@ -83,6 +120,36 @@
         </div>
     </div>
 
+    {{if eq .View "detail"}}
+    <table class="table table-bordered table-striped table-hover align-middle spr-classic-table">
+        <thead>
+            <tr>
+                <th>Сервер/объект</th>
+                <th>Тип</th>
+                <th>Тег</th>
+                <th>Категория тега</th>
+                <th>Описание тега</th>
+                <th>Код ИТ системы</th>
+                <th>Наименование ИТ системы</th>
+            </tr>
+        </thead>
+        <tbody>
+            {{range .DetailRows}}
+            <tr>
+                <td>{{.ObjectName}}</td>
+                <td>{{.ObjectKindLabel}}</td>
+                <td>{{.TagName}}</td>
+                <td>{{if .CategoryName}}{{.CategoryName}}{{else}}<span class="text-muted">—</span>{{end}}</td>
+                <td>{{if .TagDescription}}{{.TagDescription}}{{else}}<span class="text-muted">—</span>{{end}}</td>
+                <td class="text-nowrap">{{.ITSystemKey}}</td>
+                <td>{{.ITSystemName}}</td>
+            </tr>
+            {{else}}
+            <tr><td colspan="7" class="text-center text-muted py-4">Строки по выбранным условиям не найдены</td></tr>
+            {{end}}
+        </tbody>
+    </table>
+    {{else}}
     <table class="table table-bordered table-striped table-hover align-middle spr-classic-table">
         <thead>
             <tr>
@@ -105,6 +172,7 @@
             {{end}}
         </tbody>
     </table>
+    {{end}}
 
     <div class="pager-bar pager-bar-sticky d-flex flex-wrap align-items-center justify-content-between gap-2 mt-2">
         <div class="text-muted small">Показано {{.PageFrom}}&ndash;{{.PageTo}} из {{.TotalRecords}}</div>

@@ -32,14 +32,31 @@ type ITSystemTagRow struct {
 	ObjectCount int
 }
 
+// ITSystemTagDetailRow — строка детальной расшифровки
+// «сервер → тег → ИТ-система».
+type ITSystemTagDetailRow struct {
+	ITSystemKey     string
+	ITSystemName    string
+	ObjectKind      string // vm / host
+	ObjectKindLabel string
+	ObjectKey       string
+	ObjectName      string
+	TagName         string
+	CategoryName    string
+	TagDescription  string
+}
+
 // ITSystemTagFilter — фильтры отчёта. Все текстовые условия проверяются
 // без учёта регистра по подстроке; Tag и Category должны совпасть на одном
 // и том же теге.
 type ITSystemTagFilter struct {
+	View        string // summary / detail
 	Code        string
 	Name        string
 	Tag         string
 	Category    string
+	Object      string
+	ObjectKind  string // all / vm / host (только detail)
 	WithoutTags bool
 }
 
@@ -57,18 +74,32 @@ type itSystemTagAccum struct {
 	objects map[string]bool
 }
 
-// SprITSystemTags отображает отчёт «Связь ИТ систем и тэгов».
+// SprITSystemTags отображает отчёт «Связь ИТ систем и тэгов» и его вариант
+// «Детальная расшифровка: сервер → тег → ИТ-система» (view=detail).
 //
 // Маршрут: /sprsrv/itsystemtags
 func (this *MainController) SprITSystemTags() {
 	this.activeContent("sprsrv/itsystemtags")
 
+	view := strings.ToLower(strings.TrimSpace(this.GetString("view")))
+	if view != "detail" {
+		view = "summary"
+	}
 	filter := ITSystemTagFilter{
-		Code:        strings.TrimSpace(this.GetString("code")),
-		Name:        strings.TrimSpace(this.GetString("name")),
-		Tag:         strings.TrimSpace(this.GetString("tag")),
-		Category:    strings.TrimSpace(this.GetString("category")),
-		WithoutTags: this.GetString("without_tags") == "1",
+		View:       view,
+		Code:       strings.TrimSpace(this.GetString("code")),
+		Name:       strings.TrimSpace(this.GetString("name")),
+		Tag:        strings.TrimSpace(this.GetString("tag")),
+		Category:   strings.TrimSpace(this.GetString("category")),
+		Object:     strings.TrimSpace(this.GetString("object")),
+		ObjectKind: strings.TrimSpace(this.GetString("object_type")),
+	}
+	if view == "detail" {
+		if filter.ObjectKind == "" {
+			filter.ObjectKind = "all"
+		}
+	} else {
+		filter.WithoutTags = this.GetString("without_tags") == "1"
 	}
 	export := this.GetString("export") == "xlsx"
 	if export {
@@ -94,8 +125,18 @@ func (this *MainController) SprITSystemTags() {
 	}
 
 	flash := beego.NewFlash()
-	rows, warning := loadITSystemTagRows(orm.NewOrm())
-	filtered := filterITSystemTagRows(rows, filter)
+	rows, details, warning := loadITSystemTagData(orm.NewOrm())
+
+	var summaryRows []ITSystemTagRow
+	var detailRows []ITSystemTagDetailRow
+	total := 0
+	if view == "detail" {
+		detailRows = filterITSystemTagDetails(details, filter)
+		total = len(detailRows)
+	} else {
+		summaryRows = filterITSystemTagRows(rows, filter)
+		total = len(summaryRows)
+	}
 
 	// Ссылки пагинации и выгрузки должны сохранять текущие фильтры, но не
 	// номер страницы: выгрузка всегда идёт по всей выборке.
@@ -112,32 +153,68 @@ func (this *MainController) SprITSystemTags() {
 	if filter.Category != "" {
 		qv.Set("category", filter.Category)
 	}
-	if filter.WithoutTags {
+	if view == "detail" {
+		qv.Set("view", "detail")
+		if filter.Object != "" {
+			qv.Set("object", filter.Object)
+		}
+		if filter.ObjectKind != "" && filter.ObjectKind != "all" {
+			qv.Set("object_type", filter.ObjectKind)
+		}
+	} else if filter.WithoutTags {
 		qv.Set("without_tags", "1")
 	}
 	qv.Set("pagesize", strconv.Itoa(pageSize))
 	baseQuery := qv.Encode()
+
+	cloneQuery := func() url.Values {
+		c := url.Values{}
+		for k, v := range qv {
+			c[k] = append([]string(nil), v...)
+		}
+		return c
+	}
+	summaryQ := cloneQuery()
+	summaryQ.Del("view")
+	summaryQ.Del("object")
+	summaryQ.Del("object_type")
+	detailQ := cloneQuery()
+	detailQ.Set("view", "detail")
+	detailQ.Del("without_tags")
+
+	this.Data["View"] = view
+	this.Data["Filter"] = filter
 	this.Data["BaseQuery"] = baseQuery
 	this.Data["ExportURL"] = "/sprsrv/itsystemtags?" + baseQuery + "&export=xlsx"
-
-	this.Data["Filter"] = filter
+	this.Data["SummaryURL"] = "/sprsrv/itsystemtags?" + summaryQ.Encode()
+	this.Data["DetailURL"] = "/sprsrv/itsystemtags?" + detailQ.Encode()
 	this.Data["Warning"] = warning
-	this.Data["HasTags"] = countITSystemTagRows(filtered, true)
-	this.Data["WithoutTagsCount"] = countITSystemTagRows(filtered, false)
+
+	if view == "detail" {
+		this.Data["DetailObjects"] = countITSystemTagDetailObjects(detailRows)
+		this.Data["DetailSystems"] = countITSystemTagDetailSystems(detailRows)
+	} else {
+		this.Data["HasTags"] = countITSystemTagRows(summaryRows, true)
+		this.Data["WithoutTagsCount"] = countITSystemTagRows(summaryRows, false)
+	}
 
 	if export {
-		if len(filtered) == 0 {
+		if total == 0 {
 			flash.Notice("Нет строк для экспорта по выбранным фильтрам.")
 			flash.Store(&this.Controller)
 			this.Redirect("/sprsrv/itsystemtags?"+baseQuery, 302)
 			return
 		}
-		header, data := itSystemTagExportTable(filtered)
-		this.exportTableFile(header, data, true, "itsystemtags", "Связь ИТ систем и тэгов", flash)
+		if view == "detail" {
+			header, data := itSystemTagDetailExportTable(detailRows)
+			this.exportTableFile(header, data, true, "itsystemtags-detail", "Детальная расшифровка", flash)
+		} else {
+			header, data := itSystemTagExportTable(summaryRows)
+			this.exportTableFile(header, data, true, "itsystemtags", "Связь ИТ систем и тэгов", flash)
+		}
 		return
 	}
 
-	total := len(filtered)
 	totalPages := int((total + pageSize - 1) / pageSize)
 	if totalPages < 1 {
 		totalPages = 1
@@ -153,9 +230,12 @@ func (this *MainController) SprITSystemTags() {
 	if end > total {
 		end = total
 	}
-	paged := filtered[offset:end]
 
-	this.Data["Rows"] = paged
+	if view == "detail" {
+		this.Data["DetailRows"] = detailRows[offset:end]
+	} else {
+		this.Data["Rows"] = summaryRows[offset:end]
+	}
 	this.Data["TotalRecords"] = total
 	this.Data["Page"] = page
 	this.Data["PageSize"] = pageSize
@@ -237,15 +317,16 @@ func itSystemTagExportTable(rows []ITSystemTagRow) ([]string, [][]string) {
 	return header, data
 }
 
-// loadITSystemTagRows собирает строки отчёта:
+// loadITSystemTagData собирает сводные строки и детальную расшифровку отчёта:
 //   - справочник ИТ-систем (код и наименование) — из локального справочника
 //     itsystem, загруженного из Jira; если его нет — из ключей карточек серверов;
 //   - привязка ВМ/хоста к ИТ-системе — по активным ServerSprRecords;
 //   - теги ВМ и хостов — из памяти metrics_grpc (gRPC), не из vmware_tags.
-func loadITSystemTagRows(o orm.Ormer) ([]ITSystemTagRow, string) {
+func loadITSystemTagData(o orm.Ormer) ([]ITSystemTagRow, []ITSystemTagDetailRow, string) {
 	catalog := itsystem.ImportITSystemSpr()
 	names := make(map[string]string, len(catalog))
 	accums := make(map[string]*itSystemTagAccum)
+	taggedObjects := make([]itSystemTaggedObject, 0)
 	getAccum := func(key, name string) *itSystemTagAccum {
 		key = strings.TrimSpace(key)
 		if key == "" {
@@ -287,7 +368,7 @@ func loadITSystemTagRows(o orm.Ormer) ([]ITSystemTagRow, string) {
 		All(&sprs, "Id", "Type", "Name", "NameFQDN", "Vcenter", "Datacenter", "Cluster",
 			"ITSystemKey", "VMSprId", "SerialNumber", "Active", "Stat")
 	if err != nil {
-		return sortedITSystemTagRows(accums), "Ошибка чтения активных карточек серверов: " + err.Error()
+		return sortedITSystemTagRows(accums), nil, "Ошибка чтения активных карточек серверов: " + err.Error()
 	}
 
 	// Ключ VM из vm_spr_record.KeyName (тот же формат, что VMPoint.KeyName).
@@ -389,6 +470,7 @@ func loadITSystemTagRows(o orm.Ormer) ([]ITSystemTagRow, string) {
 					Kind: "vm", Key: normalizeITSystemTagKey(vm.KeyName),
 					Name: vm.Name, Tags: vm.Tags, System: systems,
 				}
+				taggedObjects = append(taggedObjects, obj)
 				addITSystemTagObject(accums, obj)
 			}
 			if len(vms) < len(keyRecs) {
@@ -425,14 +507,178 @@ func loadITSystemTagRows(o orm.Ormer) ([]ITSystemTagRow, string) {
 				Kind: "host", Key: normalizeITSystemTagKey(h.KeyName),
 				Name: h.Name, Tags: h.Tags, System: systems,
 			}
+			taggedObjects = append(taggedObjects, obj)
 			addITSystemTagObject(accums, obj)
 		}
 	}
 
+	details := buildITSystemTagDetails(taggedObjects, accums)
 	if len(warnings) > 0 {
-		return sortedITSystemTagRows(accums), strings.Join(warnings, " ")
+		return sortedITSystemTagRows(accums), details, strings.Join(warnings, " ")
 	}
-	return sortedITSystemTagRows(accums), ""
+	return sortedITSystemTagRows(accums), details, ""
+}
+
+// filterITSystemTagDetails применяет фильтры к детальной расшифровке.
+func filterITSystemTagDetails(rows []ITSystemTagDetailRow, f ITSystemTagFilter) []ITSystemTagDetailRow {
+	out := make([]ITSystemTagDetailRow, 0, len(rows))
+	if f.WithoutTags {
+		return out
+	}
+	for i := range rows {
+		r := rows[i]
+		if f.Code != "" && !containsFold(r.ITSystemKey, f.Code) {
+			continue
+		}
+		if f.Name != "" && !containsFold(r.ITSystemName, f.Name) {
+			continue
+		}
+		if f.Object != "" && !containsFold(r.ObjectName, f.Object) && !containsFold(r.ObjectKey, f.Object) {
+			continue
+		}
+		if f.ObjectKind != "" && f.ObjectKind != "all" && r.ObjectKind != f.ObjectKind {
+			continue
+		}
+		if f.Tag != "" && !containsFold(r.TagName, f.Tag) {
+			continue
+		}
+		if f.Category != "" && !containsFold(r.CategoryName, f.Category) {
+			continue
+		}
+		out = append(out, r)
+	}
+	return out
+}
+
+func itSystemTagDetailExportTable(rows []ITSystemTagDetailRow) ([]string, [][]string) {
+	header := []string{"Сервер/объект", "Тип объекта", "Тег", "Категория тега", "Описание тега", "Код ИТ системы", "Наименование ИТ системы"}
+	data := make([][]string, 0, len(rows))
+	for i := range rows {
+		r := rows[i]
+		category := r.CategoryName
+		if category == "" {
+			category = "—"
+		}
+		description := r.TagDescription
+		if description == "" {
+			description = "—"
+		}
+		data = append(data, []string{r.ObjectName, r.ObjectKindLabel, r.TagName, category, description, r.ITSystemKey, r.ITSystemName})
+	}
+	return header, data
+}
+
+func countITSystemTagDetailObjects(rows []ITSystemTagDetailRow) int {
+	seen := map[string]bool{}
+	for i := range rows {
+		key := rows[i].ObjectKind + ":" + rows[i].ObjectKey
+		if rows[i].ObjectKey == "" {
+			key = rows[i].ObjectKind + ":" + rows[i].ObjectName
+		}
+		seen[key] = true
+	}
+	return len(seen)
+}
+
+func countITSystemTagDetailSystems(rows []ITSystemTagDetailRow) int {
+	seen := map[string]bool{}
+	for i := range rows {
+		seen[rows[i].ITSystemKey] = true
+	}
+	return len(seen)
+}
+
+func itSystemObjectKindLabel(kind string) string {
+	switch kind {
+	case "vm":
+		return "ВМ"
+	case "host":
+		return "хост"
+	default:
+		return kind
+	}
+}
+
+func itSystemTagIdentity(t vsphere.TagInfo) string {
+	if id := strings.TrimSpace(t.ID); id != "" {
+		return id
+	}
+	return strings.TrimSpace(t.Name) + "\x00" + strings.TrimSpace(t.CategoryID) + "\x00" + strings.TrimSpace(t.CategoryName)
+}
+
+// buildITSystemTagDetails строит строки «сервер → тег → ИТ-система» из тех же
+// объектов и привязок, что и сводка. Показываются только объекты с тегами.
+func buildITSystemTagDetails(objs []itSystemTaggedObject, accums map[string]*itSystemTagAccum) []ITSystemTagDetailRow {
+	out := make([]ITSystemTagDetailRow, 0)
+	seen := map[string]bool{}
+	for i := range objs {
+		obj := objs[i]
+		if len(obj.Tags) == 0 {
+			continue
+		}
+		// Уникальные теги объекта (одна строка на тег).
+		uniqueTags := make([]vsphere.TagInfo, 0, len(obj.Tags))
+		seenTags := map[string]bool{}
+		for _, t := range obj.Tags {
+			if strings.TrimSpace(t.Name) == "" {
+				continue
+			}
+			tagKey := itSystemTagIdentity(t)
+			if seenTags[tagKey] {
+				continue
+			}
+			seenTags[tagKey] = true
+			uniqueTags = append(uniqueTags, t)
+		}
+		for sysKey := range obj.System {
+			a := accums[sysKey]
+			if a == nil {
+				continue
+			}
+			for _, t := range uniqueTags {
+				key := sysKey + "\x00" + obj.Kind + "\x00" + obj.Key + "\x00" + itSystemTagIdentity(t)
+				if seen[key] {
+					continue
+				}
+				seen[key] = true
+				out = append(out, ITSystemTagDetailRow{
+					ITSystemKey:     sysKey,
+					ITSystemName:    a.row.Name,
+					ObjectKind:      obj.Kind,
+					ObjectKindLabel: itSystemObjectKindLabel(obj.Kind),
+					ObjectKey:       obj.Key,
+					ObjectName:      obj.Name,
+					TagName:         strings.TrimSpace(t.Name),
+					CategoryName:    strings.TrimSpace(t.CategoryName),
+					TagDescription:  strings.TrimSpace(t.Description),
+				})
+			}
+		}
+	}
+	sort.Slice(out, func(i, j int) bool {
+		ki := strings.ToLower(out[i].ITSystemKey)
+		kj := strings.ToLower(out[j].ITSystemKey)
+		if ki != kj {
+			return ki < kj
+		}
+		ni := strings.ToLower(out[i].ObjectName)
+		nj := strings.ToLower(out[j].ObjectName)
+		if ni != nj {
+			return ni < nj
+		}
+		ci := strings.ToLower(out[i].CategoryName)
+		cj := strings.ToLower(out[j].CategoryName)
+		if ci != cj {
+			return ci < cj
+		}
+		ti := strings.ToLower(out[i].TagName)
+		tj := strings.ToLower(out[j].TagName)
+		if ti != tj {
+			return ti < tj
+		}
+		return out[i].TagName < out[j].TagName
+	})
+	return out
 }
 
 func addITSystemTagObject(accums map[string]*itSystemTagAccum, obj itSystemTaggedObject) {
@@ -452,11 +698,7 @@ func addITSystemTagObject(accums map[string]*itSystemTagAccum, obj itSystemTagge
 			if name == "" {
 				continue
 			}
-			id := strings.TrimSpace(t.ID)
-			key := id
-			if key == "" {
-				key = name + "\x00" + strings.TrimSpace(t.CategoryID) + "\x00" + strings.TrimSpace(t.CategoryName)
-			}
+			key := itSystemTagIdentity(t)
 			if _, ok := a.tags[key]; !ok {
 				a.tags[key] = ITSystemTagInfo{
 					Name:         name,
