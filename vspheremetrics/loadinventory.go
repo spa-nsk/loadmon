@@ -325,6 +325,10 @@ func (infra *VMInfrastructure) UpdateHosts(ctx context.Context, c *govmomi.Clien
 	if err != nil && len(hostref) > 0 {
 		log.Printf("UpdateHosts(%s): ошибка чтения %d хостов: %v - в этом цикле они не обработаны", vc.Hostname, len(hostref), err)
 	}
+	hostTagInfos, hostTagErr := fetchHostTagInfos(ctx, t, hostRefs)
+	if hostTagErr != nil {
+		log.Printf("UpdateHosts(%s): не удалось получить теги хостов: %v", vc.Hostname, hostTagErr)
+	}
 	if err == nil {
 		for _, hs := range hst {
 
@@ -452,6 +456,11 @@ func (infra *VMInfrastructure) UpdateHosts(ctx context.Context, c *govmomi.Clien
 				phi.Datacenter = datacenter
 				phi.Cluster = cluster
 				phi.ClusterID = cl.ClusterID
+				if hostTagErr == nil {
+					phi.Tags = hostTagInfos[hs.Reference().Value]
+					phi.TagsLoaded = true
+					phi.TagName, phi.TagDescription = firstTagFields(phi.Tags)
+				}
 				phi.UnLockObject()
 			} else {
 				idHS := cl.HostCount //проверить и продумать альтернативу
@@ -460,6 +469,11 @@ func (infra *VMInfrastructure) UpdateHosts(ctx context.Context, c *govmomi.Clien
 
 				hi.HSClearPerfomance()
 				hi.ImportData(hs)
+				if hostTagErr == nil {
+					hi.Tags = hostTagInfos[hs.Reference().Value]
+					hi.TagsLoaded = true
+					hi.TagName, hi.TagDescription = firstTagFields(hi.Tags)
+				}
 				infra.appendScsiLun(vc.Hostname, datacenter, cluster, hs)
 
 				hi.HostMaxVirtualDiskCapacity = cl.AllCapacityGb
@@ -474,6 +488,23 @@ func (infra *VMInfrastructure) UpdateHosts(ctx context.Context, c *govmomi.Clien
 
 				fmt.Println("Добавлен host: ", vc.Hostname, datacenter, cluster, hi.Name)
 			}
+		}
+	}
+	// Теги уже известных хостов тоже обновляем: выше в hostref попадают
+	// только новые/неполные хосты, поэтому без этого шага теги существующих
+	// хостов не менялись бы после первого опроса.
+	if hostTagErr == nil {
+		for _, ref := range hostRefs {
+			hi, ok := infra.HostMapList.Get(vc.Hostname + "/" + ref.Value)
+			if !ok || hi == nil {
+				continue
+			}
+			infos := hostTagInfos[ref.Value]
+			hi.LockObject()
+			hi.Tags = infos
+			hi.TagsLoaded = true
+			hi.TagName, hi.TagDescription = firstTagFields(infos)
+			hi.UnLockObject()
 		}
 	}
 }

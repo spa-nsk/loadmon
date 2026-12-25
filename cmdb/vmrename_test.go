@@ -26,7 +26,7 @@ func setupVMRenameDB(t *testing.T) {
 		if vmRenameDBErr != nil {
 			return
 		}
-		orm.RegisterModel(new(models.VMSprRecord), new(models.ServerSprRecords),
+		orm.RegisterModel(new(models.VMSprRecord), new(models.ServerSprRecords), new(models.VMwareTag),
 			new(models.VMRecord), new(models.ZabbixHost),
 			new(models.ServerSprEventLog), new(models.ServerPowerMetric), new(models.ServerPowerRecord),
 			new(models.ServerPerfZabbix), new(models.ServerMetricRecord), new(models.SprDiskInfo),

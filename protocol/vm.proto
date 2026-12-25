@@ -559,6 +559,15 @@ message Metric {
   double Value = 2;
 }
 
+// TagInfo — тег vSphere, назначенный объекту, с категорией.
+message TagInfo {
+  string Id = 1;
+  string Name = 2;
+  string Description = 3;
+  string CategoryId = 4;
+  string CategoryName = 5;
+}
+
 //
 message VMPoint {
   int64 Id = 1;
@@ -683,6 +692,8 @@ message VMPoint {
   double MemBalloonMaximum = 96;
   double MemSwapAverage = 97;
   double MemSwapMaximum = 98;
+  repeated TagInfo Tags = 99;
+  bool TagsLoaded = 100;
 }
 
 // NetInterface — один сетевой интерфейс (пара MAC+IP) сервера в
@@ -798,6 +809,8 @@ message VMPointShort {
   double MemBalloonMaximum = 92;
   double MemSwapAverage = 93;
   double MemSwapMaximum = 94;
+  repeated TagInfo Tags = 95;
+  bool TagsLoaded = 96;
 }
 
 //
@@ -888,6 +901,8 @@ message Host {
   double DiskTotalWriteLatencyMinimum = 74;
   google.protobuf.Timestamp DiskTotalWriteLatencyMinimumTime = 75;
   HostProduct Product = 76;
+  repeated TagInfo Tags = 77;
+  bool TagsLoaded = 78;
 }
 
 //
@@ -973,6 +988,8 @@ message HostFull {
   double DiskTotalWriteLatencyMinimum = 75;
   google.protobuf.Timestamp DiskTotalWriteLatencyMinimumTime = 76;
   HostProduct Product = 77;
+  repeated TagInfo Tags = 78;
+  bool TagsLoaded = 79;
 }
 
 //

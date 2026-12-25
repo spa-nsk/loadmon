@@ -277,6 +277,10 @@ func CopyHostToSprSrv(from vsphere.HostInfo, to *models.ServerSprRecords) {
 	to.Datacenter = from.Datacenter
 	to.Cluster = from.Cluster
 	to.ClusterId = from.ClusterID
+	// Первый тег — в старые поля карточки для обратной совместимости;
+	// полный набор хранится в vmware_tags (см. cmdb/vmware_tags.go).
+	to.TagName = from.TagName
+	to.TagDescription = from.TagDescription
 
 	to.CPUCount = float64(from.NumCPUPkgs)
 	to.CPULogical = float64(from.NumCPUCores)

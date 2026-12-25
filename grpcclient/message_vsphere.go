@@ -14,6 +14,8 @@ func MessageToHostInfoFull(in *pb.HostFull, hs *vsphere.HostInfo) {
 	}
 	hs.TagName = in.TagName
 	hs.TagDescription = in.TagDescription
+	hs.Tags = messageTagsToVSphere(in.Tags)
+	hs.TagsLoaded = in.TagsLoaded
 	hs.ID = in.Id
 	hs.Name = in.Name
 
@@ -139,6 +141,8 @@ func MessageToHostInfo(in *pb.Host, hs *vsphere.HostInfo) {
 	}
 	hs.TagName = in.TagName
 	hs.TagDescription = in.TagDescription
+	hs.Tags = messageTagsToVSphere(in.Tags)
+	hs.TagsLoaded = in.TagsLoaded
 	hs.ID = in.Id
 	hs.Name = in.Name
 

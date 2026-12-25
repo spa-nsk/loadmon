@@ -32,6 +32,8 @@ func CopyAndReCalcVMPerformance(out *vsphere.VMPoint, in *pb.VMPoint) {
 	// пересчёту не подлежат. Без восстановления биллинг терялся у всех
 	// вызывающих (GetVM, GetVMByKeyWithPerf, LoadVMByKeyRecs и т.п.).
 	out.CPUBilling = in.CpuBilling
+	out.Tags = messageTagsToVSphere(in.Tags)
+	out.TagsLoaded = in.TagsLoaded
 	out.MemBilling = in.MemBilling
 	out.DiskBilling = in.DiskBilling
 	out.NetBilling = in.NetBilling
@@ -222,6 +224,8 @@ func GetVMPointRPC(in *pb.VMPoint) vsphere.VMPoint {
 	vm.Template = in.Template
 	vm.TagName = in.TagName
 	vm.TagDescription = in.TagDescription
+	vm.Tags = messageTagsToVSphere(in.Tags)
+	vm.TagsLoaded = in.TagsLoaded
 	vm.ID = in.Id
 
 	vm.Name = in.Name
@@ -382,6 +386,8 @@ func GetVMPointShortRPC(in *pb.VMPointShort) vsphere.VMPoint {
 	vm.PerfCount = in.PerfCount
 	vm.TagName = in.TagName
 	vm.TagDescription = in.TagDescription
+	vm.Tags = messageTagsToVSphere(in.Tags)
+	vm.TagsLoaded = in.TagsLoaded
 	vm.CPUMhz = in.CpuMhz
 	vm.Network = in.Network
 	vm.WorkStation = in.Workstation

@@ -112,6 +112,16 @@ type ClusterShort struct {
 	MetricCount int64 `form:"MetricCount"`
 }
 
+// TagInfo — назначенный объекту vSphere тег с категорией.
+// Используется для полного (не только первого) набора тэгов VM/хоста.
+type TagInfo struct {
+	ID           string `json:"id"`
+	Name         string `json:"name"`
+	Description  string `json:"description,omitempty"`
+	CategoryID   string `json:"categoryId,omitempty"`
+	CategoryName string `json:"categoryName,omitempty"`
+}
+
 // VMInfrastructure — корневая структура доменной модели: глобальное потокобезопасное
 // состояние всей опрашиваемой инфраструктуры vSphere (vCenter, кластеры, хосты,
 // виртуальные машины, хранилища, LUN, теги) и счётчики фонового опроса метрик.
@@ -440,8 +450,10 @@ type VMPoint struct {
 	CapacityGb                       float64              `form:"CapacityGb"`
 	FreeSpaceGb                      float64              `form:"FreeSpaceGb"`
 	PercentUsed                      float64              `form:"PercentUsed"`
-	TagName                          string               `form:"TagName"`        //Имя 1 тэга для виртуальных машин (Код для справочника)
-	TagDescription                   string               `form:"TagDescription"` //Описание 1 тэга для виртуальных машин
+	TagName                          string               `form:"TagName"`             //Имя 1 тэга для виртуальных машин (Код для справочника)
+	TagDescription                   string               `form:"TagDescription"`      //Описание 1 тэга для виртуальных машин
+	Tags                             []TagInfo            `form:"Tags" json:"Tags"`    //Все назначенные vmware-тэги (с категориями)
+	TagsLoaded                       bool                 `form:"TagsLoaded" json:"-"` // true, если последний опрос vSphere по тегам успешен
 	CPUUsageMaximum                  float64              `form:"CPUUsageMaximum"`
 	CPUUsageMaximumTime              time.Time            `form:"CPUUsageMaximumTime"`
 	CPUUsageAverage                  float64              `form:"CPUUsageAverage"`
@@ -708,8 +720,10 @@ type HostInfo struct {
 	NumHBAs                          int32               `form:"NumHBAs"`
 	MemorySizeGB                     float64             `form:"MemorySizeGB"`
 	HostMaxVirtualDiskCapacity       float64             `form:"HostMaxVirtualDiskCapacity"`
-	TagName                          string              `form:"TagName"`        //Имя 1 тэга для хоста (Код для справочника)
-	TagDescription                   string              `form:"TagDescription"` //Описание 1 тэга для хоста
+	TagName                          string              `form:"TagName"`             //Имя 1 тэга для хоста (Код для справочника)
+	TagDescription                   string              `form:"TagDescription"`      //Описание 1 тэга для хоста
+	Tags                             []TagInfo           `form:"Tags" json:"Tags"`    //Все назначенные vmware-тэги (с категориями)
+	TagsLoaded                       bool                `form:"TagsLoaded" json:"-"` // true, если последний опрос vSphere по тегам успешен
 	CPUUsageMaximum                  float64             `form:"CPUUsageMaximum"`
 	CPUUsageMaximumTime              time.Time           `form:"CPUUsageMaximumTime"`
 	CPUUsageAverage                  float64             `form:"CPUUsageAverage"`
