@@ -116,23 +116,27 @@ func helpStatusClass(s string) string {
 
 func ensureHelpSeeds(o orm.Ormer) {
 	helpSeedOnce.Do(func() {
-		n, err := o.QueryTable(new(models.HelpArticle)).Count()
-		if err != nil || n > 0 {
-			return
-		}
 		now := time.Now().Local()
 		for _, seed := range helpcontent.KBSeeds() {
 			if seed.Title == "" {
 				continue
 			}
+			slug := seed.Slug
+			if slug == "" {
+				slug = helpcontent.MakeSlug(seed.Title)
+			}
+			// Добавляем только отсутствующие статьи: новые стартовые сценарии
+			// появляются после обновления, а отредактированные администратором
+			// статьи не перезаписываются.
+			n, err := o.QueryTable(new(models.HelpArticle)).Filter("Slug", slug).Count()
+			if err != nil || n > 0 {
+				continue
+			}
 			a := &models.HelpArticle{
-				Title: seed.Title, Slug: seed.Slug, Summary: seed.Summary,
+				Title: seed.Title, Slug: slug, Summary: seed.Summary,
 				Goal: seed.Goal, Steps: seed.Steps, Result: seed.Result, Notes: seed.Notes,
 				Tags: seed.Tags, Status: models.HelpStatusPublished,
 				AuthorName: "Система", CreatedAt: now, UpdatedAt: now, PublishedAt: now,
-			}
-			if a.Slug == "" {
-				a.Slug = helpcontent.MakeSlug(a.Title)
 			}
 			_, _ = o.Insert(a)
 		}
