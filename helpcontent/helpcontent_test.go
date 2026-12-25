@@ -2,6 +2,7 @@ package helpcontent
 
 import (
 	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
@@ -116,6 +117,42 @@ func TestDirectoryDocsDescribeContextMenu(t *testing.T) {
 		}
 		if !strings.Contains(d.Body, "## Правая кнопка мыши") {
 			t.Errorf("в статье %s нет раздела о правой кнопке мыши", slug)
+		}
+	}
+}
+
+func TestContextMenuTargetsCovered(t *testing.T) {
+	files, err := filepath.Glob("../server_web_new/views/sprsrv/*.tpl")
+	if err != nil {
+		t.Fatal(err)
+	}
+	adminFiles, _ := filepath.Glob("../server_web_new/views/admin/*.tpl")
+	files = append(files, adminFiles...)
+	hrefRe := regexp.MustCompile(`class="ctx-menu-item[^"]*"\s+href="([^"]+)"`)
+	tplRe := regexp.MustCompile(`\{\{.*?\}\}`)
+	checked := map[string]bool{}
+	for _, f := range files {
+		raw, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, m := range hrefRe.FindAllStringSubmatch(string(raw), -1) {
+			h := m[1]
+			if strings.HasPrefix(h, "#") {
+				continue
+			}
+			if i := strings.IndexAny(h, `'"`); i >= 0 {
+				h = h[:i]
+			}
+			h = tplRe.ReplaceAllString(h, "1")
+			h = strings.SplitN(h, "?", 2)[0]
+			if !strings.HasPrefix(h, "/") || checked[h] {
+				continue
+			}
+			checked[h] = true
+			if DocForRoute(h) == nil {
+				t.Errorf("цель контекстного меню %s (%s) не покрыта справкой", h, filepath.Base(f))
+			}
 		}
 	}
 }
