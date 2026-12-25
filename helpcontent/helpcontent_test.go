@@ -1,0 +1,47 @@
+package helpcontent
+
+import (
+	"strings"
+	"testing"
+)
+
+func TestRenderMarkdownSafetyAndTable(t *testing.T) {
+	md := "## Поля\n\n| Поле | Значение |\n|---|---|\n| `Name` | Имя <b> |\n\n- один\n- два\n\n[ссылка](/sprsrv/view2) [плохая](javascript:alert(1))"
+	out := RenderMarkdown(md)
+	if !strings.Contains(out, "<table") || !strings.Contains(out, "<code>Name</code>") {
+		t.Fatalf("таблица/код не отрендерены: %s", out)
+	}
+	if strings.Contains(out, "javascript:") || strings.Contains(out, "<b>") {
+		t.Fatalf("в HTML попал небезопасный ввод: %s", out)
+	}
+	if !strings.Contains(out, `href="/sprsrv/view2"`) || !strings.Contains(out, "<ul>") {
+		t.Fatalf("ссылка/список не отрендерены: %s", out)
+	}
+}
+
+func TestDocsCoverage(t *testing.T) {
+	need := []string{"/", "/sprsrv/view2", "/sprsrv/updatebase-tab", "/sprsrv/vmperfday", "/sprsrv/vmperfperiod", "/sprsrv/hwconfedit-tab", "/sprsrv/zabbixperfperiod"}
+	for _, r := range need {
+		if DocForRoute(r) == nil {
+			t.Errorf("нет встроенной справки для %s", r)
+		}
+	}
+	if DocForRoute("/sprsrv/view2/all/0") == nil {
+		t.Error("не сработал префиксный матч для /sprsrv/view2/all/0")
+	}
+	if DocForRoute("/sprsrv/unknown") != nil {
+		t.Error("неизвестный маршрут не должен находить справку")
+	}
+}
+
+func TestKBSeedsPresent(t *testing.T) {
+	seeds := KBSeeds()
+	if len(seeds) < 6 {
+		t.Fatalf("стартовых статей базы знаний=%d, ожидали не менее 6", len(seeds))
+	}
+	for _, s := range seeds {
+		if s.Slug == "" || s.Title == "" || s.Goal == "" || s.Steps == "" {
+			t.Fatalf("неполная стартовая статья: %+v", s)
+		}
+	}
+}

@@ -317,6 +317,13 @@ func DBInit() {
 	orm.RegisterModel(new(models.ServerSprEventLog))
 	orm.RegisterModel(new(models.ItiliumImportLog))
 
+	// База знаний и запросы на дополнение справки (см. controllers/help.go).
+	orm.RegisterModel(new(models.HelpArticle))
+	orm.RegisterModel(new(models.HelpRequest))
+	orm.RegisterModel(new(models.HelpRequestComment))
+	orm.RegisterModel(new(models.HelpAttachment))
+	orm.RegisterModel(new(models.HelpArticleFeedback))
+
 	orm.RegisterModel(new(models.MembersFG))
 	orm.RegisterModel(new(models.Counterparty))
 
