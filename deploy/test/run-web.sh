@@ -133,8 +133,18 @@ fi
 
 # --- каталог запуска (beego ищет conf/, views/, static/ в рабочей директории) --
 RUN="$ROOT/.dsh-tools/run/web-$PORT"
+# Вложения справки/базы знаний должны переживать перезапуск тестового
+# веб-процесса: каталог запуска пересоздаётся, но uploads сохраняем.
+UPLOADS_BACKUP="$ROOT/.dsh-tools/run/web-${PORT}-uploads"
+if [ -d "$RUN/uploads" ]; then
+  rm -rf "$UPLOADS_BACKUP"
+  cp -a "$RUN/uploads" "$UPLOADS_BACKUP"
+fi
 rm -rf "$RUN"
 mkdir -p "$RUN/conf" "$RUN/reports"
+if [ -d "$UPLOADS_BACKUP" ]; then
+  mv "$UPLOADS_BACKUP" "$RUN/uploads"
+fi
 cp -a "$ROOT/server_web_new/conf/." "$RUN/conf/"
 sed -i "s/^[[:space:]]*httpport[[:space:]]*=.*/httpport = $PORT/" "$RUN/conf/app.conf"
 ln -s "$ROOT/server_web_new/views" "$RUN/views"
