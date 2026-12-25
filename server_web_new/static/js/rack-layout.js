@@ -76,7 +76,10 @@
             }
         });
         if (!placed) return false;
-        if (racks.length > 1 && placed === racks.length && Object.keys(unique).length === 1) return false;
+        // Один шкаф с координатами (обычно 0;0) тоже не задаёт осмысленный
+        // план площадки: иначе площадка 40×24 выглядит огромной с одним
+        // шкафом в углу.
+        if (placed === racks.length && Object.keys(unique).length === 1) return false;
         return true;
     }
 

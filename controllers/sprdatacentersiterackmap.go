@@ -118,7 +118,7 @@ func (this *MainController) SprDatacenterSiteRackMap() {
 			uniqueCells[[2]int64{int64(math.Round(r.MapX)), int64(math.Round(r.MapY))}] = true
 		}
 	}
-	anyPlaced := placedCount > 0 && !(n > 1 && placedCount == n && len(uniqueCells) == 1)
+	anyPlaced := placedCount > 0 && !(placedCount == n && len(uniqueCells) == 1)
 
 	// План пуст — первоначальное автозаполнение (пока не сохранено): шкафы
 	// укладываются плотно друг к другу без отступов, а габариты площадки
