@@ -534,3 +534,34 @@ html:not([data-bs-theme="dark"]) .apexcharts-tooltip.apexcharts-theme-dark {
 [data-bs-theme="dark"] .apexcharts-tooltip.apexcharts-theme-light {
     color: #1e293b;
 }
+
+/* ---------------------------------------------------------------------- */
+/* Всплывающая справка по иконке «?»: содержимое встроенных статей        */
+/* рассматривается тем же оформлением, что и в центре справки.            */
+/* ---------------------------------------------------------------------- */
+
+.content-help-modal .modal-body {
+    min-height: 7rem;
+}
+
+.content-help-modal .help-doc-content h2 {
+    margin-top: 1rem;
+}
+
+.content-help-modal .help-doc-content h3 {
+    margin-top: .9rem;
+    font-size: 1.1rem;
+}
+
+.content-help-modal .help-doc-content table {
+    font-size: .9rem;
+}
+
+.content-help-modal .help-doc-content ul,
+.content-help-modal .help-doc-content ol {
+    margin-bottom: .75rem;
+}
+
+.content-help-modal .help-doc-content > :last-child {
+    margin-bottom: 0;
+}

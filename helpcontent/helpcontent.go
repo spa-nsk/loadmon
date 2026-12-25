@@ -13,6 +13,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 )
 
 //go:embed docs/*.md kb/*.md
@@ -406,8 +407,11 @@ func renderInline(s string) string {
 				}
 			}
 		}
-		b.WriteString(html.EscapeString(string(s[i])))
-		i++
+		// Важно декодировать руну, а не байт: иначе кириллица в UTF-8
+		// превращается в последовательность латинских символов («Ð...»).
+		r, size := utf8.DecodeRuneInString(s[i:])
+		b.WriteString(html.EscapeString(string(r)))
+		i += size
 	}
 	return b.String()
 }
