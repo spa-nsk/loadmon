@@ -750,6 +750,10 @@
             var mapW = Math.max(1, site.mapWidth || 1);
             var mapH = Math.max(1, site.mapHeight || 1);
             var hasRackMap = racks.some(function (r) { return r.mapX >= 0 && r.mapY >= 0; });
+            if (hasRackMap && window.LoadmonRackLayout &&
+                !window.LoadmonRackLayout.hasMeaningfulMap(racks)) {
+                hasRackMap = false;
+            }
             // Шкафы без явных координат раскладываем сеткой по площадке:
             // если план площадки есть — по его размерам, иначе по числу шкафов.
             var rackCols = hasRackMap ? mapW : Math.max(1, Math.ceil(Math.sqrt(Math.max(1, racks.length) * 1.3)));
