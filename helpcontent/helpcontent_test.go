@@ -30,6 +30,7 @@ func TestDocsCoverage(t *testing.T) {
 		"/sprsrv/vm", "/sprsrv/cluster", "/sprsrv/clusterperfperiod",
 		"/sprsrv/hostperfperiod", "/sprsrv/storagesystemconfigview",
 		"/sprsrv/equipmentplacement", "/sprsrv/hwviewlist", "/sprsrv/storagesystemslist",
+		"/sprsrv/datacentersiteview",
 	}
 	for _, r := range need {
 		if DocForRoute(r) == nil {

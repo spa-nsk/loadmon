@@ -682,6 +682,11 @@
         if (MAPMODE) {
             g.gridCols = DATA.mapWidth;
             g.rows = DATA.mapHeight;
+            // Шкафы без явных координат (mapX/mapY < 0) раскладываем в
+            // свободные клетки плана площадки, а не ставим все в (1,1).
+            if (window.LoadmonRackLayout) {
+                window.LoadmonRackLayout.autoFill(g.racks, DATA.mapWidth, DATA.mapHeight);
+            }
             g.racks.forEach(function (r) {
                 r.gi = (r.mapX >= 0 ? r.mapX : 1);
                 r.gj = (r.mapY >= 0 ? r.mapY : 1);
