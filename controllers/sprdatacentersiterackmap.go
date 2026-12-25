@@ -132,7 +132,13 @@ func (this *MainController) SprDatacenterSiteRackMap() {
 	}
 	data.MapFilled = anyPlaced
 
-	auto := autoRackMapPositions(n, data.MapWidth, data.MapHeight)
+	occupied := map[[2]int64]bool{}
+	for _, r := range racks {
+		if r.MapX >= 0 && r.MapY >= 0 {
+			occupied[[2]int64{int64(math.Round(r.MapX)), int64(math.Round(r.MapY))}] = true
+		}
+	}
+	auto := autoRackMapPositions(n, data.MapWidth, data.MapHeight, occupied)
 	for i, r := range racks {
 		u := int(r.UHeight)
 		if u <= 0 {
@@ -348,18 +354,47 @@ func clampRackMapCoord(v, limit float64) float64 {
 }
 
 // autoRackMapPositions раскладывает n шкафов сеткой с отступом в 1 клетку от
-// края площадки; используется для шкафов без сохранённых координат.
-func autoRackMapPositions(n, width, height int) [][2]float64 {
+// края площадки, пропуская клетки, уже занятые явно размещёнными шкафами
+// (occupied). Если свободных клеток не хватает, оставшиеся шкафы получают
+// последовательные позиции за пределами занятой сетки, но не накладываются
+// друг на друга.
+func autoRackMapPositions(n, width, height int, occupied map[[2]int64]bool) [][2]float64 {
 	out := make([][2]float64, n)
 	if n == 0 {
 		return out
+	}
+	if occupied == nil {
+		occupied = map[[2]int64]bool{}
 	}
 	cols := width - 2
 	if cols < 1 {
 		cols = 1
 	}
+	rows := height - 2
+	if rows < 1 {
+		rows = 1
+	}
+	cursor := 0
 	for i := 0; i < n; i++ {
-		out[i] = [2]float64{float64(1 + i%cols), float64(1 + (i/cols)%maxInt(1, height-2))}
+		placed := false
+		for cursor < cols*rows {
+			x := 1 + cursor%cols
+			y := 1 + (cursor/cols)%rows
+			cursor++
+			key := [2]int64{int64(x), int64(y)}
+			if occupied[key] {
+				continue
+			}
+			occupied[key] = true
+			out[i] = [2]float64{float64(x), float64(y)}
+			placed = true
+			break
+		}
+		if !placed {
+			extra := cursor - cols*rows
+			cursor++
+			out[i] = [2]float64{float64(1 + extra%cols), float64(1 + (extra/cols)%rows)}
+		}
 	}
 	return out
 }

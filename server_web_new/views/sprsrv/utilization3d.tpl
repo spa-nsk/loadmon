@@ -750,15 +750,22 @@
             var mapW = Math.max(1, site.mapWidth || 1);
             var mapH = Math.max(1, site.mapHeight || 1);
             var hasRackMap = racks.some(function (r) { return r.mapX >= 0 && r.mapY >= 0; });
+            // Шкафы без явных координат раскладываем сеткой по площадке:
+            // если план площадки есть — по его размерам, иначе по числу шкафов.
+            var rackCols = hasRackMap ? mapW : Math.max(1, Math.ceil(Math.sqrt(Math.max(1, racks.length) * 1.3)));
+            var rackRows = hasRackMap ? mapH : Math.max(1, Math.ceil(Math.max(1, racks.length) / rackCols));
+            if (window.LoadmonRackLayout) {
+                window.LoadmonRackLayout.autoFill(racks, rackCols, rackRows);
+            }
             // Все хосты площадки для показа оборудования внутри шкафов.
             var allHosts = [];
             (site.clusters || []).forEach(function (cl) { allHosts = allHosts.concat(cl.hosts || []); });
             racks.forEach(function (r, i) {
                 var n = Math.max(1, racks.length);
                 var x, z;
-                if (hasRackMap && r.mapX >= 0 && r.mapY >= 0) {
-                    x = ox + (r.mapX - (mapW + 1) / 2) * 2.4;
-                    z = rackRowZ + oz + (r.mapY - (mapH + 1) / 2) * 2.2;
+                if (r.mapX >= 0 && r.mapY >= 0) {
+                    x = ox + (r.mapX - (rackCols + 1) / 2) * 2.4;
+                    z = rackRowZ + oz + (r.mapY - (rackRows + 1) / 2) * 2.2;
                 } else {
                     x = ox + (i - (n - 1) / 2) * 2.6;
                     z = rackRowZ + oz;

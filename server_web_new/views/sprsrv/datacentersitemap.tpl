@@ -381,6 +381,12 @@
                         s.cols = n ? Math.max(1, Math.ceil(Math.sqrt(n * 1.3))) : 0;   // нет шкафов - стеллаж по левому краю
                         s.rows = n ? Math.ceil(n / s.cols) : 1;
                     }
+                    // Шкафы без явных координат занимают свободные клетки
+                    // плана площадки; при отсутствии плана это обычная
+                    // автоматическая сетка по площадке.
+                    if (window.LoadmonRackLayout) {
+                        window.LoadmonRackLayout.autoFill(s.normal, s.cols, s.rows);
+                    }
                     s.shelfUnits = su;
                     s.shelfStart = s.cols ? s.cols + 0.6 : 0.15;                       // стеллаж - справа от группы шкафов
                     var gridW = s.cols ? s.cols + (su ? 0.6 + su : 0) : (su ? su + 0.3 : 2);
