@@ -46,8 +46,17 @@ func TestDocsCoverage(t *testing.T) {
 
 func TestKBSeedsPresent(t *testing.T) {
 	seeds := KBSeeds()
-	if len(seeds) < 15 {
-		t.Fatalf("стартовых статей базы знаний=%d, ожидали не менее 15", len(seeds))
+	if len(seeds) < 16 {
+		t.Fatalf("стартовых статей базы знаний=%d, ожидали не менее 16", len(seeds))
+	}
+	foundServerSearch := false
+	for _, seed := range seeds {
+		if seed.Slug == "search-itsystems-by-servers" && seed.Title == "Поиск ИТ систем по списку серверов" {
+			foundServerSearch = true
+		}
+	}
+	if !foundServerSearch {
+		t.Fatal("нет стартовой статьи «Поиск ИТ систем по списку серверов»")
 	}
 	for _, s := range seeds {
 		if s.Slug == "" || s.Title == "" || s.Goal == "" || s.Steps == "" {
