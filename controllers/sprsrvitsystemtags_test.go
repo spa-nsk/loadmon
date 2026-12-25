@@ -93,3 +93,71 @@ func TestNormalizeITSystemTagKey(t *testing.T) {
 		t.Fatalf("got %q", got)
 	}
 }
+
+func TestFilterITSystemTagDetails(t *testing.T) {
+	rows := []ITSystemTagDetailRow{
+		{ITSystemKey: "ITSM-0001", ITSystemName: "Система", ObjectKind: "vm", ObjectKindLabel: "ВМ", ObjectKey: "vc/dc/cl/vm1", ObjectName: "vm1", TagName: "PROD", CategoryName: "Среда"},
+		{ITSystemKey: "ITSM-0001", ITSystemName: "Система", ObjectKind: "host", ObjectKindLabel: "хост", ObjectKey: "vc/host1", ObjectName: "host1", TagName: "TEST", CategoryName: "Среда"},
+	}
+	cases := []struct {
+		name string
+		f    ITSystemTagFilter
+		want int
+	}{
+		{"все", ITSystemTagFilter{}, 2},
+		{"объект", ITSystemTagFilter{Object: "vm1"}, 1},
+		{"тип", ITSystemTagFilter{ObjectKind: "host"}, 1},
+		{"тег", ITSystemTagFilter{Tag: "prod"}, 1},
+		{"категория", ITSystemTagFilter{Category: "среда"}, 2},
+		{"тег и категория", ITSystemTagFilter{Tag: "test", Category: "среда"}, 1},
+		{"без тегов недоступно", ITSystemTagFilter{WithoutTags: true}, 0},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := filterITSystemTagDetails(rows, tc.f); len(got) != tc.want {
+				t.Fatalf("got %d want %d", len(got), tc.want)
+			}
+		})
+	}
+}
+
+func TestBuildITSystemTagDetails(t *testing.T) {
+	acc := map[string]*itSystemTagAccum{
+		"ITSM-0001": {
+			row:     &ITSystemTagRow{Key: "ITSM-0001", Name: "Система"},
+			tags:    map[string]ITSystemTagInfo{},
+			objects: map[string]bool{},
+		},
+	}
+	objs := []itSystemTaggedObject{
+		{
+			Kind: "vm", Key: "vc/dc/cl/vm1", Name: "vm1", System: map[string]bool{"ITSM-0001": true},
+			Tags: []vsphere.TagInfo{{ID: "t1", Name: "PROD", CategoryName: "Среда", Description: "Production"}},
+		},
+		{
+			Kind: "host", Key: "vc/host1", Name: "host1", System: map[string]bool{"ITSM-0001": true},
+			Tags: []vsphere.TagInfo{{ID: "t2", Name: "TEST", CategoryName: "Среда"}},
+		},
+	}
+	got := buildITSystemTagDetails(objs, acc)
+	if len(got) != 2 {
+		t.Fatalf("rows=%d", len(got))
+	}
+	if got[0].ObjectKindLabel != "хост" || got[0].TagName != "TEST" {
+		t.Fatalf("unexpected first row: %#v", got[0])
+	}
+	if got[1].ObjectKindLabel != "ВМ" || got[1].TagName != "PROD" || got[1].TagDescription != "Production" {
+		t.Fatalf("unexpected second row: %#v", got[1])
+	}
+}
+
+func TestITSystemTagDetailExportTable(t *testing.T) {
+	rows := []ITSystemTagDetailRow{{
+		ObjectName: "vm1", ObjectKindLabel: "ВМ", TagName: "PROD", CategoryName: "",
+		TagDescription: "", ITSystemKey: "ITSM-0001", ITSystemName: "Система",
+	}}
+	header, data := itSystemTagDetailExportTable(rows)
+	if len(header) != 7 || len(data) != 1 || data[0][3] != "—" || data[0][4] != "—" {
+		t.Fatalf("header=%v data=%v", header, data)
+	}
+}
