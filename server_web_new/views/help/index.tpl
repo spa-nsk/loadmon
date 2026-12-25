@@ -2,9 +2,9 @@
     .help-tabs .nav-link { border-radius: .5rem .5rem 0 0; }
     .help-doc-list .list-group-item.active { background: var(--bs-primary); border-color: var(--bs-primary); }
     .help-card { border: 1px solid var(--bs-border-color); border-radius: .6rem; padding: .75rem; background: var(--bs-tertiary-bg); height: 100%; }
-    .help-doc-content table { font-size: .9rem; }
-    .help-doc-content h2 { margin-top: 1rem; }
-    .help-doc-content h3 { margin-top: .9rem; font-size: 1.1rem; }
+    .help-doc-content table { font-size: .84rem; }
+    .help-doc-content h2 { margin-top: .9rem; }
+    .help-doc-content h3 { margin-top: .8rem; font-size: .98rem; }
     .help-doc-content ul, .help-doc-content ol { margin-bottom: .75rem; }
     .help-tag { margin-right: .25rem; margin-bottom: .25rem; }
 </style>

@@ -1,7 +1,7 @@
 <style>
-    .help-article-content table { font-size: .92rem; }
-    .help-article-content h2 { margin-top: 1.1rem; }
-    .help-article-content h3 { margin-top: .9rem; font-size: 1.1rem; }
+    .help-article-content table { font-size: .84rem; }
+    .help-article-content h2 { margin-top: .95rem; }
+    .help-article-content h3 { margin-top: .8rem; font-size: .98rem; }
     .help-article-content ul, .help-article-content ol { margin-bottom: .8rem; }
 </style>
 
