@@ -107,6 +107,7 @@ func (infra *VMInfrastructure) LoadVmMetric(ctx context.Context, vc VCenter) err
 	cc := rest.NewClient(c.Client)
 	err = cc.Login(ctx, url.UserPassword(vc.Username, vc.Password))
 	t := tags.NewManager(cc)
+	tagCache := tagCategoryNames{}
 
 	m2 := view.NewManager(c.Client)
 
@@ -277,21 +278,17 @@ func (infra *VMInfrastructure) LoadVmMetric(ctx context.Context, vc VCenter) err
 			refs := make([]mo.Reference, 0)
 			refs = append(refs, vm.Reference())
 			attachedTags, errt := t.GetAttachedTagsOnObjects(ctx, refs)
+			var tagInfos []TagInfo
+			if errt == nil {
+				tagInfos = attachedTagInfos(ctx, t, attachedTags, tagCache)
+			}
 
 			keyName := fmt.Sprintf("%s/%s/%s/%s", vc.Hostname, dcname, clname, vm.Name)
 
 			if errt == nil {
 				tvm, ok := infra.TagsVM.Get(keyName)
-				if !ok {
+				if !ok || !attachedTagsEqual(tvm, attachedTags) {
 					infra.TagsVM.Set(keyName, attachedTags)
-				} else {
-					if len(tvm) > 0 && len(attachedTags) > 0 {
-						if len(tvm[0].Tags) > 0 && len(attachedTags[0].Tags) > 0 {
-							if tvm[0].Tags[0].Name != attachedTags[0].Tags[0].Name {
-								infra.TagsVM.Set(keyName, attachedTags)
-							}
-						}
-					}
 				}
 			}
 			//ошибка если cluster не найден
@@ -301,11 +298,10 @@ func (infra *VMInfrastructure) LoadVmMetric(ctx context.Context, vc VCenter) err
 				idVM := int64(infra.VMMapList.Count())
 
 				vmP = &VMPoint{ID: idVM, Vcenter: vc.Hostname, Datacenter: dcname, Cluster: clname}
-				if len(attachedTags) > 0 {
-					if len(attachedTags[0].Tags) > 0 {
-						vmP.TagName = attachedTags[0].Tags[0].Name
-						vmP.TagDescription = attachedTags[0].Tags[0].Description
-					}
+				if errt == nil {
+					vmP.Tags = tagInfos
+					vmP.TagsLoaded = true
+					vmP.TagName, vmP.TagDescription = firstTagFields(tagInfos)
 				}
 				vmP.CPUUsageMinimum = math.MaxFloat64
 				vmP.MemUsageMinimum = math.MaxFloat64
@@ -329,11 +325,10 @@ func (infra *VMInfrastructure) LoadVmMetric(ctx context.Context, vc VCenter) err
 			} else {
 				vmP.ImportData(vm, infra, vc.Hostname, dcname, clname) //обновляем данные
 				vmP.EsxHost = hi.Name
-				if len(attachedTags) > 0 {
-					if len(attachedTags[0].Tags) > 0 {
-						vmP.TagName = attachedTags[0].Tags[0].Name
-						vmP.TagDescription = attachedTags[0].Tags[0].Description
-					}
+				if errt == nil {
+					vmP.Tags = tagInfos
+					vmP.TagsLoaded = true
+					vmP.TagName, vmP.TagDescription = firstTagFields(tagInfos)
 				}
 			}
 			perf := VMPerf{}

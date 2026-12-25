@@ -293,6 +293,7 @@ func DBInit() {
 
 	orm.RegisterModel(new(models.VMRecord))
 	orm.RegisterModel(new(models.VMSprRecord))
+	orm.RegisterModel(new(models.VMwareTag))
 
 	orm.RegisterModel(new(models.VMGuestDiskInfo))
 	orm.RegisterModel(new(models.VMRecordGuestDiskInfo))

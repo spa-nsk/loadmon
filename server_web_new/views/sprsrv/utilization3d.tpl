@@ -1361,10 +1361,16 @@
                 })) return true;
                 return (c.hosts || []).some(function (h) {
                     if (String(h.name).toLowerCase().indexOf(q) >= 0) return true;
-                    if (String(h.tagName || '').toLowerCase().indexOf(q) >= 0) return true;
+                    if (objectTagList(h).some(function (t) {
+                        return [t.name, t.description, t.categoryName]
+                            .join(' ').toLowerCase().indexOf(q) >= 0;
+                    })) return true;
                     return (h.vms || []).some(function (v) {
                         return String(v.name || '').toLowerCase().indexOf(q) >= 0 ||
-                            String(v.tagName || '').toLowerCase().indexOf(q) >= 0;
+                            objectTagList(v).some(function (t) {
+                                return [t.name, t.description, t.categoryName]
+                                    .join(' ').toLowerCase().indexOf(q) >= 0;
+                            });
                     });
                 });
             });
@@ -1505,6 +1511,17 @@
         });
     }
 
+    function objectTagList(obj) {
+        if (!obj) return [];
+        if (Array.isArray(obj.tags) && obj.tags.length) {
+            return obj.tags.filter(function (t) { return t && String(t.name || '').trim(); });
+        }
+        if (String(obj.tagName || '').trim()) {
+            return [{ name: obj.tagName, description: obj.tagDescription || '' }];
+        }
+        return [];
+    }
+
     function renderTags() {
         var host = document.getElementById('u3dTags');
         if (!host || !state.data) return;
@@ -1514,12 +1531,20 @@
         }
         var q = String(state.search || '').toLowerCase();
         var groups = {};
-        function group(name, desc) {
-            var g = groups[name];
+        function group(tag) {
+            var name = String(tag.name || '').trim();
+            var key = String(tag.id || '').trim();
+            if (!key) key = String(tag.categoryId || tag.categoryName || '') + '\u0000' + name;
+            var g = groups[key];
             if (!g) {
-                g = groups[name] = { name: name, desc: desc || '', hosts: [], vms: [] };
+                g = groups[key] = {
+                    name: name, desc: tag.description || '',
+                    category: tag.categoryName || tag.categoryId || '',
+                    hosts: [], vms: []
+                };
             }
-            if (!g.desc && desc) g.desc = desc;
+            if (!g.desc && tag.description) g.desc = tag.description;
+            if (!g.category && (tag.categoryName || tag.categoryId)) g.category = tag.categoryName || tag.categoryId;
             return g;
         }
         function matches(values) {
@@ -1529,28 +1554,30 @@
         sites.forEach(function (site) {
             (site.clusters || []).forEach(function (cl) {
                 (cl.hosts || []).forEach(function (h) {
-                    var tag = String(h.tagName || '').trim();
-                    if (tag) {
-                        var gh = group(tag, h.tagDescription);
-                        if (matches([tag, h.tagDescription, site.name, cl.name, h.name])) {
+                    objectTagList(h).forEach(function (tag) {
+                        var tn = String(tag.name || '').trim();
+                        if (!tn) return;
+                        var gh = group(tag);
+                        if (matches([tn, tag.description, tag.categoryName, site.name, cl.name, h.name])) {
                             gh.hosts.push({ site: site.name, cluster: cl.name, h: h });
                         }
-                    }
+                    });
                     (h.vms || []).forEach(function (v) {
-                        var tv = String(v.tagName || '').trim();
-                        if (tv) {
-                            var gv = group(tv, v.tagDescription);
-                            if (matches([tv, v.tagDescription, site.name, cl.name, h.name, v.name])) {
+                        objectTagList(v).forEach(function (tag) {
+                            var tv = String(tag.name || '').trim();
+                            if (!tv) return;
+                            var gv = group(tag);
+                            if (matches([tv, tag.description, tag.categoryName, site.name, cl.name, h.name, v.name])) {
                                 gv.vms.push({ site: site.name, cluster: cl.name, host: h.name, v: v });
                             }
-                        }
+                        });
                     });
                 });
             });
         });
         var names = Object.keys(groups).filter(function (n) {
             return groups[n].hosts.length || groups[n].vms.length;
-        }).sort(function (a, b) { return a.localeCompare(b); });
+        }).sort(function (a, b) { return groups[a].name.localeCompare(groups[b].name); });
         if (!names.length) {
             host.innerHTML = '<div class="alert alert-secondary">' +
                 (q ? 'Теги по заданному поиску не найдены.' : 'У объектов текущих данных нет тегов vSphere.') + '</div>';
@@ -1560,7 +1587,8 @@
         names.forEach(function (name) {
             var g = groups[name];
             html += '<div class="u3d-card2" style="border-left:4px solid #0d6efd">' +
-                '<div class="u3d-card-head"><h6>Тэг: ' + escAttr(name) +
+                '<div class="u3d-card-head"><h6>Тэг: ' + escAttr(g.name) +
+                (g.category ? ' <span class="badge text-bg-info">' + escAttr(g.category) + '</span>' : '') +
                 ' <span class="badge text-bg-secondary">хостов ' + g.hosts.length + '</span>' +
                 ' <span class="badge text-bg-secondary">VM ' + g.vms.length + '</span></h6></div>';
             if (g.desc) html += '<div class="sub">' + escAttr(g.desc) + '</div>';

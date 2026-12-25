@@ -187,6 +187,7 @@ func (infra *VMInfrastructure) LoadVmMetricV4(ctx context.Context, vc VCenter) e
 	defer cc.Logout(ctx)
 
 	t := tags.NewManager(cc)
+	tagCache := tagCategoryNames{}
 
 	//ждем окончания функции по сбору данных по vm
 	for i := int32(0); !atomic.CompareAndSwapInt64(&flDoneVM, 1, 0); i++ {
@@ -341,18 +342,12 @@ func (infra *VMInfrastructure) LoadVmMetricV4(ctx context.Context, vc VCenter) e
 			instanceKey = vmUUIDMapKey(vc.Hostname, instanceUUID)
 		}
 
+		var tagInfos []TagInfo
 		if errt == nil {
+			tagInfos = attachedTagInfos(ctx, t, tags, tagCache)
 			tvm, ok := infra.TagsVM.Get(keyName)
-			if !ok {
+			if !ok || !attachedTagsEqual(tvm, tags) {
 				infra.TagsVM.Set(keyName, tags)
-			} else {
-				if len(tvm) > 0 && len(tags) > 0 {
-					if len(tvm[0].Tags) > 0 && len(tags[0].Tags) > 0 {
-						if tvm[0].Tags[0].Name != tags[0].Tags[0].Name {
-							infra.TagsVM.Set(keyName, tags)
-						}
-					}
-				}
 			}
 		}
 		//
@@ -448,11 +443,10 @@ func (infra *VMInfrastructure) LoadVmMetricV4(ctx context.Context, vc VCenter) e
 			idVM := int64(infra.VMMapList.Count())
 
 			vmP = &VMPoint{ID: idVM, Vcenter: vc.Hostname, Datacenter: dcname, Cluster: clname, WorkStation: workstation, ClusterID: cl.ClusterID, TypeWork: cl.TypeWork}
-			if len(tags) > 0 {
-				if len(tags[0].Tags) > 0 {
-					vmP.TagName = tags[0].Tags[0].Name
-					vmP.TagDescription = tags[0].Tags[0].Description
-				}
+			if errt == nil {
+				vmP.Tags = tagInfos
+				vmP.TagsLoaded = true
+				vmP.TagName, vmP.TagDescription = firstTagFields(tagInfos)
 			}
 			vmP.CPUUsageMinimum = math.MaxFloat64
 			vmP.MemUsageMinimum = math.MaxFloat64
@@ -507,13 +501,12 @@ func (infra *VMInfrastructure) LoadVmMetricV4(ctx context.Context, vc VCenter) e
 			vmP.EsxHost = hi.Name
 			vmP.WorkStation = workstation
 			vmP.ClusterID = cl.ClusterID
-			infra.AppendMetricToVM(vmP, resultVM, float64(hi.CPUMhz))
-			if len(tags) > 0 {
-				if len(tags[0].Tags) > 0 {
-					vmP.TagName = tags[0].Tags[0].Name
-					vmP.TagDescription = tags[0].Tags[0].Description
-				}
+			if errt == nil {
+				vmP.Tags = tagInfos
+				vmP.TagsLoaded = true
+				vmP.TagName, vmP.TagDescription = firstTagFields(tagInfos)
 			}
+			infra.AppendMetricToVM(vmP, resultVM, float64(hi.CPUMhz))
 		}
 	}
 	totalThreads := atomic.LoadInt64(&infra.CountThread)

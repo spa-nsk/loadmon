@@ -38,6 +38,8 @@ func HostToMessageShort(hs *vsphere.HostInfo, out *pb.Host) {
 	}
 	out.TagName = hs.TagName
 	out.TagDescription = hs.TagDescription
+	out.Tags = vsphereTagsToMessage(hs.Tags)
+	out.TagsLoaded = hs.TagsLoaded
 	out.Id = hs.ID
 	out.Name = hs.Name
 
@@ -133,6 +135,8 @@ func HostToMessageFull(hs *vsphere.HostInfo, out *pb.HostFull) {
 	}
 	out.TagName = hs.TagName
 	out.TagDescription = hs.TagDescription
+	out.Tags = vsphereTagsToMessage(hs.Tags)
+	out.TagsLoaded = hs.TagsLoaded
 	out.Id = hs.ID
 	out.Name = hs.Name
 
@@ -262,6 +266,8 @@ func RecalcHostToMessageFull(hs *vsphere.HostInfo, out *pb.HostFull) {
 	}
 	out.TagName = hs.TagName
 	out.TagDescription = hs.TagDescription
+	out.Tags = vsphereTagsToMessage(hs.Tags)
+	out.TagsLoaded = hs.TagsLoaded
 	out.Id = hs.ID
 	out.Name = hs.Name
 
@@ -453,6 +459,8 @@ func RecalcHostToMessageShort(hs *vsphere.HostInfo, out *pb.Host) {
 	}
 	out.TagName = hs.TagName
 	out.TagDescription = hs.TagDescription
+	out.Tags = vsphereTagsToMessage(hs.Tags)
+	out.TagsLoaded = hs.TagsLoaded
 	out.Id = hs.ID
 	out.Name = hs.Name
 

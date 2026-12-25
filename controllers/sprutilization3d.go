@@ -31,51 +31,53 @@ type util3DRack struct {
 }
 
 type util3DVM struct {
-	Id             int64   `json:"id"`
-	Name           string  `json:"name"`
-	Vcenter        string  `json:"vcenter"`
-	Datacenter     string  `json:"datacenter"`
-	Cluster        string  `json:"cluster"`
-	VCpu           int     `json:"vcpu"`
-	RamGb          float64 `json:"ramGb"`
-	DiskGb         float64 `json:"diskGb"`
-	DiskReadMb     float64 `json:"diskReadMb"`
-	DiskWriteMb    float64 `json:"diskWriteMb"`
-	DiskReadIops   float64 `json:"diskReadIops"`
-	DiskWriteIops  float64 `json:"diskWriteIops"`
-	NetMb          float64 `json:"netMb"`
-	CpuPct         float64 `json:"cpuPct"`
-	MemPct         float64 `json:"memPct"`
-	DiskPct        float64 `json:"diskPct"`
-	CpuReadyMs     float64 `json:"cpuReadyMs"`
-	BalloonMb      float64 `json:"balloonMb"`
-	SwapMb         float64 `json:"swapMb"`
-	TagName        string  `json:"tagName,omitempty"`
-	TagDescription string  `json:"tagDescription,omitempty"`
-	Source         string  `json:"source,omitempty"`
+	Id             int64             `json:"id"`
+	Name           string            `json:"name"`
+	Vcenter        string            `json:"vcenter"`
+	Datacenter     string            `json:"datacenter"`
+	Cluster        string            `json:"cluster"`
+	VCpu           int               `json:"vcpu"`
+	RamGb          float64           `json:"ramGb"`
+	DiskGb         float64           `json:"diskGb"`
+	DiskReadMb     float64           `json:"diskReadMb"`
+	DiskWriteMb    float64           `json:"diskWriteMb"`
+	DiskReadIops   float64           `json:"diskReadIops"`
+	DiskWriteIops  float64           `json:"diskWriteIops"`
+	NetMb          float64           `json:"netMb"`
+	CpuPct         float64           `json:"cpuPct"`
+	MemPct         float64           `json:"memPct"`
+	DiskPct        float64           `json:"diskPct"`
+	CpuReadyMs     float64           `json:"cpuReadyMs"`
+	BalloonMb      float64           `json:"balloonMb"`
+	SwapMb         float64           `json:"swapMb"`
+	TagName        string            `json:"tagName,omitempty"`
+	TagDescription string            `json:"tagDescription,omitempty"`
+	Tags           []vsphere.TagInfo `json:"tags,omitempty"`
+	Source         string            `json:"source,omitempty"`
 }
 
 type util3DHost struct {
-	Id             int64      `json:"id"`
-	Name           string     `json:"name"`
-	RackId         int64      `json:"rackId"`
-	Unit           int        `json:"unit"`
-	Cores          int        `json:"cores"`
-	RamGb          float64    `json:"ramGb"`
-	DiskReadMb     float64    `json:"diskReadMb"`
-	DiskWriteMb    float64    `json:"diskWriteMb"`
-	DiskReadIops   float64    `json:"diskReadIops"`
-	DiskWriteIops  float64    `json:"diskWriteIops"`
-	NetMb          float64    `json:"netMb"`
-	CpuPct         float64    `json:"cpuPct"`
-	MemPct         float64    `json:"memPct"`
-	CpuReadyMs     float64    `json:"cpuReadyMs"`
-	BalloonMb      float64    `json:"balloonMb"`
-	SwapMb         float64    `json:"swapMb"`
-	TagName        string     `json:"tagName,omitempty"`
-	TagDescription string     `json:"tagDescription,omitempty"`
-	Source         string     `json:"source,omitempty"`
-	VMs            []util3DVM `json:"vms"`
+	Id             int64             `json:"id"`
+	Name           string            `json:"name"`
+	RackId         int64             `json:"rackId"`
+	Unit           int               `json:"unit"`
+	Cores          int               `json:"cores"`
+	RamGb          float64           `json:"ramGb"`
+	DiskReadMb     float64           `json:"diskReadMb"`
+	DiskWriteMb    float64           `json:"diskWriteMb"`
+	DiskReadIops   float64           `json:"diskReadIops"`
+	DiskWriteIops  float64           `json:"diskWriteIops"`
+	NetMb          float64           `json:"netMb"`
+	CpuPct         float64           `json:"cpuPct"`
+	MemPct         float64           `json:"memPct"`
+	CpuReadyMs     float64           `json:"cpuReadyMs"`
+	BalloonMb      float64           `json:"balloonMb"`
+	SwapMb         float64           `json:"swapMb"`
+	TagName        string            `json:"tagName,omitempty"`
+	TagDescription string            `json:"tagDescription,omitempty"`
+	Tags           []vsphere.TagInfo `json:"tags,omitempty"`
+	Source         string            `json:"source,omitempty"`
+	VMs            []util3DVM        `json:"vms"`
 }
 
 type util3DDatastore struct {
@@ -345,8 +347,8 @@ func buildUtil3DData(o orm.Ormer, mode string, from, to, now time.Time) (*util3D
 			vmServerIDs = append(vmServerIDs, v.ServerId)
 		}
 	}
-	hostTags := loadUtil3DServerTagMap(o, serverIds)
-	vmTags := loadUtil3DServerTagMap(o, vmServerIDs)
+	hostTags := loadUtil3DServerTags(o, serverIds)
+	vmTags := loadUtil3DServerTags(o, vmServerIDs)
 
 	// Собираем кластеры по площадкам.
 	siteOut := map[int64]*util3DSite{}
@@ -394,8 +396,9 @@ func buildUtil3DData(o orm.Ormer, mode string, from, to, now time.Time) (*util3D
 			CpuPct: utilDcPct(h.Cpu_usage_average), MemPct: utilDcPct(h.Mem_usage_average),
 			Source: "daily",
 		}
-		if tag, ok := hostTags[h.ServerId]; ok {
-			host.TagName, host.TagDescription = tag.Name, tag.Description
+		if tags, ok := hostTags[h.ServerId]; ok && len(tags) > 0 {
+			host.Tags = tags
+			host.TagName, host.TagDescription = tags[0].Name, tags[0].Description
 		}
 		if hp, ok := hostPerfByID[h.Id]; ok {
 			host.CpuPct = utilDcPct(hp.Cpu_usage)
@@ -445,8 +448,9 @@ func buildUtil3DData(o orm.Ormer, mode string, from, to, now time.Time) (*util3D
 			CpuReadyMs: v.Cpu_ready_average, BalloonMb: v.Mem_balloon_average_mb, SwapMb: v.Mem_swap_average_mb,
 			Source: "daily",
 		}
-		if tag, ok := vmTags[v.ServerId]; ok {
-			vm.TagName, vm.TagDescription = tag.Name, tag.Description
+		if tags, ok := vmTags[v.ServerId]; ok && len(tags) > 0 {
+			vm.Tags = tags
+			vm.TagName, vm.TagDescription = tags[0].Name, tags[0].Description
 		}
 		if vp, ok := vmPerfByID[v.Id]; ok {
 			vm.CpuPct = utilDcPct(vp.Cpu_usage)
@@ -718,7 +722,7 @@ func buildUtil3DCurrentData(o orm.Ormer, now time.Time) (*util3DPayload, error) 
 				Cores: int(h.NumCPUCores), RamGb: h.MemorySizeGB,
 				DiskReadMb: dr, DiskWriteMb: dw, NetMb: net,
 				CpuPct: utilDcPct(cpu), MemPct: utilDcPct(mem), Source: "current",
-				TagName: h.TagName, TagDescription: h.TagDescription,
+				TagName: h.TagName, TagDescription: h.TagDescription, Tags: h.Tags,
 			}
 			if cl.Datacenter == "" {
 				cl.Datacenter = h.Datacenter
@@ -750,7 +754,7 @@ func buildUtil3DCurrentData(o orm.Ormer, now time.Time) (*util3DPayload, error) 
 					DiskReadMb: dr, DiskWriteMb: dw, DiskReadIops: riops, DiskWriteIops: wiops, NetMb: net,
 					CpuPct: utilDcPct(cpu), MemPct: utilDcPct(mem), DiskPct: utilDcPct(vm.PercentUsed),
 					CpuReadyMs: ready, BalloonMb: balloon / 1024.0, SwapMb: swap / 1024.0, Source: "current",
-					TagName: vm.TagName, TagDescription: vm.TagDescription,
+					TagName: vm.TagName, TagDescription: vm.TagDescription, Tags: vm.Tags,
 				})
 				host.CpuReadyMs += ready
 				host.BalloonMb += balloon / 1024.0
@@ -1109,20 +1113,27 @@ func applyUtil3DDatastores(o orm.Ormer, clusters []*util3DCluster) {
 	}
 }
 
-type util3DTag struct{ Name, Description string }
-
-func loadUtil3DServerTagMap(o orm.Ormer, ids []int64) map[int64]util3DTag {
-	out := map[int64]util3DTag{}
+func loadUtil3DServerTags(o orm.Ormer, ids []int64) map[int64][]vsphere.TagInfo {
+	out := map[int64][]vsphere.TagInfo{}
 	if len(ids) == 0 {
 		return out
 	}
-	var rows []models.ServerSprRecords
-	if _, err := models.ServerSprQS(o).Filter("Id__in", ids).All(&rows, "Id", "TagName", "TagDescription"); err != nil {
-		return out
+	var rows []models.VMwareTag
+	if _, err := o.QueryTable(new(models.VMwareTag)).Filter("ServerId__in", ids).All(&rows); err == nil {
+		for _, r := range rows {
+			out[r.ServerId] = append(out[r.ServerId], vsphere.TagInfo{
+				ID: r.TagId, Name: r.TagName, Description: r.TagDescription,
+				CategoryID: r.CategoryId, CategoryName: r.CategoryName,
+			})
+		}
 	}
-	for _, r := range rows {
-		if r.TagName != "" || r.TagDescription != "" {
-			out[r.Id] = util3DTag{Name: r.TagName, Description: r.TagDescription}
+	// Fallback для старых записей, ещё не перезаписанных полным набором.
+	var sprs []models.ServerSprRecords
+	if _, err := models.ServerSprQS(o).Filter("Id__in", ids).All(&sprs, "Id", "TagName", "TagDescription"); err == nil {
+		for _, r := range sprs {
+			if len(out[r.Id]) == 0 && (r.TagName != "" || r.TagDescription != "") {
+				out[r.Id] = []vsphere.TagInfo{{Name: r.TagName, Description: r.TagDescription}}
+			}
 		}
 	}
 	return out

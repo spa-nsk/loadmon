@@ -18,6 +18,8 @@ func VMToMessageShort(vm vsphere.VMPoint, out *pb.VMPointShort) {
 	out.Template = vm.Template
 	out.TagName = vm.TagName
 	out.TagDescription = vm.TagDescription
+	out.Tags = vsphereTagsToMessage(vm.Tags)
+	out.TagsLoaded = vm.TagsLoaded
 	out.Id = vm.ID
 	out.Name = vm.Name
 
@@ -125,6 +127,8 @@ func VMToMessageFull(vm vsphere.VMPoint, out *pb.VMPoint) {
 	out.Template = vm.Template
 	out.TagName = vm.TagName
 	out.TagDescription = vm.TagDescription
+	out.Tags = vsphereTagsToMessage(vm.Tags)
+	out.TagsLoaded = vm.TagsLoaded
 	out.Vcenter = vm.Vcenter
 	out.Datacenter = vm.Datacenter
 	out.Cluster = vm.Cluster

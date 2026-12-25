@@ -3690,6 +3690,83 @@ func (x *Metric) GetValue() float64 {
 	return 0
 }
 
+// TagInfo — тег vSphere, назначенный объекту, с категорией.
+type TagInfo struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=Id,proto3" json:"Id,omitempty"`
+	Name          string                 `protobuf:"bytes,2,opt,name=Name,proto3" json:"Name,omitempty"`
+	Description   string                 `protobuf:"bytes,3,opt,name=Description,proto3" json:"Description,omitempty"`
+	CategoryId    string                 `protobuf:"bytes,4,opt,name=CategoryId,proto3" json:"CategoryId,omitempty"`
+	CategoryName  string                 `protobuf:"bytes,5,opt,name=CategoryName,proto3" json:"CategoryName,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TagInfo) Reset() {
+	*x = TagInfo{}
+	mi := &file_vm_proto_msgTypes[52]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TagInfo) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TagInfo) ProtoMessage() {}
+
+func (x *TagInfo) ProtoReflect() protoreflect.Message {
+	mi := &file_vm_proto_msgTypes[52]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TagInfo.ProtoReflect.Descriptor instead.
+func (*TagInfo) Descriptor() ([]byte, []int) {
+	return file_vm_proto_rawDescGZIP(), []int{52}
+}
+
+func (x *TagInfo) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *TagInfo) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *TagInfo) GetDescription() string {
+	if x != nil {
+		return x.Description
+	}
+	return ""
+}
+
+func (x *TagInfo) GetCategoryId() string {
+	if x != nil {
+		return x.CategoryId
+	}
+	return ""
+}
+
+func (x *TagInfo) GetCategoryName() string {
+	if x != nil {
+		return x.CategoryName
+	}
+	return ""
+}
+
 type VMPoint struct {
 	state                protoimpl.MessageState `protogen:"open.v1"`
 	Id                   int64                  `protobuf:"varint,1,opt,name=Id,proto3" json:"Id,omitempty"`
@@ -3796,24 +3873,26 @@ type VMPoint struct {
 	DiskTotalWriteLatencyMinimumTime *timestamppb.Timestamp `protobuf:"bytes,87,opt,name=DiskTotalWriteLatencyMinimumTime,proto3" json:"DiskTotalWriteLatencyMinimumTime,omitempty"`
 	// InstanceUuid - VC-specific идентификатор экземпляра ВМ (аддитивно
 	// 2026-12-11 для перехода на instance UUID; Uuid остаётся BIOS UUID).
-	InstanceUuid         string  `protobuf:"bytes,88,opt,name=InstanceUuid,proto3" json:"InstanceUuid,omitempty"`
-	DiskReadIOPSAverage  float64 `protobuf:"fixed64,89,opt,name=DiskReadIOPSAverage,proto3" json:"DiskReadIOPSAverage,omitempty"`
-	DiskReadIOPSMaximum  float64 `protobuf:"fixed64,90,opt,name=DiskReadIOPSMaximum,proto3" json:"DiskReadIOPSMaximum,omitempty"`
-	DiskWriteIOPSAverage float64 `protobuf:"fixed64,91,opt,name=DiskWriteIOPSAverage,proto3" json:"DiskWriteIOPSAverage,omitempty"`
-	DiskWriteIOPSMaximum float64 `protobuf:"fixed64,92,opt,name=DiskWriteIOPSMaximum,proto3" json:"DiskWriteIOPSMaximum,omitempty"`
-	CPUReadyAverage      float64 `protobuf:"fixed64,93,opt,name=CPUReadyAverage,proto3" json:"CPUReadyAverage,omitempty"`
-	CPUReadyMaximum      float64 `protobuf:"fixed64,94,opt,name=CPUReadyMaximum,proto3" json:"CPUReadyMaximum,omitempty"`
-	MemBalloonAverage    float64 `protobuf:"fixed64,95,opt,name=MemBalloonAverage,proto3" json:"MemBalloonAverage,omitempty"`
-	MemBalloonMaximum    float64 `protobuf:"fixed64,96,opt,name=MemBalloonMaximum,proto3" json:"MemBalloonMaximum,omitempty"`
-	MemSwapAverage       float64 `protobuf:"fixed64,97,opt,name=MemSwapAverage,proto3" json:"MemSwapAverage,omitempty"`
-	MemSwapMaximum       float64 `protobuf:"fixed64,98,opt,name=MemSwapMaximum,proto3" json:"MemSwapMaximum,omitempty"`
+	InstanceUuid         string     `protobuf:"bytes,88,opt,name=InstanceUuid,proto3" json:"InstanceUuid,omitempty"`
+	DiskReadIOPSAverage  float64    `protobuf:"fixed64,89,opt,name=DiskReadIOPSAverage,proto3" json:"DiskReadIOPSAverage,omitempty"`
+	DiskReadIOPSMaximum  float64    `protobuf:"fixed64,90,opt,name=DiskReadIOPSMaximum,proto3" json:"DiskReadIOPSMaximum,omitempty"`
+	DiskWriteIOPSAverage float64    `protobuf:"fixed64,91,opt,name=DiskWriteIOPSAverage,proto3" json:"DiskWriteIOPSAverage,omitempty"`
+	DiskWriteIOPSMaximum float64    `protobuf:"fixed64,92,opt,name=DiskWriteIOPSMaximum,proto3" json:"DiskWriteIOPSMaximum,omitempty"`
+	CPUReadyAverage      float64    `protobuf:"fixed64,93,opt,name=CPUReadyAverage,proto3" json:"CPUReadyAverage,omitempty"`
+	CPUReadyMaximum      float64    `protobuf:"fixed64,94,opt,name=CPUReadyMaximum,proto3" json:"CPUReadyMaximum,omitempty"`
+	MemBalloonAverage    float64    `protobuf:"fixed64,95,opt,name=MemBalloonAverage,proto3" json:"MemBalloonAverage,omitempty"`
+	MemBalloonMaximum    float64    `protobuf:"fixed64,96,opt,name=MemBalloonMaximum,proto3" json:"MemBalloonMaximum,omitempty"`
+	MemSwapAverage       float64    `protobuf:"fixed64,97,opt,name=MemSwapAverage,proto3" json:"MemSwapAverage,omitempty"`
+	MemSwapMaximum       float64    `protobuf:"fixed64,98,opt,name=MemSwapMaximum,proto3" json:"MemSwapMaximum,omitempty"`
+	Tags                 []*TagInfo `protobuf:"bytes,99,rep,name=Tags,proto3" json:"Tags,omitempty"`
+	TagsLoaded           bool       `protobuf:"varint,100,opt,name=TagsLoaded,proto3" json:"TagsLoaded,omitempty"`
 	unknownFields        protoimpl.UnknownFields
 	sizeCache            protoimpl.SizeCache
 }
 
 func (x *VMPoint) Reset() {
 	*x = VMPoint{}
-	mi := &file_vm_proto_msgTypes[52]
+	mi := &file_vm_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3825,7 +3904,7 @@ func (x *VMPoint) String() string {
 func (*VMPoint) ProtoMessage() {}
 
 func (x *VMPoint) ProtoReflect() protoreflect.Message {
-	mi := &file_vm_proto_msgTypes[52]
+	mi := &file_vm_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3838,7 +3917,7 @@ func (x *VMPoint) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VMPoint.ProtoReflect.Descriptor instead.
 func (*VMPoint) Descriptor() ([]byte, []int) {
-	return file_vm_proto_rawDescGZIP(), []int{52}
+	return file_vm_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *VMPoint) GetId() int64 {
@@ -4527,6 +4606,20 @@ func (x *VMPoint) GetMemSwapMaximum() float64 {
 	return 0
 }
 
+func (x *VMPoint) GetTags() []*TagInfo {
+	if x != nil {
+		return x.Tags
+	}
+	return nil
+}
+
+func (x *VMPoint) GetTagsLoaded() bool {
+	if x != nil {
+		return x.TagsLoaded
+	}
+	return false
+}
+
 // NetInterface — один сетевой интерфейс (пара MAC+IP) сервера в
 // структурированном виде, соответствует vspheremetrics.NetInterfacePoint.
 // Общее сообщение для VMPoint.Interfaces и Host/HostFull.Interfaces.
@@ -4542,7 +4635,7 @@ type NetInterface struct {
 
 func (x *NetInterface) Reset() {
 	*x = NetInterface{}
-	mi := &file_vm_proto_msgTypes[53]
+	mi := &file_vm_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4554,7 +4647,7 @@ func (x *NetInterface) String() string {
 func (*NetInterface) ProtoMessage() {}
 
 func (x *NetInterface) ProtoReflect() protoreflect.Message {
-	mi := &file_vm_proto_msgTypes[53]
+	mi := &file_vm_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4567,7 +4660,7 @@ func (x *NetInterface) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NetInterface.ProtoReflect.Descriptor instead.
 func (*NetInterface) Descriptor() ([]byte, []int) {
-	return file_vm_proto_rawDescGZIP(), []int{53}
+	return file_vm_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *NetInterface) GetMacAddress() string {
@@ -4695,13 +4788,15 @@ type VMPointShort struct {
 	MemBalloonMaximum                float64                `protobuf:"fixed64,92,opt,name=MemBalloonMaximum,proto3" json:"MemBalloonMaximum,omitempty"`
 	MemSwapAverage                   float64                `protobuf:"fixed64,93,opt,name=MemSwapAverage,proto3" json:"MemSwapAverage,omitempty"`
 	MemSwapMaximum                   float64                `protobuf:"fixed64,94,opt,name=MemSwapMaximum,proto3" json:"MemSwapMaximum,omitempty"`
+	Tags                             []*TagInfo             `protobuf:"bytes,95,rep,name=Tags,proto3" json:"Tags,omitempty"`
+	TagsLoaded                       bool                   `protobuf:"varint,96,opt,name=TagsLoaded,proto3" json:"TagsLoaded,omitempty"`
 	unknownFields                    protoimpl.UnknownFields
 	sizeCache                        protoimpl.SizeCache
 }
 
 func (x *VMPointShort) Reset() {
 	*x = VMPointShort{}
-	mi := &file_vm_proto_msgTypes[54]
+	mi := &file_vm_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4713,7 +4808,7 @@ func (x *VMPointShort) String() string {
 func (*VMPointShort) ProtoMessage() {}
 
 func (x *VMPointShort) ProtoReflect() protoreflect.Message {
-	mi := &file_vm_proto_msgTypes[54]
+	mi := &file_vm_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4726,7 +4821,7 @@ func (x *VMPointShort) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VMPointShort.ProtoReflect.Descriptor instead.
 func (*VMPointShort) Descriptor() ([]byte, []int) {
-	return file_vm_proto_rawDescGZIP(), []int{54}
+	return file_vm_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *VMPointShort) GetId() int64 {
@@ -5387,6 +5482,20 @@ func (x *VMPointShort) GetMemSwapMaximum() float64 {
 	return 0
 }
 
+func (x *VMPointShort) GetTags() []*TagInfo {
+	if x != nil {
+		return x.Tags
+	}
+	return nil
+}
+
+func (x *VMPointShort) GetTagsLoaded() bool {
+	if x != nil {
+		return x.TagsLoaded
+	}
+	return false
+}
+
 type VMPointSlice struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Count         int64                  `protobuf:"varint,1,opt,name=Count,proto3" json:"Count,omitempty"`
@@ -5397,7 +5506,7 @@ type VMPointSlice struct {
 
 func (x *VMPointSlice) Reset() {
 	*x = VMPointSlice{}
-	mi := &file_vm_proto_msgTypes[55]
+	mi := &file_vm_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5409,7 +5518,7 @@ func (x *VMPointSlice) String() string {
 func (*VMPointSlice) ProtoMessage() {}
 
 func (x *VMPointSlice) ProtoReflect() protoreflect.Message {
-	mi := &file_vm_proto_msgTypes[55]
+	mi := &file_vm_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5422,7 +5531,7 @@ func (x *VMPointSlice) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VMPointSlice.ProtoReflect.Descriptor instead.
 func (*VMPointSlice) Descriptor() ([]byte, []int) {
-	return file_vm_proto_rawDescGZIP(), []int{55}
+	return file_vm_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *VMPointSlice) GetCount() int64 {
@@ -5521,13 +5630,15 @@ type Host struct {
 	DiskTotalWriteLatencyMinimum     float64                `protobuf:"fixed64,74,opt,name=DiskTotalWriteLatencyMinimum,proto3" json:"DiskTotalWriteLatencyMinimum,omitempty"`
 	DiskTotalWriteLatencyMinimumTime *timestamppb.Timestamp `protobuf:"bytes,75,opt,name=DiskTotalWriteLatencyMinimumTime,proto3" json:"DiskTotalWriteLatencyMinimumTime,omitempty"`
 	Product                          *HostProduct           `protobuf:"bytes,76,opt,name=Product,proto3" json:"Product,omitempty"`
+	Tags                             []*TagInfo             `protobuf:"bytes,77,rep,name=Tags,proto3" json:"Tags,omitempty"`
+	TagsLoaded                       bool                   `protobuf:"varint,78,opt,name=TagsLoaded,proto3" json:"TagsLoaded,omitempty"`
 	unknownFields                    protoimpl.UnknownFields
 	sizeCache                        protoimpl.SizeCache
 }
 
 func (x *Host) Reset() {
 	*x = Host{}
-	mi := &file_vm_proto_msgTypes[56]
+	mi := &file_vm_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5539,7 +5650,7 @@ func (x *Host) String() string {
 func (*Host) ProtoMessage() {}
 
 func (x *Host) ProtoReflect() protoreflect.Message {
-	mi := &file_vm_proto_msgTypes[56]
+	mi := &file_vm_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5552,7 +5663,7 @@ func (x *Host) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Host.ProtoReflect.Descriptor instead.
 func (*Host) Descriptor() ([]byte, []int) {
-	return file_vm_proto_rawDescGZIP(), []int{56}
+	return file_vm_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *Host) GetId() int64 {
@@ -6087,6 +6198,20 @@ func (x *Host) GetProduct() *HostProduct {
 	return nil
 }
 
+func (x *Host) GetTags() []*TagInfo {
+	if x != nil {
+		return x.Tags
+	}
+	return nil
+}
+
+func (x *Host) GetTagsLoaded() bool {
+	if x != nil {
+		return x.TagsLoaded
+	}
+	return false
+}
+
 type HostFull struct {
 	state                      protoimpl.MessageState `protogen:"open.v1"`
 	Id                         int64                  `protobuf:"varint,1,opt,name=Id,proto3" json:"Id,omitempty"`
@@ -6170,13 +6295,15 @@ type HostFull struct {
 	DiskTotalWriteLatencyMinimum     float64                `protobuf:"fixed64,75,opt,name=DiskTotalWriteLatencyMinimum,proto3" json:"DiskTotalWriteLatencyMinimum,omitempty"`
 	DiskTotalWriteLatencyMinimumTime *timestamppb.Timestamp `protobuf:"bytes,76,opt,name=DiskTotalWriteLatencyMinimumTime,proto3" json:"DiskTotalWriteLatencyMinimumTime,omitempty"`
 	Product                          *HostProduct           `protobuf:"bytes,77,opt,name=Product,proto3" json:"Product,omitempty"`
+	Tags                             []*TagInfo             `protobuf:"bytes,78,rep,name=Tags,proto3" json:"Tags,omitempty"`
+	TagsLoaded                       bool                   `protobuf:"varint,79,opt,name=TagsLoaded,proto3" json:"TagsLoaded,omitempty"`
 	unknownFields                    protoimpl.UnknownFields
 	sizeCache                        protoimpl.SizeCache
 }
 
 func (x *HostFull) Reset() {
 	*x = HostFull{}
-	mi := &file_vm_proto_msgTypes[57]
+	mi := &file_vm_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6188,7 +6315,7 @@ func (x *HostFull) String() string {
 func (*HostFull) ProtoMessage() {}
 
 func (x *HostFull) ProtoReflect() protoreflect.Message {
-	mi := &file_vm_proto_msgTypes[57]
+	mi := &file_vm_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6201,7 +6328,7 @@ func (x *HostFull) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HostFull.ProtoReflect.Descriptor instead.
 func (*HostFull) Descriptor() ([]byte, []int) {
-	return file_vm_proto_rawDescGZIP(), []int{57}
+	return file_vm_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *HostFull) GetId() int64 {
@@ -6743,6 +6870,20 @@ func (x *HostFull) GetProduct() *HostProduct {
 	return nil
 }
 
+func (x *HostFull) GetTags() []*TagInfo {
+	if x != nil {
+		return x.Tags
+	}
+	return nil
+}
+
+func (x *HostFull) GetTagsLoaded() bool {
+	if x != nil {
+		return x.TagsLoaded
+	}
+	return false
+}
+
 type Cluster struct {
 	state                 protoimpl.MessageState `protogen:"open.v1"`
 	Id                    int64                  `protobuf:"varint,1,opt,name=Id,proto3" json:"Id,omitempty"`
@@ -6844,7 +6985,7 @@ type Cluster struct {
 
 func (x *Cluster) Reset() {
 	*x = Cluster{}
-	mi := &file_vm_proto_msgTypes[58]
+	mi := &file_vm_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6856,7 +6997,7 @@ func (x *Cluster) String() string {
 func (*Cluster) ProtoMessage() {}
 
 func (x *Cluster) ProtoReflect() protoreflect.Message {
-	mi := &file_vm_proto_msgTypes[58]
+	mi := &file_vm_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6869,7 +7010,7 @@ func (x *Cluster) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Cluster.ProtoReflect.Descriptor instead.
 func (*Cluster) Descriptor() ([]byte, []int) {
-	return file_vm_proto_rawDescGZIP(), []int{58}
+	return file_vm_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *Cluster) GetId() int64 {
@@ -7619,7 +7760,7 @@ type ClusterFull struct {
 
 func (x *ClusterFull) Reset() {
 	*x = ClusterFull{}
-	mi := &file_vm_proto_msgTypes[59]
+	mi := &file_vm_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7631,7 +7772,7 @@ func (x *ClusterFull) String() string {
 func (*ClusterFull) ProtoMessage() {}
 
 func (x *ClusterFull) ProtoReflect() protoreflect.Message {
-	mi := &file_vm_proto_msgTypes[59]
+	mi := &file_vm_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7644,7 +7785,7 @@ func (x *ClusterFull) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClusterFull.ProtoReflect.Descriptor instead.
 func (*ClusterFull) Descriptor() ([]byte, []int) {
-	return file_vm_proto_rawDescGZIP(), []int{59}
+	return file_vm_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *ClusterFull) GetId() int64 {
@@ -8321,7 +8462,7 @@ type ClusterShort struct {
 
 func (x *ClusterShort) Reset() {
 	*x = ClusterShort{}
-	mi := &file_vm_proto_msgTypes[60]
+	mi := &file_vm_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8333,7 +8474,7 @@ func (x *ClusterShort) String() string {
 func (*ClusterShort) ProtoMessage() {}
 
 func (x *ClusterShort) ProtoReflect() protoreflect.Message {
-	mi := &file_vm_proto_msgTypes[60]
+	mi := &file_vm_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8346,7 +8487,7 @@ func (x *ClusterShort) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClusterShort.ProtoReflect.Descriptor instead.
 func (*ClusterShort) Descriptor() ([]byte, []int) {
-	return file_vm_proto_rawDescGZIP(), []int{60}
+	return file_vm_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *ClusterShort) GetVcenter() string {
@@ -8401,7 +8542,7 @@ type SerialNumber struct {
 
 func (x *SerialNumber) Reset() {
 	*x = SerialNumber{}
-	mi := &file_vm_proto_msgTypes[61]
+	mi := &file_vm_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8413,7 +8554,7 @@ func (x *SerialNumber) String() string {
 func (*SerialNumber) ProtoMessage() {}
 
 func (x *SerialNumber) ProtoReflect() protoreflect.Message {
-	mi := &file_vm_proto_msgTypes[61]
+	mi := &file_vm_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8426,7 +8567,7 @@ func (x *SerialNumber) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SerialNumber.ProtoReflect.Descriptor instead.
 func (*SerialNumber) Descriptor() ([]byte, []int) {
-	return file_vm_proto_rawDescGZIP(), []int{61}
+	return file_vm_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *SerialNumber) GetSerialNumber() string {
@@ -8445,7 +8586,7 @@ type ServerName struct {
 
 func (x *ServerName) Reset() {
 	*x = ServerName{}
-	mi := &file_vm_proto_msgTypes[62]
+	mi := &file_vm_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8457,7 +8598,7 @@ func (x *ServerName) String() string {
 func (*ServerName) ProtoMessage() {}
 
 func (x *ServerName) ProtoReflect() protoreflect.Message {
-	mi := &file_vm_proto_msgTypes[62]
+	mi := &file_vm_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8470,7 +8611,7 @@ func (x *ServerName) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ServerName.ProtoReflect.Descriptor instead.
 func (*ServerName) Descriptor() ([]byte, []int) {
-	return file_vm_proto_rawDescGZIP(), []int{62}
+	return file_vm_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *ServerName) GetName() string {
@@ -8493,7 +8634,7 @@ type BladeBayRef struct {
 
 func (x *BladeBayRef) Reset() {
 	*x = BladeBayRef{}
-	mi := &file_vm_proto_msgTypes[63]
+	mi := &file_vm_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8505,7 +8646,7 @@ func (x *BladeBayRef) String() string {
 func (*BladeBayRef) ProtoMessage() {}
 
 func (x *BladeBayRef) ProtoReflect() protoreflect.Message {
-	mi := &file_vm_proto_msgTypes[63]
+	mi := &file_vm_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8518,7 +8659,7 @@ func (x *BladeBayRef) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BladeBayRef.ProtoReflect.Descriptor instead.
 func (*BladeBayRef) Descriptor() ([]byte, []int) {
-	return file_vm_proto_rawDescGZIP(), []int{63}
+	return file_vm_proto_rawDescGZIP(), []int{64}
 }
 
 func (x *BladeBayRef) GetBayNumber() int32 {
@@ -8562,7 +8703,7 @@ type BladeEnclosure struct {
 
 func (x *BladeEnclosure) Reset() {
 	*x = BladeEnclosure{}
-	mi := &file_vm_proto_msgTypes[64]
+	mi := &file_vm_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8574,7 +8715,7 @@ func (x *BladeEnclosure) String() string {
 func (*BladeEnclosure) ProtoMessage() {}
 
 func (x *BladeEnclosure) ProtoReflect() protoreflect.Message {
-	mi := &file_vm_proto_msgTypes[64]
+	mi := &file_vm_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8587,7 +8728,7 @@ func (x *BladeEnclosure) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BladeEnclosure.ProtoReflect.Descriptor instead.
 func (*BladeEnclosure) Descriptor() ([]byte, []int) {
-	return file_vm_proto_rawDescGZIP(), []int{64}
+	return file_vm_proto_rawDescGZIP(), []int{65}
 }
 
 func (x *BladeEnclosure) GetName() string {
@@ -8649,7 +8790,7 @@ type ServerHardware struct {
 
 func (x *ServerHardware) Reset() {
 	*x = ServerHardware{}
-	mi := &file_vm_proto_msgTypes[65]
+	mi := &file_vm_proto_msgTypes[66]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8661,7 +8802,7 @@ func (x *ServerHardware) String() string {
 func (*ServerHardware) ProtoMessage() {}
 
 func (x *ServerHardware) ProtoReflect() protoreflect.Message {
-	mi := &file_vm_proto_msgTypes[65]
+	mi := &file_vm_proto_msgTypes[66]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8674,7 +8815,7 @@ func (x *ServerHardware) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ServerHardware.ProtoReflect.Descriptor instead.
 func (*ServerHardware) Descriptor() ([]byte, []int) {
-	return file_vm_proto_rawDescGZIP(), []int{65}
+	return file_vm_proto_rawDescGZIP(), []int{66}
 }
 
 func (x *ServerHardware) GetBase() *OVServerHardware {
@@ -8821,7 +8962,7 @@ type OVServerHardware struct {
 
 func (x *OVServerHardware) Reset() {
 	*x = OVServerHardware{}
-	mi := &file_vm_proto_msgTypes[66]
+	mi := &file_vm_proto_msgTypes[67]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8833,7 +8974,7 @@ func (x *OVServerHardware) String() string {
 func (*OVServerHardware) ProtoMessage() {}
 
 func (x *OVServerHardware) ProtoReflect() protoreflect.Message {
-	mi := &file_vm_proto_msgTypes[66]
+	mi := &file_vm_proto_msgTypes[67]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8846,7 +8987,7 @@ func (x *OVServerHardware) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OVServerHardware.ProtoReflect.Descriptor instead.
 func (*OVServerHardware) Descriptor() ([]byte, []int) {
-	return file_vm_proto_rawDescGZIP(), []int{66}
+	return file_vm_proto_rawDescGZIP(), []int{67}
 }
 
 func (x *OVServerHardware) GetHostname() string {
@@ -9123,7 +9264,7 @@ type ServerHardwareMemory struct {
 
 func (x *ServerHardwareMemory) Reset() {
 	*x = ServerHardwareMemory{}
-	mi := &file_vm_proto_msgTypes[67]
+	mi := &file_vm_proto_msgTypes[68]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9135,7 +9276,7 @@ func (x *ServerHardwareMemory) String() string {
 func (*ServerHardwareMemory) ProtoMessage() {}
 
 func (x *ServerHardwareMemory) ProtoReflect() protoreflect.Message {
-	mi := &file_vm_proto_msgTypes[67]
+	mi := &file_vm_proto_msgTypes[68]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9148,7 +9289,7 @@ func (x *ServerHardwareMemory) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ServerHardwareMemory.ProtoReflect.Descriptor instead.
 func (*ServerHardwareMemory) Descriptor() ([]byte, []int) {
-	return file_vm_proto_rawDescGZIP(), []int{67}
+	return file_vm_proto_rawDescGZIP(), []int{68}
 }
 
 func (x *ServerHardwareMemory) GetURI() string {
@@ -9211,7 +9352,7 @@ type MemoryStatus struct {
 
 func (x *MemoryStatus) Reset() {
 	*x = MemoryStatus{}
-	mi := &file_vm_proto_msgTypes[68]
+	mi := &file_vm_proto_msgTypes[69]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9223,7 +9364,7 @@ func (x *MemoryStatus) String() string {
 func (*MemoryStatus) ProtoMessage() {}
 
 func (x *MemoryStatus) ProtoReflect() protoreflect.Message {
-	mi := &file_vm_proto_msgTypes[68]
+	mi := &file_vm_proto_msgTypes[69]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9236,7 +9377,7 @@ func (x *MemoryStatus) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MemoryStatus.ProtoReflect.Descriptor instead.
 func (*MemoryStatus) Descriptor() ([]byte, []int) {
-	return file_vm_proto_rawDescGZIP(), []int{68}
+	return file_vm_proto_rawDescGZIP(), []int{69}
 }
 
 func (x *MemoryStatus) GetHealt() string {
@@ -9264,7 +9405,7 @@ type MemoryLocation struct {
 
 func (x *MemoryLocation) Reset() {
 	*x = MemoryLocation{}
-	mi := &file_vm_proto_msgTypes[69]
+	mi := &file_vm_proto_msgTypes[70]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9276,7 +9417,7 @@ func (x *MemoryLocation) String() string {
 func (*MemoryLocation) ProtoMessage() {}
 
 func (x *MemoryLocation) ProtoReflect() protoreflect.Message {
-	mi := &file_vm_proto_msgTypes[69]
+	mi := &file_vm_proto_msgTypes[70]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9289,7 +9430,7 @@ func (x *MemoryLocation) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MemoryLocation.ProtoReflect.Descriptor instead.
 func (*MemoryLocation) Descriptor() ([]byte, []int) {
-	return file_vm_proto_rawDescGZIP(), []int{69}
+	return file_vm_proto_rawDescGZIP(), []int{70}
 }
 
 func (x *MemoryLocation) GetSlot() int32 {
@@ -9317,7 +9458,7 @@ type Hpe struct {
 
 func (x *Hpe) Reset() {
 	*x = Hpe{}
-	mi := &file_vm_proto_msgTypes[70]
+	mi := &file_vm_proto_msgTypes[71]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9329,7 +9470,7 @@ func (x *Hpe) String() string {
 func (*Hpe) ProtoMessage() {}
 
 func (x *Hpe) ProtoReflect() protoreflect.Message {
-	mi := &file_vm_proto_msgTypes[70]
+	mi := &file_vm_proto_msgTypes[71]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9342,7 +9483,7 @@ func (x *Hpe) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Hpe.ProtoReflect.Descriptor instead.
 func (*Hpe) Descriptor() ([]byte, []int) {
-	return file_vm_proto_rawDescGZIP(), []int{70}
+	return file_vm_proto_rawDescGZIP(), []int{71}
 }
 
 func (x *Hpe) GetDIMMStatus() string {
@@ -9369,7 +9510,7 @@ type OemMemory struct {
 
 func (x *OemMemory) Reset() {
 	*x = OemMemory{}
-	mi := &file_vm_proto_msgTypes[71]
+	mi := &file_vm_proto_msgTypes[72]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9381,7 +9522,7 @@ func (x *OemMemory) String() string {
 func (*OemMemory) ProtoMessage() {}
 
 func (x *OemMemory) ProtoReflect() protoreflect.Message {
-	mi := &file_vm_proto_msgTypes[71]
+	mi := &file_vm_proto_msgTypes[72]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9394,7 +9535,7 @@ func (x *OemMemory) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OemMemory.ProtoReflect.Descriptor instead.
 func (*OemMemory) Descriptor() ([]byte, []int) {
-	return file_vm_proto_rawDescGZIP(), []int{71}
+	return file_vm_proto_rawDescGZIP(), []int{72}
 }
 
 func (x *OemMemory) GetHpe() *Hpe {
@@ -9432,7 +9573,7 @@ type MemoryModule struct {
 
 func (x *MemoryModule) Reset() {
 	*x = MemoryModule{}
-	mi := &file_vm_proto_msgTypes[72]
+	mi := &file_vm_proto_msgTypes[73]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9444,7 +9585,7 @@ func (x *MemoryModule) String() string {
 func (*MemoryModule) ProtoMessage() {}
 
 func (x *MemoryModule) ProtoReflect() protoreflect.Message {
-	mi := &file_vm_proto_msgTypes[72]
+	mi := &file_vm_proto_msgTypes[73]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9457,7 +9598,7 @@ func (x *MemoryModule) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MemoryModule.ProtoReflect.Descriptor instead.
 func (*MemoryModule) Descriptor() ([]byte, []int) {
-	return file_vm_proto_rawDescGZIP(), []int{72}
+	return file_vm_proto_rawDescGZIP(), []int{73}
 }
 
 func (x *MemoryModule) GetBaseModuleType() string {
@@ -9615,7 +9756,7 @@ type ServerHardwareLocalStorage struct {
 
 func (x *ServerHardwareLocalStorage) Reset() {
 	*x = ServerHardwareLocalStorage{}
-	mi := &file_vm_proto_msgTypes[73]
+	mi := &file_vm_proto_msgTypes[74]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9627,7 +9768,7 @@ func (x *ServerHardwareLocalStorage) String() string {
 func (*ServerHardwareLocalStorage) ProtoMessage() {}
 
 func (x *ServerHardwareLocalStorage) ProtoReflect() protoreflect.Message {
-	mi := &file_vm_proto_msgTypes[73]
+	mi := &file_vm_proto_msgTypes[74]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9640,7 +9781,7 @@ func (x *ServerHardwareLocalStorage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ServerHardwareLocalStorage.ProtoReflect.Descriptor instead.
 func (*ServerHardwareLocalStorage) Descriptor() ([]byte, []int) {
-	return file_vm_proto_rawDescGZIP(), []int{73}
+	return file_vm_proto_rawDescGZIP(), []int{74}
 }
 
 func (x *ServerHardwareLocalStorage) GetURI() string {
@@ -9703,7 +9844,7 @@ type Status struct {
 
 func (x *Status) Reset() {
 	*x = Status{}
-	mi := &file_vm_proto_msgTypes[74]
+	mi := &file_vm_proto_msgTypes[75]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9715,7 +9856,7 @@ func (x *Status) String() string {
 func (*Status) ProtoMessage() {}
 
 func (x *Status) ProtoReflect() protoreflect.Message {
-	mi := &file_vm_proto_msgTypes[74]
+	mi := &file_vm_proto_msgTypes[75]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9728,7 +9869,7 @@ func (x *Status) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Status.ProtoReflect.Descriptor instead.
 func (*Status) Descriptor() ([]byte, []int) {
-	return file_vm_proto_rawDescGZIP(), []int{74}
+	return file_vm_proto_rawDescGZIP(), []int{75}
 }
 
 func (x *Status) GetHealth() string {
@@ -9771,7 +9912,7 @@ type LocalStorage struct {
 
 func (x *LocalStorage) Reset() {
 	*x = LocalStorage{}
-	mi := &file_vm_proto_msgTypes[75]
+	mi := &file_vm_proto_msgTypes[76]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9783,7 +9924,7 @@ func (x *LocalStorage) String() string {
 func (*LocalStorage) ProtoMessage() {}
 
 func (x *LocalStorage) ProtoReflect() protoreflect.Message {
-	mi := &file_vm_proto_msgTypes[75]
+	mi := &file_vm_proto_msgTypes[76]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9796,7 +9937,7 @@ func (x *LocalStorage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LocalStorage.ProtoReflect.Descriptor instead.
 func (*LocalStorage) Descriptor() ([]byte, []int) {
-	return file_vm_proto_rawDescGZIP(), []int{75}
+	return file_vm_proto_rawDescGZIP(), []int{76}
 }
 
 func (x *LocalStorage) GetAdapterType() string {
@@ -9934,7 +10075,7 @@ type CacheModuleStatus struct {
 
 func (x *CacheModuleStatus) Reset() {
 	*x = CacheModuleStatus{}
-	mi := &file_vm_proto_msgTypes[76]
+	mi := &file_vm_proto_msgTypes[77]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9946,7 +10087,7 @@ func (x *CacheModuleStatus) String() string {
 func (*CacheModuleStatus) ProtoMessage() {}
 
 func (x *CacheModuleStatus) ProtoReflect() protoreflect.Message {
-	mi := &file_vm_proto_msgTypes[76]
+	mi := &file_vm_proto_msgTypes[77]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9959,7 +10100,7 @@ func (x *CacheModuleStatus) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CacheModuleStatus.ProtoReflect.Descriptor instead.
 func (*CacheModuleStatus) Descriptor() ([]byte, []int) {
-	return file_vm_proto_rawDescGZIP(), []int{76}
+	return file_vm_proto_rawDescGZIP(), []int{77}
 }
 
 func (x *CacheModuleStatus) GetHealth() string {
@@ -9978,7 +10119,7 @@ type ControllerBoard struct {
 
 func (x *ControllerBoard) Reset() {
 	*x = ControllerBoard{}
-	mi := &file_vm_proto_msgTypes[77]
+	mi := &file_vm_proto_msgTypes[78]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9990,7 +10131,7 @@ func (x *ControllerBoard) String() string {
 func (*ControllerBoard) ProtoMessage() {}
 
 func (x *ControllerBoard) ProtoReflect() protoreflect.Message {
-	mi := &file_vm_proto_msgTypes[77]
+	mi := &file_vm_proto_msgTypes[78]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10003,7 +10144,7 @@ func (x *ControllerBoard) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ControllerBoard.ProtoReflect.Descriptor instead.
 func (*ControllerBoard) Descriptor() ([]byte, []int) {
-	return file_vm_proto_rawDescGZIP(), []int{77}
+	return file_vm_proto_rawDescGZIP(), []int{78}
 }
 
 func (x *ControllerBoard) GetStatus() *ControllerSatus {
@@ -10023,7 +10164,7 @@ type ControllerSatus struct {
 
 func (x *ControllerSatus) Reset() {
 	*x = ControllerSatus{}
-	mi := &file_vm_proto_msgTypes[78]
+	mi := &file_vm_proto_msgTypes[79]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10035,7 +10176,7 @@ func (x *ControllerSatus) String() string {
 func (*ControllerSatus) ProtoMessage() {}
 
 func (x *ControllerSatus) ProtoReflect() protoreflect.Message {
-	mi := &file_vm_proto_msgTypes[78]
+	mi := &file_vm_proto_msgTypes[79]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10048,7 +10189,7 @@ func (x *ControllerSatus) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ControllerSatus.ProtoReflect.Descriptor instead.
 func (*ControllerSatus) Descriptor() ([]byte, []int) {
-	return file_vm_proto_rawDescGZIP(), []int{78}
+	return file_vm_proto_rawDescGZIP(), []int{79}
 }
 
 func (x *ControllerSatus) GetHealth() string {
@@ -10075,7 +10216,7 @@ type Version struct {
 
 func (x *Version) Reset() {
 	*x = Version{}
-	mi := &file_vm_proto_msgTypes[79]
+	mi := &file_vm_proto_msgTypes[80]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10087,7 +10228,7 @@ func (x *Version) String() string {
 func (*Version) ProtoMessage() {}
 
 func (x *Version) ProtoReflect() protoreflect.Message {
-	mi := &file_vm_proto_msgTypes[79]
+	mi := &file_vm_proto_msgTypes[80]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10100,7 +10241,7 @@ func (x *Version) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Version.ProtoReflect.Descriptor instead.
 func (*Version) Descriptor() ([]byte, []int) {
-	return file_vm_proto_rawDescGZIP(), []int{79}
+	return file_vm_proto_rawDescGZIP(), []int{80}
 }
 
 func (x *Version) GetVersionString() string {
@@ -10120,7 +10261,7 @@ type FirmwareVersion struct {
 
 func (x *FirmwareVersion) Reset() {
 	*x = FirmwareVersion{}
-	mi := &file_vm_proto_msgTypes[80]
+	mi := &file_vm_proto_msgTypes[81]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10132,7 +10273,7 @@ func (x *FirmwareVersion) String() string {
 func (*FirmwareVersion) ProtoMessage() {}
 
 func (x *FirmwareVersion) ProtoReflect() protoreflect.Message {
-	mi := &file_vm_proto_msgTypes[80]
+	mi := &file_vm_proto_msgTypes[81]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10145,7 +10286,7 @@ func (x *FirmwareVersion) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FirmwareVersion.ProtoReflect.Descriptor instead.
 func (*FirmwareVersion) Descriptor() ([]byte, []int) {
-	return file_vm_proto_rawDescGZIP(), []int{80}
+	return file_vm_proto_rawDescGZIP(), []int{81}
 }
 
 func (x *FirmwareVersion) GetCurrent() *Version {
@@ -10175,7 +10316,7 @@ type LogicalDataDrive struct {
 
 func (x *LogicalDataDrive) Reset() {
 	*x = LogicalDataDrive{}
-	mi := &file_vm_proto_msgTypes[81]
+	mi := &file_vm_proto_msgTypes[82]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10187,7 +10328,7 @@ func (x *LogicalDataDrive) String() string {
 func (*LogicalDataDrive) ProtoMessage() {}
 
 func (x *LogicalDataDrive) ProtoReflect() protoreflect.Message {
-	mi := &file_vm_proto_msgTypes[81]
+	mi := &file_vm_proto_msgTypes[82]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10200,7 +10341,7 @@ func (x *LogicalDataDrive) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LogicalDataDrive.ProtoReflect.Descriptor instead.
 func (*LogicalDataDrive) Descriptor() ([]byte, []int) {
-	return file_vm_proto_rawDescGZIP(), []int{81}
+	return file_vm_proto_rawDescGZIP(), []int{82}
 }
 
 func (x *LogicalDataDrive) GetCapacityMiB() float64 {
@@ -10300,7 +10441,7 @@ type LocalLogicalDrive struct {
 
 func (x *LocalLogicalDrive) Reset() {
 	*x = LocalLogicalDrive{}
-	mi := &file_vm_proto_msgTypes[82]
+	mi := &file_vm_proto_msgTypes[83]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10312,7 +10453,7 @@ func (x *LocalLogicalDrive) String() string {
 func (*LocalLogicalDrive) ProtoMessage() {}
 
 func (x *LocalLogicalDrive) ProtoReflect() protoreflect.Message {
-	mi := &file_vm_proto_msgTypes[82]
+	mi := &file_vm_proto_msgTypes[83]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10325,7 +10466,7 @@ func (x *LocalLogicalDrive) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LocalLogicalDrive.ProtoReflect.Descriptor instead.
 func (*LocalLogicalDrive) Descriptor() ([]byte, []int) {
-	return file_vm_proto_rawDescGZIP(), []int{82}
+	return file_vm_proto_rawDescGZIP(), []int{83}
 }
 
 func (x *LocalLogicalDrive) GetCapacityMiB() float64 {
@@ -10427,7 +10568,7 @@ type LocalPhysicalDrive struct {
 
 func (x *LocalPhysicalDrive) Reset() {
 	*x = LocalPhysicalDrive{}
-	mi := &file_vm_proto_msgTypes[83]
+	mi := &file_vm_proto_msgTypes[84]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10439,7 +10580,7 @@ func (x *LocalPhysicalDrive) String() string {
 func (*LocalPhysicalDrive) ProtoMessage() {}
 
 func (x *LocalPhysicalDrive) ProtoReflect() protoreflect.Message {
-	mi := &file_vm_proto_msgTypes[83]
+	mi := &file_vm_proto_msgTypes[84]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10452,7 +10593,7 @@ func (x *LocalPhysicalDrive) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LocalPhysicalDrive.ProtoReflect.Descriptor instead.
 func (*LocalPhysicalDrive) Descriptor() ([]byte, []int) {
-	return file_vm_proto_rawDescGZIP(), []int{83}
+	return file_vm_proto_rawDescGZIP(), []int{84}
 }
 
 func (x *LocalPhysicalDrive) GetCapacityMiB() float64 {
@@ -10560,7 +10701,7 @@ type LocalStorageEnclosure struct {
 
 func (x *LocalStorageEnclosure) Reset() {
 	*x = LocalStorageEnclosure{}
-	mi := &file_vm_proto_msgTypes[84]
+	mi := &file_vm_proto_msgTypes[85]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10572,7 +10713,7 @@ func (x *LocalStorageEnclosure) String() string {
 func (*LocalStorageEnclosure) ProtoMessage() {}
 
 func (x *LocalStorageEnclosure) ProtoReflect() protoreflect.Message {
-	mi := &file_vm_proto_msgTypes[84]
+	mi := &file_vm_proto_msgTypes[85]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10585,7 +10726,7 @@ func (x *LocalStorageEnclosure) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LocalStorageEnclosure.ProtoReflect.Descriptor instead.
 func (*LocalStorageEnclosure) Descriptor() ([]byte, []int) {
-	return file_vm_proto_rawDescGZIP(), []int{84}
+	return file_vm_proto_rawDescGZIP(), []int{85}
 }
 
 func (x *LocalStorageEnclosure) GetDriveBayCount() int32 {
@@ -10634,7 +10775,7 @@ type Contents struct {
 
 func (x *Contents) Reset() {
 	*x = Contents{}
-	mi := &file_vm_proto_msgTypes[85]
+	mi := &file_vm_proto_msgTypes[86]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10646,7 +10787,7 @@ func (x *Contents) String() string {
 func (*Contents) ProtoMessage() {}
 
 func (x *Contents) ProtoReflect() protoreflect.Message {
-	mi := &file_vm_proto_msgTypes[85]
+	mi := &file_vm_proto_msgTypes[86]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10659,7 +10800,7 @@ func (x *Contents) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Contents.ProtoReflect.Descriptor instead.
 func (*Contents) Descriptor() ([]byte, []int) {
-	return file_vm_proto_rawDescGZIP(), []int{85}
+	return file_vm_proto_rawDescGZIP(), []int{86}
 }
 
 func (x *Contents) GetX() float64 {
@@ -10709,7 +10850,7 @@ type DatacenterInfo struct {
 
 func (x *DatacenterInfo) Reset() {
 	*x = DatacenterInfo{}
-	mi := &file_vm_proto_msgTypes[86]
+	mi := &file_vm_proto_msgTypes[87]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10721,7 +10862,7 @@ func (x *DatacenterInfo) String() string {
 func (*DatacenterInfo) ProtoMessage() {}
 
 func (x *DatacenterInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_vm_proto_msgTypes[86]
+	mi := &file_vm_proto_msgTypes[87]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10734,7 +10875,7 @@ func (x *DatacenterInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DatacenterInfo.ProtoReflect.Descriptor instead.
 func (*DatacenterInfo) Descriptor() ([]byte, []int) {
-	return file_vm_proto_rawDescGZIP(), []int{86}
+	return file_vm_proto_rawDescGZIP(), []int{87}
 }
 
 func (x *DatacenterInfo) GetWidth() int32 {
@@ -10892,7 +11033,7 @@ type Racks struct {
 
 func (x *Racks) Reset() {
 	*x = Racks{}
-	mi := &file_vm_proto_msgTypes[87]
+	mi := &file_vm_proto_msgTypes[88]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10904,7 +11045,7 @@ func (x *Racks) String() string {
 func (*Racks) ProtoMessage() {}
 
 func (x *Racks) ProtoReflect() protoreflect.Message {
-	mi := &file_vm_proto_msgTypes[87]
+	mi := &file_vm_proto_msgTypes[88]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10917,7 +11058,7 @@ func (x *Racks) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Racks.ProtoReflect.Descriptor instead.
 func (*Racks) Descriptor() ([]byte, []int) {
-	return file_vm_proto_rawDescGZIP(), []int{87}
+	return file_vm_proto_rawDescGZIP(), []int{88}
 }
 
 func (x *Racks) GetUHeight() int32 {
@@ -11071,7 +11212,7 @@ type DeviceBayInfo struct {
 
 func (x *DeviceBayInfo) Reset() {
 	*x = DeviceBayInfo{}
-	mi := &file_vm_proto_msgTypes[88]
+	mi := &file_vm_proto_msgTypes[89]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11083,7 +11224,7 @@ func (x *DeviceBayInfo) String() string {
 func (*DeviceBayInfo) ProtoMessage() {}
 
 func (x *DeviceBayInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_vm_proto_msgTypes[88]
+	mi := &file_vm_proto_msgTypes[89]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11096,7 +11237,7 @@ func (x *DeviceBayInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeviceBayInfo.ProtoReflect.Descriptor instead.
 func (*DeviceBayInfo) Descriptor() ([]byte, []int) {
-	return file_vm_proto_rawDescGZIP(), []int{88}
+	return file_vm_proto_rawDescGZIP(), []int{89}
 }
 
 func (x *DeviceBayInfo) GetType() string {
@@ -11232,7 +11373,7 @@ type InterconnectBayInfo struct {
 
 func (x *InterconnectBayInfo) Reset() {
 	*x = InterconnectBayInfo{}
-	mi := &file_vm_proto_msgTypes[89]
+	mi := &file_vm_proto_msgTypes[90]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11244,7 +11385,7 @@ func (x *InterconnectBayInfo) String() string {
 func (*InterconnectBayInfo) ProtoMessage() {}
 
 func (x *InterconnectBayInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_vm_proto_msgTypes[89]
+	mi := &file_vm_proto_msgTypes[90]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11257,7 +11398,7 @@ func (x *InterconnectBayInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InterconnectBayInfo.ProtoReflect.Descriptor instead.
 func (*InterconnectBayInfo) Descriptor() ([]byte, []int) {
-	return file_vm_proto_rawDescGZIP(), []int{89}
+	return file_vm_proto_rawDescGZIP(), []int{90}
 }
 
 func (x *InterconnectBayInfo) GetBayNumber() int32 {
@@ -11320,7 +11461,7 @@ type FanBayInfo struct {
 
 func (x *FanBayInfo) Reset() {
 	*x = FanBayInfo{}
-	mi := &file_vm_proto_msgTypes[90]
+	mi := &file_vm_proto_msgTypes[91]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11332,7 +11473,7 @@ func (x *FanBayInfo) String() string {
 func (*FanBayInfo) ProtoMessage() {}
 
 func (x *FanBayInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_vm_proto_msgTypes[90]
+	mi := &file_vm_proto_msgTypes[91]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11345,7 +11486,7 @@ func (x *FanBayInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FanBayInfo.ProtoReflect.Descriptor instead.
 func (*FanBayInfo) Descriptor() ([]byte, []int) {
-	return file_vm_proto_rawDescGZIP(), []int{90}
+	return file_vm_proto_rawDescGZIP(), []int{91}
 }
 
 func (x *FanBayInfo) GetBayNumber() int32 {
@@ -11435,7 +11576,7 @@ type PowerSupplyBayInfo struct {
 
 func (x *PowerSupplyBayInfo) Reset() {
 	*x = PowerSupplyBayInfo{}
-	mi := &file_vm_proto_msgTypes[91]
+	mi := &file_vm_proto_msgTypes[92]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11447,7 +11588,7 @@ func (x *PowerSupplyBayInfo) String() string {
 func (*PowerSupplyBayInfo) ProtoMessage() {}
 
 func (x *PowerSupplyBayInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_vm_proto_msgTypes[91]
+	mi := &file_vm_proto_msgTypes[92]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11460,7 +11601,7 @@ func (x *PowerSupplyBayInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PowerSupplyBayInfo.ProtoReflect.Descriptor instead.
 func (*PowerSupplyBayInfo) Descriptor() ([]byte, []int) {
-	return file_vm_proto_rawDescGZIP(), []int{91}
+	return file_vm_proto_rawDescGZIP(), []int{92}
 }
 
 func (x *PowerSupplyBayInfo) GetBayNumber() int32 {
@@ -11546,7 +11687,7 @@ type ManagerBayInfo struct {
 
 func (x *ManagerBayInfo) Reset() {
 	*x = ManagerBayInfo{}
-	mi := &file_vm_proto_msgTypes[92]
+	mi := &file_vm_proto_msgTypes[93]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11558,7 +11699,7 @@ func (x *ManagerBayInfo) String() string {
 func (*ManagerBayInfo) ProtoMessage() {}
 
 func (x *ManagerBayInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_vm_proto_msgTypes[92]
+	mi := &file_vm_proto_msgTypes[93]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11571,7 +11712,7 @@ func (x *ManagerBayInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ManagerBayInfo.ProtoReflect.Descriptor instead.
 func (*ManagerBayInfo) Descriptor() ([]byte, []int) {
-	return file_vm_proto_rawDescGZIP(), []int{92}
+	return file_vm_proto_rawDescGZIP(), []int{93}
 }
 
 func (x *ManagerBayInfo) GetBayNumber() int32 {
@@ -11709,7 +11850,7 @@ type Enclosure struct {
 
 func (x *Enclosure) Reset() {
 	*x = Enclosure{}
-	mi := &file_vm_proto_msgTypes[93]
+	mi := &file_vm_proto_msgTypes[94]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11721,7 +11862,7 @@ func (x *Enclosure) String() string {
 func (*Enclosure) ProtoMessage() {}
 
 func (x *Enclosure) ProtoReflect() protoreflect.Message {
-	mi := &file_vm_proto_msgTypes[93]
+	mi := &file_vm_proto_msgTypes[94]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11734,7 +11875,7 @@ func (x *Enclosure) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Enclosure.ProtoReflect.Descriptor instead.
 func (*Enclosure) Descriptor() ([]byte, []int) {
-	return file_vm_proto_rawDescGZIP(), []int{93}
+	return file_vm_proto_rawDescGZIP(), []int{94}
 }
 
 func (x *Enclosure) GetType() string {
@@ -12056,7 +12197,7 @@ type OVProcessorInfo struct {
 
 func (x *OVProcessorInfo) Reset() {
 	*x = OVProcessorInfo{}
-	mi := &file_vm_proto_msgTypes[94]
+	mi := &file_vm_proto_msgTypes[95]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12068,7 +12209,7 @@ func (x *OVProcessorInfo) String() string {
 func (*OVProcessorInfo) ProtoMessage() {}
 
 func (x *OVProcessorInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_vm_proto_msgTypes[94]
+	mi := &file_vm_proto_msgTypes[95]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12081,7 +12222,7 @@ func (x *OVProcessorInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OVProcessorInfo.ProtoReflect.Descriptor instead.
 func (*OVProcessorInfo) Descriptor() ([]byte, []int) {
-	return file_vm_proto_rawDescGZIP(), []int{94}
+	return file_vm_proto_rawDescGZIP(), []int{95}
 }
 
 func (x *OVProcessorInfo) GetID() string {
@@ -12170,7 +12311,7 @@ type OVNetworkPort struct {
 
 func (x *OVNetworkPort) Reset() {
 	*x = OVNetworkPort{}
-	mi := &file_vm_proto_msgTypes[95]
+	mi := &file_vm_proto_msgTypes[96]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12182,7 +12323,7 @@ func (x *OVNetworkPort) String() string {
 func (*OVNetworkPort) ProtoMessage() {}
 
 func (x *OVNetworkPort) ProtoReflect() protoreflect.Message {
-	mi := &file_vm_proto_msgTypes[95]
+	mi := &file_vm_proto_msgTypes[96]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12195,7 +12336,7 @@ func (x *OVNetworkPort) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OVNetworkPort.ProtoReflect.Descriptor instead.
 func (*OVNetworkPort) Descriptor() ([]byte, []int) {
-	return file_vm_proto_rawDescGZIP(), []int{95}
+	return file_vm_proto_rawDescGZIP(), []int{96}
 }
 
 func (x *OVNetworkPort) GetDeviceName() string {
@@ -12273,7 +12414,7 @@ type OVPCIDevice struct {
 
 func (x *OVPCIDevice) Reset() {
 	*x = OVPCIDevice{}
-	mi := &file_vm_proto_msgTypes[96]
+	mi := &file_vm_proto_msgTypes[97]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12285,7 +12426,7 @@ func (x *OVPCIDevice) String() string {
 func (*OVPCIDevice) ProtoMessage() {}
 
 func (x *OVPCIDevice) ProtoReflect() protoreflect.Message {
-	mi := &file_vm_proto_msgTypes[96]
+	mi := &file_vm_proto_msgTypes[97]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12298,7 +12439,7 @@ func (x *OVPCIDevice) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OVPCIDevice.ProtoReflect.Descriptor instead.
 func (*OVPCIDevice) Descriptor() ([]byte, []int) {
-	return file_vm_proto_rawDescGZIP(), []int{96}
+	return file_vm_proto_rawDescGZIP(), []int{97}
 }
 
 func (x *OVPCIDevice) GetID() string {
@@ -12391,7 +12532,7 @@ type OVFirmwareComponent struct {
 
 func (x *OVFirmwareComponent) Reset() {
 	*x = OVFirmwareComponent{}
-	mi := &file_vm_proto_msgTypes[97]
+	mi := &file_vm_proto_msgTypes[98]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12403,7 +12544,7 @@ func (x *OVFirmwareComponent) String() string {
 func (*OVFirmwareComponent) ProtoMessage() {}
 
 func (x *OVFirmwareComponent) ProtoReflect() protoreflect.Message {
-	mi := &file_vm_proto_msgTypes[97]
+	mi := &file_vm_proto_msgTypes[98]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12416,7 +12557,7 @@ func (x *OVFirmwareComponent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OVFirmwareComponent.ProtoReflect.Descriptor instead.
 func (*OVFirmwareComponent) Descriptor() ([]byte, []int) {
-	return file_vm_proto_rawDescGZIP(), []int{97}
+	return file_vm_proto_rawDescGZIP(), []int{98}
 }
 
 func (x *OVFirmwareComponent) GetName() string {
@@ -12465,7 +12606,7 @@ type OVServerSource struct {
 
 func (x *OVServerSource) Reset() {
 	*x = OVServerSource{}
-	mi := &file_vm_proto_msgTypes[98]
+	mi := &file_vm_proto_msgTypes[99]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12477,7 +12618,7 @@ func (x *OVServerSource) String() string {
 func (*OVServerSource) ProtoMessage() {}
 
 func (x *OVServerSource) ProtoReflect() protoreflect.Message {
-	mi := &file_vm_proto_msgTypes[98]
+	mi := &file_vm_proto_msgTypes[99]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12490,7 +12631,7 @@ func (x *OVServerSource) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OVServerSource.ProtoReflect.Descriptor instead.
 func (*OVServerSource) Descriptor() ([]byte, []int) {
-	return file_vm_proto_rawDescGZIP(), []int{98}
+	return file_vm_proto_rawDescGZIP(), []int{99}
 }
 
 func (x *OVServerSource) GetEndpoint() string {
@@ -12527,7 +12668,7 @@ type OVServerMetadata struct {
 
 func (x *OVServerMetadata) Reset() {
 	*x = OVServerMetadata{}
-	mi := &file_vm_proto_msgTypes[99]
+	mi := &file_vm_proto_msgTypes[100]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12539,7 +12680,7 @@ func (x *OVServerMetadata) String() string {
 func (*OVServerMetadata) ProtoMessage() {}
 
 func (x *OVServerMetadata) ProtoReflect() protoreflect.Message {
-	mi := &file_vm_proto_msgTypes[99]
+	mi := &file_vm_proto_msgTypes[100]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12552,7 +12693,7 @@ func (x *OVServerMetadata) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OVServerMetadata.ProtoReflect.Descriptor instead.
 func (*OVServerMetadata) Descriptor() ([]byte, []int) {
-	return file_vm_proto_rawDescGZIP(), []int{99}
+	return file_vm_proto_rawDescGZIP(), []int{100}
 }
 
 func (x *OVServerMetadata) GetAPIVersion() int32 {
@@ -12615,7 +12756,7 @@ type HostProduct struct {
 
 func (x *HostProduct) Reset() {
 	*x = HostProduct{}
-	mi := &file_vm_proto_msgTypes[100]
+	mi := &file_vm_proto_msgTypes[101]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12627,7 +12768,7 @@ func (x *HostProduct) String() string {
 func (*HostProduct) ProtoMessage() {}
 
 func (x *HostProduct) ProtoReflect() protoreflect.Message {
-	mi := &file_vm_proto_msgTypes[100]
+	mi := &file_vm_proto_msgTypes[101]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12640,7 +12781,7 @@ func (x *HostProduct) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HostProduct.ProtoReflect.Descriptor instead.
 func (*HostProduct) Descriptor() ([]byte, []int) {
-	return file_vm_proto_rawDescGZIP(), []int{100}
+	return file_vm_proto_rawDescGZIP(), []int{101}
 }
 
 func (x *HostProduct) GetName() string {
@@ -12762,7 +12903,7 @@ type OVPowerWatts struct {
 
 func (x *OVPowerWatts) Reset() {
 	*x = OVPowerWatts{}
-	mi := &file_vm_proto_msgTypes[101]
+	mi := &file_vm_proto_msgTypes[102]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12774,7 +12915,7 @@ func (x *OVPowerWatts) String() string {
 func (*OVPowerWatts) ProtoMessage() {}
 
 func (x *OVPowerWatts) ProtoReflect() protoreflect.Message {
-	mi := &file_vm_proto_msgTypes[101]
+	mi := &file_vm_proto_msgTypes[102]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12787,7 +12928,7 @@ func (x *OVPowerWatts) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OVPowerWatts.ProtoReflect.Descriptor instead.
 func (*OVPowerWatts) Descriptor() ([]byte, []int) {
-	return file_vm_proto_rawDescGZIP(), []int{101}
+	return file_vm_proto_rawDescGZIP(), []int{102}
 }
 
 func (x *OVPowerWatts) GetAvg24HW() float64 {
@@ -13148,7 +13289,15 @@ const file_vm_proto_rawDesc = "" +
 	"\bScsiLuns\x18\x02 \x03(\v2\x11.protocol.ScsiLunR\bScsiLuns\":\n" +
 	"\x06Metric\x12\x1a\n" +
 	"\bInstance\x18\x01 \x01(\tR\bInstance\x12\x14\n" +
-	"\x05Value\x18\x02 \x01(\x01R\x05Value\"\xf4#\n" +
+	"\x05Value\x18\x02 \x01(\x01R\x05Value\"\x93\x01\n" +
+	"\aTagInfo\x12\x0e\n" +
+	"\x02Id\x18\x01 \x01(\tR\x02Id\x12\x12\n" +
+	"\x04Name\x18\x02 \x01(\tR\x04Name\x12 \n" +
+	"\vDescription\x18\x03 \x01(\tR\vDescription\x12\x1e\n" +
+	"\n" +
+	"CategoryId\x18\x04 \x01(\tR\n" +
+	"CategoryId\x12\"\n" +
+	"\fCategoryName\x18\x05 \x01(\tR\fCategoryName\"\xbb$\n" +
 	"\aVMPoint\x12\x0e\n" +
 	"\x02Id\x18\x01 \x01(\x03R\x02Id\x12\x12\n" +
 	"\x04Name\x18\x02 \x01(\tR\x04Name\x12$\n" +
@@ -13268,7 +13417,11 @@ const file_vm_proto_rawDesc = "" +
 	"\x11MemBalloonAverage\x18_ \x01(\x01R\x11MemBalloonAverage\x12,\n" +
 	"\x11MemBalloonMaximum\x18` \x01(\x01R\x11MemBalloonMaximum\x12&\n" +
 	"\x0eMemSwapAverage\x18a \x01(\x01R\x0eMemSwapAverage\x12&\n" +
-	"\x0eMemSwapMaximum\x18b \x01(\x01R\x0eMemSwapMaximum\"\x8e\x01\n" +
+	"\x0eMemSwapMaximum\x18b \x01(\x01R\x0eMemSwapMaximum\x12%\n" +
+	"\x04Tags\x18c \x03(\v2\x11.protocol.TagInfoR\x04Tags\x12\x1e\n" +
+	"\n" +
+	"TagsLoaded\x18d \x01(\bR\n" +
+	"TagsLoaded\"\x8e\x01\n" +
 	"\fNetInterface\x12\x1e\n" +
 	"\n" +
 	"MacAddress\x18\x01 \x01(\tR\n" +
@@ -13277,7 +13430,7 @@ const file_vm_proto_rawDesc = "" +
 	"\vNetworkName\x18\x03 \x01(\tR\vNetworkName\x12\x1e\n" +
 	"\n" +
 	"SubnetMask\x18\x04 \x01(\tR\n" +
-	"SubnetMask\"\xb0\"\n" +
+	"SubnetMask\"\xf7\"\n" +
 	"\fVMPointShort\x12\x0e\n" +
 	"\x02Id\x18\x01 \x01(\x03R\x02Id\x12\x12\n" +
 	"\x04Name\x18\x02 \x01(\tR\x04Name\x12$\n" +
@@ -13393,10 +13546,14 @@ const file_vm_proto_rawDesc = "" +
 	"\x11MemBalloonAverage\x18[ \x01(\x01R\x11MemBalloonAverage\x12,\n" +
 	"\x11MemBalloonMaximum\x18\\ \x01(\x01R\x11MemBalloonMaximum\x12&\n" +
 	"\x0eMemSwapAverage\x18] \x01(\x01R\x0eMemSwapAverage\x12&\n" +
-	"\x0eMemSwapMaximum\x18^ \x01(\x01R\x0eMemSwapMaximum\"S\n" +
+	"\x0eMemSwapMaximum\x18^ \x01(\x01R\x0eMemSwapMaximum\x12%\n" +
+	"\x04Tags\x18_ \x03(\v2\x11.protocol.TagInfoR\x04Tags\x12\x1e\n" +
+	"\n" +
+	"TagsLoaded\x18` \x01(\bR\n" +
+	"TagsLoaded\"S\n" +
 	"\fVMPointSlice\x12\x14\n" +
 	"\x05Count\x18\x01 \x01(\x03R\x05Count\x12-\n" +
-	"\bVMPoints\x18\x02 \x03(\v2\x11.protocol.VMPointR\bVMPoints\"\x97\x1d\n" +
+	"\bVMPoints\x18\x02 \x03(\v2\x11.protocol.VMPointR\bVMPoints\"\xde\x1d\n" +
 	"\x04Host\x12\x0e\n" +
 	"\x02Id\x18\x01 \x01(\x03R\x02Id\x12\x18\n" +
 	"\aVcenter\x18\x02 \x01(\tR\aVcenter\x12\x1e\n" +
@@ -13490,7 +13647,11 @@ const file_vm_proto_rawDesc = "" +
 	"\x1cDiskTotalWriteLatencyAverage\x18I \x01(\x01R\x1cDiskTotalWriteLatencyAverage\x12B\n" +
 	"\x1cDiskTotalWriteLatencyMinimum\x18J \x01(\x01R\x1cDiskTotalWriteLatencyMinimum\x12f\n" +
 	" DiskTotalWriteLatencyMinimumTime\x18K \x01(\v2\x1a.google.protobuf.TimestampR DiskTotalWriteLatencyMinimumTime\x12/\n" +
-	"\aProduct\x18L \x01(\v2\x15.protocol.HostProductR\aProduct\"\xc1\x1d\n" +
+	"\aProduct\x18L \x01(\v2\x15.protocol.HostProductR\aProduct\x12%\n" +
+	"\x04Tags\x18M \x03(\v2\x11.protocol.TagInfoR\x04Tags\x12\x1e\n" +
+	"\n" +
+	"TagsLoaded\x18N \x01(\bR\n" +
+	"TagsLoaded\"\x88\x1e\n" +
 	"\bHostFull\x12\x0e\n" +
 	"\x02Id\x18\x01 \x01(\x03R\x02Id\x12\x18\n" +
 	"\aVcenter\x18\x02 \x01(\tR\aVcenter\x12\x1e\n" +
@@ -13585,7 +13746,11 @@ const file_vm_proto_rawDesc = "" +
 	"\x1cDiskTotalWriteLatencyAverage\x18J \x01(\x01R\x1cDiskTotalWriteLatencyAverage\x12B\n" +
 	"\x1cDiskTotalWriteLatencyMinimum\x18K \x01(\x01R\x1cDiskTotalWriteLatencyMinimum\x12f\n" +
 	" DiskTotalWriteLatencyMinimumTime\x18L \x01(\v2\x1a.google.protobuf.TimestampR DiskTotalWriteLatencyMinimumTime\x12/\n" +
-	"\aProduct\x18M \x01(\v2\x15.protocol.HostProductR\aProduct\"\xc9#\n" +
+	"\aProduct\x18M \x01(\v2\x15.protocol.HostProductR\aProduct\x12%\n" +
+	"\x04Tags\x18N \x03(\v2\x11.protocol.TagInfoR\x04Tags\x12\x1e\n" +
+	"\n" +
+	"TagsLoaded\x18O \x01(\bR\n" +
+	"TagsLoaded\"\xc9#\n" +
 	"\aCluster\x12\x0e\n" +
 	"\x02Id\x18\x01 \x01(\x03R\x02Id\x12.\n" +
 	"\x04Date\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x04Date\x12\x18\n" +
@@ -14365,7 +14530,7 @@ func file_vm_proto_rawDescGZIP() []byte {
 	return file_vm_proto_rawDescData
 }
 
-var file_vm_proto_msgTypes = make([]protoimpl.MessageInfo, 102)
+var file_vm_proto_msgTypes = make([]protoimpl.MessageInfo, 103)
 var file_vm_proto_goTypes = []any{
 	(*EndpointReq)(nil),                // 0: protocol.EndpointReq
 	(*RegisterEndpoint)(nil),           // 1: protocol.RegisterEndpoint
@@ -14419,71 +14584,72 @@ var file_vm_proto_goTypes = []any{
 	(*ScsiLun)(nil),                    // 49: protocol.ScsiLun
 	(*ScsiLunSlice)(nil),               // 50: protocol.ScsiLunSlice
 	(*Metric)(nil),                     // 51: protocol.Metric
-	(*VMPoint)(nil),                    // 52: protocol.VMPoint
-	(*NetInterface)(nil),               // 53: protocol.NetInterface
-	(*VMPointShort)(nil),               // 54: protocol.VMPointShort
-	(*VMPointSlice)(nil),               // 55: protocol.VMPointSlice
-	(*Host)(nil),                       // 56: protocol.Host
-	(*HostFull)(nil),                   // 57: protocol.HostFull
-	(*Cluster)(nil),                    // 58: protocol.Cluster
-	(*ClusterFull)(nil),                // 59: protocol.ClusterFull
-	(*ClusterShort)(nil),               // 60: protocol.ClusterShort
-	(*SerialNumber)(nil),               // 61: protocol.SerialNumber
-	(*ServerName)(nil),                 // 62: protocol.ServerName
-	(*BladeBayRef)(nil),                // 63: protocol.BladeBayRef
-	(*BladeEnclosure)(nil),             // 64: protocol.BladeEnclosure
-	(*ServerHardware)(nil),             // 65: protocol.ServerHardware
-	(*OVServerHardware)(nil),           // 66: protocol.OVServerHardware
-	(*ServerHardwareMemory)(nil),       // 67: protocol.ServerHardwareMemory
-	(*MemoryStatus)(nil),               // 68: protocol.MemoryStatus
-	(*MemoryLocation)(nil),             // 69: protocol.MemoryLocation
-	(*Hpe)(nil),                        // 70: protocol.Hpe
-	(*OemMemory)(nil),                  // 71: protocol.OemMemory
-	(*MemoryModule)(nil),               // 72: protocol.MemoryModule
-	(*ServerHardwareLocalStorage)(nil), // 73: protocol.ServerHardwareLocalStorage
-	(*Status)(nil),                     // 74: protocol.Status
-	(*LocalStorage)(nil),               // 75: protocol.LocalStorage
-	(*CacheModuleStatus)(nil),          // 76: protocol.CacheModuleStatus
-	(*ControllerBoard)(nil),            // 77: protocol.ControllerBoard
-	(*ControllerSatus)(nil),            // 78: protocol.ControllerSatus
-	(*Version)(nil),                    // 79: protocol.Version
-	(*FirmwareVersion)(nil),            // 80: protocol.FirmwareVersion
-	(*LogicalDataDrive)(nil),           // 81: protocol.LogicalDataDrive
-	(*LocalLogicalDrive)(nil),          // 82: protocol.LocalLogicalDrive
-	(*LocalPhysicalDrive)(nil),         // 83: protocol.LocalPhysicalDrive
-	(*LocalStorageEnclosure)(nil),      // 84: protocol.LocalStorageEnclosure
-	(*Contents)(nil),                   // 85: protocol.Contents
-	(*DatacenterInfo)(nil),             // 86: protocol.DatacenterInfo
-	(*Racks)(nil),                      // 87: protocol.Racks
-	(*DeviceBayInfo)(nil),              // 88: protocol.DeviceBayInfo
-	(*InterconnectBayInfo)(nil),        // 89: protocol.InterconnectBayInfo
-	(*FanBayInfo)(nil),                 // 90: protocol.FanBayInfo
-	(*PowerSupplyBayInfo)(nil),         // 91: protocol.PowerSupplyBayInfo
-	(*ManagerBayInfo)(nil),             // 92: protocol.ManagerBayInfo
-	(*Enclosure)(nil),                  // 93: protocol.Enclosure
-	(*OVProcessorInfo)(nil),            // 94: protocol.OVProcessorInfo
-	(*OVNetworkPort)(nil),              // 95: protocol.OVNetworkPort
-	(*OVPCIDevice)(nil),                // 96: protocol.OVPCIDevice
-	(*OVFirmwareComponent)(nil),        // 97: protocol.OVFirmwareComponent
-	(*OVServerSource)(nil),             // 98: protocol.OVServerSource
-	(*OVServerMetadata)(nil),           // 99: protocol.OVServerMetadata
-	(*HostProduct)(nil),                // 100: protocol.HostProduct
-	(*OVPowerWatts)(nil),               // 101: protocol.OVPowerWatts
-	(*timestamppb.Timestamp)(nil),      // 102: google.protobuf.Timestamp
+	(*TagInfo)(nil),                    // 52: protocol.TagInfo
+	(*VMPoint)(nil),                    // 53: protocol.VMPoint
+	(*NetInterface)(nil),               // 54: protocol.NetInterface
+	(*VMPointShort)(nil),               // 55: protocol.VMPointShort
+	(*VMPointSlice)(nil),               // 56: protocol.VMPointSlice
+	(*Host)(nil),                       // 57: protocol.Host
+	(*HostFull)(nil),                   // 58: protocol.HostFull
+	(*Cluster)(nil),                    // 59: protocol.Cluster
+	(*ClusterFull)(nil),                // 60: protocol.ClusterFull
+	(*ClusterShort)(nil),               // 61: protocol.ClusterShort
+	(*SerialNumber)(nil),               // 62: protocol.SerialNumber
+	(*ServerName)(nil),                 // 63: protocol.ServerName
+	(*BladeBayRef)(nil),                // 64: protocol.BladeBayRef
+	(*BladeEnclosure)(nil),             // 65: protocol.BladeEnclosure
+	(*ServerHardware)(nil),             // 66: protocol.ServerHardware
+	(*OVServerHardware)(nil),           // 67: protocol.OVServerHardware
+	(*ServerHardwareMemory)(nil),       // 68: protocol.ServerHardwareMemory
+	(*MemoryStatus)(nil),               // 69: protocol.MemoryStatus
+	(*MemoryLocation)(nil),             // 70: protocol.MemoryLocation
+	(*Hpe)(nil),                        // 71: protocol.Hpe
+	(*OemMemory)(nil),                  // 72: protocol.OemMemory
+	(*MemoryModule)(nil),               // 73: protocol.MemoryModule
+	(*ServerHardwareLocalStorage)(nil), // 74: protocol.ServerHardwareLocalStorage
+	(*Status)(nil),                     // 75: protocol.Status
+	(*LocalStorage)(nil),               // 76: protocol.LocalStorage
+	(*CacheModuleStatus)(nil),          // 77: protocol.CacheModuleStatus
+	(*ControllerBoard)(nil),            // 78: protocol.ControllerBoard
+	(*ControllerSatus)(nil),            // 79: protocol.ControllerSatus
+	(*Version)(nil),                    // 80: protocol.Version
+	(*FirmwareVersion)(nil),            // 81: protocol.FirmwareVersion
+	(*LogicalDataDrive)(nil),           // 82: protocol.LogicalDataDrive
+	(*LocalLogicalDrive)(nil),          // 83: protocol.LocalLogicalDrive
+	(*LocalPhysicalDrive)(nil),         // 84: protocol.LocalPhysicalDrive
+	(*LocalStorageEnclosure)(nil),      // 85: protocol.LocalStorageEnclosure
+	(*Contents)(nil),                   // 86: protocol.Contents
+	(*DatacenterInfo)(nil),             // 87: protocol.DatacenterInfo
+	(*Racks)(nil),                      // 88: protocol.Racks
+	(*DeviceBayInfo)(nil),              // 89: protocol.DeviceBayInfo
+	(*InterconnectBayInfo)(nil),        // 90: protocol.InterconnectBayInfo
+	(*FanBayInfo)(nil),                 // 91: protocol.FanBayInfo
+	(*PowerSupplyBayInfo)(nil),         // 92: protocol.PowerSupplyBayInfo
+	(*ManagerBayInfo)(nil),             // 93: protocol.ManagerBayInfo
+	(*Enclosure)(nil),                  // 94: protocol.Enclosure
+	(*OVProcessorInfo)(nil),            // 95: protocol.OVProcessorInfo
+	(*OVNetworkPort)(nil),              // 96: protocol.OVNetworkPort
+	(*OVPCIDevice)(nil),                // 97: protocol.OVPCIDevice
+	(*OVFirmwareComponent)(nil),        // 98: protocol.OVFirmwareComponent
+	(*OVServerSource)(nil),             // 99: protocol.OVServerSource
+	(*OVServerMetadata)(nil),           // 100: protocol.OVServerMetadata
+	(*HostProduct)(nil),                // 101: protocol.HostProduct
+	(*OVPowerWatts)(nil),               // 102: protocol.OVPowerWatts
+	(*timestamppb.Timestamp)(nil),      // 103: google.protobuf.Timestamp
 }
 var file_vm_proto_depIdxs = []int32{
 	13,  // 0: protocol.RegisterEndpoint.VCenter:type_name -> protocol.VCenter
 	14,  // 1: protocol.RegisterEndpoint.OneView:type_name -> protocol.OV
-	102, // 2: protocol.ClearMetricKey.Start:type_name -> google.protobuf.Timestamp
-	102, // 3: protocol.ClearMetricKey.End:type_name -> google.protobuf.Timestamp
-	102, // 4: protocol.Duration.Start:type_name -> google.protobuf.Timestamp
-	102, // 5: protocol.Duration.End:type_name -> google.protobuf.Timestamp
+	103, // 2: protocol.ClearMetricKey.Start:type_name -> google.protobuf.Timestamp
+	103, // 3: protocol.ClearMetricKey.End:type_name -> google.protobuf.Timestamp
+	103, // 4: protocol.Duration.Start:type_name -> google.protobuf.Timestamp
+	103, // 5: protocol.Duration.End:type_name -> google.protobuf.Timestamp
 	29,  // 6: protocol.VMListKey.KeyRecs:type_name -> protocol.VMKeyRec
 	30,  // 7: protocol.HSListKey.KeyRecs:type_name -> protocol.HSKeyRec
 	31,  // 8: protocol.CLListKey.KeyRecs:type_name -> protocol.CLKeyRec
-	102, // 9: protocol.VMPerf.Start:type_name -> google.protobuf.Timestamp
-	102, // 10: protocol.HSPerf.Start:type_name -> google.protobuf.Timestamp
-	102, // 11: protocol.CLPerf.Start:type_name -> google.protobuf.Timestamp
+	103, // 9: protocol.VMPerf.Start:type_name -> google.protobuf.Timestamp
+	103, // 10: protocol.HSPerf.Start:type_name -> google.protobuf.Timestamp
+	103, // 11: protocol.CLPerf.Start:type_name -> google.protobuf.Timestamp
 	35,  // 12: protocol.VMPerfSlice.Perf:type_name -> protocol.VMPerf
 	36,  // 13: protocol.HSPerfSlice.Perf:type_name -> protocol.HSPerf
 	37,  // 14: protocol.CLPerfSlice.Perf:type_name -> protocol.CLPerf
@@ -14493,278 +14659,282 @@ var file_vm_proto_depIdxs = []int32{
 	32,  // 18: protocol.Datastore.VmKeys:type_name -> protocol.VMListKey
 	47,  // 19: protocol.DatastoreSlice.Datastores:type_name -> protocol.Datastore
 	49,  // 20: protocol.ScsiLunSlice.ScsiLuns:type_name -> protocol.ScsiLun
-	102, // 21: protocol.VMPoint.CpuUsageMaximumTime:type_name -> google.protobuf.Timestamp
-	102, // 22: protocol.VMPoint.CpuUsageMinimumTime:type_name -> google.protobuf.Timestamp
-	102, // 23: protocol.VMPoint.MemUsageMaximumTime:type_name -> google.protobuf.Timestamp
-	102, // 24: protocol.VMPoint.MemUsageMinimumTime:type_name -> google.protobuf.Timestamp
-	102, // 25: protocol.VMPoint.DiskUsageMaximumTime:type_name -> google.protobuf.Timestamp
-	102, // 26: protocol.VMPoint.DiskUsageMinimumTime:type_name -> google.protobuf.Timestamp
-	102, // 27: protocol.VMPoint.DiskWriteMaximumTime:type_name -> google.protobuf.Timestamp
-	102, // 28: protocol.VMPoint.DiskWriteMinimumTime:type_name -> google.protobuf.Timestamp
-	102, // 29: protocol.VMPoint.DiskReadMaximumTime:type_name -> google.protobuf.Timestamp
-	102, // 30: protocol.VMPoint.DiskReadMinimumTime:type_name -> google.protobuf.Timestamp
-	102, // 31: protocol.VMPoint.NetUsageMaximumTime:type_name -> google.protobuf.Timestamp
-	102, // 32: protocol.VMPoint.NetUsageMinimumTime:type_name -> google.protobuf.Timestamp
+	103, // 21: protocol.VMPoint.CpuUsageMaximumTime:type_name -> google.protobuf.Timestamp
+	103, // 22: protocol.VMPoint.CpuUsageMinimumTime:type_name -> google.protobuf.Timestamp
+	103, // 23: protocol.VMPoint.MemUsageMaximumTime:type_name -> google.protobuf.Timestamp
+	103, // 24: protocol.VMPoint.MemUsageMinimumTime:type_name -> google.protobuf.Timestamp
+	103, // 25: protocol.VMPoint.DiskUsageMaximumTime:type_name -> google.protobuf.Timestamp
+	103, // 26: protocol.VMPoint.DiskUsageMinimumTime:type_name -> google.protobuf.Timestamp
+	103, // 27: protocol.VMPoint.DiskWriteMaximumTime:type_name -> google.protobuf.Timestamp
+	103, // 28: protocol.VMPoint.DiskWriteMinimumTime:type_name -> google.protobuf.Timestamp
+	103, // 29: protocol.VMPoint.DiskReadMaximumTime:type_name -> google.protobuf.Timestamp
+	103, // 30: protocol.VMPoint.DiskReadMinimumTime:type_name -> google.protobuf.Timestamp
+	103, // 31: protocol.VMPoint.NetUsageMaximumTime:type_name -> google.protobuf.Timestamp
+	103, // 32: protocol.VMPoint.NetUsageMinimumTime:type_name -> google.protobuf.Timestamp
 	35,  // 33: protocol.VMPoint.Perf:type_name -> protocol.VMPerf
 	45,  // 34: protocol.VMPoint.VMFiles:type_name -> protocol.VMFile
 	41,  // 35: protocol.VMPoint.VMDisk:type_name -> protocol.GuestDiskInfo
 	43,  // 36: protocol.VMPoint.UsageDatastore:type_name -> protocol.VMUsageOnDatastore
-	53,  // 37: protocol.VMPoint.Interfaces:type_name -> protocol.NetInterface
-	102, // 38: protocol.VMPoint.DiskTotalReadLatencyMaximumTime:type_name -> google.protobuf.Timestamp
-	102, // 39: protocol.VMPoint.DiskTotalReadLatencyMinimumTime:type_name -> google.protobuf.Timestamp
-	102, // 40: protocol.VMPoint.DiskTotalWriteLatencyMaximumTime:type_name -> google.protobuf.Timestamp
-	102, // 41: protocol.VMPoint.DiskTotalWriteLatencyMinimumTime:type_name -> google.protobuf.Timestamp
-	102, // 42: protocol.VMPointShort.CpuUsageMaximumTime:type_name -> google.protobuf.Timestamp
-	102, // 43: protocol.VMPointShort.CpuUsageMinimumTime:type_name -> google.protobuf.Timestamp
-	102, // 44: protocol.VMPointShort.MemUsageMaximumTime:type_name -> google.protobuf.Timestamp
-	102, // 45: protocol.VMPointShort.MemUsageMinimumTime:type_name -> google.protobuf.Timestamp
-	102, // 46: protocol.VMPointShort.DiskUsageMaximumTime:type_name -> google.protobuf.Timestamp
-	102, // 47: protocol.VMPointShort.DiskUsageMinimumTime:type_name -> google.protobuf.Timestamp
-	102, // 48: protocol.VMPointShort.DiskWriteMaximumTime:type_name -> google.protobuf.Timestamp
-	102, // 49: protocol.VMPointShort.DiskWriteMinimumTime:type_name -> google.protobuf.Timestamp
-	102, // 50: protocol.VMPointShort.DiskReadMaximumTime:type_name -> google.protobuf.Timestamp
-	102, // 51: protocol.VMPointShort.DiskReadMinimumTime:type_name -> google.protobuf.Timestamp
-	102, // 52: protocol.VMPointShort.NetUsageMaximumTime:type_name -> google.protobuf.Timestamp
-	102, // 53: protocol.VMPointShort.NetUsageMinimumTime:type_name -> google.protobuf.Timestamp
-	102, // 54: protocol.VMPointShort.DiskTotalReadLatencyMaximumTime:type_name -> google.protobuf.Timestamp
-	102, // 55: protocol.VMPointShort.DiskTotalReadLatencyMinimumTime:type_name -> google.protobuf.Timestamp
-	102, // 56: protocol.VMPointShort.DiskTotalWriteLatencyMaximumTime:type_name -> google.protobuf.Timestamp
-	102, // 57: protocol.VMPointShort.DiskTotalWriteLatencyMinimumTime:type_name -> google.protobuf.Timestamp
-	53,  // 58: protocol.VMPointShort.Interfaces:type_name -> protocol.NetInterface
-	52,  // 59: protocol.VMPointSlice.VMPoints:type_name -> protocol.VMPoint
-	102, // 60: protocol.Host.CpuUsageMaximumTime:type_name -> google.protobuf.Timestamp
-	102, // 61: protocol.Host.CpuUsageMinimumTime:type_name -> google.protobuf.Timestamp
-	102, // 62: protocol.Host.MemUsageMaximumTime:type_name -> google.protobuf.Timestamp
-	102, // 63: protocol.Host.MemUsageMinimumTime:type_name -> google.protobuf.Timestamp
-	102, // 64: protocol.Host.DiskUsageMaximumTime:type_name -> google.protobuf.Timestamp
-	102, // 65: protocol.Host.DiskUsageMinimumTime:type_name -> google.protobuf.Timestamp
-	102, // 66: protocol.Host.DiskWriteMaximumTime:type_name -> google.protobuf.Timestamp
-	102, // 67: protocol.Host.DiskWriteMinimumTime:type_name -> google.protobuf.Timestamp
-	102, // 68: protocol.Host.DiskReadMaximumTime:type_name -> google.protobuf.Timestamp
-	102, // 69: protocol.Host.DiskReadMinimumTime:type_name -> google.protobuf.Timestamp
-	102, // 70: protocol.Host.NetUsageMaximumTime:type_name -> google.protobuf.Timestamp
-	102, // 71: protocol.Host.NetUsageMinimumTime:type_name -> google.protobuf.Timestamp
-	53,  // 72: protocol.Host.Interfaces:type_name -> protocol.NetInterface
-	102, // 73: protocol.Host.DiskTotalReadLatencyMaximumTime:type_name -> google.protobuf.Timestamp
-	102, // 74: protocol.Host.DiskTotalReadLatencyMinimumTime:type_name -> google.protobuf.Timestamp
-	102, // 75: protocol.Host.DiskTotalWriteLatencyMaximumTime:type_name -> google.protobuf.Timestamp
-	102, // 76: protocol.Host.DiskTotalWriteLatencyMinimumTime:type_name -> google.protobuf.Timestamp
-	100, // 77: protocol.Host.Product:type_name -> protocol.HostProduct
-	102, // 78: protocol.HostFull.CpuUsageMaximumTime:type_name -> google.protobuf.Timestamp
-	102, // 79: protocol.HostFull.CpuUsageMinimumTime:type_name -> google.protobuf.Timestamp
-	102, // 80: protocol.HostFull.MemUsageMaximumTime:type_name -> google.protobuf.Timestamp
-	102, // 81: protocol.HostFull.MemUsageMinimumTime:type_name -> google.protobuf.Timestamp
-	102, // 82: protocol.HostFull.DiskUsageMaximumTime:type_name -> google.protobuf.Timestamp
-	102, // 83: protocol.HostFull.DiskUsageMinimumTime:type_name -> google.protobuf.Timestamp
-	102, // 84: protocol.HostFull.DiskWriteMaximumTime:type_name -> google.protobuf.Timestamp
-	102, // 85: protocol.HostFull.DiskWriteMinimumTime:type_name -> google.protobuf.Timestamp
-	102, // 86: protocol.HostFull.DiskReadMaximumTime:type_name -> google.protobuf.Timestamp
-	102, // 87: protocol.HostFull.DiskReadMinimumTime:type_name -> google.protobuf.Timestamp
-	102, // 88: protocol.HostFull.NetUsageMaximumTime:type_name -> google.protobuf.Timestamp
-	102, // 89: protocol.HostFull.NetUsageMinimumTime:type_name -> google.protobuf.Timestamp
-	36,  // 90: protocol.HostFull.Perf:type_name -> protocol.HSPerf
-	53,  // 91: protocol.HostFull.Interfaces:type_name -> protocol.NetInterface
-	102, // 92: protocol.HostFull.DiskTotalReadLatencyMaximumTime:type_name -> google.protobuf.Timestamp
-	102, // 93: protocol.HostFull.DiskTotalReadLatencyMinimumTime:type_name -> google.protobuf.Timestamp
-	102, // 94: protocol.HostFull.DiskTotalWriteLatencyMaximumTime:type_name -> google.protobuf.Timestamp
-	102, // 95: protocol.HostFull.DiskTotalWriteLatencyMinimumTime:type_name -> google.protobuf.Timestamp
-	100, // 96: protocol.HostFull.Product:type_name -> protocol.HostProduct
-	102, // 97: protocol.Cluster.Date:type_name -> google.protobuf.Timestamp
-	102, // 98: protocol.Cluster.CpuUsageMaximumTime:type_name -> google.protobuf.Timestamp
-	102, // 99: protocol.Cluster.CpuUsageMinimumTime:type_name -> google.protobuf.Timestamp
-	102, // 100: protocol.Cluster.MemUsageMaximumTime:type_name -> google.protobuf.Timestamp
-	102, // 101: protocol.Cluster.MemUsageMinimumTime:type_name -> google.protobuf.Timestamp
-	102, // 102: protocol.Cluster.DiskUsageMaximumTime:type_name -> google.protobuf.Timestamp
-	102, // 103: protocol.Cluster.DiskUsageMinimumTime:type_name -> google.protobuf.Timestamp
-	102, // 104: protocol.Cluster.DiskWriteMaximumTime:type_name -> google.protobuf.Timestamp
-	102, // 105: protocol.Cluster.DiskWriteMinimumTime:type_name -> google.protobuf.Timestamp
-	102, // 106: protocol.Cluster.DiskReadMaximumTime:type_name -> google.protobuf.Timestamp
-	102, // 107: protocol.Cluster.DiskReadMinimumTime:type_name -> google.protobuf.Timestamp
-	102, // 108: protocol.Cluster.NetUsageMaximumTime:type_name -> google.protobuf.Timestamp
-	102, // 109: protocol.Cluster.NetUsageMinimumTime:type_name -> google.protobuf.Timestamp
-	102, // 110: protocol.Cluster.DiskTotalReadLatencyMaximumTime:type_name -> google.protobuf.Timestamp
-	102, // 111: protocol.Cluster.DiskTotalReadLatencyMinimumTime:type_name -> google.protobuf.Timestamp
-	102, // 112: protocol.Cluster.DiskTotalWriteLatencyMaximumTime:type_name -> google.protobuf.Timestamp
-	102, // 113: protocol.Cluster.DiskTotalWriteLatencyMinimumTime:type_name -> google.protobuf.Timestamp
-	102, // 114: protocol.ClusterFull.Date:type_name -> google.protobuf.Timestamp
-	102, // 115: protocol.ClusterFull.CpuUsageMaximumTime:type_name -> google.protobuf.Timestamp
-	102, // 116: protocol.ClusterFull.CpuUsageMinimumTime:type_name -> google.protobuf.Timestamp
-	102, // 117: protocol.ClusterFull.MemUsageMaximumTime:type_name -> google.protobuf.Timestamp
-	102, // 118: protocol.ClusterFull.MemUsageMinimumTime:type_name -> google.protobuf.Timestamp
-	102, // 119: protocol.ClusterFull.DiskUsageMaximumTime:type_name -> google.protobuf.Timestamp
-	102, // 120: protocol.ClusterFull.DiskUsageMinimumTime:type_name -> google.protobuf.Timestamp
-	102, // 121: protocol.ClusterFull.DiskWriteMaximumTime:type_name -> google.protobuf.Timestamp
-	102, // 122: protocol.ClusterFull.DiskWriteMinimumTime:type_name -> google.protobuf.Timestamp
-	102, // 123: protocol.ClusterFull.DiskReadMaximumTime:type_name -> google.protobuf.Timestamp
-	102, // 124: protocol.ClusterFull.DiskReadMinimumTime:type_name -> google.protobuf.Timestamp
-	102, // 125: protocol.ClusterFull.NetUsageMaximumTime:type_name -> google.protobuf.Timestamp
-	102, // 126: protocol.ClusterFull.NetUsageMinimumTime:type_name -> google.protobuf.Timestamp
-	37,  // 127: protocol.ClusterFull.Perf:type_name -> protocol.CLPerf
-	47,  // 128: protocol.ClusterFull.Storages:type_name -> protocol.Datastore
-	102, // 129: protocol.ClusterFull.DiskTotalReadLatencyMaximumTime:type_name -> google.protobuf.Timestamp
-	102, // 130: protocol.ClusterFull.DiskTotalReadLatencyMinimumTime:type_name -> google.protobuf.Timestamp
-	102, // 131: protocol.ClusterFull.DiskTotalWriteLatencyMaximumTime:type_name -> google.protobuf.Timestamp
-	102, // 132: protocol.ClusterFull.DiskTotalWriteLatencyMinimumTime:type_name -> google.protobuf.Timestamp
-	63,  // 133: protocol.BladeEnclosure.Bays:type_name -> protocol.BladeBayRef
-	66,  // 134: protocol.ServerHardware.Base:type_name -> protocol.OVServerHardware
-	67,  // 135: protocol.ServerHardware.Memory:type_name -> protocol.ServerHardwareMemory
-	73,  // 136: protocol.ServerHardware.Storage:type_name -> protocol.ServerHardwareLocalStorage
-	86,  // 137: protocol.ServerHardware.Datacenter:type_name -> protocol.DatacenterInfo
-	87,  // 138: protocol.ServerHardware.Rack:type_name -> protocol.Racks
-	93,  // 139: protocol.ServerHardware.EnclosureInfo:type_name -> protocol.Enclosure
-	88,  // 140: protocol.ServerHardware.BayInfo:type_name -> protocol.DeviceBayInfo
-	94,  // 141: protocol.ServerHardware.Processors:type_name -> protocol.OVProcessorInfo
-	95,  // 142: protocol.ServerHardware.NetworkPorts:type_name -> protocol.OVNetworkPort
-	96,  // 143: protocol.ServerHardware.Devices:type_name -> protocol.OVPCIDevice
-	97,  // 144: protocol.ServerHardware.Firmware:type_name -> protocol.OVFirmwareComponent
-	99,  // 145: protocol.ServerHardware.Metadata:type_name -> protocol.OVServerMetadata
-	101, // 146: protocol.ServerHardware.Power:type_name -> protocol.OVPowerWatts
-	101, // 147: protocol.ServerHardware.ChassisPower:type_name -> protocol.OVPowerWatts
-	102, // 148: protocol.ServerHardwareMemory.Modified:type_name -> google.protobuf.Timestamp
-	72,  // 149: protocol.ServerHardwareMemory.Data:type_name -> protocol.MemoryModule
-	70,  // 150: protocol.OemMemory.Hpe:type_name -> protocol.Hpe
-	69,  // 151: protocol.MemoryModule.MemoryLocation:type_name -> protocol.MemoryLocation
-	71,  // 152: protocol.MemoryModule.Oem:type_name -> protocol.OemMemory
-	68,  // 153: protocol.MemoryModule.Status:type_name -> protocol.MemoryStatus
-	102, // 154: protocol.ServerHardwareLocalStorage.Modified:type_name -> google.protobuf.Timestamp
-	75,  // 155: protocol.ServerHardwareLocalStorage.Data:type_name -> protocol.LocalStorage
-	76,  // 156: protocol.LocalStorage.CacheModuleStatus:type_name -> protocol.CacheModuleStatus
-	77,  // 157: protocol.LocalStorage.ControllerBoard:type_name -> protocol.ControllerBoard
-	80,  // 158: protocol.LocalStorage.FirmwareVersion:type_name -> protocol.FirmwareVersion
-	82,  // 159: protocol.LocalStorage.LogicalDrives:type_name -> protocol.LocalLogicalDrive
-	83,  // 160: protocol.LocalStorage.PhysicalDrives:type_name -> protocol.LocalPhysicalDrive
-	74,  // 161: protocol.LocalStorage.Status:type_name -> protocol.Status
-	84,  // 162: protocol.LocalStorage.StorageEnclosures:type_name -> protocol.LocalStorageEnclosure
-	78,  // 163: protocol.ControllerBoard.Status:type_name -> protocol.ControllerSatus
-	79,  // 164: protocol.FirmwareVersion.Current:type_name -> protocol.Version
-	80,  // 165: protocol.LogicalDataDrive.FirmwareVersion:type_name -> protocol.FirmwareVersion
-	74,  // 166: protocol.LogicalDataDrive.Status:type_name -> protocol.Status
-	81,  // 167: protocol.LocalLogicalDrive.DataDrives:type_name -> protocol.LogicalDataDrive
-	74,  // 168: protocol.LocalLogicalDrive.Status:type_name -> protocol.Status
-	80,  // 169: protocol.LocalPhysicalDrive.FirmwareVersion:type_name -> protocol.FirmwareVersion
-	74,  // 170: protocol.LocalPhysicalDrive.Status:type_name -> protocol.Status
-	80,  // 171: protocol.LocalStorageEnclosure.FirmwareVersion:type_name -> protocol.FirmwareVersion
-	74,  // 172: protocol.LocalStorageEnclosure.Status:type_name -> protocol.Status
-	85,  // 173: protocol.DatacenterInfo.Contents:type_name -> protocol.Contents
-	102, // 174: protocol.DatacenterInfo.Created:type_name -> google.protobuf.Timestamp
-	102, // 175: protocol.DatacenterInfo.Modified:type_name -> google.protobuf.Timestamp
-	102, // 176: protocol.Racks.Created:type_name -> google.protobuf.Timestamp
-	102, // 177: protocol.Racks.Modified:type_name -> google.protobuf.Timestamp
-	102, // 178: protocol.Enclosure.Created:type_name -> google.protobuf.Timestamp
-	102, // 179: protocol.Enclosure.Modified:type_name -> google.protobuf.Timestamp
-	88,  // 180: protocol.Enclosure.DeviceBays:type_name -> protocol.DeviceBayInfo
-	89,  // 181: protocol.Enclosure.InterconnectBays:type_name -> protocol.InterconnectBayInfo
-	90,  // 182: protocol.Enclosure.FanBays:type_name -> protocol.FanBayInfo
-	91,  // 183: protocol.Enclosure.PowerSupplyBays:type_name -> protocol.PowerSupplyBayInfo
-	92,  // 184: protocol.Enclosure.ManagerBays:type_name -> protocol.ManagerBayInfo
-	98,  // 185: protocol.OVServerMetadata.Sources:type_name -> protocol.OVServerSource
-	12,  // 186: protocol.Loadmon.GetVCenters:input_type -> protocol.VCReq
-	15,  // 187: protocol.Loadmon.GetDatacenter:input_type -> protocol.DCReq
-	17,  // 188: protocol.Loadmon.GetCluster:input_type -> protocol.CLReq
-	17,  // 189: protocol.Loadmon.GetClusterSortSize:input_type -> protocol.CLReq
-	17,  // 190: protocol.Loadmon.GetClusterMedium:input_type -> protocol.CLReq
-	17,  // 191: protocol.Loadmon.GetClusterMetrics:input_type -> protocol.CLReq
-	17,  // 192: protocol.Loadmon.GetClusterFull:input_type -> protocol.CLReq
-	17,  // 193: protocol.Loadmon.GetClusterStorages:input_type -> protocol.CLReq
-	17,  // 194: protocol.Loadmon.GetClusterHost:input_type -> protocol.CLReq
-	18,  // 195: protocol.Loadmon.GetHostFull:input_type -> protocol.HSReq
-	19,  // 196: protocol.Loadmon.GetVMByKey:input_type -> protocol.VMReqKey
-	22,  // 197: protocol.Loadmon.GetVMByKeyDirect:input_type -> protocol.VMReqListKey
-	32,  // 198: protocol.Loadmon.GetVMsSliceByKeyList:input_type -> protocol.VMListKey
-	32,  // 199: protocol.Loadmon.GetVMStreamByKeyList:input_type -> protocol.VMListKey
-	19,  // 200: protocol.Loadmon.GetVMShortByKey:input_type -> protocol.VMReqKey
-	22,  // 201: protocol.Loadmon.GetVMListKey:input_type -> protocol.VMReqListKey
-	23,  // 202: protocol.Loadmon.GetHostListKey:input_type -> protocol.HSReqListKey
-	24,  // 203: protocol.Loadmon.GetClusterListKey:input_type -> protocol.CLReqListKey
-	25,  // 204: protocol.Loadmon.GetVMListKeyByVMName:input_type -> protocol.VMReqVMName
-	28,  // 205: protocol.Loadmon.GetVMListKeyByCluster:input_type -> protocol.VMReqCluster
-	26,  // 206: protocol.Loadmon.GetVMListKeyByVcenter:input_type -> protocol.VMReqVcenter
-	27,  // 207: protocol.Loadmon.GetVMListKeyByDatacenter:input_type -> protocol.VMReqDatacenter
-	19,  // 208: protocol.Loadmon.GetVMPerfByKey:input_type -> protocol.VMReqKey
-	19,  // 209: protocol.Loadmon.GetVMFiles:input_type -> protocol.VMReqKey
-	19,  // 210: protocol.Loadmon.GetVMGuestDiskInfo:input_type -> protocol.VMReqKey
-	19,  // 211: protocol.Loadmon.GetVMUsageOnDatastore:input_type -> protocol.VMReqKey
-	20,  // 212: protocol.Loadmon.GetHostPerf:input_type -> protocol.HSReqKey
-	20,  // 213: protocol.Loadmon.GetHostPerfByKey:input_type -> protocol.HSReqKey
-	21,  // 214: protocol.Loadmon.GetClusterPerfByKey:input_type -> protocol.CLReqKey
-	20,  // 215: protocol.Loadmon.GetHostByKey:input_type -> protocol.HSReqKey
-	18,  // 216: protocol.Loadmon.GetHostByKeyDirect:input_type -> protocol.HSReq
-	61,  // 217: protocol.Loadmon.GetHostBySN:input_type -> protocol.SerialNumber
-	21,  // 218: protocol.Loadmon.GetClusterByKey:input_type -> protocol.CLReqKey
-	11,  // 219: protocol.Loadmon.GetDSData:input_type -> protocol.KeyString
-	11,  // 220: protocol.Loadmon.GetAllDSData:input_type -> protocol.KeyString
-	6,   // 221: protocol.Loadmon.ClearMetric:input_type -> protocol.Duration
-	5,   // 222: protocol.Loadmon.ClearMetricByKey:input_type -> protocol.ClearMetricKey
-	5,   // 223: protocol.Loadmon.ClearAllMetricByKey:input_type -> protocol.ClearMetricKey
-	3,   // 224: protocol.Loadmon.PruneStaleClusters:input_type -> protocol.Empty
-	3,   // 225: protocol.Loadmon.GetSaveDataStatus:input_type -> protocol.Empty
-	3,   // 226: protocol.Loadmon.CheckHealth:input_type -> protocol.Empty
-	61,  // 227: protocol.Loadmon.GetServerHardwareBySN:input_type -> protocol.SerialNumber
-	62,  // 228: protocol.Loadmon.GetServerHardwareByName:input_type -> protocol.ServerName
-	61,  // 229: protocol.Loadmon.GetServerHardwareByVirtualSN:input_type -> protocol.SerialNumber
-	2,   // 230: protocol.Loadmon.GetServerHardwareList:input_type -> protocol.HWReq
-	3,   // 231: protocol.Loadmon.GetHWDatacenterNames:input_type -> protocol.Empty
-	3,   // 232: protocol.Loadmon.GetHWRackNames:input_type -> protocol.Empty
-	62,  // 233: protocol.Loadmon.GetBladeEnclosureByName:input_type -> protocol.ServerName
-	61,  // 234: protocol.Loadmon.GetBladeEnclosureBySN:input_type -> protocol.SerialNumber
-	1,   // 235: protocol.Loadmon.RegisterWorkProcess:input_type -> protocol.RegisterEndpoint
-	0,   // 236: protocol.Loadmon.GetClusterSprRecords:input_type -> protocol.EndpointReq
-	13,  // 237: protocol.Loadmon.GetVCenters:output_type -> protocol.VCenter
-	16,  // 238: protocol.Loadmon.GetDatacenter:output_type -> protocol.Datacenter
-	60,  // 239: protocol.Loadmon.GetCluster:output_type -> protocol.ClusterShort
-	60,  // 240: protocol.Loadmon.GetClusterSortSize:output_type -> protocol.ClusterShort
-	58,  // 241: protocol.Loadmon.GetClusterMedium:output_type -> protocol.Cluster
-	37,  // 242: protocol.Loadmon.GetClusterMetrics:output_type -> protocol.CLPerf
-	59,  // 243: protocol.Loadmon.GetClusterFull:output_type -> protocol.ClusterFull
-	47,  // 244: protocol.Loadmon.GetClusterStorages:output_type -> protocol.Datastore
-	56,  // 245: protocol.Loadmon.GetClusterHost:output_type -> protocol.Host
-	57,  // 246: protocol.Loadmon.GetHostFull:output_type -> protocol.HostFull
-	52,  // 247: protocol.Loadmon.GetVMByKey:output_type -> protocol.VMPoint
-	52,  // 248: protocol.Loadmon.GetVMByKeyDirect:output_type -> protocol.VMPoint
-	55,  // 249: protocol.Loadmon.GetVMsSliceByKeyList:output_type -> protocol.VMPointSlice
-	52,  // 250: protocol.Loadmon.GetVMStreamByKeyList:output_type -> protocol.VMPoint
-	54,  // 251: protocol.Loadmon.GetVMShortByKey:output_type -> protocol.VMPointShort
-	32,  // 252: protocol.Loadmon.GetVMListKey:output_type -> protocol.VMListKey
-	33,  // 253: protocol.Loadmon.GetHostListKey:output_type -> protocol.HSListKey
-	34,  // 254: protocol.Loadmon.GetClusterListKey:output_type -> protocol.CLListKey
-	32,  // 255: protocol.Loadmon.GetVMListKeyByVMName:output_type -> protocol.VMListKey
-	32,  // 256: protocol.Loadmon.GetVMListKeyByCluster:output_type -> protocol.VMListKey
-	32,  // 257: protocol.Loadmon.GetVMListKeyByVcenter:output_type -> protocol.VMListKey
-	32,  // 258: protocol.Loadmon.GetVMListKeyByDatacenter:output_type -> protocol.VMListKey
-	38,  // 259: protocol.Loadmon.GetVMPerfByKey:output_type -> protocol.VMPerfSlice
-	46,  // 260: protocol.Loadmon.GetVMFiles:output_type -> protocol.VMFileSlice
-	42,  // 261: protocol.Loadmon.GetVMGuestDiskInfo:output_type -> protocol.GuestDiskSlice
-	44,  // 262: protocol.Loadmon.GetVMUsageOnDatastore:output_type -> protocol.VMUsageOnDatastoreSlice
-	36,  // 263: protocol.Loadmon.GetHostPerf:output_type -> protocol.HSPerf
-	39,  // 264: protocol.Loadmon.GetHostPerfByKey:output_type -> protocol.HSPerfSlice
-	40,  // 265: protocol.Loadmon.GetClusterPerfByKey:output_type -> protocol.CLPerfSlice
-	56,  // 266: protocol.Loadmon.GetHostByKey:output_type -> protocol.Host
-	56,  // 267: protocol.Loadmon.GetHostByKeyDirect:output_type -> protocol.Host
-	56,  // 268: protocol.Loadmon.GetHostBySN:output_type -> protocol.Host
-	58,  // 269: protocol.Loadmon.GetClusterByKey:output_type -> protocol.Cluster
-	47,  // 270: protocol.Loadmon.GetDSData:output_type -> protocol.Datastore
-	47,  // 271: protocol.Loadmon.GetAllDSData:output_type -> protocol.Datastore
-	7,   // 272: protocol.Loadmon.ClearMetric:output_type -> protocol.StatusWork
-	7,   // 273: protocol.Loadmon.ClearMetricByKey:output_type -> protocol.StatusWork
-	7,   // 274: protocol.Loadmon.ClearAllMetricByKey:output_type -> protocol.StatusWork
-	8,   // 275: protocol.Loadmon.PruneStaleClusters:output_type -> protocol.PruneResult
-	9,   // 276: protocol.Loadmon.GetSaveDataStatus:output_type -> protocol.SaveDataStatus
-	10,  // 277: protocol.Loadmon.CheckHealth:output_type -> protocol.HealthStatus
-	65,  // 278: protocol.Loadmon.GetServerHardwareBySN:output_type -> protocol.ServerHardware
-	65,  // 279: protocol.Loadmon.GetServerHardwareByName:output_type -> protocol.ServerHardware
-	65,  // 280: protocol.Loadmon.GetServerHardwareByVirtualSN:output_type -> protocol.ServerHardware
-	65,  // 281: protocol.Loadmon.GetServerHardwareList:output_type -> protocol.ServerHardware
-	4,   // 282: protocol.Loadmon.GetHWDatacenterNames:output_type -> protocol.NameList
-	4,   // 283: protocol.Loadmon.GetHWRackNames:output_type -> protocol.NameList
-	64,  // 284: protocol.Loadmon.GetBladeEnclosureByName:output_type -> protocol.BladeEnclosure
-	64,  // 285: protocol.Loadmon.GetBladeEnclosureBySN:output_type -> protocol.BladeEnclosure
-	7,   // 286: protocol.Loadmon.RegisterWorkProcess:output_type -> protocol.StatusWork
-	1,   // 287: protocol.Loadmon.GetClusterSprRecords:output_type -> protocol.RegisterEndpoint
-	237, // [237:288] is the sub-list for method output_type
-	186, // [186:237] is the sub-list for method input_type
-	186, // [186:186] is the sub-list for extension type_name
-	186, // [186:186] is the sub-list for extension extendee
-	0,   // [0:186] is the sub-list for field type_name
+	54,  // 37: protocol.VMPoint.Interfaces:type_name -> protocol.NetInterface
+	103, // 38: protocol.VMPoint.DiskTotalReadLatencyMaximumTime:type_name -> google.protobuf.Timestamp
+	103, // 39: protocol.VMPoint.DiskTotalReadLatencyMinimumTime:type_name -> google.protobuf.Timestamp
+	103, // 40: protocol.VMPoint.DiskTotalWriteLatencyMaximumTime:type_name -> google.protobuf.Timestamp
+	103, // 41: protocol.VMPoint.DiskTotalWriteLatencyMinimumTime:type_name -> google.protobuf.Timestamp
+	52,  // 42: protocol.VMPoint.Tags:type_name -> protocol.TagInfo
+	103, // 43: protocol.VMPointShort.CpuUsageMaximumTime:type_name -> google.protobuf.Timestamp
+	103, // 44: protocol.VMPointShort.CpuUsageMinimumTime:type_name -> google.protobuf.Timestamp
+	103, // 45: protocol.VMPointShort.MemUsageMaximumTime:type_name -> google.protobuf.Timestamp
+	103, // 46: protocol.VMPointShort.MemUsageMinimumTime:type_name -> google.protobuf.Timestamp
+	103, // 47: protocol.VMPointShort.DiskUsageMaximumTime:type_name -> google.protobuf.Timestamp
+	103, // 48: protocol.VMPointShort.DiskUsageMinimumTime:type_name -> google.protobuf.Timestamp
+	103, // 49: protocol.VMPointShort.DiskWriteMaximumTime:type_name -> google.protobuf.Timestamp
+	103, // 50: protocol.VMPointShort.DiskWriteMinimumTime:type_name -> google.protobuf.Timestamp
+	103, // 51: protocol.VMPointShort.DiskReadMaximumTime:type_name -> google.protobuf.Timestamp
+	103, // 52: protocol.VMPointShort.DiskReadMinimumTime:type_name -> google.protobuf.Timestamp
+	103, // 53: protocol.VMPointShort.NetUsageMaximumTime:type_name -> google.protobuf.Timestamp
+	103, // 54: protocol.VMPointShort.NetUsageMinimumTime:type_name -> google.protobuf.Timestamp
+	103, // 55: protocol.VMPointShort.DiskTotalReadLatencyMaximumTime:type_name -> google.protobuf.Timestamp
+	103, // 56: protocol.VMPointShort.DiskTotalReadLatencyMinimumTime:type_name -> google.protobuf.Timestamp
+	103, // 57: protocol.VMPointShort.DiskTotalWriteLatencyMaximumTime:type_name -> google.protobuf.Timestamp
+	103, // 58: protocol.VMPointShort.DiskTotalWriteLatencyMinimumTime:type_name -> google.protobuf.Timestamp
+	54,  // 59: protocol.VMPointShort.Interfaces:type_name -> protocol.NetInterface
+	52,  // 60: protocol.VMPointShort.Tags:type_name -> protocol.TagInfo
+	53,  // 61: protocol.VMPointSlice.VMPoints:type_name -> protocol.VMPoint
+	103, // 62: protocol.Host.CpuUsageMaximumTime:type_name -> google.protobuf.Timestamp
+	103, // 63: protocol.Host.CpuUsageMinimumTime:type_name -> google.protobuf.Timestamp
+	103, // 64: protocol.Host.MemUsageMaximumTime:type_name -> google.protobuf.Timestamp
+	103, // 65: protocol.Host.MemUsageMinimumTime:type_name -> google.protobuf.Timestamp
+	103, // 66: protocol.Host.DiskUsageMaximumTime:type_name -> google.protobuf.Timestamp
+	103, // 67: protocol.Host.DiskUsageMinimumTime:type_name -> google.protobuf.Timestamp
+	103, // 68: protocol.Host.DiskWriteMaximumTime:type_name -> google.protobuf.Timestamp
+	103, // 69: protocol.Host.DiskWriteMinimumTime:type_name -> google.protobuf.Timestamp
+	103, // 70: protocol.Host.DiskReadMaximumTime:type_name -> google.protobuf.Timestamp
+	103, // 71: protocol.Host.DiskReadMinimumTime:type_name -> google.protobuf.Timestamp
+	103, // 72: protocol.Host.NetUsageMaximumTime:type_name -> google.protobuf.Timestamp
+	103, // 73: protocol.Host.NetUsageMinimumTime:type_name -> google.protobuf.Timestamp
+	54,  // 74: protocol.Host.Interfaces:type_name -> protocol.NetInterface
+	103, // 75: protocol.Host.DiskTotalReadLatencyMaximumTime:type_name -> google.protobuf.Timestamp
+	103, // 76: protocol.Host.DiskTotalReadLatencyMinimumTime:type_name -> google.protobuf.Timestamp
+	103, // 77: protocol.Host.DiskTotalWriteLatencyMaximumTime:type_name -> google.protobuf.Timestamp
+	103, // 78: protocol.Host.DiskTotalWriteLatencyMinimumTime:type_name -> google.protobuf.Timestamp
+	101, // 79: protocol.Host.Product:type_name -> protocol.HostProduct
+	52,  // 80: protocol.Host.Tags:type_name -> protocol.TagInfo
+	103, // 81: protocol.HostFull.CpuUsageMaximumTime:type_name -> google.protobuf.Timestamp
+	103, // 82: protocol.HostFull.CpuUsageMinimumTime:type_name -> google.protobuf.Timestamp
+	103, // 83: protocol.HostFull.MemUsageMaximumTime:type_name -> google.protobuf.Timestamp
+	103, // 84: protocol.HostFull.MemUsageMinimumTime:type_name -> google.protobuf.Timestamp
+	103, // 85: protocol.HostFull.DiskUsageMaximumTime:type_name -> google.protobuf.Timestamp
+	103, // 86: protocol.HostFull.DiskUsageMinimumTime:type_name -> google.protobuf.Timestamp
+	103, // 87: protocol.HostFull.DiskWriteMaximumTime:type_name -> google.protobuf.Timestamp
+	103, // 88: protocol.HostFull.DiskWriteMinimumTime:type_name -> google.protobuf.Timestamp
+	103, // 89: protocol.HostFull.DiskReadMaximumTime:type_name -> google.protobuf.Timestamp
+	103, // 90: protocol.HostFull.DiskReadMinimumTime:type_name -> google.protobuf.Timestamp
+	103, // 91: protocol.HostFull.NetUsageMaximumTime:type_name -> google.protobuf.Timestamp
+	103, // 92: protocol.HostFull.NetUsageMinimumTime:type_name -> google.protobuf.Timestamp
+	36,  // 93: protocol.HostFull.Perf:type_name -> protocol.HSPerf
+	54,  // 94: protocol.HostFull.Interfaces:type_name -> protocol.NetInterface
+	103, // 95: protocol.HostFull.DiskTotalReadLatencyMaximumTime:type_name -> google.protobuf.Timestamp
+	103, // 96: protocol.HostFull.DiskTotalReadLatencyMinimumTime:type_name -> google.protobuf.Timestamp
+	103, // 97: protocol.HostFull.DiskTotalWriteLatencyMaximumTime:type_name -> google.protobuf.Timestamp
+	103, // 98: protocol.HostFull.DiskTotalWriteLatencyMinimumTime:type_name -> google.protobuf.Timestamp
+	101, // 99: protocol.HostFull.Product:type_name -> protocol.HostProduct
+	52,  // 100: protocol.HostFull.Tags:type_name -> protocol.TagInfo
+	103, // 101: protocol.Cluster.Date:type_name -> google.protobuf.Timestamp
+	103, // 102: protocol.Cluster.CpuUsageMaximumTime:type_name -> google.protobuf.Timestamp
+	103, // 103: protocol.Cluster.CpuUsageMinimumTime:type_name -> google.protobuf.Timestamp
+	103, // 104: protocol.Cluster.MemUsageMaximumTime:type_name -> google.protobuf.Timestamp
+	103, // 105: protocol.Cluster.MemUsageMinimumTime:type_name -> google.protobuf.Timestamp
+	103, // 106: protocol.Cluster.DiskUsageMaximumTime:type_name -> google.protobuf.Timestamp
+	103, // 107: protocol.Cluster.DiskUsageMinimumTime:type_name -> google.protobuf.Timestamp
+	103, // 108: protocol.Cluster.DiskWriteMaximumTime:type_name -> google.protobuf.Timestamp
+	103, // 109: protocol.Cluster.DiskWriteMinimumTime:type_name -> google.protobuf.Timestamp
+	103, // 110: protocol.Cluster.DiskReadMaximumTime:type_name -> google.protobuf.Timestamp
+	103, // 111: protocol.Cluster.DiskReadMinimumTime:type_name -> google.protobuf.Timestamp
+	103, // 112: protocol.Cluster.NetUsageMaximumTime:type_name -> google.protobuf.Timestamp
+	103, // 113: protocol.Cluster.NetUsageMinimumTime:type_name -> google.protobuf.Timestamp
+	103, // 114: protocol.Cluster.DiskTotalReadLatencyMaximumTime:type_name -> google.protobuf.Timestamp
+	103, // 115: protocol.Cluster.DiskTotalReadLatencyMinimumTime:type_name -> google.protobuf.Timestamp
+	103, // 116: protocol.Cluster.DiskTotalWriteLatencyMaximumTime:type_name -> google.protobuf.Timestamp
+	103, // 117: protocol.Cluster.DiskTotalWriteLatencyMinimumTime:type_name -> google.protobuf.Timestamp
+	103, // 118: protocol.ClusterFull.Date:type_name -> google.protobuf.Timestamp
+	103, // 119: protocol.ClusterFull.CpuUsageMaximumTime:type_name -> google.protobuf.Timestamp
+	103, // 120: protocol.ClusterFull.CpuUsageMinimumTime:type_name -> google.protobuf.Timestamp
+	103, // 121: protocol.ClusterFull.MemUsageMaximumTime:type_name -> google.protobuf.Timestamp
+	103, // 122: protocol.ClusterFull.MemUsageMinimumTime:type_name -> google.protobuf.Timestamp
+	103, // 123: protocol.ClusterFull.DiskUsageMaximumTime:type_name -> google.protobuf.Timestamp
+	103, // 124: protocol.ClusterFull.DiskUsageMinimumTime:type_name -> google.protobuf.Timestamp
+	103, // 125: protocol.ClusterFull.DiskWriteMaximumTime:type_name -> google.protobuf.Timestamp
+	103, // 126: protocol.ClusterFull.DiskWriteMinimumTime:type_name -> google.protobuf.Timestamp
+	103, // 127: protocol.ClusterFull.DiskReadMaximumTime:type_name -> google.protobuf.Timestamp
+	103, // 128: protocol.ClusterFull.DiskReadMinimumTime:type_name -> google.protobuf.Timestamp
+	103, // 129: protocol.ClusterFull.NetUsageMaximumTime:type_name -> google.protobuf.Timestamp
+	103, // 130: protocol.ClusterFull.NetUsageMinimumTime:type_name -> google.protobuf.Timestamp
+	37,  // 131: protocol.ClusterFull.Perf:type_name -> protocol.CLPerf
+	47,  // 132: protocol.ClusterFull.Storages:type_name -> protocol.Datastore
+	103, // 133: protocol.ClusterFull.DiskTotalReadLatencyMaximumTime:type_name -> google.protobuf.Timestamp
+	103, // 134: protocol.ClusterFull.DiskTotalReadLatencyMinimumTime:type_name -> google.protobuf.Timestamp
+	103, // 135: protocol.ClusterFull.DiskTotalWriteLatencyMaximumTime:type_name -> google.protobuf.Timestamp
+	103, // 136: protocol.ClusterFull.DiskTotalWriteLatencyMinimumTime:type_name -> google.protobuf.Timestamp
+	64,  // 137: protocol.BladeEnclosure.Bays:type_name -> protocol.BladeBayRef
+	67,  // 138: protocol.ServerHardware.Base:type_name -> protocol.OVServerHardware
+	68,  // 139: protocol.ServerHardware.Memory:type_name -> protocol.ServerHardwareMemory
+	74,  // 140: protocol.ServerHardware.Storage:type_name -> protocol.ServerHardwareLocalStorage
+	87,  // 141: protocol.ServerHardware.Datacenter:type_name -> protocol.DatacenterInfo
+	88,  // 142: protocol.ServerHardware.Rack:type_name -> protocol.Racks
+	94,  // 143: protocol.ServerHardware.EnclosureInfo:type_name -> protocol.Enclosure
+	89,  // 144: protocol.ServerHardware.BayInfo:type_name -> protocol.DeviceBayInfo
+	95,  // 145: protocol.ServerHardware.Processors:type_name -> protocol.OVProcessorInfo
+	96,  // 146: protocol.ServerHardware.NetworkPorts:type_name -> protocol.OVNetworkPort
+	97,  // 147: protocol.ServerHardware.Devices:type_name -> protocol.OVPCIDevice
+	98,  // 148: protocol.ServerHardware.Firmware:type_name -> protocol.OVFirmwareComponent
+	100, // 149: protocol.ServerHardware.Metadata:type_name -> protocol.OVServerMetadata
+	102, // 150: protocol.ServerHardware.Power:type_name -> protocol.OVPowerWatts
+	102, // 151: protocol.ServerHardware.ChassisPower:type_name -> protocol.OVPowerWatts
+	103, // 152: protocol.ServerHardwareMemory.Modified:type_name -> google.protobuf.Timestamp
+	73,  // 153: protocol.ServerHardwareMemory.Data:type_name -> protocol.MemoryModule
+	71,  // 154: protocol.OemMemory.Hpe:type_name -> protocol.Hpe
+	70,  // 155: protocol.MemoryModule.MemoryLocation:type_name -> protocol.MemoryLocation
+	72,  // 156: protocol.MemoryModule.Oem:type_name -> protocol.OemMemory
+	69,  // 157: protocol.MemoryModule.Status:type_name -> protocol.MemoryStatus
+	103, // 158: protocol.ServerHardwareLocalStorage.Modified:type_name -> google.protobuf.Timestamp
+	76,  // 159: protocol.ServerHardwareLocalStorage.Data:type_name -> protocol.LocalStorage
+	77,  // 160: protocol.LocalStorage.CacheModuleStatus:type_name -> protocol.CacheModuleStatus
+	78,  // 161: protocol.LocalStorage.ControllerBoard:type_name -> protocol.ControllerBoard
+	81,  // 162: protocol.LocalStorage.FirmwareVersion:type_name -> protocol.FirmwareVersion
+	83,  // 163: protocol.LocalStorage.LogicalDrives:type_name -> protocol.LocalLogicalDrive
+	84,  // 164: protocol.LocalStorage.PhysicalDrives:type_name -> protocol.LocalPhysicalDrive
+	75,  // 165: protocol.LocalStorage.Status:type_name -> protocol.Status
+	85,  // 166: protocol.LocalStorage.StorageEnclosures:type_name -> protocol.LocalStorageEnclosure
+	79,  // 167: protocol.ControllerBoard.Status:type_name -> protocol.ControllerSatus
+	80,  // 168: protocol.FirmwareVersion.Current:type_name -> protocol.Version
+	81,  // 169: protocol.LogicalDataDrive.FirmwareVersion:type_name -> protocol.FirmwareVersion
+	75,  // 170: protocol.LogicalDataDrive.Status:type_name -> protocol.Status
+	82,  // 171: protocol.LocalLogicalDrive.DataDrives:type_name -> protocol.LogicalDataDrive
+	75,  // 172: protocol.LocalLogicalDrive.Status:type_name -> protocol.Status
+	81,  // 173: protocol.LocalPhysicalDrive.FirmwareVersion:type_name -> protocol.FirmwareVersion
+	75,  // 174: protocol.LocalPhysicalDrive.Status:type_name -> protocol.Status
+	81,  // 175: protocol.LocalStorageEnclosure.FirmwareVersion:type_name -> protocol.FirmwareVersion
+	75,  // 176: protocol.LocalStorageEnclosure.Status:type_name -> protocol.Status
+	86,  // 177: protocol.DatacenterInfo.Contents:type_name -> protocol.Contents
+	103, // 178: protocol.DatacenterInfo.Created:type_name -> google.protobuf.Timestamp
+	103, // 179: protocol.DatacenterInfo.Modified:type_name -> google.protobuf.Timestamp
+	103, // 180: protocol.Racks.Created:type_name -> google.protobuf.Timestamp
+	103, // 181: protocol.Racks.Modified:type_name -> google.protobuf.Timestamp
+	103, // 182: protocol.Enclosure.Created:type_name -> google.protobuf.Timestamp
+	103, // 183: protocol.Enclosure.Modified:type_name -> google.protobuf.Timestamp
+	89,  // 184: protocol.Enclosure.DeviceBays:type_name -> protocol.DeviceBayInfo
+	90,  // 185: protocol.Enclosure.InterconnectBays:type_name -> protocol.InterconnectBayInfo
+	91,  // 186: protocol.Enclosure.FanBays:type_name -> protocol.FanBayInfo
+	92,  // 187: protocol.Enclosure.PowerSupplyBays:type_name -> protocol.PowerSupplyBayInfo
+	93,  // 188: protocol.Enclosure.ManagerBays:type_name -> protocol.ManagerBayInfo
+	99,  // 189: protocol.OVServerMetadata.Sources:type_name -> protocol.OVServerSource
+	12,  // 190: protocol.Loadmon.GetVCenters:input_type -> protocol.VCReq
+	15,  // 191: protocol.Loadmon.GetDatacenter:input_type -> protocol.DCReq
+	17,  // 192: protocol.Loadmon.GetCluster:input_type -> protocol.CLReq
+	17,  // 193: protocol.Loadmon.GetClusterSortSize:input_type -> protocol.CLReq
+	17,  // 194: protocol.Loadmon.GetClusterMedium:input_type -> protocol.CLReq
+	17,  // 195: protocol.Loadmon.GetClusterMetrics:input_type -> protocol.CLReq
+	17,  // 196: protocol.Loadmon.GetClusterFull:input_type -> protocol.CLReq
+	17,  // 197: protocol.Loadmon.GetClusterStorages:input_type -> protocol.CLReq
+	17,  // 198: protocol.Loadmon.GetClusterHost:input_type -> protocol.CLReq
+	18,  // 199: protocol.Loadmon.GetHostFull:input_type -> protocol.HSReq
+	19,  // 200: protocol.Loadmon.GetVMByKey:input_type -> protocol.VMReqKey
+	22,  // 201: protocol.Loadmon.GetVMByKeyDirect:input_type -> protocol.VMReqListKey
+	32,  // 202: protocol.Loadmon.GetVMsSliceByKeyList:input_type -> protocol.VMListKey
+	32,  // 203: protocol.Loadmon.GetVMStreamByKeyList:input_type -> protocol.VMListKey
+	19,  // 204: protocol.Loadmon.GetVMShortByKey:input_type -> protocol.VMReqKey
+	22,  // 205: protocol.Loadmon.GetVMListKey:input_type -> protocol.VMReqListKey
+	23,  // 206: protocol.Loadmon.GetHostListKey:input_type -> protocol.HSReqListKey
+	24,  // 207: protocol.Loadmon.GetClusterListKey:input_type -> protocol.CLReqListKey
+	25,  // 208: protocol.Loadmon.GetVMListKeyByVMName:input_type -> protocol.VMReqVMName
+	28,  // 209: protocol.Loadmon.GetVMListKeyByCluster:input_type -> protocol.VMReqCluster
+	26,  // 210: protocol.Loadmon.GetVMListKeyByVcenter:input_type -> protocol.VMReqVcenter
+	27,  // 211: protocol.Loadmon.GetVMListKeyByDatacenter:input_type -> protocol.VMReqDatacenter
+	19,  // 212: protocol.Loadmon.GetVMPerfByKey:input_type -> protocol.VMReqKey
+	19,  // 213: protocol.Loadmon.GetVMFiles:input_type -> protocol.VMReqKey
+	19,  // 214: protocol.Loadmon.GetVMGuestDiskInfo:input_type -> protocol.VMReqKey
+	19,  // 215: protocol.Loadmon.GetVMUsageOnDatastore:input_type -> protocol.VMReqKey
+	20,  // 216: protocol.Loadmon.GetHostPerf:input_type -> protocol.HSReqKey
+	20,  // 217: protocol.Loadmon.GetHostPerfByKey:input_type -> protocol.HSReqKey
+	21,  // 218: protocol.Loadmon.GetClusterPerfByKey:input_type -> protocol.CLReqKey
+	20,  // 219: protocol.Loadmon.GetHostByKey:input_type -> protocol.HSReqKey
+	18,  // 220: protocol.Loadmon.GetHostByKeyDirect:input_type -> protocol.HSReq
+	62,  // 221: protocol.Loadmon.GetHostBySN:input_type -> protocol.SerialNumber
+	21,  // 222: protocol.Loadmon.GetClusterByKey:input_type -> protocol.CLReqKey
+	11,  // 223: protocol.Loadmon.GetDSData:input_type -> protocol.KeyString
+	11,  // 224: protocol.Loadmon.GetAllDSData:input_type -> protocol.KeyString
+	6,   // 225: protocol.Loadmon.ClearMetric:input_type -> protocol.Duration
+	5,   // 226: protocol.Loadmon.ClearMetricByKey:input_type -> protocol.ClearMetricKey
+	5,   // 227: protocol.Loadmon.ClearAllMetricByKey:input_type -> protocol.ClearMetricKey
+	3,   // 228: protocol.Loadmon.PruneStaleClusters:input_type -> protocol.Empty
+	3,   // 229: protocol.Loadmon.GetSaveDataStatus:input_type -> protocol.Empty
+	3,   // 230: protocol.Loadmon.CheckHealth:input_type -> protocol.Empty
+	62,  // 231: protocol.Loadmon.GetServerHardwareBySN:input_type -> protocol.SerialNumber
+	63,  // 232: protocol.Loadmon.GetServerHardwareByName:input_type -> protocol.ServerName
+	62,  // 233: protocol.Loadmon.GetServerHardwareByVirtualSN:input_type -> protocol.SerialNumber
+	2,   // 234: protocol.Loadmon.GetServerHardwareList:input_type -> protocol.HWReq
+	3,   // 235: protocol.Loadmon.GetHWDatacenterNames:input_type -> protocol.Empty
+	3,   // 236: protocol.Loadmon.GetHWRackNames:input_type -> protocol.Empty
+	63,  // 237: protocol.Loadmon.GetBladeEnclosureByName:input_type -> protocol.ServerName
+	62,  // 238: protocol.Loadmon.GetBladeEnclosureBySN:input_type -> protocol.SerialNumber
+	1,   // 239: protocol.Loadmon.RegisterWorkProcess:input_type -> protocol.RegisterEndpoint
+	0,   // 240: protocol.Loadmon.GetClusterSprRecords:input_type -> protocol.EndpointReq
+	13,  // 241: protocol.Loadmon.GetVCenters:output_type -> protocol.VCenter
+	16,  // 242: protocol.Loadmon.GetDatacenter:output_type -> protocol.Datacenter
+	61,  // 243: protocol.Loadmon.GetCluster:output_type -> protocol.ClusterShort
+	61,  // 244: protocol.Loadmon.GetClusterSortSize:output_type -> protocol.ClusterShort
+	59,  // 245: protocol.Loadmon.GetClusterMedium:output_type -> protocol.Cluster
+	37,  // 246: protocol.Loadmon.GetClusterMetrics:output_type -> protocol.CLPerf
+	60,  // 247: protocol.Loadmon.GetClusterFull:output_type -> protocol.ClusterFull
+	47,  // 248: protocol.Loadmon.GetClusterStorages:output_type -> protocol.Datastore
+	57,  // 249: protocol.Loadmon.GetClusterHost:output_type -> protocol.Host
+	58,  // 250: protocol.Loadmon.GetHostFull:output_type -> protocol.HostFull
+	53,  // 251: protocol.Loadmon.GetVMByKey:output_type -> protocol.VMPoint
+	53,  // 252: protocol.Loadmon.GetVMByKeyDirect:output_type -> protocol.VMPoint
+	56,  // 253: protocol.Loadmon.GetVMsSliceByKeyList:output_type -> protocol.VMPointSlice
+	53,  // 254: protocol.Loadmon.GetVMStreamByKeyList:output_type -> protocol.VMPoint
+	55,  // 255: protocol.Loadmon.GetVMShortByKey:output_type -> protocol.VMPointShort
+	32,  // 256: protocol.Loadmon.GetVMListKey:output_type -> protocol.VMListKey
+	33,  // 257: protocol.Loadmon.GetHostListKey:output_type -> protocol.HSListKey
+	34,  // 258: protocol.Loadmon.GetClusterListKey:output_type -> protocol.CLListKey
+	32,  // 259: protocol.Loadmon.GetVMListKeyByVMName:output_type -> protocol.VMListKey
+	32,  // 260: protocol.Loadmon.GetVMListKeyByCluster:output_type -> protocol.VMListKey
+	32,  // 261: protocol.Loadmon.GetVMListKeyByVcenter:output_type -> protocol.VMListKey
+	32,  // 262: protocol.Loadmon.GetVMListKeyByDatacenter:output_type -> protocol.VMListKey
+	38,  // 263: protocol.Loadmon.GetVMPerfByKey:output_type -> protocol.VMPerfSlice
+	46,  // 264: protocol.Loadmon.GetVMFiles:output_type -> protocol.VMFileSlice
+	42,  // 265: protocol.Loadmon.GetVMGuestDiskInfo:output_type -> protocol.GuestDiskSlice
+	44,  // 266: protocol.Loadmon.GetVMUsageOnDatastore:output_type -> protocol.VMUsageOnDatastoreSlice
+	36,  // 267: protocol.Loadmon.GetHostPerf:output_type -> protocol.HSPerf
+	39,  // 268: protocol.Loadmon.GetHostPerfByKey:output_type -> protocol.HSPerfSlice
+	40,  // 269: protocol.Loadmon.GetClusterPerfByKey:output_type -> protocol.CLPerfSlice
+	57,  // 270: protocol.Loadmon.GetHostByKey:output_type -> protocol.Host
+	57,  // 271: protocol.Loadmon.GetHostByKeyDirect:output_type -> protocol.Host
+	57,  // 272: protocol.Loadmon.GetHostBySN:output_type -> protocol.Host
+	59,  // 273: protocol.Loadmon.GetClusterByKey:output_type -> protocol.Cluster
+	47,  // 274: protocol.Loadmon.GetDSData:output_type -> protocol.Datastore
+	47,  // 275: protocol.Loadmon.GetAllDSData:output_type -> protocol.Datastore
+	7,   // 276: protocol.Loadmon.ClearMetric:output_type -> protocol.StatusWork
+	7,   // 277: protocol.Loadmon.ClearMetricByKey:output_type -> protocol.StatusWork
+	7,   // 278: protocol.Loadmon.ClearAllMetricByKey:output_type -> protocol.StatusWork
+	8,   // 279: protocol.Loadmon.PruneStaleClusters:output_type -> protocol.PruneResult
+	9,   // 280: protocol.Loadmon.GetSaveDataStatus:output_type -> protocol.SaveDataStatus
+	10,  // 281: protocol.Loadmon.CheckHealth:output_type -> protocol.HealthStatus
+	66,  // 282: protocol.Loadmon.GetServerHardwareBySN:output_type -> protocol.ServerHardware
+	66,  // 283: protocol.Loadmon.GetServerHardwareByName:output_type -> protocol.ServerHardware
+	66,  // 284: protocol.Loadmon.GetServerHardwareByVirtualSN:output_type -> protocol.ServerHardware
+	66,  // 285: protocol.Loadmon.GetServerHardwareList:output_type -> protocol.ServerHardware
+	4,   // 286: protocol.Loadmon.GetHWDatacenterNames:output_type -> protocol.NameList
+	4,   // 287: protocol.Loadmon.GetHWRackNames:output_type -> protocol.NameList
+	65,  // 288: protocol.Loadmon.GetBladeEnclosureByName:output_type -> protocol.BladeEnclosure
+	65,  // 289: protocol.Loadmon.GetBladeEnclosureBySN:output_type -> protocol.BladeEnclosure
+	7,   // 290: protocol.Loadmon.RegisterWorkProcess:output_type -> protocol.StatusWork
+	1,   // 291: protocol.Loadmon.GetClusterSprRecords:output_type -> protocol.RegisterEndpoint
+	241, // [241:292] is the sub-list for method output_type
+	190, // [190:241] is the sub-list for method input_type
+	190, // [190:190] is the sub-list for extension type_name
+	190, // [190:190] is the sub-list for extension extendee
+	0,   // [0:190] is the sub-list for field type_name
 }
 
 func init() { file_vm_proto_init() }
@@ -14778,7 +14948,7 @@ func file_vm_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_vm_proto_rawDesc), len(file_vm_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   102,
+			NumMessages:   103,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -251,6 +251,7 @@ func SaveVMRecord(cl *vsphere.Cluster, clusterId int64, currentTime time.Time) {
 			srvSpr.TypeWork = cl.TypeWork //запоминаем режим работы по кластеру
 			o.Update(&srvSpr)             //обновляем ссылку в справочнике серверов
 		}
+		saveVMwareTags(o, models.VMwareTagObjectVM, serverId, vm.Vcenter, vm.Datacenter, vm.Cluster, vm.Name, vm.Tags, vm.TagsLoaded)
 
 		// Дата суточной записи должна совпадать с датой запуска ночного
 		// сохранения (currentTime), а не с моментом обработки конкретной VM:

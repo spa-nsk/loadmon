@@ -165,6 +165,7 @@ func SaveHostRecord(cl *vsphere.Cluster, clusterId int64, currentTime time.Time)
 		}
 
 		serverSprRecord := models.ServerSprRecords{Id: serverId}
+		saveVMwareTags(o, models.VMwareTagObjectHost, serverId, host.Vcenter, host.Datacenter, host.Cluster, host.Name, host.Tags, host.TagsLoaded)
 
 		// Stage 1 доработки хранения сетевых интерфейсов (см. CHANGELOG.md,
 		// запись про ServerNetworkInterface): дополнительно, не заменяя
