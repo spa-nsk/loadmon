@@ -33,3 +33,12 @@ func TestAutoRackMapPositionsTreatsDuplicateAsUnplaced(t *testing.T) {
 		seen[key] = true
 	}
 }
+
+func TestRackMapExactCoordKeyDistinguishesHalfCells(t *testing.T) {
+	if rackMapExactCoordKey(0.5, 0) == rackMapExactCoordKey(1.0, 0) {
+		t.Fatal("координаты 0.5 и 1.0 должны считаться разными клетками")
+	}
+	if rackMapExactCoordKey(0.5, 1.5) != rackMapExactCoordKey(0.5, 1.5) {
+		t.Fatal("одинаковые координаты должны давать одинаковый ключ")
+	}
+}

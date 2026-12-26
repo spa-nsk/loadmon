@@ -115,7 +115,7 @@ func (this *MainController) SprDatacenterSiteRackMap() {
 	for _, r := range racks {
 		if r.MapX >= 0 && r.MapY >= 0 {
 			placedCount++
-			uniqueCells[[2]int64{int64(math.Round(r.MapX)), int64(math.Round(r.MapY))}] = true
+			uniqueCells[rackMapExactCoordKey(r.MapX, r.MapY)] = true
 		}
 	}
 	anyPlaced := placedCount > 0 && !(placedCount == n && len(uniqueCells) == 1)
@@ -136,15 +136,25 @@ func (this *MainController) SprDatacenterSiteRackMap() {
 	}
 	data.MapFilled = anyPlaced
 
-	occupied := map[[2]int64]bool{}
+	// Для сохранения явных координат используем точный ключ (включая
+	// полклетки). Для автозаполнения свободных целых клеток отдельно
+	// помечаем занятые целые клетки: иначе шкаф на 0.5 мог бы быть ошибочно
+	// принят за дубль шкафа на 1.0 и переставлен.
+	exactOccupied := map[[2]int64]bool{}
 	keepPos := make([]bool, len(racks))
 	for i, r := range racks {
 		if anyPlaced && r.MapX >= 0 && r.MapY >= 0 {
-			key := [2]int64{int64(math.Round(r.MapX)), int64(math.Round(r.MapY))}
-			if !occupied[key] {
-				occupied[key] = true
+			key := rackMapExactCoordKey(r.MapX, r.MapY)
+			if !exactOccupied[key] {
+				exactOccupied[key] = true
 				keepPos[i] = true
 			}
+		}
+	}
+	occupied := map[[2]int64]bool{}
+	for i, r := range racks {
+		if keepPos[i] {
+			occupied[[2]int64{int64(math.Round(r.MapX)), int64(math.Round(r.MapY))}] = true
 		}
 	}
 	auto := autoRackMapPositions(n, data.MapWidth, data.MapHeight, occupied)
@@ -348,6 +358,10 @@ func clampRackMapEdge(v, limit float64) float64 {
 
 // clampRackMapCoord ограничивает координату диапазоном [0, limit)
 // (дробную часть сохраняем: сетка редактора допускает полклетки).
+func rackMapExactCoordKey(x, y float64) [2]int64 {
+	return [2]int64{int64(math.Round(x * 1000000)), int64(math.Round(y * 1000000))}
+}
+
 func clampRackMapCoord(v, limit float64) float64 {
 	if v < 0 {
 		return 0
