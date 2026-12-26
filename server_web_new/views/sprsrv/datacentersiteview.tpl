@@ -706,14 +706,34 @@
                 if (r.powerAvgW > maxPower) maxPower = r.powerAvgW;
             });
         }
-        // стеллаж - справа от группы шкафов, габариты каждой секции как у шкафа 42U (на клетку по ширине)
-        var su = 0;
+        // Стеллаж: если для него сохранены координаты — используем их (позиция
+        // и поворот); иначе прежнее размещение справа от группы шкафов.
+        var su = 0, anyAutoShelf = false, shelfRight = 0, shelfBottom = 0;
         g.shelves.forEach(function (r) {
             packShelf(r);
-            r.gi = (g.gridCols ? g.gridCols + 0.6 : 0.15) + su; r.gj = Math.floor((g.rows - 1) / 2);
+            if (r.mapX >= 0 && r.mapY >= 0) {
+                r.gi = r.mapX; r.gj = r.mapY; r.shelfExplicit = true;
+            } else {
+                r.gi = (g.gridCols ? g.gridCols + 0.6 : 0.15) + su;
+                r.gj = Math.floor((g.rows - 1) / 2);
+                r.shelfExplicit = false;
+                anyAutoShelf = true;
+            }
+            var sb = shelfBBox(r);
+            if (r.shelfExplicit) {
+                shelfRight = Math.max(shelfRight, r.gi + sb.w);
+                shelfBottom = Math.max(shelfBottom, r.gj + sb.h);
+            }
             su += r.units;
         });
-        g.w = g.gridCols ? g.gridCols + (su ? 0.6 + su : 0) : su + 0.3;   // ширина блока с учётом стеллажа
+        if (g.gridCols) {
+            g.w = g.gridCols + (anyAutoShelf ? 0.6 + su : 0);
+            if (shelfRight > g.w) g.w = shelfRight;
+        } else {
+            g.w = anyAutoShelf ? su + 0.3 : Math.max(shelfRight, 0.3);
+        }
+        if (shelfBottom > g.rows) g.rows = shelfBottom;
+        if (g.w < 0.3) g.w = 0.3;
     });
     // блоки площадок: до 3 в ряд, между ними промежутки под линии связи; cols/rows - габариты всей сцены
     var GAP_X = 3.4, GAP_Y = 3.4, PER_ROW = 3;
@@ -734,9 +754,35 @@
     // отдельные рисуемые объекты: шкафы и секции стеллажа (у секции - свой центр для сортировки по глубине)
     var items3d = [];
     racks.forEach(function (r) { items3d.push({ r: r, shelfUnit: -1, ca: r.gi + 0.5, cb: r.gj + 0.5 }); });
-    shelves.forEach(function (r) { for (var u = 0; u < r.units; u++) items3d.push({ r: r, shelfUnit: u, ca: r.gi + u + 0.5, cb: r.gj + 0.5 }); });
+    shelves.forEach(function (r) { for (var u = 0; u < r.units; u++) { var c = shelfUnitCell(r, u); items3d.push({ r: r, shelfUnit: u, ca: c[0] + 0.5, cb: c[1] + 0.5 }); } });
 
     var FW = 0.60, FD = 0.80;          // размеры шкафа в клетках (ширина 600, глубина 1000 при клетке 1.2 м)
+
+    // ---- геометрия стеллажа: секции, поворот и габариты в клетках ----
+    function shelfRotDeg(r) {
+        var v = ((Number(r && r.rot) || 0) % 360 + 360) % 360;
+        return v - v % 90;
+    }
+    function shelfBBox(r) {
+        var n = Math.max(1, Number(r && r.units) || 1);
+        var rot = shelfRotDeg(r);
+        return (rot === 90 || rot === 270) ? { w: 1, h: n } : { w: n, h: 1 };
+    }
+    function shelfUnitCell(r, u) {
+        var n = Math.max(1, Number(r && r.units) || 1), rot = shelfRotDeg(r);
+        if (rot === 90) return [r.gi, r.gj + u];
+        if (rot === 180) return [r.gi + (n - 1 - u), r.gj];
+        if (rot === 270) return [r.gi, r.gj + (n - 1 - u)];
+        return [r.gi + u, r.gj];
+    }
+    function shelfFootprint(r, u) {
+        var cell = shelfUnitCell(r, u), rot = shelfRotDeg(r), vert = (rot === 90 || rot === 270);
+        var sw = vert ? FD : FW, sd = vert ? FW : FD;
+        return {
+            a0: cell[0] + (1 - sw) / 2, a1: cell[0] + (1 - sw) / 2 + sw,
+            b0: cell[1] + (1 - sd) / 2, b1: cell[1] + (1 - sd) / 2 + sd
+        };
+    }
     // выбранный/наведённый объект: { r, u } где u = -1 для шкафа, 0..N-1 для секции стеллажа
     var selected = null, hovered = null, hoverCorner = -1;
     var polys = [];                    // силуэты для hit-test: {r, u, pts}
@@ -824,7 +870,12 @@
     }
     function refreshItems3d() {
         items3d.forEach(function (it) {
-            if (it.shelfUnit < 0 && !it.r.shelf) { it.ca = it.r.gi + 0.5; it.cb = it.r.gj + 0.5; }
+            if (it.shelfUnit >= 0) {
+                var c = shelfUnitCell(it.r, it.shelfUnit);
+                it.ca = c[0] + 0.5; it.cb = c[1] + 0.5;
+            } else if (!it.r.shelf) {
+                it.ca = it.r.gi + 0.5; it.cb = it.r.gj + 0.5;
+            }
         });
     }
     function editShowStatus(text, kind) {
@@ -836,11 +887,20 @@
     }
     function editMapPayload(width, height) {
         var W = width || DATA.mapWidth || cols, H = height || DATA.mapHeight || rows;
+        // В payload входят обычные шкафы и стеллаж, если он уже размещён
+        // (сохранённые координаты или пользователь его перемещал/вращал).
+        var list = racks.filter(function (r) { return !r.shelf; })
+            .concat(shelves.filter(function (r) { return r.shelfExplicit; }));
+        list.forEach(function (r) {
+            var b = r.shelf ? shelfBBox(r) : { w: 1, h: 1 };
+            W = Math.max(W, r.gi + b.w);
+            H = Math.max(H, r.gj + b.h);
+        });
+        W = Math.max(1, Math.round(W)); H = Math.max(1, Math.round(H));
         return {
-            width: Math.round(W), height: Math.round(H),
+            width: W, height: H,
             entranceX: entrance.x, entranceY: entrance.y,
-            racks: racks.filter(function (r) { return !r.shelf; })
-                .map(function (r) { return { id: r.id, x: r.gi, y: r.gj, rot: r.rot || 0 }; })
+            racks: list.map(function (r) { return { id: r.id, x: r.gi, y: r.gj, rot: r.rot || 0 }; })
         };
     }
     function editAutoLayout() {
@@ -864,14 +924,30 @@
     }
 
     // ---- изменение размеров площадки перетаскиванием граней пола ----------
-    function editMaxRackX() { var m = 0; racks.forEach(function (r) { if (!r.shelf) m = Math.max(m, r.gi); }); return m; }
-    function editMaxRackY() { var m = 0; racks.forEach(function (r) { if (!r.shelf) m = Math.max(m, r.gj); }); return m; }
+    // Возвращаем не индекс клетки, а правую/нижнюю границу в клетках: для
+    // обычного шкафа это gi+1, для стеллажа — gi + ширина его габарита.
+    function editMaxRackX() {
+        var m = 0;
+        racks.forEach(function (r) { if (!r.shelf) m = Math.max(m, r.gi + 1); });
+        shelves.forEach(function (r) { if (r.shelfExplicit) { var b = shelfBBox(r); m = Math.max(m, r.gi + b.w); } });
+        return m;
+    }
+    function editMaxRackY() {
+        var m = 0;
+        racks.forEach(function (r) { if (!r.shelf) m = Math.max(m, r.gj + 1); });
+        shelves.forEach(function (r) { if (r.shelfExplicit) { var b = shelfBBox(r); m = Math.max(m, r.gj + b.h); } });
+        return m;
+    }
     function editMinRackX() {
-        var m = 1e9; racks.forEach(function (r) { if (!r.shelf) m = Math.min(m, r.gi); });
+        var m = 1e9;
+        racks.forEach(function (r) { if (!r.shelf) m = Math.min(m, r.gi); });
+        shelves.forEach(function (r) { if (r.shelfExplicit) m = Math.min(m, r.gi); });
         return m === 1e9 ? 0 : m;
     }
     function editMinRackY() {
-        var m = 1e9; racks.forEach(function (r) { if (!r.shelf) m = Math.min(m, r.gj); });
+        var m = 1e9;
+        racks.forEach(function (r) { if (!r.shelf) m = Math.min(m, r.gj); });
+        shelves.forEach(function (r) { if (r.shelfExplicit) m = Math.min(m, r.gj); });
         return m === 1e9 ? 0 : m;
     }
     // Сдвиг всех координат по оси (при перетаскивании левой/задней грани:
@@ -879,11 +955,13 @@
     function editShiftRacksX(dx) {
         if (!dx) return;
         racks.forEach(function (r) { if (!r.shelf) r.gi = Math.max(0, r.gi + dx); });
+        shelves.forEach(function (r) { r.gi = Math.max(0, r.gi + dx); });
         entrance.x = Math.max(0, entrance.x + dx);
     }
     function editShiftRacksY(dy) {
         if (!dy) return;
         racks.forEach(function (r) { if (!r.shelf) r.gj = Math.max(0, r.gj + dy); });
+        shelves.forEach(function (r) { r.gj = Math.max(0, r.gj + dy); });
         entrance.y = Math.max(0, entrance.y + dy);
     }
     // Применить новые габариты плана: пересчитать пол, камеру и масштаб сцены.
@@ -892,16 +970,38 @@
         // (проверяется в editResizeByEdge); сверху искусственных пределов нет.
         w = Math.max(1, Math.round(w));
         h = Math.max(1, Math.round(h));
-        if (w === (DATA.mapWidth || cols) && h === (DATA.mapHeight || rows)) return;
         DATA.mapWidth = w; DATA.mapHeight = h;
         DATA.mapEnabled = true;
-        cols = w; rows = h;
+        cols = 0; rows = 0;
         groups.forEach(function (g) {
             g.gridCols = w; g.rows = h; g.ox = 0; g.oy = 0;
-            var su = 0;
-            g.shelves.forEach(function (r) { packShelf(r); su += r.units; r.gi = (w ? w + 0.6 : 0.15) + su; r.gj = Math.floor((h - 1) / 2); });
-            g.w = w + (su ? 0.6 + su : 0);
+            var su = 0, anyAutoShelf = false, shelfRight = 0, shelfBottom = 0;
+            g.shelves.forEach(function (r) {
+                packShelf(r);
+                if (!r.shelfExplicit) {
+                    r.gi = (w ? w + 0.6 : 0.15) + su;
+                    r.gj = Math.floor((h - 1) / 2);
+                    anyAutoShelf = true;
+                }
+                var sb = shelfBBox(r);
+                if (r.shelfExplicit) {
+                    shelfRight = Math.max(shelfRight, r.gi + sb.w);
+                    shelfBottom = Math.max(shelfBottom, r.gj + sb.h);
+                }
+                su += r.units;
+            });
+            if (w) {
+                g.w = w + (anyAutoShelf ? 0.6 + su : 0);
+                if (shelfRight > g.w) g.w = shelfRight;
+            } else {
+                g.w = anyAutoShelf ? su + 0.3 : Math.max(shelfRight, 0.3);
+            }
+            if (shelfBottom > g.rows) g.rows = shelfBottom;
+            cols = Math.max(cols, g.ox + g.w);
+            rows = Math.max(rows, g.oy + g.rows);
         });
+        if (!cols) cols = w;
+        if (!rows) rows = h;
         racks.forEach(function (r) { if (!r.shelf) { r.gi = Math.min(r.gi, w - 1); r.gj = Math.min(r.gj, h - 1); } });
         entrance.x = Math.min(entrance.x, w);
         entrance.y = Math.min(entrance.y, h);
@@ -949,9 +1049,9 @@
     function editResizeByEdge(edge, g) {
         var W = DATA.mapWidth || cols, H = DATA.mapHeight || rows;
         if (edge === 'x1') {
-            editApplySize(Math.max(editMaxRackX() + 1, Math.round(g.a)), H);
+            editApplySize(Math.max(editMaxRackX(), Math.round(g.a)), H);
         } else if (edge === 'y1') {
-            editApplySize(W, Math.max(editMaxRackY() + 1, Math.round(g.b)));
+            editApplySize(W, Math.max(editMaxRackY(), Math.round(g.b)));
         } else if (edge === 'x0') {
             var d = Math.round(g.a);            // >0 — сузить слева, <0 — расширить влево
             if (d > 0) {
@@ -1492,6 +1592,10 @@
         return Math.max(5.5, Math.min(G.s * 0.19, 8));
     }
     function rackHandlePoint(r) {
+        if (r && r.shelf) {
+            var sb = shelfBBox(r);
+            return P(r.gi + sb.w / 2, r.gj + sb.h / 2, hz(r) + 0.01);
+        }
         var w = rackTopCorner(r);
         var cx = r.gi + 0.5, cy = r.gj + 0.5;
         // Небольшой отступ от ближайшего угла к центру крышки: иконка лежит
@@ -1499,6 +1603,17 @@
         var a = w[0] + (cx - w[0]) * 0.08;
         var b = w[1] + (cy - w[1]) * 0.08;
         return P(a, b, hz(r) + 0.01);
+    }
+    function shelfSetRotation(r, nr) {
+        if (!r) return;
+        if (!r.shelf) { r.rot = nr; return; }
+        var oldB = shelfBBox(r);
+        var cx = r.gi + oldB.w / 2, cy = r.gj + oldB.h / 2;
+        r.rot = nr;
+        var nb = shelfBBox(r);
+        r.gi = cx - nb.w / 2;
+        r.gj = cy - nb.h / 2;
+        r.shelfExplicit = true;
     }
     function drawRackRot(r) {
         var H = hz(r), c = rackFootprint(r), cx = r.gi + 0.5, cy = r.gj + 0.5;
@@ -1573,7 +1688,7 @@
     // маркеры поворота на крышке у ближних верхних углов шкафов (только в редакторе)
     function drawRackRotHandles() {
         if (!EDIT) return;
-        racks.forEach(function (r) {
+        racks.concat(shelves).forEach(function (r) {
             var p = rackHandlePoint(r);
             var rad = rackHandleRadius();
             ctx.save();
@@ -1589,10 +1704,11 @@
     function editRackHandleAt(x, y) {
         if (!EDIT) return null;
         var hitR = rackHandleRadius() + 5;
-        for (var i = 0; i < racks.length; i++) {
-            var p = rackHandlePoint(racks[i]);
+        var allHandle = racks.concat(shelves);
+        for (var i = 0; i < allHandle.length; i++) {
+            var p = rackHandlePoint(allHandle[i]);
             var dx = x - p[0], dy = y - p[1];
-            if (dx * dx + dy * dy <= hitR * hitR) return racks[i];
+            if (dx * dx + dy * dy <= hitR * hitR) return allHandle[i];
         }
         return null;
     }
@@ -1794,8 +1910,8 @@
         var H = G.s * 1.55;                                      // высота как у шкафа 42U (hz)
         var post = Math.max(1.6, G.s * 0.05);
         var zs = H * 0.2, tb = H * 0.022;                         // шаг полок и толщина балки
-        var a0 = r.gi + u + (1 - FW) / 2, a1 = a0 + FW;
-        var b0 = r.gj + (1 - FD) / 2, b1 = b0 + FD;
+        var sf = shelfFootprint(r, u);
+        var a0 = sf.a0, a1 = sf.a1, b0 = sf.b0, b1 = sf.b1;
         poly([P(a0 - 0.05, b0 + 0.05, 0), P(a1 + 0.12, b0 + 0.05, 0), P(a1 + 0.12, b1 + 0.1, 0), P(a0 - 0.05, b1 + 0.1, 0)], 'rgba(0,0,0,0.28)');
         var line = function (x, y, z0, z1, col, w) {
             var p0 = P(x, y, z0), p1 = P(x, y, z1);
@@ -2050,8 +2166,10 @@
             var hr = editRackHandleAt(x, y);
             if (hr) {
                 var gH = groundAtScreen(x, y);
-                editDrag = { type: 'rotate', r: hr, cx: hr.gi + 0.5, cy: hr.gj + 0.5,
-                    a0: Math.atan2(gH.b - (hr.gj + 0.5), gH.a - (hr.gi + 0.5)), r0: hr.rot || 0,
+                var hb = hr.shelf ? shelfBBox(hr) : { w: 1, h: 1 };
+                var hcx = hr.gi + hb.w / 2, hcy = hr.gj + hb.h / 2;
+                editDrag = { type: 'rotate', r: hr, cx: hcx, cy: hcy,
+                    a0: Math.atan2(gH.b - hcy, gH.a - hcx), r0: hr.rot || 0,
                     sx: x, sy: y, moved: false };
                 canvas.style.cursor = 'grabbing';
                 e.preventDefault();
@@ -2071,7 +2189,7 @@
                 return;
             }
             var hR = pick(x, y);
-            if (hR && !hR.r.shelf) {
+            if (hR) {
                 var gR = groundAtScreen(x, y);
                 editDrag = { type: 'rack', r: hR.r, dx: gR.a - hR.r.gi, dy: gR.b - hR.r.gj };
                 selected = hR;
@@ -2093,8 +2211,10 @@
         var x = e.clientX - rect.left, y = e.clientY - rect.top;
         if (editDrag) {
             var g = groundAtScreen(x, y);
-            var W = DATA.mapWidth || cols, H = DATA.mapHeight || rows;
-            function snap(v, max) { return Math.max(0, Math.min(max - 1, Math.round(v * 2) / 2)); }
+            var isShelf = !!(editDrag.r && editDrag.r.shelf);
+            var W = isShelf ? cols : (DATA.mapWidth || cols), H = isShelf ? rows : (DATA.mapHeight || rows);
+            function snap(v, max) { return Math.max(0, Math.min(Math.max(0, max - 1), Math.round(v * 2) / 2)); }
+            function snapBox(v, size, max) { return Math.max(0, Math.min(Math.max(0, max - size), Math.round(v * 2) / 2)); }
             if (editDrag.type === 'rotate') {
                 if (!editDrag.moved && Math.abs(x - editDrag.sx) + Math.abs(y - editDrag.sy) > 4) editDrag.moved = true;
                 var ang = Math.atan2(g.b - editDrag.cy, g.a - editDrag.cx);
@@ -2103,7 +2223,8 @@
                 while (da < -Math.PI) da += 2 * Math.PI;
                 var steps = Math.round(da / (Math.PI / 2));
                 var nr = ((editDrag.r0 + steps * 90) % 360 + 360) % 360;
-                editDrag.r.rot = nr;
+                shelfSetRotation(editDrag.r, nr);
+                refreshItems3d();
                 render();
                 return;
             }
@@ -2113,8 +2234,15 @@
                 return;
             }
             if (editDrag.type === 'rack') {
-                editDrag.r.gi = snap(g.a - editDrag.dx, W);
-                editDrag.r.gj = snap(g.b - editDrag.dy, H);
+                if (editDrag.r.shelf) {
+                    editDrag.r.shelfExplicit = true;
+                    var sb = shelfBBox(editDrag.r);
+                    editDrag.r.gi = snapBox(g.a - editDrag.dx, sb.w, W);
+                    editDrag.r.gj = snapBox(g.b - editDrag.dy, sb.h, H);
+                } else {
+                    editDrag.r.gi = snap(g.a - editDrag.dx, W);
+                    editDrag.r.gj = snap(g.b - editDrag.dy, H);
+                }
                 refreshItems3d();
             } else if (editDrag.type === 'entrance') {
                 snapEntranceToEdge(g.a, g.b);
@@ -2134,10 +2262,18 @@
     window.addEventListener('mouseup', function (e) {
         if (editDrag) {
             if (editDrag.type === 'rotate' && !editDrag.moved && editDrag.r) {
-                editDrag.r.rot = ((editDrag.r.rot || 0) + 90) % 360;
+                shelfSetRotation(editDrag.r, ((editDrag.r.rot || 0) + 90) % 360);
+                refreshItems3d();
             }
+            var shelfChanged = !!(editDrag.r && editDrag.r.shelf &&
+                (editDrag.type === 'rack' || editDrag.type === 'rotate'));
             editDrag = null;
             canvas.style.cursor = 'grab';
+            if (shelfChanged) {
+                // Пересчитать габариты пола/сетки после перемещения или поворота
+                // стеллажа, чтобы он не оказался за пределами площадки.
+                editApplySize(DATA.mapWidth || cols, DATA.mapHeight || rows);
+            }
             render();
             return;
         }
