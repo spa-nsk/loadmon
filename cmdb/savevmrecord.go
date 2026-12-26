@@ -19,6 +19,13 @@ import (
 // 65535 параметров, а память ограничена размером чанка, а не всем рядом Perf.
 const vmPerfInsertBatch = 500
 
+// vmLogContext возвращает единый контекст ВМ для диагностических сообщений
+// суточного сохранения: имя, vcenter, датацентр, кластер и хост.
+func vmLogContext(vm vsphere.VMPoint) string {
+	return fmt.Sprintf("VM=%q vcenter=%q datacenter=%q cluster=%q host=%q",
+		vm.Name, vm.Vcenter, vm.Datacenter, vm.Cluster, vm.HostName)
+}
+
 func SaveVMRecord(cl *vsphere.Cluster, clusterId int64, currentTime time.Time) {
 
 	if cl == nil {
@@ -105,12 +112,12 @@ func SaveVMRecord(cl *vsphere.Cluster, clusterId int64, currentTime time.Time) {
 			insightVm.Time = time.Now().Local()
 			num, err := o.Insert(&insightVm)
 			if err != nil {
-				saveLog.Println("\t\t\t\tОшибка вставки записи в таблицу insight_vm", err, num)
+				saveLog.Println("\t\t\t\tОшибка вставки записи в таблицу insight_vm", vmLogContext(vm), err, num)
 			}
 		} else {
 			num, err := o.Update(&insightVm)
 			if err != nil {
-				saveLog.Println("\t\t\t\tОшибка обновления записи в таблице insight_vm", err, num)
+				saveLog.Println("\t\t\t\tОшибка обновления записи в таблице insight_vm", vmLogContext(vm), err, num)
 			}
 		}
 
@@ -122,8 +129,8 @@ func SaveVMRecord(cl *vsphere.Cluster, clusterId int64, currentTime time.Time) {
 				return
 			}
 			if _, err := o.InsertMulti(len(insightPerfBatch), insightPerfBatch); err != nil {
-				saveLog.Printf("\t\t\t\tОшибка пакетной вставки записей в таблицу insight_vm_perf: VM=%s batch=%d: %v",
-					vm.Name, len(insightPerfBatch), err)
+				saveLog.Printf("\t\t\t\tОшибка пакетной вставки записей в таблицу insight_vm_perf: %s batch=%d: %v",
+					vmLogContext(vm), len(insightPerfBatch), err)
 			}
 			insightPerfBatch = insightPerfBatch[:0]
 		}
@@ -173,34 +180,42 @@ func SaveVMRecord(cl *vsphere.Cluster, clusterId int64, currentTime time.Time) {
 			continue
 		}
 
+		// max/avg считаются накоплением float. При постоянной нагрузке среднее
+		// может оказаться на уровне 1e-12 больше максимума из-за округления -
+		// значения выводятся полностью, чтобы отличить это от реального
+		// расхождения (например, когда среднее не поделено на PerfCount).
 		if rec.Cpu_usage_maximum < rec.Cpu_usage_average {
-			saveLog.Println("\t\t\t\trec.Cpu_usage_maximum < rec.Cpu_usage_average", vm.Name, vm.HostName)
+			saveLog.Printf("\t\t\t\t%s rec.Cpu_usage_maximum < rec.Cpu_usage_average: max=%v avg=%v min=%v delta=%v perf=%d PerfCount=%d",
+				vmLogContext(vm), rec.Cpu_usage_maximum, rec.Cpu_usage_average, rec.Cpu_usage_minimum,
+				rec.Cpu_usage_average-rec.Cpu_usage_maximum, len(vm.Perf), vm.PerfCount)
 		}
 		if rec.Mem_usage_maximum < rec.Mem_usage_average {
-			saveLog.Println("\t\t\t\trec.Mem_usage_maximum < rec.Mem_usage_average", vm.Name, vm.HostName)
+			saveLog.Printf("\t\t\t\t%s rec.Mem_usage_maximum < rec.Mem_usage_average: max=%v avg=%v min=%v delta=%v perf=%d PerfCount=%d",
+				vmLogContext(vm), rec.Mem_usage_maximum, rec.Mem_usage_average, rec.Mem_usage_minimum,
+				rec.Mem_usage_average-rec.Mem_usage_maximum, len(vm.Perf), vm.PerfCount)
 		}
 		if rec.Cpu_usage_maximum > 100.0 {
-			saveLog.Println("\t\t\t\trec.Cpu_usage_maximum > 100.0", vm.Name, vm.HostName)
+			saveLog.Printf("\t\t\t\t%s rec.Cpu_usage_maximum > 100.0: %.9f", vmLogContext(vm), rec.Cpu_usage_maximum)
 		}
 
 		if rec.Cpu_usage_average > 100.0 {
-			saveLog.Println("\t\t\t\trec.Cpu_usage_average > 100.0", vm.Name, vm.HostName)
+			saveLog.Printf("\t\t\t\t%s rec.Cpu_usage_average > 100.0: %.9f", vmLogContext(vm), rec.Cpu_usage_average)
 		}
 
 		if rec.Cpu_usage_minimum > 100.0 {
-			saveLog.Println("\t\t\t\trec.Cpu_usage_minimum > 100.0", vm.Name, vm.HostName)
+			saveLog.Printf("\t\t\t\t%s rec.Cpu_usage_minimum > 100.0: %.9f", vmLogContext(vm), rec.Cpu_usage_minimum)
 		}
 
 		if rec.Mem_usage_maximum > 100.0 {
-			saveLog.Println("\t\t\t\trec.Mem_usage_maximum > 100.0", vm.Name, vm.HostName)
+			saveLog.Printf("\t\t\t\t%s rec.Mem_usage_maximum > 100.0: %.9f", vmLogContext(vm), rec.Mem_usage_maximum)
 		}
 
 		if rec.Mem_usage_average > 100.0 {
-			saveLog.Println("\t\t\t\trec.Mem_usage_average > 100.0", vm.Name, vm.HostName)
+			saveLog.Printf("\t\t\t\t%s rec.Mem_usage_average > 100.0: %.9f", vmLogContext(vm), rec.Mem_usage_average)
 		}
 
 		if rec.Mem_usage_minimum > 100.0 {
-			saveLog.Println("\t\t\t\trec.Mem_usage_minimum > 100.0", vm.Name, vm.HostName)
+			saveLog.Printf("\t\t\t\t%s rec.Mem_usage_minimum > 100.0: %.9f", vmLogContext(vm), rec.Mem_usage_minimum)
 		}
 
 		vmSpr := models.VMSprRecord{Vcenter: vm.Vcenter, Vm_Uuid: vm.UUID, Vm_InstanceUuid: vm.InstanceUUID}
@@ -218,7 +233,7 @@ func SaveVMRecord(cl *vsphere.Cluster, clusterId int64, currentTime time.Time) {
 		err = o.Read(&vmSpr, "Id") //читаем запись в справочнике по id виртуальной машины
 
 		if err != nil {
-			saveLog.Println("\t\t\t\tОшибка поиска виртуальной машины с Id=", VMSprId, "в справочнике виртуальных машин: ", err)
+			saveLog.Println("\t\t\t\tОшибка поиска виртуальной машины с Id=", VMSprId, "в справочнике виртуальных машин: ", vmLogContext(vm), err)
 			continue
 		}
 		srvSpr.Id = vmSpr.ServerId
@@ -235,11 +250,11 @@ func SaveVMRecord(cl *vsphere.Cluster, clusterId int64, currentTime time.Time) {
 		srvSpr.Datacenter = vm.Datacenter
 		srvSpr.Cluster = vm.Cluster
 		if err != nil {
-			saveLog.Println("\t\t\t\tОшибка поиска сервера Id=", vmSpr.ServerId, "в справочнике серверов: ", err)
+			saveLog.Println("\t\t\t\tОшибка поиска сервера Id=", vmSpr.ServerId, "в справочнике серверов: ", vmLogContext(vm), err)
 			srvSpr.VMSprId = VMSprId
 			err = models.ServerSprQS(o).Filter("VMSprId", srvSpr.VMSprId).Limit(1).One(&srvSpr) //читаем запись в справочнике по serverid сервера
 			if err != nil {
-				saveLog.Println("\t\t\t\tОшибка поиска сервера VMSprId=", VMSprId, "в справочнике серверов: ", err)
+				saveLog.Println("\t\t\t\tОшибка поиска сервера VMSprId=", VMSprId, "в справочнике серверов: ", vmLogContext(vm), err)
 			} else {
 				o.Read(&vmSpr, "Id")
 				vmSpr.ServerId = srvSpr.Id
@@ -266,7 +281,7 @@ func SaveVMRecord(cl *vsphere.Cluster, clusterId int64, currentTime time.Time) {
 
 		if err != nil {
 			insertErrors++
-			saveLog.Println("\t\t\t\tОшибка записи данных по виртуальной машине: ", err)
+			saveLog.Println("\t\t\t\tОшибка записи данных по виртуальной машине: ", vmLogContext(vm), err)
 			continue
 		}
 		saved++
@@ -569,7 +584,7 @@ func saveVMSprTx(o orm.Ormer, vm vsphere.VMPoint, cl *vsphere.Cluster, vmSpr *mo
 	//поиск в справочнике виртуальных машин
 	trn, err := beginNightlyTx(o)
 	if err != nil {
-		saveLog.Println("\t\t\t\tОшибка начала транзакции справочника виртуальных машин: ", vm.Name, err)
+		saveLog.Println("\t\t\t\tОшибка начала транзакции справочника виртуальных машин: ", vmLogContext(vm), err)
 		return 0, 0, false
 	}
 	defer trn.RollbackUnlessCommit()
@@ -578,20 +593,24 @@ func saveVMSprTx(o orm.Ormer, vm vsphere.VMPoint, cl *vsphere.Cluster, vmSpr *mo
 	// затем по естественному ключу. При совпадении по BIOS CopyVmToSprVm
 	// обновит Instance UUID в записи.
 	found := false
+	foundBy := ""
 	if strings.TrimSpace(vmSpr.Vm_InstanceUuid) != "" {
 		if e := trn.Read(vmSpr, "Vcenter", "Vm_InstanceUuid"); e == nil {
 			found = true
+			foundBy = "instance_uuid"
 		}
 	}
 	if !found && strings.TrimSpace(vmSpr.Vm_Uuid) != "" {
 		if e := trn.Read(vmSpr, "Vcenter", "Vm_Uuid"); e == nil {
 			found = true
+			foundBy = "bios_uuid"
 		}
 	}
 	if !found {
 		vmSpr.KeyName = fmt.Sprintf("%s/%s/%s/%s", vm.Vcenter, vm.Datacenter, vm.Cluster, vm.Name)
 		if e := trn.Read(vmSpr, "KeyName"); e == nil {
 			found = true
+			foundBy = "key_name"
 		}
 	}
 	if !found {
@@ -606,7 +625,7 @@ func saveVMSprTx(o orm.Ormer, vm vsphere.VMPoint, cl *vsphere.Cluster, vmSpr *mo
 		vmSpr.ClusterId = cl.ClusterID
 		VMSprId, err = trn.Insert(vmSpr) //вставляем новую запись в справочник
 		if err != nil {                  //ошибка вставки новой записи, видимо она уже есть
-			saveLog.Println("\t\t\t\tОшибка сохранения в справочник виртуальных машин: ", err)
+			saveLog.Printf("\t\t\t\tОшибка сохранения в справочник виртуальных машин: %s key_name=%q: %v", vmLogContext(vm), vmSpr.KeyName, err)
 			return 0, 0, false
 		}
 		CopyVmToSprSrv(vm, srvSpr) //копируем данные в структуру о сервере
@@ -624,13 +643,13 @@ func saveVMSprTx(o orm.Ormer, vm vsphere.VMPoint, cl *vsphere.Cluster, vmSpr *mo
 		srvSpr.CreatorUser = 10002
 		serverId, err = trn.Insert(srvSpr)
 		if err != nil {
-			saveLog.Println("\t\t\t\tОшибка вставки в справочник серверов: ", err)
+			saveLog.Println("\t\t\t\tОшибка вставки в справочник серверов: ", vmLogContext(vm), err)
 			return 0, 0, false
 		}
 		vmSpr.Id = VMSprId
 		err = trn.Read(vmSpr, "Id") //читаем запись в справочнике по id сервера
 		if err != nil {
-			saveLog.Println("\t\t\t\tОшибка чтения из справочника виртуальных машин: ", err)
+			saveLog.Println("\t\t\t\tОшибка чтения из справочника виртуальных машин: ", vmLogContext(vm), err)
 			return 0, 0, false
 		}
 		vmSpr.ServerId = serverId
@@ -638,7 +657,7 @@ func saveVMSprTx(o orm.Ormer, vm vsphere.VMPoint, cl *vsphere.Cluster, vmSpr *mo
 		vmSpr.WorkStation = vm.WorkStation
 		_, err = trn.Update(vmSpr)
 		if err != nil {
-			saveLog.Println("\t\t\t\tОшибка обновления справочника виртуальных машин: ", err)
+			saveLog.Printf("\t\t\t\tОшибка обновления справочника виртуальных машин: %s key_name=%q: %v", vmLogContext(vm), vmSpr.KeyName, err)
 			return 0, 0, false
 		}
 	} else { //обновление существующей
@@ -650,7 +669,7 @@ func saveVMSprTx(o orm.Ormer, vm vsphere.VMPoint, cl *vsphere.Cluster, vmSpr *mo
 		_, err = trn.Update(vmSpr) //обновляем запись в справочнике
 		VMSprId = vmSpr.Id
 		if err != nil { //ошибка обновления записи, видимо она уже есть
-			saveLog.Println("\t\t\t\tОшибка обновления в справочнике виртуальных машин: ", err)
+			saveLog.Printf("\t\t\t\tОшибка обновления в справочнике виртуальных машин: %s key_name=%q found_by=%s id=%d: %v", vmLogContext(vm), vmSpr.KeyName, foundBy, vmSpr.Id, err)
 			return 0, 0, false
 		}
 		serverId = vmSpr.ServerId
@@ -660,7 +679,7 @@ func saveVMSprTx(o orm.Ormer, vm vsphere.VMPoint, cl *vsphere.Cluster, vmSpr *mo
 			err = fmt.Errorf("запись помечена к уничтожению (Stat=%d)", models.ServerSprStatDestroy)
 		}
 		if err != nil {
-			saveLog.Println("\t\t\t\tОшибка чтения в справочнике серверов: ", err, "по Id: ", serverId)
+			saveLog.Println("\t\t\t\tОшибка чтения в справочнике серверов: ", vmLogContext(vm), err, "по Id: ", serverId)
 			return 0, 0, false
 		}
 		CopyVmToSprSrv(vm, srvSpr) //копируем данные в структуру о сервере
@@ -672,13 +691,13 @@ func saveVMSprTx(o orm.Ormer, vm vsphere.VMPoint, cl *vsphere.Cluster, vmSpr *mo
 		_, err = trn.Update(srvSpr) //обновление справочника серверов
 
 		if err != nil {
-			saveLog.Println("\t\t\t\tОшибка вставки в справочник серверов: ", err)
+			saveLog.Println("\t\t\t\tОшибка вставки в справочник серверов: ", vmLogContext(vm), err)
 			return 0, 0, false
 		}
 		vmSpr.Id = VMSprId
 		err = trn.Read(vmSpr, "Id") //читаем запись в справочнике по id сервера
 		if err != nil {
-			saveLog.Println("\t\t\t\tОшибка чтения из справочника виртуальных машин: ", err)
+			saveLog.Println("\t\t\t\tОшибка чтения из справочника виртуальных машин: ", vmLogContext(vm), err)
 			return 0, 0, false
 		}
 		vmSpr.ServerId = serverId
@@ -688,12 +707,12 @@ func saveVMSprTx(o orm.Ormer, vm vsphere.VMPoint, cl *vsphere.Cluster, vmSpr *mo
 		vmSpr.ClusterId = cl.ClusterID
 		_, err = trn.Update(vmSpr)
 		if err != nil {
-			saveLog.Println("\t\t\t\tОшибка обновления справочника виртуальных машин: ", err)
+			saveLog.Printf("\t\t\t\tОшибка обновления справочника виртуальных машин: %s key_name=%q: %v", vmLogContext(vm), vmSpr.KeyName, err)
 			return 0, 0, false
 		}
 	}
 	if err = trn.Commit(); err != nil {
-		saveLog.Println("\t\t\t\tОшибка commit справочника виртуальных машин: ", vm.Name, err)
+		saveLog.Println("\t\t\t\tОшибка commit справочника виртуальных машин: ", vmLogContext(vm), err)
 		return 0, 0, false
 	}
 	return VMSprId, serverId, true
