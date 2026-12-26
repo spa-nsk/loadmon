@@ -9,7 +9,7 @@
 <div class="hero-text mb-3 d-flex flex-wrap justify-content-between align-items-start gap-2">
     <div>
         <h2>{{if .EditMode}}Размещение шкафов — {{.SiteName}}{{else if .ITMode}}Оборудование ИТ-системы{{if .HasSystem}} {{.SystemName}}{{end}}{{else if .ShowEquipFilters}}Оборудование площадки/ЦОД{{else}}Оборудование ЦОД {{.SiteName}}{{end}}</h2>
-        <div class="text-muted" id="dvSummary">{{if .EditMode}}Площадка/ЦОД: <b>{{.SiteName}}</b> &middot; шкафов: <b>{{.RackCount}}</b> &middot; 3D-план: перетаскивайте шкафы и точку входа{{else}}{{if .SiteName}}{{.SiteName}} &middot; {{end}}Шкафов: {{.RackCount}}{{end}}</div>
+        <div class="text-muted" id="dvSummary">{{if .EditMode}}Площадка/ЦОД: <b>{{.SiteName}}</b> &middot; шкафов: <b>{{.RackCount}}</b>{{if .HasShelf}} &middot; есть стеллаж (оборудование вне шкафов){{end}} &middot; 3D-план: перетаскивайте шкафы и точку входа{{else}}{{if .SiteName}}{{.SiteName}} &middot; {{end}}Шкафов: {{.RackCount}}{{end}}</div>
     </div>
     {{if .EditMode}}
     <div class="d-flex flex-wrap gap-2">

@@ -216,7 +216,13 @@ func fillDatacenterSiteViewPage(this *MainController, o orm.Ormer, id int64, fla
 	// План считается заданным только если хотя бы один шкаф площадки уже
 	// размещён (MapX/MapY >= 0): иначе площадка рисуется прежней сеткой, а не
 	// «стопкой» шкафов в одной клетке.
-	this.Data["RackCount"] = len(racks)
+	normalRackCount := 0
+	for i := range racks {
+		if racks[i].Name != models.RackCabinetOutsideName {
+			normalRackCount++
+		}
+	}
+	this.Data["RackCount"] = normalRackCount
 	if len(racks) == 0 {
 		flash.Notice("В этой площадке нет шкафов")
 		return

@@ -88,7 +88,17 @@ func (this *MainController) SprDatacenterSiteRackMap() {
 		flash.Error("Шкафы не загружены: %v", err)
 		return
 	}
-	this.Data["RackCount"] = len(racks)
+	normalRacks := make([]models.RackCabinet, 0, len(racks))
+	shelfRacks := make([]models.RackCabinet, 0, 1)
+	for _, r := range racks {
+		if r.Name == models.RackCabinetOutsideName {
+			shelfRacks = append(shelfRacks, r)
+		} else {
+			normalRacks = append(normalRacks, r)
+		}
+	}
+	this.Data["RackCount"] = len(normalRacks)
+	this.Data["HasShelf"] = len(shelfRacks) > 0
 
 	data := dcViewData{SiteId: id, SiteName: site.Name, EditMode: true, MapEnabled: true,
 		Racks: make([]dcViewRack, 0, len(racks))}
@@ -107,12 +117,12 @@ func (this *MainController) SprDatacenterSiteRackMap() {
 	data.EntranceX = clampRackMapEdge(data.EntranceX, float64(data.MapWidth))
 	data.EntranceY = clampRackMapEdge(data.EntranceY, float64(data.MapHeight))
 
-	n := len(racks)
+	n := len(normalRacks)
 	// Осмысленный план: есть хотя бы один размещённый шкаф, но это не
-	// ситуация «все шкафы стоят в одной и той же клетке» (старые 0;0).
+	// ситуация «все шкафы стоят в одной и той же точке» (старые 0;0).
 	placedCount := 0
 	uniqueCells := map[[2]int64]bool{}
-	for _, r := range racks {
+	for _, r := range normalRacks {
 		if r.MapX >= 0 && r.MapY >= 0 {
 			placedCount++
 			uniqueCells[rackMapExactCoordKey(r.MapX, r.MapY)] = true
@@ -120,12 +130,12 @@ func (this *MainController) SprDatacenterSiteRackMap() {
 	}
 	anyPlaced := placedCount > 0 && !(placedCount == n && len(uniqueCells) == 1)
 
-	// План пуст — первоначальное автозаполнение (пока не сохранено): шкафы
-	// укладываются плотно друг к другу без отступов, а габариты площадки
-	// ровно совпадают с габаритами группы шкафов (cols × rows клеток).
+	// План пуст — первоначальное автозаполнение (пока не сохранено). Для
+	// редактора используем ту же формулу сетки, что и просмотр площадки,
+	// иначе редактор и фактическое отображение показывают разные габариты.
 	cols, rows := 0, 0
 	if !anyPlaced && n > 0 {
-		cols = int(math.Ceil(math.Sqrt(float64(n))))
+		cols = int(math.Ceil(math.Sqrt(float64(n) * 1.3)))
 		if cols < 1 {
 			cols = 1
 		}
@@ -136,46 +146,28 @@ func (this *MainController) SprDatacenterSiteRackMap() {
 	}
 	data.MapFilled = anyPlaced
 
-	// Для сохранения явных координат используем точный ключ (включая
-	// полклетки). Для автозаполнения свободных целых клеток отдельно
-	// помечаем занятые целые клетки: иначе шкаф на 0.5 мог бы быть ошибочно
-	// принят за дубль шкафа на 1.0 и переставлен.
-	exactOccupied := map[[2]int64]bool{}
-	keepPos := make([]bool, len(racks))
-	for i, r := range racks {
-		if anyPlaced && r.MapX >= 0 && r.MapY >= 0 {
-			key := rackMapExactCoordKey(r.MapX, r.MapY)
-			if !exactOccupied[key] {
-				exactOccupied[key] = true
-				keepPos[i] = true
-			}
-		}
-	}
-	occupied := map[[2]int64]bool{}
-	for i, r := range racks {
-		if keepPos[i] {
-			occupied[[2]int64{int64(math.Round(r.MapX)), int64(math.Round(r.MapY))}] = true
-		}
-	}
-	auto := autoRackMapPositions(n, data.MapWidth, data.MapHeight, occupied)
-	for i, r := range racks {
+	// Явные координаты сохраняем как есть (включая полклетки и -1 для
+	// неразмещённых); автозаполнение свободных клеток выполняет тот же
+	// rack-layout.js, что и в просмотре, поэтому позиции и размер сетки
+	// совпадают в редакторе и реальном отображении.
+	appendRack := func(r models.RackCabinet) {
 		u := int(r.UHeight)
 		if u <= 0 {
 			u = 42
 		}
-		x, y := r.MapX, r.MapY
-		placed := keepPos[i]
-		if !placed {
-			if !anyPlaced && cols > 0 {
-				x, y = float64(i%cols), float64(i/cols)
-			} else {
-				x, y = auto[i][0], auto[i][1]
-			}
+		rk := dcViewRack{Id: r.Id, Name: r.Name, UHeight: u,
+			MapX: r.MapX, MapY: r.MapY, MapRot: normalizeRackMapRot(r.MapRot)}
+		if r.Name == models.RackCabinetOutsideName {
+			rk.Shelf = true
+			rk.Items = shelfItems(o, r.Id)
 		}
-		data.Racks = append(data.Racks, dcViewRack{Id: r.Id, Name: r.Name, UHeight: u,
-			MapX:   clampRackMapCoord(x, float64(data.MapWidth)),
-			MapY:   clampRackMapCoord(y, float64(data.MapHeight)),
-			MapRot: normalizeRackMapRot(r.MapRot)})
+		data.Racks = append(data.Racks, rk)
+	}
+	for _, r := range normalRacks {
+		appendRack(r)
+	}
+	for _, r := range shelfRacks {
+		appendRack(r)
 	}
 
 	raw, err := json.Marshal(data)
