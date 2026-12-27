@@ -424,6 +424,17 @@ func DBInit() {
 		runOnceMigration(alias, "2026-12-06-dedupe-rack-cabinets", dedupeDuplicateRackCabinets)
 	})
 
+	// Справочник групп ИТ-систем изначально был создан со строковым PK.
+	// Перед RunSyncdb переводим его на обычный Id PRIMARY KEY + уникальный
+	// ключ (см. config/dbinit_itsystemgroups.go); идемпотентно, свежую базу
+	// не трогает.
+	dbInitStep("миграция Id групп ИТ систем", func() {
+		migrateITSystemGroupsID(alias, driver)
+		if addAliasRegistered {
+			migrateITSystemGroupsID("default-add", driver)
+		}
+	})
+
 	var err error
 	dbInitStep("RunSyncdb default", func() {
 		err = orm.RunSyncdb("default", false, false)
