@@ -31,16 +31,9 @@
     </div>
 </form>
 
-{{if and .CanEdit (not .IsNew)}}
-<form id="groupDeleteForm" method="POST" action="/sprsrv/itsystemgroupdelete/{{.Group.Id}}" onsubmit="return confirm('Удалить группу ИТ систем? Удаление невозможно, если на неё ссылаются связанные ИТ системы серверов.');"></form>
-{{end}}
-
 <div class="d-flex flex-nowrap align-items-center gap-2 mt-3">
-    {{if .CanEdit}}
+    {{if .CanAdmin}}
     <button type="submit" form="groupEditForm" class="btn btn-primary rounded-pill px-4">Сохранить</button>
     {{end}}
     <a href="/sprsrv/itsystemgroupslist" class="btn btn-outline-secondary rounded-pill px-4">Отмена</a>
-    {{if and .CanEdit (not .IsNew)}}
-    <button type="submit" form="groupDeleteForm" class="btn btn-outline-danger rounded-pill px-4">Удалить группу</button>
-    {{end}}
 </div>
