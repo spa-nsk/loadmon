@@ -277,6 +277,7 @@ func DBInit() {
 	orm.RegisterModel(new(models.ServerSprRecords))
 	orm.RegisterModel(new(models.ServerSprRecordsArch))
 	orm.RegisterModel(new(models.ITSystemGroups))
+	orm.RegisterModel(new(models.ITSystemGroupMembers))
 	orm.RegisterModel(new(models.ServerITSystems))
 
 	orm.RegisterModel(new(models.SprDiskInfo))
