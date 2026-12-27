@@ -339,6 +339,9 @@
             <button class="nav-link" id="tab-itsystem-btn" data-bs-toggle="tab" data-bs-target="#tab-itsystem" type="button" role="tab" aria-controls="tab-itsystem" aria-selected="false">ИТ система и ответственные</button>
         </li>
         <li class="nav-item" role="presentation">
+            <button class="nav-link" id="tab-relateditsystems-btn" data-bs-toggle="tab" data-bs-target="#tab-relateditsystems" type="button" role="tab" aria-controls="tab-relateditsystems" aria-selected="false">Связанные ИТ системы</button>
+        </li>
+        <li class="nav-item" role="presentation">
             <button class="nav-link" id="tab-placement-btn" data-bs-toggle="tab" data-bs-target="#tab-placement" type="button" role="tab" aria-controls="tab-placement" aria-selected="false">Описание и размещение</button>
         </li>
     </ul>
@@ -523,7 +526,50 @@
                     </div>
                 </div>
             </div>
-            <div class="mt-4" id="relatedITSystemsBlock">
+            <div class="row g-3 mt-0">
+                <div class="col-sm-6 col-md-4">
+                    <label for="Owner" class="form-label">Ответственный</label>
+                    <input name="Owner" id="Owner" class="form-control" type="text" value="{{.record.Owner}}" />
+                </div>
+                <div class="col-sm-6 col-md-4">
+                    <label for="BusinessOwner" class="form-label">Владелец от бизнеса</label>
+                    <input name="BusinessOwner" id="BusinessOwner" class="form-control" type="text" value="{{.record.BusinessOwner}}" />
+                </div>
+                <div class="col-sm-6 col-md-4">
+                    <label for="ITOwner" class="form-label">Владелец со стороны ИТ</label>
+                    <input name="ITOwner" id="ITOwner" class="form-control" type="text" value="{{.record.ITOwner}}" />
+                </div>
+                <div class="col-sm-6 col-md-4">
+                    <label for="ProductOwner" class="form-label">Владелец продукта</label>
+                    <input name="ProductOwner" id="ProductOwner" class="form-control" type="text" value="{{.record.ProductOwner}}" />
+                </div>
+                <div class="col-sm-6 col-md-4">
+                    <label for="Support" class="form-label">Ответственные за поддержку</label>
+                    <input name="Support" id="Support" class="form-control" type="text" value="{{.record.Support}}" />
+                </div>
+                <div class="col-sm-6 col-md-4">
+                    <label for="SupportTeam" class="form-label">Подразделение поддержки</label>
+                    <input name="SupportTeam" id="SupportTeam" class="form-control" type="text" value="{{.record.SupportTeam}}" />
+                </div>
+            </div>
+            <div class="row g-3 mt-0">
+                <div class="col-sm-6 col-md-4">
+                    <label for="Users" class="form-label">Пользователи системы</label>
+                    <input name="Users" id="Users" class="form-control" type="text" value="{{.record.Users}}" />
+                </div>
+                <div class="col-sm-6 col-md-4">
+                    <label for="Allocation" class="form-label">Аллокация (подразделение)</label>
+                    <input name="Allocation" id="Allocation" class="form-control" type="text" value="{{.record.Allocation}}" />
+                </div>
+                <div class="col-sm-6 col-md-4">
+                    <label for="Role" class="form-label">Роль сервера</label>
+                    <input name="Role" id="Role" class="form-control" type="text" value="{{.record.Role}}" title="Например: сервер баз данных, сервер приложений, хост" />
+                </div>
+            </div>
+        </div>
+
+        <div class="tab-pane fade" id="tab-relateditsystems" role="tabpanel" aria-labelledby="tab-relateditsystems-btn" tabindex="0">
+            <div id="relatedITSystemsBlock">
                 <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
                     <div>
                         <h5 class="mb-1">Связанные ИТ системы</h5>
@@ -570,46 +616,6 @@
                     {{range $g := .ITSystemGroups}}
                     <div class="it-system-group-item" data-key="{{$g.ITSystemGroupKey}}" data-label="{{$g.GroupName}}"></div>
                     {{end}}
-                </div>
-            </div>
-            <div class="row g-3 mt-0">
-                <div class="col-sm-6 col-md-4">
-                    <label for="Owner" class="form-label">Ответственный</label>
-                    <input name="Owner" id="Owner" class="form-control" type="text" value="{{.record.Owner}}" />
-                </div>
-                <div class="col-sm-6 col-md-4">
-                    <label for="BusinessOwner" class="form-label">Владелец от бизнеса</label>
-                    <input name="BusinessOwner" id="BusinessOwner" class="form-control" type="text" value="{{.record.BusinessOwner}}" />
-                </div>
-                <div class="col-sm-6 col-md-4">
-                    <label for="ITOwner" class="form-label">Владелец со стороны ИТ</label>
-                    <input name="ITOwner" id="ITOwner" class="form-control" type="text" value="{{.record.ITOwner}}" />
-                </div>
-                <div class="col-sm-6 col-md-4">
-                    <label for="ProductOwner" class="form-label">Владелец продукта</label>
-                    <input name="ProductOwner" id="ProductOwner" class="form-control" type="text" value="{{.record.ProductOwner}}" />
-                </div>
-                <div class="col-sm-6 col-md-4">
-                    <label for="Support" class="form-label">Ответственные за поддержку</label>
-                    <input name="Support" id="Support" class="form-control" type="text" value="{{.record.Support}}" />
-                </div>
-                <div class="col-sm-6 col-md-4">
-                    <label for="SupportTeam" class="form-label">Подразделение поддержки</label>
-                    <input name="SupportTeam" id="SupportTeam" class="form-control" type="text" value="{{.record.SupportTeam}}" />
-                </div>
-            </div>
-            <div class="row g-3 mt-0">
-                <div class="col-sm-6 col-md-4">
-                    <label for="Users" class="form-label">Пользователи системы</label>
-                    <input name="Users" id="Users" class="form-control" type="text" value="{{.record.Users}}" />
-                </div>
-                <div class="col-sm-6 col-md-4">
-                    <label for="Allocation" class="form-label">Аллокация (подразделение)</label>
-                    <input name="Allocation" id="Allocation" class="form-control" type="text" value="{{.record.Allocation}}" />
-                </div>
-                <div class="col-sm-6 col-md-4">
-                    <label for="Role" class="form-label">Роль сервера</label>
-                    <input name="Role" id="Role" class="form-control" type="text" value="{{.record.Role}}" title="Например: сервер баз данных, сервер приложений, хост" />
                 </div>
             </div>
         </div>
