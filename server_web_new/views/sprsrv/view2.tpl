@@ -380,19 +380,25 @@ document.addEventListener('DOMContentLoaded', function () {
                 <div class="row g-2">
                     <div class="col-md-4">
                         <input type="text" name="ITSystemKey" id="ITSystemKey" class="form-control"
-                            value="{{.record.ITSystemKey}}" placeholder="CMDB-" autocomplete="off">
+                            value="{{.record.ITSystemKey}}" placeholder="CMDB- или {{.ITSystemEmptyValue}}" autocomplete="off">
                         <div id="ITSystemKeyHint" class="form-text"></div>
                     </div>
                     <div class="col-md-8 position-relative">
                         <input type="text" id="ITSystemSearch" class="form-control"
-                            placeholder="Поиск по справочнику: код, название, статус..." autocomplete="off">
+                            placeholder="Поиск по справочнику: код, название, статус... или {{.ITSystemEmptyValue}}" autocomplete="off">
                         <div id="ITSystemSearchResults" class="list-group position-absolute w-100 d-none it-system-dropdown"></div>
                     </div>
                 </div>
+                <div class="form-text">Пустое значение — без фильтра (все серверы). Значение «{{.ITSystemEmptyValue}}» — только серверы с незаполненной ИТ-системой.</div>
                 <!-- источник данных справочника ИТ-систем для поиска на клиенте -
                      сами элементы скрыты, JS читает их data-атрибуты один раз при
                      загрузке страницы; html/template экранирует значения -->
                 <div id="ITSystemDataList" class="d-none">
+                    <!-- специальное значение фильтра: серверы с незаполненной ИТ-системой -->
+                    <div class="it-system-item"
+                        data-key="{{.ITSystemEmptyValue}}"
+                        data-label=""
+                        data-full="Серверы с незаполненной ИТ-системой"></div>
                     {{range $its := .ITSystemSpr}}
                     <div class="it-system-item"
                         data-key="{{$its.ObjectKey}}"
