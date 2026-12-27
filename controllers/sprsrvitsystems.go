@@ -155,6 +155,9 @@ func (this *MainController) SprServerITSystemsSave() {
 			this.jsonServerITSystemsError(400, "Группа ИТ систем не найдена в справочнике.")
 			return
 		}
+	} else if _, ok := itsystem.GetITSystemRec(key); !ok {
+		this.jsonServerITSystemsError(400, "ИТ система не найдена в справочнике.")
+		return
 	}
 
 	// Запрещаем дубли одной и той же ИТ системы/группы у сервера.
