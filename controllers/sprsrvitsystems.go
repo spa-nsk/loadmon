@@ -89,6 +89,67 @@ func loadRelatedITSystemRows(o orm.Ormer, serverId int64, itSystems []models.ItS
 	return rows, nil
 }
 
+// itsystemGroupMemberRow — строка списка ИТ систем, входящих в группу
+// (состав группы на странице /sprsrv/itsystemgroupedit/:id).
+type itsystemGroupMemberRow struct {
+	Id          int64  `json:"id"`
+	ITSystemKey string `json:"itSystemKey"`
+	Name        string `json:"name"`
+	FullName    string `json:"fullName"`
+}
+
+// loadITSystemGroupMemberRows строит список ИТ систем группы с
+// человекочитаемыми наименованиями из справочника Jira.
+func loadITSystemGroupMemberRows(o orm.Ormer, groupId int64, itSystems []models.ItSystemRecord) ([]itsystemGroupMemberRow, error) {
+	var recs []models.ITSystemGroupMembers
+	if _, err := o.QueryTable(new(models.ITSystemGroupMembers)).
+		Filter("ITSystemGroupId", groupId).OrderBy("ITSystemKey").All(&recs); err != nil {
+		return nil, err
+	}
+	itByKey := make(map[string]models.ItSystemRecord, len(itSystems))
+	for _, it := range itSystems {
+		if it.ObjectKey != "" {
+			itByKey[it.ObjectKey] = it
+		}
+	}
+	rows := make([]itsystemGroupMemberRow, 0, len(recs))
+	for _, rec := range recs {
+		row := itsystemGroupMemberRow{Id: rec.Id, ITSystemKey: rec.ITSystemKey}
+		if it, ok := itByKey[rec.ITSystemKey]; ok {
+			row.Name = it.Label
+			if row.Name == "" {
+				row.Name = it.ShortName
+			}
+			if row.Name == "" {
+				row.Name = it.Name
+			}
+			row.FullName = it.FullName
+		}
+		rows = append(rows, row)
+	}
+	sort.SliceStable(rows, func(i, j int) bool {
+		if rows[i].Name != rows[j].Name {
+			return rows[i].Name < rows[j].Name
+		}
+		if rows[i].ITSystemKey != rows[j].ITSystemKey {
+			return rows[i].ITSystemKey < rows[j].ITSystemKey
+		}
+		return rows[i].Id < rows[j].Id
+	})
+	return rows, nil
+}
+
+type itsystemGroupMemberSaveRequest struct {
+	Id              int64  `json:"id"`
+	ITSystemGroupId int64  `json:"itSystemGroupId"`
+	ITSystemKey     string `json:"itSystemKey"`
+}
+
+type itsystemGroupMemberDeleteRequest struct {
+	Id              int64 `json:"id"`
+	ITSystemGroupId int64 `json:"itSystemGroupId"`
+}
+
 type serverITSystemsSaveRequest struct {
 	Id          int64  `json:"id"`
 	ServerId    int64  `json:"serverId"`
@@ -263,6 +324,131 @@ func (this *MainController) SprServerITSystemsDelete() {
 	this.ServeJSON()
 }
 
+// jsonITSystemGroupMembersError отдаёт JSON-ошибку модальной формы состава
+// группы ИТ систем.
+func (this *MainController) jsonITSystemGroupMembersError(status int, msg string) {
+	this.Ctx.Output.SetStatus(status)
+	this.Data["json"] = map[string]interface{}{"ok": false, "error": msg}
+	this.ServeJSON()
+}
+
+// SprITSystemGroupMemberSave — добавление/изменение ИТ системы в составе
+// группы (модальная форма карточки группы, только администраторы).
+// Маршрут: POST /sprsrv/itsystemgroupmembersave (JSON)
+func (this *MainController) SprITSystemGroupMemberSave() {
+	if !this.CanAdmin() {
+		this.jsonITSystemGroupMembersError(403, "Недостаточно прав. Требуются права администратора.")
+		return
+	}
+	var req itsystemGroupMemberSaveRequest
+	if err := json.NewDecoder(this.Ctx.Request.Body).Decode(&req); err != nil {
+		this.jsonITSystemGroupMembersError(400, "Некорректный запрос: "+err.Error())
+		return
+	}
+	if req.ITSystemGroupId <= 0 {
+		this.jsonITSystemGroupMembersError(400, "Не указана группа ИТ систем.")
+		return
+	}
+	key := strings.TrimSpace(req.ITSystemKey)
+	if key == "" {
+		this.jsonITSystemGroupMembersError(400, "Не выбрана ИТ система.")
+		return
+	}
+	o := orm.NewOrm()
+	var group models.ITSystemGroups
+	if err := o.QueryTable(new(models.ITSystemGroups)).Filter("Id", req.ITSystemGroupId).One(&group); err != nil {
+		this.jsonITSystemGroupMembersError(404, "Группа ИТ систем не найдена.")
+		return
+	}
+	if _, ok := itsystem.GetITSystemRec(key); !ok {
+		this.jsonITSystemGroupMembersError(400, "ИТ система не найдена в справочнике.")
+		return
+	}
+	dupQ := o.QueryTable(new(models.ITSystemGroupMembers)).
+		Filter("ITSystemGroupId", req.ITSystemGroupId).Filter("ITSystemKey", key)
+	if req.Id > 0 {
+		dupQ = dupQ.Exclude("Id", req.Id)
+	}
+	if dupQ.Exist() {
+		this.jsonITSystemGroupMembersError(400, "Такая ИТ система уже входит в группу.")
+		return
+	}
+	var rec models.ITSystemGroupMembers
+	if req.Id > 0 {
+		rec.Id = req.Id
+		if err := o.Read(&rec); err != nil {
+			this.jsonITSystemGroupMembersError(404, "Запись состава группы не найдена.")
+			return
+		}
+		if rec.ITSystemGroupId != req.ITSystemGroupId {
+			this.jsonITSystemGroupMembersError(400, "Запись относится к другой группе.")
+			return
+		}
+		rec.ITSystemKey = key
+		if _, err := o.Update(&rec, "ITSystemKey"); err != nil {
+			this.jsonITSystemGroupMembersError(500, "Не удалось сохранить запись: "+err.Error())
+			return
+		}
+	} else {
+		rec = models.ITSystemGroupMembers{ITSystemGroupId: req.ITSystemGroupId, ITSystemKey: key}
+		if _, err := o.Insert(&rec); err != nil {
+			this.jsonITSystemGroupMembersError(500, "Не удалось добавить запись: "+err.Error())
+			return
+		}
+	}
+	RegisterRequest(this, LogTypeEditReference)
+	itSystems := itsystem.ImportITSystemSpr()
+	rows, err := loadITSystemGroupMemberRows(o, req.ITSystemGroupId, itSystems)
+	if err != nil {
+		this.jsonITSystemGroupMembersError(500, "Не удалось загрузить состав группы: "+err.Error())
+		return
+	}
+	this.Data["json"] = map[string]interface{}{"ok": true, "rows": rows}
+	this.ServeJSON()
+}
+
+// SprITSystemGroupMemberDelete — удаление ИТ системы из состава группы
+// (контекстное меню строки на странице группы, только администраторы).
+// Маршрут: POST /sprsrv/itsystemgroupmemberdelete (JSON)
+func (this *MainController) SprITSystemGroupMemberDelete() {
+	if !this.CanAdmin() {
+		this.jsonITSystemGroupMembersError(403, "Недостаточно прав. Требуются права администратора.")
+		return
+	}
+	var req itsystemGroupMemberDeleteRequest
+	if err := json.NewDecoder(this.Ctx.Request.Body).Decode(&req); err != nil {
+		this.jsonITSystemGroupMembersError(400, "Некорректный запрос: "+err.Error())
+		return
+	}
+	if req.Id <= 0 || req.ITSystemGroupId <= 0 {
+		this.jsonITSystemGroupMembersError(400, "Не указана запись или группа.")
+		return
+	}
+	o := orm.NewOrm()
+	rec := models.ITSystemGroupMembers{Id: req.Id}
+	if err := o.Read(&rec); err != nil {
+		this.jsonITSystemGroupMembersError(404, "Запись состава группы не найдена.")
+		return
+	}
+	if rec.ITSystemGroupId != req.ITSystemGroupId {
+		this.jsonITSystemGroupMembersError(400, "Запись относится к другой группе.")
+		return
+	}
+	if _, err := o.Delete(&rec); err != nil {
+		this.jsonITSystemGroupMembersError(500, "Не удалось удалить запись: "+err.Error())
+		return
+	}
+	RegisterRequest(this, LogTypeEditReference)
+	itSystems := itsystem.ImportITSystemSpr()
+	rows, err := loadITSystemGroupMemberRows(o, req.ITSystemGroupId, itSystems)
+	if err != nil {
+		this.jsonITSystemGroupMembersError(500, "Не удалось загрузить состав группы: "+err.Error())
+		return
+	}
+	this.Data["json"] = map[string]interface{}{"ok": true, "rows": rows}
+	this.ServeJSON()
+}
+
 // ITSystemGroupFilter — фильтр списка справочника «Группы ИТ систем».
 type ITSystemGroupFilter struct {
 	ITSystemGroupKey string `form:"ITSystemGroupKey"`
@@ -394,9 +580,21 @@ func (this *MainController) SprITSystemGroupEdit() {
 			return
 		}
 	}
+	itSystemSpr := itsystem.ImportITSystemSpr()
+	this.Data["ITSystemSpr"] = itSystemSpr
+	var groupMembers []itsystemGroupMemberRow
+	if !isNew {
+		groupMembers, err = loadITSystemGroupMemberRows(o, id, itSystemSpr)
+		if err != nil {
+			flash.Error("Не удалось загрузить состав группы: %v", err)
+			flash.Store(&this.Controller)
+			groupMembers = nil
+		}
+	}
 	this.Data["Group"] = rec
 	this.Data["IsNew"] = isNew
 	this.Data["CanAdmin"] = this.CanAdmin()
+	this.Data["GroupMembers"] = groupMembers
 
 	if this.Ctx.Input.Method() == "POST" {
 		formKey := strings.TrimSpace(this.GetString("ITSystemGroupKey"))
@@ -518,8 +716,29 @@ func (this *MainController) SprITSystemGroupDelete() {
 		this.Redirect("/sprsrv/itsystemgroupslist", 302)
 		return
 	}
-	if _, err := o.Delete(&rec); err != nil {
+	trn, err := o.Begin()
+	if err != nil {
+		flash.Error("Не удалось начать транзакцию: %v", err)
+		flash.Store(&this.Controller)
+		this.Redirect("/sprsrv/itsystemgroupslist", 302)
+		return
+	}
+	if _, err := trn.QueryTable(new(models.ITSystemGroupMembers)).Filter("ITSystemGroupId", rec.Id).Delete(); err != nil {
+		_ = trn.Rollback()
+		flash.Error("Не удалось удалить состав группы: %v", err)
+		flash.Store(&this.Controller)
+		this.Redirect("/sprsrv/itsystemgroupslist", 302)
+		return
+	}
+	if _, err := trn.Delete(&rec); err != nil {
+		_ = trn.Rollback()
 		flash.Error("Не удалось удалить группу: %v", err)
+		flash.Store(&this.Controller)
+		this.Redirect("/sprsrv/itsystemgroupslist", 302)
+		return
+	}
+	if err := trn.Commit(); err != nil {
+		flash.Error("Не удалось зафиксировать изменения: %v", err)
 		flash.Store(&this.Controller)
 		this.Redirect("/sprsrv/itsystemgroupslist", 302)
 		return

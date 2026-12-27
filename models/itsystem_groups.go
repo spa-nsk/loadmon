@@ -33,3 +33,17 @@ type ServerITSystems struct {
 func (a *ServerITSystems) TableName() string {
 	return "server_it_systems"
 }
+
+// ITSystemGroupMembers — состав группы ИТ систем (список ИТ систем,
+// входящих в группу). ITSystemGroupId ссылается на ITSystemGroups.Id;
+// ITSystemKey — код существующей ИТ системы из справочника Jira.
+type ITSystemGroupMembers struct {
+	Id              int64  `orm:"auto;pk;column(id)" form:"Id" json:"Id"`
+	ITSystemGroupId int64  `orm:"column(itsystem_group_id);index" form:"ITSystemGroupId" json:"ITSystemGroupId"`
+	ITSystemKey     string `orm:"size(255);column(i_t_system_key);index" form:"ITSystemKey" json:"ITSystemKey"`
+}
+
+// TableName возвращает имя таблицы БД для модели ITSystemGroupMembers.
+func (a *ITSystemGroupMembers) TableName() string {
+	return "it_system_group_members"
+}
