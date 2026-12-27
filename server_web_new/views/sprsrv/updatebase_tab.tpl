@@ -817,10 +817,10 @@
                 return;
             }
             if (isGroup()) {
-                keyHint.textContent = 'Код группы не найден в справочнике «Группы ИТ систем»';
+                keyHint.textContent = 'Группа не найдена в справочнике «Группы ИТ систем»';
                 keyHint.classList.add('text-danger');
             } else {
-                keyHint.textContent = 'Код не найден в справочнике - будет сохранён как есть';
+                keyHint.textContent = 'ИТ система не найдена в справочнике';
                 keyHint.classList.add('text-danger');
             }
         }
@@ -989,9 +989,20 @@
             hideError();
             var key = keyInput.value.trim();
             if (!key) {
-                showError(isGroup() ? 'Выберите группу ИТ систем.' : 'Выберите или введите ИТ систему.');
+                showError(isGroup() ? 'Выберите группу ИТ систем.' : 'Выберите ИТ систему из справочника.');
                 return;
             }
+            // Связанные ИТ системы и группы добавляются только из существующих
+            // справочников: произвольный код не сохраняется.
+            var match = findByKey(key);
+            if (!match) {
+                showError(isGroup()
+                    ? 'Группа не найдена в справочнике «Группы ИТ систем». Выберите группу из найденных совпадений.'
+                    : 'ИТ система не найдена в справочнике. Выберите ИТ систему из найденных совпадений.');
+                return;
+            }
+            key = match.key;
+            keyInput.value = key;
             var payload = {
                 id: rowIdInput.value ? parseInt(rowIdInput.value, 10) : 0,
                 serverId: serverId,
