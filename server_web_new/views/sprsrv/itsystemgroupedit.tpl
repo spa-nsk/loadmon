@@ -17,17 +17,13 @@
 
 <form id="groupEditForm" method="POST" action="/sprsrv/itsystemgroupedit/{{.Group.Id}}" class="mb-0">
     <div class="row g-3">
-        <div class="col-md-2">
-            <div class="form-label">Id</div>
-            <div class="form-control-plaintext" id="Id">{{if .IsNew}}—{{else}}{{.Group.Id}}{{end}}</div>
-        </div>
         <div class="col-md-4">
             <label for="ITSystemGroupKey" class="form-label">Ключ группы</label>
             <input id="ITSystemGroupKey" name="ITSystemGroupKey" class="form-control" type="text"
                 value="{{.Group.ITSystemGroupKey}}" placeholder="Например: INFRA" autocomplete="off">
             <div class="form-text">Уникальный код группы; при изменении ссылки в связанных ИТ системах обновляются автоматически.</div>
         </div>
-        <div class="col-md-6">
+        <div class="col-md-8">
             <label for="GroupName" class="form-label">Наименование группы</label>
             <input id="GroupName" name="GroupName" class="form-control" type="text" value="{{.Group.GroupName}}"
                 placeholder="Например: Инфраструктурные ИТ системы" autocomplete="off">
