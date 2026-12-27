@@ -2,8 +2,9 @@ package controllers
 
 import (
 	"encoding/json"
-	"net/url"
+	"fmt"
 	"sort"
+	"strconv"
 	"strings"
 
 	"loadmon/itsystem"
@@ -259,179 +260,270 @@ func (this *MainController) SprServerITSystemsDelete() {
 	this.ServeJSON()
 }
 
-// SprITSystemGroupsList — список справочника «Группы ИТ систем».
+// ITSystemGroupFilter — фильтр списка справочника «Группы ИТ систем».
+type ITSystemGroupFilter struct {
+	Id               string `form:"Id"`
+	ITSystemGroupKey string `form:"ITSystemGroupKey"`
+	GroupName        string `form:"GroupName"`
+}
+
+func defaultITSystemGroupFilter() *ITSystemGroupFilter {
+	return &ITSystemGroupFilter{}
+}
+
+// SprITSystemGroupsList — список справочника «Группы ИТ систем» с фильтром и
+// постраничной навигацией, как у остальных справочников (см.
+// kontext/06-list-page-pattern.md).
 // Маршрут: /sprsrv/itsystemgroupslist
 func (this *MainController) SprITSystemGroupsList() {
 	RegisterRequest(this, LogTypeViewReference)
 	this.activeContent("sprsrv/itsystemgroupslist")
 	flash := beego.NewFlash()
 
+	sess := this.GetSession("loadmon")
+	m := sess.(models.LoadFilter).Map
+	const keyFilter = "ITSystemGroupFilter"
+	filter, ok := m[keyFilter].(*ITSystemGroupFilter)
+	if !ok {
+		filter = defaultITSystemGroupFilter()
+		m[keyFilter] = filter
+	}
+	page := 1
+	pageSize := 50
+	if this.Ctx.Input.Method() == "POST" {
+		if err := this.ParseForm(filter); err != nil {
+			flash.Error("Ошибка распознавания формы фильтра: %v", err)
+			flash.Store(&this.Controller)
+			this.Data[keyFilter] = filter
+			this.Data["CanEdit"] = this.CanEditReference()
+			return
+		}
+		delete(m, keyFilter)
+		m[keyFilter] = filter
+		if p, err := strconv.Atoi(this.GetString("page")); err == nil && p > 0 {
+			page = p
+		}
+		if sz, err := strconv.Atoi(this.GetString("pagesize")); err == nil {
+			switch sz {
+			case 25, 50, 100, 200:
+				pageSize = sz
+			}
+		}
+	}
+	this.Data[keyFilter] = filter
+
 	o := orm.NewOrm()
-	groups, err := loadITSystemGroups(o)
+	qs := o.QueryTable(new(models.ITSystemGroups))
+	if idStr := strings.TrimSpace(filter.Id); idStr != "" {
+		if id, err := strconv.ParseInt(idStr, 10, 64); err == nil {
+			qs = qs.Filter("Id", id)
+		} else {
+			qs = qs.Filter("Id", int64(-1))
+		}
+	}
+	if key := strings.TrimSpace(filter.ITSystemGroupKey); key != "" {
+		qs = qs.Filter("ITSystemGroupKey__icontains", key)
+	}
+	if name := strings.TrimSpace(filter.GroupName); name != "" {
+		qs = qs.Filter("GroupName__icontains", name)
+	}
+	totalRecords, err := qs.Count()
 	if err != nil {
+		flash.Error("Ошибка выборки групп ИТ систем: %v", err)
+		flash.Store(&this.Controller)
+		return
+	}
+	totalPages := int((totalRecords + int64(pageSize) - 1) / int64(pageSize))
+	if totalPages < 1 {
+		totalPages = 1
+	}
+	if page > totalPages {
+		page = totalPages
+	}
+	offset := (page - 1) * pageSize
+	var groups []models.ITSystemGroups
+	if _, err := qs.OrderBy("Id").Limit(pageSize, offset).All(&groups); err != nil {
 		flash.Error("Ошибка выборки групп ИТ систем: %v", err)
 		flash.Store(&this.Controller)
 		return
 	}
 	this.Data["CanEdit"] = this.CanEditReference()
 	this.Data["Groups"] = groups
-	this.Data["GroupCount"] = len(groups)
+	this.Data["GroupCount"] = totalRecords
+	this.Data["Page"] = page
+	this.Data["PageSize"] = pageSize
+	this.Data["TotalPages"] = totalPages
+	this.Data["PageFrom"] = int64(0)
+	if totalRecords > 0 {
+		this.Data["PageFrom"] = int64(offset) + 1
+	}
+	pageTo := int64(offset + pageSize)
+	if pageTo > totalRecords {
+		pageTo = totalRecords
+	}
+	this.Data["PageTo"] = pageTo
 }
 
-// SprITSystemGroupEdit — добавление/редактирование группы ИТ систем.
-// Ключ ITSystemGroupKey задаётся при создании и далее не изменяется, чтобы
-// не ломать ссылки в ServerITSystems; GroupName можно редактировать.
-// Маршрут: /sprsrv/itsystemgroupedit?key=...
+// SprITSystemGroupEdit — добавление/редактирование группы ИТ систем по Id.
+// ITSystemGroupKey уникален; при его изменении ссылки в ServerITSystems
+// (GroupFlag=true) обновляются в той же транзакции.
+// Маршрут: /sprsrv/itsystemgroupedit/:id([0-9]+)
 func (this *MainController) SprITSystemGroupEdit() {
+	idStr := this.Ctx.Input.Param(":id")
 	RegisterRequest(this, LogTypeViewReference)
 	this.activeContent("sprsrv/itsystemgroupedit")
+	this.Data["Id"] = idStr
 	flash := beego.NewFlash()
-	this.Data["CanEdit"] = this.CanEditReference()
-	o := orm.NewOrm()
 
-	key := strings.TrimSpace(this.GetString("key"))
-	isNew := key == ""
+	id, err := strconv.ParseInt(idStr, 10, 64)
+	if err != nil || id < 0 {
+		flash.Error("Некорректный идентификатор записи: %s", idStr)
+		flash.Store(&this.Controller)
+		this.Redirect("/sprsrv/itsystemgroupslist", 302)
+		return
+	}
+	isNew := id == 0
+	o := orm.NewOrm()
 	var rec models.ITSystemGroups
 	if !isNew {
-		rec.ITSystemGroupKey = key
-		if err := o.Read(&rec); err != nil {
-			flash.Error("Группа ИТ систем с ключом %q не найдена: %v", key, err)
+		if err := o.QueryTable(new(models.ITSystemGroups)).Filter("Id", id).One(&rec); err != nil {
+			flash.Error("Группа ИТ систем с Id=%d не найдена: %v", id, err)
 			flash.Store(&this.Controller)
 			this.Redirect("/sprsrv/itsystemgroupslist", 302)
 			return
 		}
 	}
+	this.Data["Group"] = rec
+	this.Data["IsNew"] = isNew
+	this.Data["CanEdit"] = this.CanEditReference()
 
 	if this.Ctx.Input.Method() == "POST" {
 		if !this.RequireEditReference() {
-			this.Data["Group"] = rec
-			this.Data["IsNew"] = isNew
-			this.Data["OriginalKey"] = key
 			return
 		}
-		originalKey := strings.TrimSpace(this.GetString("OriginalKey"))
 		formKey := strings.TrimSpace(this.GetString("ITSystemGroupKey"))
 		groupName := strings.TrimSpace(this.GetString("GroupName"))
+		if formKey == "" {
+			flash.Error("Ключ группы не может быть пустым.")
+			flash.Store(&this.Controller)
+			rec.ITSystemGroupKey = formKey
+			rec.GroupName = groupName
+			this.Data["Group"] = rec
+			return
+		}
 		if groupName == "" {
 			flash.Error("Наименование группы не может быть пустым.")
 			flash.Store(&this.Controller)
 			rec.ITSystemGroupKey = formKey
 			rec.GroupName = groupName
 			this.Data["Group"] = rec
-			this.Data["IsNew"] = originalKey == ""
-			this.Data["OriginalKey"] = originalKey
 			return
 		}
-		if originalKey == "" {
-			if formKey == "" {
-				flash.Error("Ключ группы не может быть пустым.")
-				flash.Store(&this.Controller)
-				rec.ITSystemGroupKey = formKey
-				rec.GroupName = groupName
-				this.Data["Group"] = rec
-				this.Data["IsNew"] = true
-				this.Data["OriginalKey"] = ""
-				return
-			}
-			if o.QueryTable(new(models.ITSystemGroups)).Filter("ITSystemGroupKey", formKey).Exist() {
-				flash.Error("Группа с ключом %q уже существует.", formKey)
-				flash.Store(&this.Controller)
-				rec.ITSystemGroupKey = formKey
-				rec.GroupName = groupName
-				this.Data["Group"] = rec
-				this.Data["IsNew"] = true
-				this.Data["OriginalKey"] = ""
-				return
-			}
+		dupQ := o.QueryTable(new(models.ITSystemGroups)).Filter("ITSystemGroupKey", formKey)
+		if !isNew {
+			dupQ = dupQ.Exclude("Id", id)
+		}
+		if dupQ.Exist() {
+			flash.Error("Группа с ключом %q уже существует.", formKey)
+			flash.Store(&this.Controller)
+			rec.ITSystemGroupKey = formKey
+			rec.GroupName = groupName
+			this.Data["Group"] = rec
+			return
+		}
+		if isNew {
 			rec = models.ITSystemGroups{ITSystemGroupKey: formKey, GroupName: groupName}
-			// У ITSystemGroups строковый первичный ключ: beego ORM после INSERT
-			// пытается получить LastInsertId, которого у PostgreSQL для такой
-			// таблицы нет, и возвращает ошибку, хотя строка уже вставлена.
-			// Поэтому создание выполняем обычным INSERT без LastInsertId.
-			if _, err := o.Raw("INSERT INTO it_system_groups (i_t_system_group_key, group_name) VALUES (?, ?)",
-				formKey, groupName).Exec(); err != nil {
+			if _, err := o.Insert(&rec); err != nil {
 				flash.Error("Ошибка создания группы: %v", err)
 				flash.Store(&this.Controller)
 				this.Data["Group"] = rec
-				this.Data["IsNew"] = true
-				this.Data["OriginalKey"] = ""
 				return
 			}
 			RegisterRequest(this, LogTypeEditReference)
 			flash.Notice("Группа ИТ систем создана.")
 			flash.Store(&this.Controller)
-			this.Redirect("/sprsrv/itsystemgroupedit?key="+url.QueryEscape(formKey), 302)
+			this.Redirect(fmt.Sprintf("/sprsrv/itsystemgroupedit/%d", rec.Id), 302)
 			return
 		}
-		if formKey != "" && formKey != originalKey {
-			flash.Error("Ключ группы менять нельзя: на него ссылаются связанные ИТ системы.")
-			flash.Store(&this.Controller)
-			rec.ITSystemGroupKey = originalKey
-			rec.GroupName = groupName
-			this.Data["Group"] = rec
-			this.Data["IsNew"] = false
-			this.Data["OriginalKey"] = originalKey
-			return
-		}
-		rec = models.ITSystemGroups{ITSystemGroupKey: originalKey}
-		if err := o.Read(&rec); err != nil {
-			flash.Error("Группа ИТ систем с ключом %q не найдена: %v", originalKey, err)
-			flash.Store(&this.Controller)
-			this.Redirect("/sprsrv/itsystemgroupslist", 302)
-			return
-		}
+		oldKey := rec.ITSystemGroupKey
+		rec.ITSystemGroupKey = formKey
 		rec.GroupName = groupName
-		if _, err := o.Update(&rec, "GroupName"); err != nil {
+		if oldKey != formKey {
+			trn, err := o.Begin()
+			if err != nil {
+				flash.Error("Не удалось начать транзакцию: %v", err)
+				flash.Store(&this.Controller)
+				this.Data["Group"] = rec
+				return
+			}
+			if _, err := trn.Raw("UPDATE server_it_systems SET i_t_system_key = ? WHERE group_flag = ? AND i_t_system_key = ?",
+				formKey, true, oldKey).Exec(); err != nil {
+				_ = trn.Rollback()
+				flash.Error("Не удалось обновить связанные ИТ системы: %v", err)
+				flash.Store(&this.Controller)
+				this.Data["Group"] = rec
+				return
+			}
+			if _, err := trn.Update(&rec, "ITSystemGroupKey", "GroupName"); err != nil {
+				_ = trn.Rollback()
+				flash.Error("Ошибка сохранения группы: %v", err)
+				flash.Store(&this.Controller)
+				this.Data["Group"] = rec
+				return
+			}
+			if err := trn.Commit(); err != nil {
+				flash.Error("Не удалось зафиксировать изменения: %v", err)
+				flash.Store(&this.Controller)
+				this.Data["Group"] = rec
+				return
+			}
+		} else if _, err := o.Update(&rec, "ITSystemGroupKey", "GroupName"); err != nil {
 			flash.Error("Ошибка сохранения группы: %v", err)
 			flash.Store(&this.Controller)
 			this.Data["Group"] = rec
-			this.Data["IsNew"] = false
-			this.Data["OriginalKey"] = originalKey
 			return
 		}
 		RegisterRequest(this, LogTypeEditReference)
 		flash.Notice("Группа ИТ систем сохранена.")
 		flash.Store(&this.Controller)
-		this.Redirect("/sprsrv/itsystemgroupedit?key="+url.QueryEscape(originalKey), 302)
+		this.Redirect(fmt.Sprintf("/sprsrv/itsystemgroupedit/%d", rec.Id), 302)
 		return
 	}
-
-	this.Data["Group"] = rec
-	this.Data["IsNew"] = isNew
-	this.Data["OriginalKey"] = key
 }
 
-// SprITSystemGroupDelete — удаление группы ИТ систем, если на неё ещё не
-// ссылаются записи ServerITSystems. Маршрут: POST /sprsrv/itsystemgroupdelete
+// SprITSystemGroupDelete — удаление группы ИТ систем по Id, если на неё ещё
+// не ссылаются записи ServerITSystems. Маршрут:
+// POST /sprsrv/itsystemgroupdelete/:id([0-9]+)
 func (this *MainController) SprITSystemGroupDelete() {
 	if !this.RequireEditReference() {
 		this.Redirect("/sprsrv/itsystemgroupslist", 302)
 		return
 	}
-	key := strings.TrimSpace(this.GetString("ITSystemGroupKey"))
-	if key == "" {
+	idStr := this.Ctx.Input.Param(":id")
+	id, err := strconv.ParseInt(idStr, 10, 64)
+	if err != nil || id <= 0 {
 		this.Redirect("/sprsrv/itsystemgroupslist", 302)
 		return
 	}
 	flash := beego.NewFlash()
 	o := orm.NewOrm()
-	if o.QueryTable(new(models.ServerITSystems)).Filter("GroupFlag", true).Filter("ITSystemKey", key).Exist() {
-		flash.Error("Группу %q нельзя удалить: на неё ссылаются связанные ИТ системы серверов.", key)
-		flash.Store(&this.Controller)
-		this.Redirect("/sprsrv/itsystemgroupedit?key="+url.QueryEscape(key), 302)
-		return
-	}
-	rec := models.ITSystemGroups{ITSystemGroupKey: key}
+	rec := models.ITSystemGroups{Id: id}
 	if err := o.Read(&rec); err != nil {
-		flash.Error("Группа ИТ систем с ключом %q не найдена: %v", key, err)
+		flash.Error("Группа ИТ систем с Id=%d не найдена: %v", id, err)
 		flash.Store(&this.Controller)
 		this.Redirect("/sprsrv/itsystemgroupslist", 302)
+		return
+	}
+	if o.QueryTable(new(models.ServerITSystems)).Filter("GroupFlag", true).Filter("ITSystemKey", rec.ITSystemGroupKey).Exist() {
+		flash.Error("Группу %q нельзя удалить: на неё ссылаются связанные ИТ системы серверов.", rec.ITSystemGroupKey)
+		flash.Store(&this.Controller)
+		this.Redirect(fmt.Sprintf("/sprsrv/itsystemgroupedit/%d", rec.Id), 302)
 		return
 	}
 	if _, err := o.Delete(&rec); err != nil {
 		flash.Error("Не удалось удалить группу: %v", err)
 		flash.Store(&this.Controller)
-		this.Redirect("/sprsrv/itsystemgroupedit?key="+url.QueryEscape(key), 302)
+		this.Redirect(fmt.Sprintf("/sprsrv/itsystemgroupedit/%d", rec.Id), 302)
 		return
 	}
 	RegisterRequest(this, LogTypeEditReference)

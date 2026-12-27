@@ -1,11 +1,13 @@
 package models
 
-// ITSystemGroups — справочник групп ИТ-систем. Ключ группы хранится строкой
-// (ITSystemGroupKey), название — в GroupName. Группы используются как
+// ITSystemGroups — справочник групп ИТ-систем. Id — обычный автоинкрементный
+// первичный ключ, как у остальных справочников; ITSystemGroupKey — уникальный
+// строковый код группы, GroupName — название. Группы используются как
 // «косвенная» связь сервера с инфраструктурными ИТ-системами в таблице
 // ServerITSystems (GroupFlag=true, ITSystemKey=ITSystemGroupKey).
 type ITSystemGroups struct {
-	ITSystemGroupKey string `orm:"pk;size(255)" form:"ITSystemGroupKey" json:"ITSystemGroupKey"`
+	Id               int64  `orm:"auto;pk;column(id)" form:"Id" json:"Id"`
+	ITSystemGroupKey string `orm:"size(255);unique" form:"ITSystemGroupKey" json:"ITSystemGroupKey"`
 	GroupName        string `orm:"size(255)" form:"GroupName" json:"GroupName"`
 }
 
