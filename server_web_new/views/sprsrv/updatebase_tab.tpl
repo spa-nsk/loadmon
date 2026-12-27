@@ -778,6 +778,19 @@
             results.classList.add('d-none');
             results.innerHTML = '';
         }
+        function findMatches(query) {
+            var q = query.trim().toLowerCase();
+            if (!q) return [];
+            return currentItems().filter(function (item) {
+                return item.key.toLowerCase().indexOf(q) !== -1 ||
+                    item.label.toLowerCase().indexOf(q) !== -1 ||
+                    item.full.toLowerCase().indexOf(q) !== -1 ||
+                    item.status.toLowerCase().indexOf(q) !== -1 ||
+                    item.type.toLowerCase().indexOf(q) !== -1 ||
+                    item.biz.toLowerCase().indexOf(q) !== -1 ||
+                    item.cfo.toLowerCase().indexOf(q) !== -1;
+            });
+        }
         function updateHint() {
             var key = keyInput.value.trim();
             if (!key) {
@@ -789,7 +802,21 @@
             if (match) {
                 keyHint.textContent = describe(match);
                 keyHint.classList.remove('text-danger');
-            } else if (isGroup()) {
+                return;
+            }
+            // Частичный ввод: показываем найденные совпадения, а не сразу
+            // «не найдено» — как в подсказках справочников в других режимах.
+            var matches = findMatches(key);
+            if (matches.length) {
+                var word = matches.length === 1 ? 'совпадение' :
+                    (matches.length >= 2 && matches.length <= 4 ? 'совпадения' : 'совпадений');
+                var preview = matches.slice(0, 3).map(describe).join('; ');
+                keyHint.textContent = 'Найдено ' + matches.length + ' ' + word + ': ' + preview +
+                    (matches.length > 3 ? ' …' : '');
+                keyHint.classList.remove('text-danger');
+                return;
+            }
+            if (isGroup()) {
                 keyHint.textContent = 'Код группы не найден в справочнике «Группы ИТ систем»';
                 keyHint.classList.add('text-danger');
             } else {
@@ -809,15 +836,7 @@
         function renderResults(query) {
             var q = query.trim().toLowerCase();
             if (!q) { hideResults(); return; }
-            var matches = currentItems().filter(function (item) {
-                return item.key.toLowerCase().indexOf(q) !== -1 ||
-                    item.label.toLowerCase().indexOf(q) !== -1 ||
-                    item.full.toLowerCase().indexOf(q) !== -1 ||
-                    item.status.toLowerCase().indexOf(q) !== -1 ||
-                    item.type.toLowerCase().indexOf(q) !== -1 ||
-                    item.biz.toLowerCase().indexOf(q) !== -1 ||
-                    item.cfo.toLowerCase().indexOf(q) !== -1;
-            }).slice(0, 50);
+            var matches = findMatches(query).slice(0, 50);
             if (!matches.length) {
                 results.innerHTML = '<div class="list-group-item text-muted">Ничего не найдено</div>';
                 results.classList.remove('d-none');
