@@ -64,6 +64,11 @@ func init() {
 	beego.Router("/sprsrv/addserver/:backmode/:name", &controllers.MainController{}, "get,post:SprAddServer")
 	beego.Router("/sprsrv/updatebase/:backmode/:id([0-9]+)", &controllers.MainController{}, "get,post:SprSrvUpdateBase")
 	beego.Router("/sprsrv/updatebase-tab/:id([0-9]+)", &controllers.MainController{}, "get,post:SprSrvUpdateBaseTab")    // форма карточки сервера с закладками (updatebase_tab.tpl)
+	beego.Router("/sprsrv/serveritsystemssave", &controllers.MainController{}, "post:SprServerITSystemsSave")            // JSON: добавление/изменение связанной ИТ системы или группы (модальная форма карточки сервера)
+	beego.Router("/sprsrv/serveritsystemsdelete", &controllers.MainController{}, "post:SprServerITSystemsDelete")        // JSON: удаление связанной ИТ системы или группы (модальная форма карточки сервера)
+	beego.Router("/sprsrv/itsystemgroupslist", &controllers.MainController{}, "get:SprITSystemGroupsList")               // справочник «Группы ИТ систем»
+	beego.Router("/sprsrv/itsystemgroupedit", &controllers.MainController{}, "get,post:SprITSystemGroupEdit")            // добавление/редактирование группы ИТ систем
+	beego.Router("/sprsrv/itsystemgroupdelete", &controllers.MainController{}, "post:SprITSystemGroupDelete")            // удаление группы ИТ систем (если не используется)
 	beego.Router("/sprsrv/vmeditbyname/:Name", &controllers.MainController{}, "get:SprSrvUpdateBaseByVMName")            // находит запись models.ServerSprRecords по имени виртуальной машины (Type=1) и переходит на её /sprsrv/updatebase-tab/:id
 	beego.Router("/sprsrv/itsystemcorrectpreview/:key", &controllers.MainController{}, "get:SprITSystemCorrectPreview")  // JSON-предпросмотр полей, которые пересчитает correctServerSprRecord для выбранной ИТ-системы - используется формой /sprsrv/updatebase для интерактивного обновления полей при выборе ИТ-системы, до сохранения
 	beego.Router("/sprsrv/vmplacementtext/:id([0-9]+)", &controllers.MainController{}, "get:SprSrvVMPlacementTextAsync") // JSON с текстом физического размещения VM (унаследованного от хоста) - асинхронный вызов из updatebase.tpl ПОСЛЕ отрисовки страницы /sprsrv/updatebase, чтобы медленный "живой" gRPC-запрос к vCenter не блокировал её открытие, см. controllers/sprsrvupdatebase.go:SprSrvVMPlacementTextAsync

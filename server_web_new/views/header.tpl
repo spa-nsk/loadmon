@@ -536,6 +536,10 @@
                 class="link-body-emphasis d-inline-flex text-decoration-none rounded link-menu">Типы сетевого оборудования</a>
             </li>
             <li>
+              <a href="/sprsrv/itsystemgroupslist"
+                class="link-body-emphasis d-inline-flex text-decoration-none rounded link-menu">Группы ИТ систем</a>
+            </li>
+            <li>
               <a href="/sprsrv/clustersprlist/0"
                 class="link-body-emphasis d-inline-flex text-decoration-none rounded link-menu">Справочник кластеров</a>
             </li>

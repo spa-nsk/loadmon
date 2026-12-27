@@ -115,7 +115,27 @@ func sprSrvUpdateBasePage(this *MainController, tpl, backmode, idStr string) {
 
 	// справочник ИТ-систем для select ITSystemKey (тот же источник, что и в
 	// фильтре /sprsrv/view2)
-	this.Data["ITSystemSpr"] = itsystem.ImportITSystemSpr()
+	itSystemSpr := itsystem.ImportITSystemSpr()
+	this.Data["ITSystemSpr"] = itSystemSpr
+	this.Data["CanEdit"] = this.CanEditReference()
+
+	// Блок «Связанные ИТ системы» на вкладке «ИТ система и ответственные»:
+	// справочник групп + текущие записи ServerITSystems сервера. Предзагрузка
+	// нужна для первичной отрисовки таблицы и поиска в модальной форме.
+	itSystemGroups, err := loadITSystemGroups(o)
+	if err != nil {
+		flash.Error("Не удалось загрузить справочник групп ИТ систем: %v", err)
+		flash.Store(&this.Controller)
+		itSystemGroups = nil
+	}
+	this.Data["ITSystemGroups"] = itSystemGroups
+	relatedITSystems, err := loadRelatedITSystemRows(o, record.Id, itSystemSpr, itSystemGroups)
+	if err != nil {
+		flash.Error("Не удалось загрузить связанные ИТ системы: %v", err)
+		flash.Store(&this.Controller)
+		relatedITSystems = nil
+	}
+	this.Data["RelatedITSystems"] = relatedITSystems
 
 	// Дата создания/изменения и автор последних изменений - показываются в
 	// карточке (updatebase.tpl) как read-only справка, по прямому запросу

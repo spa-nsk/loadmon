@@ -523,6 +523,55 @@
                     </div>
                 </div>
             </div>
+            <div class="mt-4" id="relatedITSystemsBlock">
+                <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+                    <div>
+                        <h5 class="mb-1">Связанные ИТ системы</h5>
+                        <div class="small text-muted">ИТ системы и группы ИТ систем, косвенно связанные с сервером (например, инфраструктурные). Изменения в этом блоке сохраняются сразу и не требуют нажатия «Сохранить» в основной форме.</div>
+                    </div>
+                    <div class="d-flex gap-2">
+                        <a href="/sprsrv/itsystemgroupslist" target="_blank" rel="noopener" class="btn btn-outline-secondary btn-sm rounded-pill px-3" title="Открыть справочник в новой вкладке, не теряя изменения формы">Группы ИТ систем</a>
+                        {{if .CanEdit}}
+                        <button type="button" id="relatedAddBtn" class="btn btn-success btn-sm rounded-pill px-3">Добавить</button>
+                        {{end}}
+                    </div>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-bordered table-sm align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th style="width: 170px;">Тип связи</th>
+                                <th style="width: 220px;">Код</th>
+                                <th>Наименование</th>
+                                <th class="text-end" style="width: 120px;">Действия</th>
+                            </tr>
+                        </thead>
+                        <tbody id="relatedITSystemsBody">
+                            {{range $r := .RelatedITSystems}}
+                            <tr data-id="{{$r.Id}}" data-group-flag="{{if $r.GroupFlag}}1{{else}}0{{end}}" data-key="{{$r.ITSystemKey}}">
+                                <td>{{if $r.GroupFlag}}<span class="badge text-bg-info">Группа ИТ систем</span>{{else}}<span class="badge text-bg-secondary">ИТ система</span>{{end}}</td>
+                                <td>{{$r.ITSystemKey}}</td>
+                                <td>{{if $r.Name}}{{$r.Name}}{{else}}<span class="text-muted">не найдено в справочнике</span>{{end}}{{if $r.FullName}}<div class="small text-muted">{{$r.FullName}}</div>{{end}}</td>
+                                <td class="text-end">
+                                    {{if $.CanEdit}}
+                                    <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-3 related-edit-btn">Изменить</button>
+                                    {{end}}
+                                </td>
+                            </tr>
+                            {{else}}
+                            <tr>
+                                <td colspan="4" class="text-center text-muted py-3">Связанные ИТ системы пока не добавлены.</td>
+                            </tr>
+                            {{end}}
+                        </tbody>
+                    </table>
+                </div>
+                <div id="ITSystemGroupDataList" class="d-none">
+                    {{range $g := .ITSystemGroups}}
+                    <div class="it-system-group-item" data-key="{{$g.ITSystemGroupKey}}" data-label="{{$g.GroupName}}"></div>
+                    {{end}}
+                </div>
+            </div>
             <div class="row g-3 mt-0">
                 <div class="col-sm-6 col-md-4">
                     <label for="Owner" class="form-label">Ответственный</label>
@@ -617,3 +666,344 @@
         <a href="/sprsrv/view2/{{.backmode}}/0" title="Вернуться без сохранения" class="btn btn-outline-secondary rounded-pill px-4">Отмена</a>
     </div>
 </form>
+
+<div class="modal fade" id="relatedITSystemsModal" tabindex="-1" aria-labelledby="relatedITSystemsModalTitle" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form id="relatedITSystemsForm">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="relatedITSystemsModalTitle">Связанная ИТ система</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" id="relatedRowId" value="">
+                    <div id="relatedITSystemsError" class="alert alert-danger d-none" role="alert"></div>
+                    <div class="mb-3">
+                        <label class="form-label">Тип связи</label>
+                        <div class="form-check form-check-inline">
+                            <input class="form-check-input" type="radio" name="relatedGroupFlag" id="relatedGroupFlag0" value="0" checked>
+                            <label class="form-check-label" for="relatedGroupFlag0">ИТ система</label>
+                        </div>
+                        <div class="form-check form-check-inline">
+                            <input class="form-check-input" type="radio" name="relatedGroupFlag" id="relatedGroupFlag1" value="1">
+                            <label class="form-check-label" for="relatedGroupFlag1">Группа ИТ систем</label>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="relatedITSystemKey" class="form-label">Код</label>
+                        <input type="text" id="relatedITSystemKey" class="form-control" autocomplete="off">
+                        <div id="relatedITSystemKeyHint" class="form-text"></div>
+                    </div>
+                    <div class="mb-3 position-relative">
+                        <label for="relatedITSystemSearch" class="form-label">Поиск по справочнику</label>
+                        <input type="text" id="relatedITSystemSearch" class="form-control" autocomplete="off">
+                        <div id="relatedITSystemSearchResults" class="list-group position-absolute w-100 d-none it-system-dropdown"></div>
+                    </div>
+                    <div class="small text-muted">Для группы выберите её в справочнике «Группы ИТ систем» или введите код группы. Для ИТ системы можно ввести код вручную или найти её по коду/названию.</div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" id="relatedDeleteBtn" class="btn btn-outline-danger rounded-pill px-3 d-none">Удалить</button>
+                    <button type="button" class="btn btn-outline-secondary rounded-pill px-3" data-bs-dismiss="modal">Отмена</button>
+                    <button type="submit" id="relatedSaveBtn" class="btn btn-primary rounded-pill px-3">Сохранить</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+(function () {
+    function initRelatedITSystems() {
+        var modalEl = document.getElementById('relatedITSystemsModal');
+        if (!modalEl || typeof bootstrap === 'undefined') return;
+        var modal = new bootstrap.Modal(modalEl);
+        var serverId = {{.record.Id}};
+        var canEdit = {{if .CanEdit}}true{{else}}false{{end}};
+        var tbody = document.getElementById('relatedITSystemsBody');
+        var addBtn = document.getElementById('relatedAddBtn');
+        var form = document.getElementById('relatedITSystemsForm');
+        var rowIdInput = document.getElementById('relatedRowId');
+        var keyInput = document.getElementById('relatedITSystemKey');
+        var keyHint = document.getElementById('relatedITSystemKeyHint');
+        var searchInput = document.getElementById('relatedITSystemSearch');
+        var results = document.getElementById('relatedITSystemSearchResults');
+        var errorEl = document.getElementById('relatedITSystemsError');
+        var deleteBtn = document.getElementById('relatedDeleteBtn');
+        var saveBtn = document.getElementById('relatedSaveBtn');
+        var radio0 = document.getElementById('relatedGroupFlag0');
+        var radio1 = document.getElementById('relatedGroupFlag1');
+        if (!tbody || !form || !keyInput || !searchInput || !results) return;
+
+        function readItems(selector, attrLabel, attrFull) {
+            var list = document.querySelectorAll(selector);
+            return Array.prototype.map.call(list, function (el) {
+                return {
+                    key: el.getAttribute('data-key') || '',
+                    label: el.getAttribute(attrLabel) || '',
+                    full: el.getAttribute(attrFull) || '',
+                    status: el.getAttribute('data-status') || '',
+                    type: el.getAttribute('data-type') || '',
+                    biz: el.getAttribute('data-biz') || '',
+                    cfo: el.getAttribute('data-cfo') || ''
+                };
+            });
+        }
+        var systemItems = readItems('#ITSystemDataList .it-system-item', 'data-label', 'data-full');
+        var groupItems = readItems('#ITSystemGroupDataList .it-system-group-item', 'data-label', 'data-full');
+        if (canEdit && addBtn) {
+            addBtn.addEventListener('click', function () { openModal(null); });
+        }
+
+        function isGroup() { return !!(radio1 && radio1.checked); }
+        function currentItems() { return isGroup() ? groupItems : systemItems; }
+        function describe(item) {
+            var parts = [item.key];
+            if (item.label) parts.push(item.label);
+            if (item.full) parts.push(item.full);
+            return parts.join(' — ');
+        }
+        function updatePlaceholders() {
+            keyInput.placeholder = isGroup() ? 'Код группы ИТ систем' : 'CMDB-';
+            searchInput.placeholder = isGroup()
+                ? 'Поиск по справочнику групп: код или наименование...'
+                : 'Поиск по справочнику: код, название, статус...';
+        }
+        function hideResults() {
+            results.classList.add('d-none');
+            results.innerHTML = '';
+        }
+        function updateHint() {
+            var key = keyInput.value.trim();
+            if (!key) {
+                keyHint.textContent = '';
+                keyHint.classList.remove('text-danger');
+                return;
+            }
+            var match = findByKey(key);
+            if (match) {
+                keyHint.textContent = describe(match);
+                keyHint.classList.remove('text-danger');
+            } else if (isGroup()) {
+                keyHint.textContent = 'Код группы не найден в справочнике «Группы ИТ систем»';
+                keyHint.classList.add('text-danger');
+            } else {
+                keyHint.textContent = 'Код не найден в справочнике - будет сохранён как есть';
+                keyHint.classList.add('text-danger');
+            }
+        }
+        function findByKey(key) {
+            if (!key) return null;
+            var lower = key.toLowerCase();
+            var list = currentItems();
+            for (var i = 0; i < list.length; i++) {
+                if (list[i].key.toLowerCase() === lower) return list[i];
+            }
+            return null;
+        }
+        function renderResults(query) {
+            var q = query.trim().toLowerCase();
+            if (!q) { hideResults(); return; }
+            var matches = currentItems().filter(function (item) {
+                return item.key.toLowerCase().indexOf(q) !== -1 ||
+                    item.label.toLowerCase().indexOf(q) !== -1 ||
+                    item.full.toLowerCase().indexOf(q) !== -1 ||
+                    item.status.toLowerCase().indexOf(q) !== -1 ||
+                    item.type.toLowerCase().indexOf(q) !== -1 ||
+                    item.biz.toLowerCase().indexOf(q) !== -1 ||
+                    item.cfo.toLowerCase().indexOf(q) !== -1;
+            }).slice(0, 50);
+            if (!matches.length) {
+                results.innerHTML = '<div class="list-group-item text-muted">Ничего не найдено</div>';
+                results.classList.remove('d-none');
+                return;
+            }
+            results.innerHTML = '';
+            matches.forEach(function (item) {
+                var row = document.createElement('button');
+                row.type = 'button';
+                row.className = 'list-group-item list-group-item-action';
+                row.innerHTML = '<div>' + escapeHtml(item.key) + (item.label ? ' — ' + escapeHtml(item.label) : '') + '</div>' +
+                    (item.full ? '<small>' + escapeHtml(item.full) + '</small>' : '');
+                row.addEventListener('click', function () {
+                    keyInput.value = item.key;
+                    searchInput.value = describe(item);
+                    updateHint();
+                    hideResults();
+                });
+                results.appendChild(row);
+            });
+            results.classList.remove('d-none');
+        }
+        function escapeHtml(s) {
+            var div = document.createElement('div');
+            div.textContent = s == null ? '' : String(s);
+            return div.innerHTML;
+        }
+        function syncSearchFromKey() {
+            var key = keyInput.value.trim();
+            var match = findByKey(key);
+            searchInput.value = match ? describe(match) : key;
+            updateHint();
+        }
+        function setType(groupFlag) {
+            if (radio0) radio0.checked = !groupFlag;
+            if (radio1) radio1.checked = !!groupFlag;
+            updatePlaceholders();
+        }
+        function hideError() {
+            errorEl.textContent = '';
+            errorEl.classList.add('d-none');
+        }
+        function showError(msg) {
+            errorEl.textContent = msg || 'Не удалось сохранить запись';
+            errorEl.classList.remove('d-none');
+        }
+        function openModal(row) {
+            hideError();
+            hideResults();
+            rowIdInput.value = row ? (row.getAttribute('data-id') || '') : '';
+            var groupFlag = row ? row.getAttribute('data-group-flag') === '1' : false;
+            setType(groupFlag);
+            keyInput.value = row ? (row.getAttribute('data-key') || '') : '';
+            searchInput.value = '';
+            deleteBtn.classList.toggle('d-none', !row);
+            document.getElementById('relatedITSystemsModalTitle').textContent =
+                row ? 'Изменить связанную ИТ систему' : 'Добавить связанную ИТ систему';
+            syncSearchFromKey();
+            updateHint();
+            modal.show();
+        }
+        function renderRows(rows) {
+            tbody.innerHTML = '';
+            if (!rows || !rows.length) {
+                var empty = document.createElement('tr');
+                var td = document.createElement('td');
+                td.colSpan = 4;
+                td.className = 'text-center text-muted py-3';
+                td.textContent = 'Связанные ИТ системы пока не добавлены.';
+                empty.appendChild(td);
+                tbody.appendChild(empty);
+                return;
+            }
+            rows.forEach(function (row) {
+                var tr = document.createElement('tr');
+                tr.setAttribute('data-id', row.id);
+                tr.setAttribute('data-group-flag', row.groupFlag ? '1' : '0');
+                tr.setAttribute('data-key', row.itSystemKey || '');
+                var typeTd = document.createElement('td');
+                var badge = document.createElement('span');
+                badge.className = 'badge ' + (row.groupFlag ? 'text-bg-info' : 'text-bg-secondary');
+                badge.textContent = row.groupFlag ? 'Группа ИТ систем' : 'ИТ система';
+                typeTd.appendChild(badge);
+                var keyTd = document.createElement('td');
+                keyTd.textContent = row.itSystemKey || '';
+                var nameTd = document.createElement('td');
+                if (row.name) {
+                    nameTd.textContent = row.name;
+                } else {
+                    var nf = document.createElement('span');
+                    nf.className = 'text-muted';
+                    nf.textContent = 'не найдено в справочнике';
+                    nameTd.appendChild(nf);
+                }
+                if (row.fullName) {
+                    var full = document.createElement('div');
+                    full.className = 'small text-muted';
+                    full.textContent = row.fullName;
+                    nameTd.appendChild(full);
+                }
+                var actionsTd = document.createElement('td');
+                actionsTd.className = 'text-end';
+                if (canEdit) {
+                    var editBtn = document.createElement('button');
+                    editBtn.type = 'button';
+                    editBtn.className = 'btn btn-outline-primary btn-sm rounded-pill px-3 related-edit-btn';
+                    editBtn.textContent = 'Изменить';
+                    actionsTd.appendChild(editBtn);
+                }
+                tr.appendChild(typeTd);
+                tr.appendChild(keyTd);
+                tr.appendChild(nameTd);
+                tr.appendChild(actionsTd);
+                tbody.appendChild(tr);
+            });
+        }
+        function postJSON(url, payload) {
+            return fetch(url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            }).then(function (resp) {
+                return resp.json().catch(function () { return { ok: false, error: 'HTTP ' + resp.status }; })
+                    .then(function (body) { return { httpOk: resp.ok, body: body }; });
+            });
+        }
+        tbody.addEventListener('click', function (evt) {
+            var btn = evt.target.closest('.related-edit-btn');
+            if (!btn) return;
+            var tr = btn.closest('tr');
+            if (tr) openModal(tr);
+        });
+        if (radio0) radio0.addEventListener('change', function () {
+            keyInput.value = ''; searchInput.value = ''; hideResults(); hideError(); updateHint();
+        });
+        if (radio1) radio1.addEventListener('change', function () {
+            keyInput.value = ''; searchInput.value = ''; hideResults(); hideError(); updateHint();
+        });
+        keyInput.addEventListener('input', updateHint);
+        keyInput.addEventListener('blur', updateHint);
+        searchInput.addEventListener('input', function () { renderResults(searchInput.value); });
+        searchInput.addEventListener('focus', function () {
+            if (searchInput.value.trim()) renderResults(searchInput.value);
+        });
+        document.addEventListener('click', function (evt) {
+            if (evt.target !== searchInput && !results.contains(evt.target)) hideResults();
+        });
+        form.addEventListener('submit', function (evt) {
+            evt.preventDefault();
+            hideError();
+            var key = keyInput.value.trim();
+            if (!key) {
+                showError(isGroup() ? 'Выберите группу ИТ систем.' : 'Выберите или введите ИТ систему.');
+                return;
+            }
+            var payload = {
+                id: rowIdInput.value ? parseInt(rowIdInput.value, 10) : 0,
+                serverId: serverId,
+                groupFlag: isGroup(),
+                itSystemKey: key
+            };
+            saveBtn.disabled = true;
+            postJSON('/sprsrv/serveritsystemssave', payload).then(function (res) {
+                if (!res.httpOk || !res.body || !res.body.ok) {
+                    showError((res.body && res.body.error) || 'Не удалось сохранить запись');
+                    return;
+                }
+                modal.hide();
+                renderRows(res.body.rows || []);
+            }).catch(function (err) {
+                showError('Ошибка сети: ' + String(err));
+            }).finally(function () { saveBtn.disabled = false; });
+        });
+        deleteBtn.addEventListener('click', function () {
+            var id = rowIdInput.value ? parseInt(rowIdInput.value, 10) : 0;
+            if (!id) return;
+            if (!confirm('Удалить запись из блока «Связанные ИТ системы»?')) return;
+            hideError();
+            deleteBtn.disabled = true;
+            postJSON('/sprsrv/serveritsystemsdelete', { id: id, serverId: serverId }).then(function (res) {
+                if (!res.httpOk || !res.body || !res.body.ok) {
+                    showError((res.body && res.body.error) || 'Не удалось удалить запись');
+                    return;
+                }
+                modal.hide();
+                renderRows(res.body.rows || []);
+            }).catch(function (err) {
+                showError('Ошибка сети: ' + String(err));
+            }).finally(function () { deleteBtn.disabled = false; });
+        });
+        updatePlaceholders();
+    }
+    document.addEventListener('DOMContentLoaded', initRelatedITSystems);
+})();
+</script>
