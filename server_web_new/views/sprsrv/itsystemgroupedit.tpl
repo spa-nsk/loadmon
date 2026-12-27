@@ -15,7 +15,7 @@
 <blockquote class="blockquote">{{.flash.notice}}</blockquote>
 {{end}}
 
-<form method="POST" action="/sprsrv/itsystemgroupedit/{{.Group.Id}}" class="mb-3">
+<form id="groupEditForm" method="POST" action="/sprsrv/itsystemgroupedit/{{.Group.Id}}" class="mb-0">
     <div class="row g-3">
         <div class="col-md-2">
             <label for="Id" class="form-label">Id</label>
@@ -33,16 +33,18 @@
                 placeholder="Например: Инфраструктурные ИТ системы" autocomplete="off">
         </div>
     </div>
-    <div class="d-flex gap-2 mt-3">
-        {{if .CanEdit}}
-        <input type="submit" class="btn btn-primary rounded-pill px-4" value="Сохранить">
-        {{end}}
-        <a href="/sprsrv/itsystemgroupslist" class="btn btn-outline-secondary rounded-pill px-4">Отмена</a>
-    </div>
 </form>
 
 {{if and .CanEdit (not .IsNew)}}
-<form method="POST" action="/sprsrv/itsystemgroupdelete/{{.Group.Id}}" onsubmit="return confirm('Удалить группу ИТ систем? Удаление невозможно, если на неё ссылаются связанные ИТ системы серверов.');">
-    <button type="submit" class="btn btn-outline-danger rounded-pill px-4">Удалить группу</button>
-</form>
+<form id="groupDeleteForm" method="POST" action="/sprsrv/itsystemgroupdelete/{{.Group.Id}}" onsubmit="return confirm('Удалить группу ИТ систем? Удаление невозможно, если на неё ссылаются связанные ИТ системы серверов.');"></form>
 {{end}}
+
+<div class="d-flex flex-nowrap align-items-center gap-2 mt-3">
+    {{if .CanEdit}}
+    <button type="submit" form="groupEditForm" class="btn btn-primary rounded-pill px-4">Сохранить</button>
+    {{end}}
+    <a href="/sprsrv/itsystemgroupslist" class="btn btn-outline-secondary rounded-pill px-4">Отмена</a>
+    {{if and .CanEdit (not .IsNew)}}
+    <button type="submit" form="groupDeleteForm" class="btn btn-outline-danger rounded-pill px-4">Удалить группу</button>
+    {{end}}
+</div>
