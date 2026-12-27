@@ -33,6 +33,25 @@ type view2Timer struct {
 	step  time.Time
 }
 
+// view2ITSystemEmptyValue — специальное значение фильтра «ИТ система» для
+// поиска серверов с незаполненной ИТ-системой. Отображается в обоих полях
+// фильтра (код и поиск по наименованию) и обрабатывается на сервере.
+const view2ITSystemEmptyValue = "Не заполнено"
+
+// applyView2ITSystemKeyFilter добавляет к условию фильтр по ИТ-системе.
+// Пустое значение — фильтр не применяется; специальное «Не заполнено» —
+// выбираются серверы с пустым ITSystemKey; иначе — точное совпадение кода.
+func applyView2ITSystemKeyFilter(cond *orm.Condition, key string) *orm.Condition {
+	key = strings.TrimSpace(key)
+	if key == "" {
+		return cond
+	}
+	if strings.EqualFold(key, view2ITSystemEmptyValue) {
+		return cond.And("ITSystemKey__eq", "")
+	}
+	return cond.And("ITSystemKey", key)
+}
+
 func newView2Timer() *view2Timer {
 	now := time.Now()
 	return &view2Timer{total: now, step: now}
@@ -204,6 +223,7 @@ func (this *MainController) SprSrvViewV2() {
 	tr.mark("ImportITSystemSpr n=%d", len(itSystemSpr))
 
 	this.Data["ITSystemSpr"] = itSystemSpr //
+	this.Data["ITSystemEmptyValue"] = view2ITSystemEmptyValue
 
 	o := orm.NewOrm()
 	//o.Using("default")
@@ -533,9 +553,7 @@ func (this *MainController) SprSrvViewV2() {
 			cond = cond.AndCond(condName)
 		}
 
-		if record.ITSystemKey != "" {
-			cond = cond.And("ITSystemKey", record.ITSystemKey)
-		}
+		cond = applyView2ITSystemKeyFilter(cond, record.ITSystemKey)
 
 		// ИЗМЕНЕНО (2026-09-08, по запросу пользователя): фильтр по
 		// record.DPCOffice (старый жёстко зашитый в HTML список "ЦОД: адрес
@@ -630,9 +648,7 @@ func (this *MainController) SprSrvViewV2() {
 		//			cond = cond.And("service_id", record.ServiceId)
 		//		}
 
-		if strings.TrimSpace(record.ITSystemKey) != "" {
-			cond = cond.And("ITSystemKey", record.ITSystemKey)
-		}
+		cond = applyView2ITSystemKeyFilter(cond, record.ITSystemKey)
 
 		//		if strings.TrimSpace(record.Service) != "" {
 		//			cond = cond.And("service__icontains", record.Service)
