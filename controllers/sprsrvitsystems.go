@@ -344,7 +344,12 @@ func (this *MainController) SprITSystemGroupEdit() {
 				return
 			}
 			rec = models.ITSystemGroups{ITSystemGroupKey: formKey, GroupName: groupName}
-			if _, err := o.Insert(&rec); err != nil {
+			// У ITSystemGroups строковый первичный ключ: beego ORM после INSERT
+			// пытается получить LastInsertId, которого у PostgreSQL для такой
+			// таблицы нет, и возвращает ошибку, хотя строка уже вставлена.
+			// Поэтому создание выполняем обычным INSERT без LastInsertId.
+			if _, err := o.Raw("INSERT INTO it_system_groups (i_t_system_group_key, group_name) VALUES (?, ?)",
+				formKey, groupName).Exec(); err != nil {
 				flash.Error("Ошибка создания группы: %v", err)
 				flash.Store(&this.Controller)
 				this.Data["Group"] = rec
