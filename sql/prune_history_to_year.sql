@@ -24,6 +24,12 @@
 --     метрик и суточных агрегатов, журналов событий/изменений, логов
 --     импорта/пользователей, истории владения и старых отчётов.
 --
+-- Удаление выполняется батчами по 1000 строк; после каждого батча COMMIT
+-- (общей транзакции нет). При остановке скрипта уже удалённые батчи остаются
+-- удалёнными, а неотработанные данные — на месте. Для сжатия свободного
+-- пространства после обрезки используйте отдельный скрипт
+-- sql/vacuum_after_prune.sql.
+--
 -- ПАРАМЕТР (год): измените только значение ниже.
 -- Формат дат в timestamptz-границах года учитывает часовой пояс из
 -- app.history_keep_timezone; для календарных date-колонок используются
@@ -50,23 +56,26 @@ ORDER BY c.table_name;
 
 -- -----------------------------------------------------------------------------
 -- 2. Удаление исторических строк вне выбранного года.
---    Всё выполняется одной транзакцией: при ошибке ничего не применится.
+--    Батчами по 1000 строк; каждый батч фиксируется отдельным COMMIT.
+--    Запускать без внешнего BEGIN/COMMIT (обычный psql -f, не psql -1).
 -- -----------------------------------------------------------------------------
-BEGIN;
+DROP PROCEDURE IF EXISTS prune_history_to_year_batches(integer, text);
 
-DO $$
+CREATE OR REPLACE PROCEDURE prune_history_to_year_batches(keep_year integer, keep_tz text)
+LANGUAGE plpgsql
+AS $$
 DECLARE
-    keep_year  int         := current_setting('app.history_keep_year')::int;
-    keep_tz    text        := current_setting('app.history_keep_timezone');
     start_date date        := make_date(keep_year, 1, 1);
     end_date   date        := make_date(keep_year + 1, 1, 1);
     start_ts   timestamptz := make_timestamptz(keep_year, 1, 1, 0, 0, 0, keep_tz);
     end_ts     timestamptz := make_timestamptz(keep_year + 1, 1, 1, 0, 0, 0, keep_tz);
     start_local timestamp  := start_ts AT TIME ZONE keep_tz;
     end_local   timestamp  := end_ts AT TIME ZONE keep_tz;
+    batch_size integer      := 1000;
     t          record;
     col_type   text;
     deleted    bigint;
+    total      bigint;
 BEGIN
     -- Таблица + основная временная колонка, по которой определяется год.
     -- Для таблиц с несколькими датами (date + time_mfy и т.п.) берётся
@@ -119,32 +128,45 @@ BEGIN
             CONTINUE;
         END IF;
 
-        IF col_type = 'date' THEN
-            EXECUTE format(
-                'DELETE FROM %I WHERE %I IS NULL OR %I < $1 OR %I >= $2',
-                t.table_name, t.time_column, t.time_column, t.time_column
-            ) USING start_date, end_date;
-        ELSIF col_type = 'timestamp without time zone' THEN
-            EXECUTE format(
-                'DELETE FROM %I WHERE %I IS NULL OR %I < $1 OR %I >= $2',
-                t.table_name, t.time_column, t.time_column, t.time_column
-            ) USING start_local, end_local;
-        ELSE
-            EXECUTE format(
-                'DELETE FROM %I WHERE %I IS NULL OR %I < $1 OR %I >= $2',
-                t.table_name, t.time_column, t.time_column, t.time_column
-            ) USING start_ts, end_ts;
-        END IF;
+        total := 0;
+        LOOP
+            IF col_type = 'date' THEN
+                EXECUTE format(
+                    'DELETE FROM %I WHERE id IN (SELECT id FROM %I WHERE %I IS NULL OR %I < $1 OR %I >= $2 LIMIT %s)',
+                    t.table_name, t.table_name, t.time_column, t.time_column, t.time_column, batch_size
+                ) USING start_date, end_date;
+            ELSIF col_type = 'timestamp without time zone' THEN
+                EXECUTE format(
+                    'DELETE FROM %I WHERE id IN (SELECT id FROM %I WHERE %I IS NULL OR %I < $1 OR %I >= $2 LIMIT %s)',
+                    t.table_name, t.table_name, t.time_column, t.time_column, t.time_column, batch_size
+                ) USING start_local, end_local;
+            ELSE
+                EXECUTE format(
+                    'DELETE FROM %I WHERE id IN (SELECT id FROM %I WHERE %I IS NULL OR %I < $1 OR %I >= $2 LIMIT %s)',
+                    t.table_name, t.table_name, t.time_column, t.time_column, t.time_column, batch_size
+                ) USING start_ts, end_ts;
+            END IF;
 
-        GET DIAGNOSTICS deleted = ROW_COUNT;
-        RAISE NOTICE '%: удалено строк вне % года: %', t.table_name, keep_year, deleted;
+            GET DIAGNOSTICS deleted = ROW_COUNT;
+            total := total + deleted;
+            COMMIT;
+            EXIT WHEN deleted < batch_size;
+        END LOOP;
+
+        RAISE NOTICE '%: удалено строк вне % года: % (батчами по %)',
+            t.table_name, keep_year, total, batch_size;
     END LOOP;
 END $$;
 
+CALL prune_history_to_year_batches(
+    current_setting('app.history_keep_year')::int,
+    current_setting('app.history_keep_timezone')
+);
+
+DROP PROCEDURE IF EXISTS prune_history_to_year_batches(integer, text);
+
 -- -----------------------------------------------------------------------------
 -- 3. Проверка результата (только чтение).
---    Выполняется в той же транзакции до COMMIT; если цифры не устраивают,
---    замените COMMIT на ROLLBACK.
 -- -----------------------------------------------------------------------------
 SELECT c.table_name,
        string_agg(c.column_name, ', ' ORDER BY c.ordinal_position) AS date_time_columns
@@ -154,9 +176,5 @@ WHERE c.table_schema = current_schema()
 GROUP BY c.table_name
 ORDER BY c.table_name;
 
-COMMIT;
-
--- После успешного COMMIT при необходимости освободите место:
--- VACUUM (ANALYZE);
---
--- Если нужно откатить результат: вместо COMMIT выполните ROLLBACK.
+-- Сжатие свободного пространства (VACUUM FULL) выполняется отдельно:
+--   psql -v ON_ERROR_STOP=1 -U ... -d ... -f sql/vacuum_after_prune.sql
