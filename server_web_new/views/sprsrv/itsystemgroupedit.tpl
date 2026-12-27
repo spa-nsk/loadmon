@@ -18,8 +18,8 @@
 <form id="groupEditForm" method="POST" action="/sprsrv/itsystemgroupedit/{{.Group.Id}}" class="mb-0">
     <div class="row g-3">
         <div class="col-md-2">
-            <label for="Id" class="form-label">Id</label>
-            <input id="Id" class="form-control" type="text" value="{{if .IsNew}}—{{else}}{{.Group.Id}}{{end}}" readonly>
+            <div class="form-label">Id</div>
+            <div class="form-control-plaintext" id="Id">{{if .IsNew}}—{{else}}{{.Group.Id}}{{end}}</div>
         </div>
         <div class="col-md-4">
             <label for="ITSystemGroupKey" class="form-label">Ключ группы</label>
