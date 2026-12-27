@@ -262,7 +262,6 @@ func (this *MainController) SprServerITSystemsDelete() {
 
 // ITSystemGroupFilter — фильтр списка справочника «Группы ИТ систем».
 type ITSystemGroupFilter struct {
-	Id               string `form:"Id"`
 	ITSystemGroupKey string `form:"ITSystemGroupKey"`
 	GroupName        string `form:"GroupName"`
 }
@@ -295,7 +294,7 @@ func (this *MainController) SprITSystemGroupsList() {
 			flash.Error("Ошибка распознавания формы фильтра: %v", err)
 			flash.Store(&this.Controller)
 			this.Data[keyFilter] = filter
-			this.Data["CanEdit"] = this.CanEditReference()
+			this.Data["CanAdmin"] = this.CanAdmin()
 			return
 		}
 		delete(m, keyFilter)
@@ -314,13 +313,6 @@ func (this *MainController) SprITSystemGroupsList() {
 
 	o := orm.NewOrm()
 	qs := o.QueryTable(new(models.ITSystemGroups))
-	if idStr := strings.TrimSpace(filter.Id); idStr != "" {
-		if id, err := strconv.ParseInt(idStr, 10, 64); err == nil {
-			qs = qs.Filter("Id", id)
-		} else {
-			qs = qs.Filter("Id", int64(-1))
-		}
-	}
 	if key := strings.TrimSpace(filter.ITSystemGroupKey); key != "" {
 		qs = qs.Filter("ITSystemGroupKey__icontains", key)
 	}
@@ -347,7 +339,7 @@ func (this *MainController) SprITSystemGroupsList() {
 		flash.Store(&this.Controller)
 		return
 	}
-	this.Data["CanEdit"] = this.CanEditReference()
+	this.Data["CanAdmin"] = this.CanAdmin()
 	this.Data["Groups"] = groups
 	this.Data["GroupCount"] = totalRecords
 	this.Data["Page"] = page
@@ -374,6 +366,12 @@ func (this *MainController) SprITSystemGroupEdit() {
 	this.activeContent("sprsrv/itsystemgroupedit")
 	this.Data["Id"] = idStr
 	flash := beego.NewFlash()
+	if !this.CanAdmin() {
+		flash.Error("Недостаточно прав. Требуются права администратора.")
+		flash.Store(&this.Controller)
+		this.Redirect("/sprsrv/itsystemgroupslist", 302)
+		return
+	}
 
 	id, err := strconv.ParseInt(idStr, 10, 64)
 	if err != nil || id < 0 {
@@ -395,12 +393,9 @@ func (this *MainController) SprITSystemGroupEdit() {
 	}
 	this.Data["Group"] = rec
 	this.Data["IsNew"] = isNew
-	this.Data["CanEdit"] = this.CanEditReference()
+	this.Data["CanAdmin"] = this.CanAdmin()
 
 	if this.Ctx.Input.Method() == "POST" {
-		if !this.RequireEditReference() {
-			return
-		}
 		formKey := strings.TrimSpace(this.GetString("ITSystemGroupKey"))
 		groupName := strings.TrimSpace(this.GetString("GroupName"))
 		if formKey == "" {
@@ -495,7 +490,7 @@ func (this *MainController) SprITSystemGroupEdit() {
 // не ссылаются записи ServerITSystems. Маршрут:
 // POST /sprsrv/itsystemgroupdelete/:id([0-9]+)
 func (this *MainController) SprITSystemGroupDelete() {
-	if !this.RequireEditReference() {
+	if !this.RequireAdmin() {
 		this.Redirect("/sprsrv/itsystemgroupslist", 302)
 		return
 	}
@@ -517,13 +512,13 @@ func (this *MainController) SprITSystemGroupDelete() {
 	if o.QueryTable(new(models.ServerITSystems)).Filter("GroupFlag", true).Filter("ITSystemKey", rec.ITSystemGroupKey).Exist() {
 		flash.Error("Группу %q нельзя удалить: на неё ссылаются связанные ИТ системы серверов.", rec.ITSystemGroupKey)
 		flash.Store(&this.Controller)
-		this.Redirect(fmt.Sprintf("/sprsrv/itsystemgroupedit/%d", rec.Id), 302)
+		this.Redirect("/sprsrv/itsystemgroupslist", 302)
 		return
 	}
 	if _, err := o.Delete(&rec); err != nil {
 		flash.Error("Не удалось удалить группу: %v", err)
 		flash.Store(&this.Controller)
-		this.Redirect(fmt.Sprintf("/sprsrv/itsystemgroupedit/%d", rec.Id), 302)
+		this.Redirect("/sprsrv/itsystemgroupslist", 302)
 		return
 	}
 	RegisterRequest(this, LogTypeEditReference)
