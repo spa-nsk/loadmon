@@ -575,13 +575,17 @@
                         <h5 class="mb-1">Связанные ИТ системы</h5>
                         <div class="small text-muted">ИТ системы и группы ИТ систем, косвенно связанные с сервером (например, инфраструктурные). Изменения в этом блоке сохраняются сразу и не требуют нажатия «Сохранить» в основной форме.</div>
                     </div>
-                    <div class="d-flex gap-2">
+                    <div class="d-flex flex-wrap gap-2">
                         <a href="/sprsrv/itsystemgroupslist" target="_blank" rel="noopener" class="btn btn-outline-secondary btn-sm rounded-pill px-3" title="Открыть справочник в новой вкладке, не теряя изменения формы">Группы ИТ систем</a>
+                        {{if and .CanEdit (eq .record.Type 1)}}
+                        <button type="button" id="relatedByHypervisorBtn" class="btn btn-outline-primary btn-sm rounded-pill px-3" title="Добавить в связанные ИТ системы ИТ-системы гипервизора, на котором работает эта ВМ">Связь по гипервизору</button>
+                        {{end}}
                         {{if .CanEdit}}
                         <button type="button" id="relatedAddBtn" class="btn btn-success btn-sm rounded-pill px-3">Добавить</button>
                         {{end}}
                     </div>
                 </div>
+                <div id="relatedHypervisorStatus" class="small mt-1 d-none"></div>
                 <div class="table-responsive">
                     <table class="table table-bordered table-sm align-middle mb-0">
                         <thead>
@@ -727,6 +731,8 @@
         var canEdit = {{if .CanEdit}}true{{else}}false{{end}};
         var tbody = document.getElementById('relatedITSystemsBody');
         var addBtn = document.getElementById('relatedAddBtn');
+        var hypervisorBtn = document.getElementById('relatedByHypervisorBtn');
+        var hypervisorStatus = document.getElementById('relatedHypervisorStatus');
         var form = document.getElementById('relatedITSystemsForm');
         var rowIdInput = document.getElementById('relatedRowId');
         var keyInput = document.getElementById('relatedITSystemKey');
@@ -757,6 +763,47 @@
         var groupItems = readItems('#ITSystemGroupDataList .it-system-group-item', 'data-label', 'data-full');
         if (canEdit && addBtn) {
             addBtn.addEventListener('click', function () { openModal(null); });
+        }
+        if (canEdit && hypervisorBtn) {
+            hypervisorBtn.addEventListener('click', function () {
+                hideError();
+                hideRowMenu();
+                if (hypervisorStatus) {
+                    hypervisorStatus.className = 'small mt-1 text-muted';
+                    hypervisorStatus.textContent = 'Определение гипервизора и его ИТ систем…';
+                    hypervisorStatus.classList.remove('d-none');
+                }
+                hypervisorBtn.disabled = true;
+                postJSON('/sprsrv/serveritsystemsbyhypervisor', { serverId: serverId }).then(function (res) {
+                    if (!res.httpOk || !res.body || !res.body.ok) {
+                        if (hypervisorStatus) {
+                            hypervisorStatus.className = 'small mt-1 text-danger';
+                            hypervisorStatus.textContent = (res.body && res.body.error) || 'Не удалось определить гипервизор';
+                        }
+                        return;
+                    }
+                    renderRows(res.body.rows || []);
+                    if (hypervisorStatus) {
+                        var text = 'Гипервизор: ' + (res.body.hypervisor || '—') + '. ';
+                        if (res.body.added > 0) {
+                            text += 'Добавлено ИТ систем: ' + res.body.added + '.';
+                            if (res.body.already > 0) text += ' Уже были: ' + res.body.already + '.';
+                            hypervisorStatus.className = 'small mt-1 text-success';
+                        } else {
+                            text += res.body.message || 'Новых ИТ систем не найдено.';
+                            hypervisorStatus.className = 'small mt-1 text-muted';
+                        }
+                        hypervisorStatus.textContent = text;
+                    }
+                }).catch(function (err) {
+                    if (hypervisorStatus) {
+                        hypervisorStatus.className = 'small mt-1 text-danger';
+                        hypervisorStatus.textContent = 'Ошибка сети: ' + String(err);
+                    }
+                }).finally(function () {
+                    hypervisorBtn.disabled = false;
+                });
+            });
         }
 
         function isGroup() { return !!(radio1 && radio1.checked); }
