@@ -484,7 +484,14 @@ func loadITSystemTagDataMode(o orm.Ormer, withRelated bool) ([]ITSystemTagRow, [
 		if key == "" {
 			key = strings.TrimSpace(catalog[i].Key)
 		}
-		name := firstNonEmpty(strings.TrimSpace(catalog[i].Label), strings.TrimSpace(catalog[i].FullName), strings.TrimSpace(catalog[i].Name), key)
+		name := itSystemDisplayName(catalog[i], key)
+		// Серверные записи могут ссылаться как на ObjectKey, так и на
+		// атрибут Key; индексируем оба варианта, чтобы наименование не терялось.
+		for _, alias := range []string{catalog[i].ObjectKey, catalog[i].Key} {
+			if alias = strings.TrimSpace(alias); alias != "" {
+				names[alias] = name
+			}
+		}
 		names[key] = name
 		getAccum(key, name)
 	}
