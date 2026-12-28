@@ -4,6 +4,9 @@
 // gRPC-серверы и периодические задачи metrics_grpc. Только ждёт 23:59:59 и
 // вызывает общий cmdb.SaveMetricData(), либо выполняет одну запись по --once.
 // Самые свежие данные читаются через gRPC у постоянно работающего metrics_grpc.
+//
+// Режим --prune выполняет только обрезку исторических таблиц: удаляет записи
+// старше 1 года порциями по 1000 строк и завершается, не обращаясь к gRPC.
 package main
 
 import (
@@ -25,7 +28,11 @@ const dailySaveAt = 23*time.Hour + 59*time.Minute + 59*time.Second
 
 func main() {
 	once := flag.Bool("once", false, "выполнить одну запись метрик и выйти")
+	prune := flag.Bool("prune", false, "удалить исторические данные старше 1 года (порциями по 1000) и выйти")
 	flag.Parse()
+	if *prune && *once {
+		log.Fatalf("metrics_saver: режимы --prune и --once несовместимы")
+	}
 
 	ensureConfigPath()
 	if _, err := config.ConfigData.LoadConfigData(); err != nil {
@@ -45,6 +52,11 @@ func main() {
 	cmdb.NightlySaveWorkers = config.ConfigData.EffectiveNightlySaveWorkers()
 
 	log.Printf("metrics_saver: WorkMode=savedata, воркеров ночного сохранения=%d", cmdb.NightlySaveWorkers)
+
+	if *prune {
+		runPrune()
+		return
+	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -126,6 +138,20 @@ func checkSaveDataStatus(skipIfActive bool) bool {
 		}
 	}
 	return true
+}
+
+// runPrune — режим --prune: обрезка исторических таблиц старше 1 года
+// порциями по 1000 строк. Не требует доступности gRPC API/DB.
+func runPrune() {
+	log.Println("metrics_saver: запуск обрезки исторических данных (срок хранения 1 год, порции по 1000)")
+	start := time.Now()
+	results := cmdb.PruneHistory()
+	var total int64
+	for _, r := range results {
+		total += r.Deleted
+	}
+	log.Printf("metrics_saver: обрезка завершена за %s, всего удалено строк: %d",
+		time.Since(start).Round(time.Millisecond), total)
 }
 
 func runSave() {
