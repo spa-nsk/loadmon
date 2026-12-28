@@ -247,6 +247,122 @@ func (this *MainController) SprITSystemTags() {
 	this.Data["PageTo"] = end
 }
 
+// SprITSystemTagsRelated — детальная расшифровка «сервер → тег → ИТ-система»
+// с учётом связанных ИТ систем сервера (ServerITSystems, GroupFlag=false) и
+// ИТ систем, входящих в связанные группы (ServerITSystems.GroupFlag=true +
+// ITSystemGroupMembers). Базовая ИТ система сервера также учитывается.
+//
+// Маршрут: /sprsrv/itsystemtagsrelated
+func (this *MainController) SprITSystemTagsRelated() {
+	this.activeContent("sprsrv/itsystemtagsrelated")
+	filter := ITSystemTagFilter{
+		View:       "detail",
+		Code:       strings.TrimSpace(this.GetString("code")),
+		Name:       strings.TrimSpace(this.GetString("name")),
+		Tag:        strings.TrimSpace(this.GetString("tag")),
+		Category:   strings.TrimSpace(this.GetString("category")),
+		Object:     strings.TrimSpace(this.GetString("object")),
+		ObjectKind: strings.TrimSpace(this.GetString("object_type")),
+	}
+	if filter.ObjectKind == "" {
+		filter.ObjectKind = "all"
+	}
+	export := this.GetString("export") == "xlsx"
+	if export {
+		RegisterRequest(this, LogTypeExport)
+	} else {
+		RegisterRequest(this, LogTypeViewReference)
+	}
+
+	pageSize := 50
+	switch this.GetString("pagesize") {
+	case "25":
+		pageSize = 25
+	case "50":
+		pageSize = 50
+	case "100":
+		pageSize = 100
+	case "200":
+		pageSize = 200
+	}
+	page, _ := strconv.Atoi(this.GetString("page"))
+	if page < 1 {
+		page = 1
+	}
+
+	flash := beego.NewFlash()
+	_, details, warning := loadITSystemTagDataWithRelated(orm.NewOrm())
+	detailRows := filterITSystemTagDetails(details, filter)
+	total := len(detailRows)
+
+	qv := url.Values{}
+	if filter.Code != "" {
+		qv.Set("code", filter.Code)
+	}
+	if filter.Name != "" {
+		qv.Set("name", filter.Name)
+	}
+	if filter.Tag != "" {
+		qv.Set("tag", filter.Tag)
+	}
+	if filter.Category != "" {
+		qv.Set("category", filter.Category)
+	}
+	if filter.Object != "" {
+		qv.Set("object", filter.Object)
+	}
+	if filter.ObjectKind != "" && filter.ObjectKind != "all" {
+		qv.Set("object_type", filter.ObjectKind)
+	}
+	qv.Set("pagesize", strconv.Itoa(pageSize))
+	baseQuery := qv.Encode()
+
+	this.Data["Filter"] = filter
+	this.Data["BaseQuery"] = baseQuery
+	this.Data["ExportURL"] = "/sprsrv/itsystemtagsrelated?" + baseQuery + "&export=xlsx"
+	this.Data["Warning"] = warning
+	this.Data["DetailObjects"] = countITSystemTagDetailObjects(detailRows)
+	this.Data["DetailSystems"] = countITSystemTagDetailSystems(detailRows)
+
+	if export {
+		if total == 0 {
+			flash.Notice("Нет строк для экспорта по выбранным фильтрам.")
+			flash.Store(&this.Controller)
+			this.Redirect("/sprsrv/itsystemtagsrelated?"+baseQuery, 302)
+			return
+		}
+		header, data := itSystemTagDetailExportTable(detailRows)
+		this.exportTableFile(header, data, true, "itsystemtags-related-detail", "Связанные ИТ системы", flash)
+		return
+	}
+
+	totalPages := int((total + pageSize - 1) / pageSize)
+	if totalPages < 1 {
+		totalPages = 1
+	}
+	if page > totalPages {
+		page = totalPages
+	}
+	offset := (page - 1) * pageSize
+	end := offset + pageSize
+	if offset > total {
+		offset = total
+	}
+	if end > total {
+		end = total
+	}
+	this.Data["DetailRows"] = detailRows[offset:end]
+	this.Data["TotalRecords"] = total
+	this.Data["Page"] = page
+	this.Data["PageSize"] = pageSize
+	this.Data["TotalPages"] = totalPages
+	this.Data["PageFrom"] = 0
+	if total > 0 {
+		this.Data["PageFrom"] = offset + 1
+	}
+	this.Data["PageTo"] = end
+}
+
 // countITSystemTagRows считает строки с тегами (has=true) или без тегов.
 func countITSystemTagRows(rows []ITSystemTagRow, has bool) int {
 	n := 0
@@ -323,6 +439,18 @@ func itSystemTagExportTable(rows []ITSystemTagRow) ([]string, [][]string) {
 //   - привязка ВМ/хоста к ИТ-системе — по активным ServerSprRecords;
 //   - теги ВМ и хостов — из памяти metrics_grpc (gRPC), не из vmware_tags.
 func loadITSystemTagData(o orm.Ormer) ([]ITSystemTagRow, []ITSystemTagDetailRow, string) {
+	return loadITSystemTagDataMode(o, false)
+}
+
+// loadITSystemTagDataWithRelated — вариант детальной расшифровки, в котором
+// учитываются связанные ИТ системы сервера (ServerITSystems, GroupFlag=false)
+// и ИТ системы, входящие в связанные группы (ServerITSystems.GroupFlag=true +
+// ITSystemGroupMembers). Основная ИТ система сервера также учитывается.
+func loadITSystemTagDataWithRelated(o orm.Ormer) ([]ITSystemTagRow, []ITSystemTagDetailRow, string) {
+	return loadITSystemTagDataMode(o, true)
+}
+
+func loadITSystemTagDataMode(o orm.Ormer, withRelated bool) ([]ITSystemTagRow, []ITSystemTagDetailRow, string) {
 	catalog := itsystem.ImportITSystemSpr()
 	names := make(map[string]string, len(catalog))
 	accums := make(map[string]*itSystemTagAccum)
@@ -362,11 +490,12 @@ func loadITSystemTagData(o orm.Ormer) ([]ITSystemTagRow, []ITSystemTagDetailRow,
 	}
 
 	var sprs []models.ServerSprRecords
-	_, err := models.ServerSprQS(o).
-		Filter("Active", 1).
-		Exclude("ITSystemKey", "").
-		All(&sprs, "Id", "Type", "Name", "NameFQDN", "Vcenter", "Datacenter", "Cluster",
-			"ITSystemKey", "VMSprId", "SerialNumber", "Active", "Stat")
+	sprsQS := models.ServerSprQS(o).Filter("Active", 1)
+	if !withRelated {
+		sprsQS = sprsQS.Exclude("ITSystemKey", "")
+	}
+	_, err := sprsQS.All(&sprs, "Id", "Type", "Name", "NameFQDN", "Vcenter", "Datacenter", "Cluster",
+		"ITSystemKey", "VMSprId", "SerialNumber", "Active", "Stat")
 	if err != nil {
 		return sortedITSystemTagRows(accums), nil, "Ошибка чтения активных карточек серверов: " + err.Error()
 	}
@@ -394,6 +523,69 @@ func loadITSystemTagData(o orm.Ormer) ([]ITSystemTagRow, []ITSystemTagDetailRow,
 		}
 	}
 
+	// Системы сервера с учётом связанных ИТ систем и групп (только для
+	// нового отчёта; базовый отчёт по-прежнему использует только основную
+	// ITSystemKey карточки сервера).
+	var serverSystems map[int64]map[string]bool
+	if withRelated {
+		serverSystems = make(map[int64]map[string]bool)
+		addServerSystem := func(serverID int64, key string) {
+			key = strings.TrimSpace(key)
+			if serverID <= 0 || key == "" {
+				return
+			}
+			if serverSystems[serverID] == nil {
+				serverSystems[serverID] = map[string]bool{}
+			}
+			serverSystems[serverID][key] = true
+		}
+		for i := range sprs {
+			addServerSystem(sprs[i].Id, sprs[i].ITSystemKey)
+		}
+
+		serverIDs := make([]int64, 0, len(sprs))
+		for i := range sprs {
+			serverIDs = append(serverIDs, sprs[i].Id)
+		}
+		var links []models.ServerITSystems
+		if len(serverIDs) > 0 {
+			_, _ = o.QueryTable(new(models.ServerITSystems)).Filter("ServerId__in", serverIDs).All(&links)
+		}
+		needGroups := false
+		for i := range links {
+			if links[i].GroupFlag {
+				needGroups = true
+				break
+			}
+		}
+		groupIDByKey := map[string]int64{}
+		membersByGroupID := map[int64][]string{}
+		if needGroups {
+			var groups []models.ITSystemGroups
+			_, _ = o.QueryTable(new(models.ITSystemGroups)).All(&groups)
+			for i := range groups {
+				groupIDByKey[groups[i].ITSystemGroupKey] = groups[i].Id
+			}
+			var members []models.ITSystemGroupMembers
+			_, _ = o.QueryTable(new(models.ITSystemGroupMembers)).All(&members)
+			for i := range members {
+				membersByGroupID[members[i].ITSystemGroupId] = append(membersByGroupID[members[i].ITSystemGroupId], members[i].ITSystemKey)
+			}
+		}
+		for i := range links {
+			l := &links[i]
+			if l.GroupFlag {
+				if gid, ok := groupIDByKey[strings.TrimSpace(l.ITSystemKey)]; ok {
+					for _, memberKey := range membersByGroupID[gid] {
+						addServerSystem(l.ServerId, memberKey)
+					}
+				}
+				continue
+			}
+			addServerSystem(l.ServerId, l.ITSystemKey)
+		}
+	}
+
 	vmKeyToSys := map[string]map[string]bool{}
 	hostSerialToSys := map[string]map[string]bool{}
 	hostNameToSys := map[string]map[string]bool{}
@@ -410,28 +602,41 @@ func loadITSystemTagData(o orm.Ormer) ([]ITSystemTagRow, []ITSystemTagDetailRow,
 	}
 	for i := range sprs {
 		s := &sprs[i]
-		sysKey := strings.TrimSpace(s.ITSystemKey)
-		if sysKey == "" {
+		var systems []string
+		if withRelated {
+			for sysKey := range serverSystems[s.Id] {
+				systems = append(systems, sysKey)
+			}
+		} else if sysKey := strings.TrimSpace(s.ITSystemKey); sysKey != "" {
+			systems = []string{sysKey}
+		}
+		if len(systems) == 0 {
 			continue
 		}
-		getAccum(sysKey, names[sysKey])
-		switch s.Type {
-		case 1:
-			if s.VMSprId > 0 {
-				if k := vmSprKey[s.VMSprId]; k != "" {
-					addMap(vmKeyToSys, k, sysKey)
-				}
-				if k := vmSprComposite[s.VMSprId]; k != "" {
-					addMap(vmKeyToSys, k, sysKey)
-				}
+		for _, sysKey := range systems {
+			sysKey = strings.TrimSpace(sysKey)
+			if sysKey == "" {
+				continue
 			}
-			addMap(vmKeyToSys, normalizeITSystemTagKey(s.Vcenter, s.Datacenter, s.Cluster, s.Name), sysKey)
-		case 2:
-			if sn := strings.ToUpper(strings.TrimSpace(s.SerialNumber)); sn != "" {
-				addMap(hostSerialToSys, sn, sysKey)
-			}
-			for _, nm := range []string{s.Name, s.NameFQDN} {
-				addMap(hostNameToSys, normalizeITSystemTagKey(s.Vcenter, s.Datacenter, s.Cluster, nm), sysKey)
+			getAccum(sysKey, names[sysKey])
+			switch s.Type {
+			case 1:
+				if s.VMSprId > 0 {
+					if k := vmSprKey[s.VMSprId]; k != "" {
+						addMap(vmKeyToSys, k, sysKey)
+					}
+					if k := vmSprComposite[s.VMSprId]; k != "" {
+						addMap(vmKeyToSys, k, sysKey)
+					}
+				}
+				addMap(vmKeyToSys, normalizeITSystemTagKey(s.Vcenter, s.Datacenter, s.Cluster, s.Name), sysKey)
+			case 2:
+				if sn := strings.ToUpper(strings.TrimSpace(s.SerialNumber)); sn != "" {
+					addMap(hostSerialToSys, sn, sysKey)
+				}
+				for _, nm := range []string{s.Name, s.NameFQDN} {
+					addMap(hostNameToSys, normalizeITSystemTagKey(s.Vcenter, s.Datacenter, s.Cluster, nm), sysKey)
+				}
 			}
 		}
 	}

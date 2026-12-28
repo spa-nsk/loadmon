@@ -477,6 +477,10 @@
               <a href="/sprsrv/itsystemtags?view=detail"
                 class="link-body-emphasis d-inline-flex text-decoration-none rounded link-menu">Детальная расшифровка: сервер → тег → ИТ-система</a>
             </li>
+            <li>
+              <a href="/sprsrv/itsystemtagsrelated"
+                class="link-body-emphasis d-inline-flex text-decoration-none rounded link-menu">Детальная расшифровка: связанные ИТ системы и группы</a>
+            </li>
           </ul>
         </div>
       </li>

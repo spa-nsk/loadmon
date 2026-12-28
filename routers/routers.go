@@ -216,6 +216,7 @@ func init() {
 	beego.Router("/sprsrv/utilization3d/data", &controllers.MainController{}, "get:SprUtilization3DData")                                 // JSON для 3D-сцены: гибрид шкафов и логических кластеров/хостов/VM
 	beego.Router("/sprsrv/utilization3d", &controllers.MainController{}, "get:SprUtilization3D")                                          // 3D-визуализация утилизации: физические шкафы + логический уровень
 	beego.Router("/sprsrv/itsystemtags", &controllers.MainController{}, "get:SprITSystemTags")                                            // отчёт «Связь ИТ систем и тэгов»: теги из памяти metrics_grpc + активные ServerSprRecords
+	beego.Router("/sprsrv/itsystemtagsrelated", &controllers.MainController{}, "get:SprITSystemTagsRelated")                               // детальная расшифровка с учётом связанных ИТ систем и групп
 	beego.Router("/sprsrv/utilizationitsystems", &controllers.MainController{}, "get:SprUtilizationItSystems")                            // карточки утилизации по ИТ-системам (ServerSprRecords.ITSystemKey)
 	beego.Router("/sprsrv/utilizationitsystems/data", &controllers.MainController{}, "get:SprUtilizationItSystemsData")                   // JSON карточек ИТ-систем за 3 суток/суточный/сейчас
 	beego.Router("/sprsrv/utilizationitsystems/serversearch", &controllers.MainController{}, "get:SprUtilizationItSystemsServerSearch")   // JSON-подсказки имён серверов для поля «Серверы»
