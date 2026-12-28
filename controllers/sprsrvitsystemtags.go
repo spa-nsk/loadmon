@@ -528,62 +528,7 @@ func loadITSystemTagDataMode(o orm.Ormer, withRelated bool) ([]ITSystemTagRow, [
 	// ITSystemKey карточки сервера).
 	var serverSystems map[int64]map[string]bool
 	if withRelated {
-		serverSystems = make(map[int64]map[string]bool)
-		addServerSystem := func(serverID int64, key string) {
-			key = strings.TrimSpace(key)
-			if serverID <= 0 || key == "" {
-				return
-			}
-			if serverSystems[serverID] == nil {
-				serverSystems[serverID] = map[string]bool{}
-			}
-			serverSystems[serverID][key] = true
-		}
-		for i := range sprs {
-			addServerSystem(sprs[i].Id, sprs[i].ITSystemKey)
-		}
-
-		serverIDs := make([]int64, 0, len(sprs))
-		for i := range sprs {
-			serverIDs = append(serverIDs, sprs[i].Id)
-		}
-		var links []models.ServerITSystems
-		if len(serverIDs) > 0 {
-			_, _ = o.QueryTable(new(models.ServerITSystems)).Filter("ServerId__in", serverIDs).All(&links)
-		}
-		needGroups := false
-		for i := range links {
-			if links[i].GroupFlag {
-				needGroups = true
-				break
-			}
-		}
-		groupIDByKey := map[string]int64{}
-		membersByGroupID := map[int64][]string{}
-		if needGroups {
-			var groups []models.ITSystemGroups
-			_, _ = o.QueryTable(new(models.ITSystemGroups)).All(&groups)
-			for i := range groups {
-				groupIDByKey[groups[i].ITSystemGroupKey] = groups[i].Id
-			}
-			var members []models.ITSystemGroupMembers
-			_, _ = o.QueryTable(new(models.ITSystemGroupMembers)).All(&members)
-			for i := range members {
-				membersByGroupID[members[i].ITSystemGroupId] = append(membersByGroupID[members[i].ITSystemGroupId], members[i].ITSystemKey)
-			}
-		}
-		for i := range links {
-			l := &links[i]
-			if l.GroupFlag {
-				if gid, ok := groupIDByKey[strings.TrimSpace(l.ITSystemKey)]; ok {
-					for _, memberKey := range membersByGroupID[gid] {
-						addServerSystem(l.ServerId, memberKey)
-					}
-				}
-				continue
-			}
-			addServerSystem(l.ServerId, l.ITSystemKey)
-		}
+		serverSystems = effectiveServerITSystems(o, sprs)
 	}
 
 	vmKeyToSys := map[string]map[string]bool{}

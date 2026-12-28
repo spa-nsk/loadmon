@@ -66,6 +66,7 @@ func init() {
 	beego.Router("/sprsrv/updatebase-tab/:id([0-9]+)", &controllers.MainController{}, "get,post:SprSrvUpdateBaseTab")    // форма карточки сервера с закладками (updatebase_tab.tpl)
 	beego.Router("/sprsrv/serveritsystemssave", &controllers.MainController{}, "post:SprServerITSystemsSave")            // JSON: добавление/изменение связанной ИТ системы или группы (модальная форма карточки сервера)
 	beego.Router("/sprsrv/serveritsystemsdelete", &controllers.MainController{}, "post:SprServerITSystemsDelete")        // JSON: удаление связанной ИТ системы или группы (модальная форма карточки сервера)
+	beego.Router("/sprsrv/serveritsystemsbyhypervisor", &controllers.MainController{}, "post:SprServerITSystemsByHypervisor") // JSON: кнопка «Связь по гипервизору» — добавить ИТ системы гипервизора ВМ
 	beego.Router("/sprsrv/itsystemgroupslist", &controllers.MainController{}, "get,post:SprITSystemGroupsList")          // справочник «Группы ИТ систем» (фильтр, пагинация)
 	beego.Router("/sprsrv/itsystemgroupedit/:id([0-9]+)", &controllers.MainController{}, "get,post:SprITSystemGroupEdit") // добавление/редактирование группы ИТ систем по Id
 	beego.Router("/sprsrv/itsystemgroupdelete/:id([0-9]+)", &controllers.MainController{}, "post:SprITSystemGroupDelete") // удаление группы ИТ систем (если не используется)
