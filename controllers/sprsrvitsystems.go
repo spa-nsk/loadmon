@@ -35,6 +35,47 @@ func loadITSystemGroups(o orm.Ormer) ([]models.ITSystemGroups, error) {
 	return groups, nil
 }
 
+// itSystemLookupMap индексирует справочник ИТ-систем по ObjectKey и Key,
+// без учёта регистра и крайних пробелов. Серверные записи в разных источниках
+// могут хранить как ObjectKey (CMDB-...), так и значение атрибута Key.
+func itSystemLookupMap(itSystems []models.ItSystemRecord) map[string]models.ItSystemRecord {
+	out := make(map[string]models.ItSystemRecord, len(itSystems)*2)
+	for _, it := range itSystems {
+		for _, k := range []string{it.ObjectKey, it.Key} {
+			k = strings.TrimSpace(k)
+			if k == "" {
+				continue
+			}
+			out[k] = it
+			out[strings.ToLower(k)] = it
+		}
+	}
+	return out
+}
+
+func findITSystemRecord(itByKey map[string]models.ItSystemRecord, key string) (models.ItSystemRecord, bool) {
+	key = strings.TrimSpace(key)
+	if key == "" {
+		return models.ItSystemRecord{}, false
+	}
+	if it, ok := itByKey[key]; ok {
+		return it, true
+	}
+	it, ok := itByKey[strings.ToLower(key)]
+	return it, ok
+}
+
+// itSystemDisplayName выбирает человекочитаемое наименование ИТ-системы.
+// В Jira-справочнике заполнены разные наборы полей: у части систем есть
+// Label/ShortName, у части — только FullName/Name; поэтому перебираем все
+// варианты, а при отсутствии записи в справочнике возвращаем сам код.
+func itSystemDisplayName(it models.ItSystemRecord, fallbackKey string) string {
+	if name := firstNonEmpty(it.Label, it.ShortName, it.Name, it.FullName, it.Key, fallbackKey); name != "" {
+		return name
+	}
+	return strings.TrimSpace(fallbackKey)
+}
+
 // loadRelatedITSystemRows строит отображаемые строки ServerITSystems для
 // сервера: подставляет наименование ИТ-системы из справочника Jira или
 // название группы из ITSystemGroups. Неизвестный код ИТ-системы показывается
@@ -45,12 +86,7 @@ func loadRelatedITSystemRows(o orm.Ormer, serverId int64, itSystems []models.ItS
 		Filter("ServerId", serverId).OrderBy("GroupFlag", "ITSystemKey").All(&recs); err != nil {
 		return nil, err
 	}
-	itByKey := make(map[string]models.ItSystemRecord, len(itSystems))
-	for _, it := range itSystems {
-		if it.ObjectKey != "" {
-			itByKey[it.ObjectKey] = it
-		}
-	}
+	itByKey := itSystemLookupMap(itSystems)
 	groupByKey := make(map[string]models.ITSystemGroups, len(groups))
 	for _, g := range groups {
 		groupByKey[g.ITSystemGroupKey] = g
@@ -62,15 +98,16 @@ func loadRelatedITSystemRows(o orm.Ormer, serverId int64, itSystems []models.ItS
 			if g, ok := groupByKey[rec.ITSystemKey]; ok {
 				row.Name = g.GroupName
 			}
-		} else if it, ok := itByKey[rec.ITSystemKey]; ok {
-			row.Name = it.Label
-			if row.Name == "" {
-				row.Name = it.ShortName
+		} else if it, ok := findITSystemRecord(itByKey, rec.ITSystemKey); ok {
+			row.Name = itSystemDisplayName(it, rec.ITSystemKey)
+			row.FullName = strings.TrimSpace(it.FullName)
+			if row.FullName == row.Name {
+				row.FullName = ""
 			}
-			if row.Name == "" {
-				row.Name = it.Name
-			}
-			row.FullName = it.FullName
+		} else {
+			// Код не найден в справочнике (например, Jira недоступна):
+			// показываем код в колонке наименования, как и в отчётах.
+			row.Name = strings.TrimSpace(rec.ITSystemKey)
 		}
 		rows = append(rows, row)
 	}
@@ -106,24 +143,18 @@ func loadITSystemGroupMemberRows(o orm.Ormer, groupId int64, itSystems []models.
 		Filter("ITSystemGroupId", groupId).OrderBy("ITSystemKey").All(&recs); err != nil {
 		return nil, err
 	}
-	itByKey := make(map[string]models.ItSystemRecord, len(itSystems))
-	for _, it := range itSystems {
-		if it.ObjectKey != "" {
-			itByKey[it.ObjectKey] = it
-		}
-	}
+	itByKey := itSystemLookupMap(itSystems)
 	rows := make([]itsystemGroupMemberRow, 0, len(recs))
 	for _, rec := range recs {
 		row := itsystemGroupMemberRow{Id: rec.Id, ITSystemKey: rec.ITSystemKey}
-		if it, ok := itByKey[rec.ITSystemKey]; ok {
-			row.Name = it.Label
-			if row.Name == "" {
-				row.Name = it.ShortName
+		if it, ok := findITSystemRecord(itByKey, rec.ITSystemKey); ok {
+			row.Name = itSystemDisplayName(it, rec.ITSystemKey)
+			row.FullName = strings.TrimSpace(it.FullName)
+			if row.FullName == row.Name {
+				row.FullName = ""
 			}
-			if row.Name == "" {
-				row.Name = it.Name
-			}
-			row.FullName = it.FullName
+		} else {
+			row.Name = strings.TrimSpace(rec.ITSystemKey)
 		}
 		rows = append(rows, row)
 	}

@@ -586,6 +586,9 @@
                     </div>
                 </div>
                 <div id="relatedHypervisorStatus" class="small mt-1 d-none"></div>
+                {{if not .ITSystemSpr}}
+                <div class="alert alert-warning py-2 small mb-2" role="status">Справочник ИТ-систем Jira не загружен — наименования недоступны, в колонке наименования показываются коды.</div>
+                {{end}}
                 <div class="table-responsive">
                     <table class="table table-bordered table-sm align-middle mb-0">
                         <thead>
