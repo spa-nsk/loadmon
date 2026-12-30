@@ -471,32 +471,53 @@ document.addEventListener('DOMContentLoaded', function () {
         <div class="row">
             <div class="form-group col-sm-4">
                 <label for="OS">Операционная система</label>
-                <input name="OS" class="form-control" type="text" value="{{.record.OS}}" />
+                <input name="OS" class="form-control" type="text" value="{{.record.OS}}" list="view2EmptyFilterList" />
             </div>
             <div class="form-group col-sm-4">
                 <label for="Role">Роль</label>
-                <input name="Role" class="form-control" type="text" value="{{.record.Role}}" />
+                <input name="Role" class="form-control" type="text" value="{{.record.Role}}" list="view2EmptyFilterList" />
             </div>
             <div class="form-group col-sm-4">
                 <label for="Anotation">Назначение</label>
-                <input name="Anotation" class="form-control" type="text" value="{{.record.Anotation}}" />
+                <input name="Anotation" class="form-control" type="text" value="{{.record.Anotation}}" list="view2EmptyFilterList" />
             </div>
         </div>
 
         <div class="row">
             <div class="form-group col-sm-4">
                 <label for="Network">Сеть</label>
-                <input name="Network" class="form-control" type="text" value="{{.record.Network}}" />
+                <input name="Network" class="form-control" type="text" value="{{.record.Network}}" list="view2EmptyFilterList" />
             </div>
             <div class="form-group col-sm-4">
                 <label for="IPAddress">IP адреса</label>
-                <input name="IPAddress" class="form-control" type="text" value="{{.record.IPAddress}}" />
+                <input name="IPAddress" class="form-control" type="text" value="{{.record.IPAddress}}" list="view2EmptyFilterList" />
             </div>
             <div class="form-group col-sm-4">
                 <label for="Owner">Ответственный</label>
-                <input name="Owner" class="form-control" type="text" value="{{.record.Owner}}"
-                    title="Список владельцев через разделитель ;(точка с запятой)" />
+                <input name="Owner" class="form-control" type="text" value="{{.record.Owner}}" list="view2EmptyFilterList"
+                    title="Список владельцев через разделитель ; (точка с запятой) или значение «{{.EmptyFilterValue}}»" />
             </div>
+        </div>
+
+        <div class="row">
+            <div class="form-group col-sm-4">
+                <label for="ITOwner">Владелец со стороны ИТ</label>
+                <input name="ITOwner" class="form-control" type="text" value="{{.record.ITOwner}}" list="view2EmptyFilterList"
+                    title="Список владельцев через разделитель ; (точка с запятой) или значение «{{.EmptyFilterValue}}»" />
+            </div>
+            <div class="form-group col-sm-4">
+                <label for="Support">Ответственные за поддержку</label>
+                <input name="Support" class="form-control" type="text" value="{{.record.Support}}" list="view2EmptyFilterList"
+                    title="Список ответственных через разделитель ; (точка с запятой) или значение «{{.EmptyFilterValue}}»" />
+            </div>
+        </div>
+        <datalist id="view2EmptyFilterList">
+            <option value="{{.EmptyFilterValue}}"></option>
+        </datalist>
+        <div class="form-text mb-2">
+            Для полей «Операционная система», «Роль», «Назначение», «Сеть», «IP адреса», «Ответственный»,
+            «Владелец со стороны ИТ» и «Ответственные за поддержку» значение «{{.EmptyFilterValue}}» ищет
+            незаполненные поля; при наборе «Не…» значение предлагается в подсказке.
         </div>
 
         <!-- ИЗМЕНЕНО (2026-09-08, по запросу пользователя "замени в форме
