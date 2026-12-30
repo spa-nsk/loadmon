@@ -383,6 +383,27 @@ func (this *MainController) SprSrvViewV2() {
 
 	}
 
+	// Множественный выбор «Тип сервера»: набор типов хранится в сессии
+	// отдельно от record (как и остальные мультифильтры этой страницы).
+	// Для старых сессий, где был одиночный record.Type, переносим его в
+	// новый набор, чтобы после обновления не сбросить выбранный фильтр.
+	serverTypes, ok := m["FilterServerTypes"].([]int)
+	if !ok {
+		if view2ServerTypeValid(record.Type) {
+			serverTypes = []int{record.Type}
+		} else {
+			serverTypes = view2AllServerTypes()
+		}
+	}
+	if isPost && this.GetString("ServerTypesSet") != "" {
+		serverTypes = parseView2ServerTypes(this.GetStrings("ServerTypes"))
+	}
+	serverTypes = normalizeView2ServerTypes(serverTypes)
+	m["FilterServerTypes"] = serverTypes
+	this.Data["ServerTypes"] = serverTypes
+	this.Data["ServerTypeOptions"], this.Data["ServerTypeAllChecked"],
+		this.Data["ServerTypeText"], this.Data["ServerTypeTitle"] = view2ServerTypeData(serverTypes)
+
 	this.Data["ClusterList"] = clusterList
 
 	// Фильтр размещения "ЦОД -> Шкаф" (2026-09-08, по запросу пользователя
@@ -624,14 +645,7 @@ func (this *MainController) SprSrvViewV2() {
 			cond = cond.And("RoleType", record.RoleType)
 		}
 
-		if record.Type == 4 {
-			// Псевдо-тип "Аппаратный сервер в Zabbix" (значение 4 в форме фильтра
-			// не хранится в БД) - реальный тип 0 (аппаратный сервер) + признак
-			// регистрации в Zabbix (ZabbixHostId > 0).
-			cond = cond.And("type", 0).And("ZabbixHostId__gt", 0)
-		} else if record.Type != 999 {
-			cond = cond.And("type", record.Type)
-		}
+		cond = applyView2ServerTypeFilter(cond, serverTypes)
 
 		if record.TypeMicroservice != 999 {
 			cond = cond.And("TypeMicroservice", record.TypeMicroservice)
