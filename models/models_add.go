@@ -1027,7 +1027,7 @@ type ServerSprRecords struct {
 	TagDescription       string    `form:"TagDescription" json:"TagDescription"`                        //Описание тэга для виртуальных машин
 	Role                 string    `form:"Role" json:"Role"`                                            //роль сервера (сервер баз данных, сервер приложений, хост)
 	Details              string    `form:"Details" json:"Details" csv:"-"`                              //детали по серверу в свободном формате (примечание)
-	SZHistory            string    `form:"SZHistory" json:"SZHistory"`                                  //номера сз через пробел в хронологическом порядке
+	SZHistory            string    `form:"SZHistory" json:"SZHistory"`                                  //номера сз через ; (точка с запятой) в хронологическом порядке
 	Warning              string    `form:"Warning" json:"Warning"`                                      //предупреждение (CPU RAM)
 	Level                float64   `form:"Level" json:"Level"`                                          //уровень в процентах
 	Monitoring           int       `form:"Monitoring" json:"Monitoring"`                                // 0- не указано 1-включен мониторинг 2-отключен мониторинг
@@ -2175,7 +2175,7 @@ type ServerSpr struct {
 	TagName              string    `form:"TagName" json:"TagName"`                                      //Имя тэга для виртуальных машин (Код для справочника)
 	TagDescription       string    `form:"TagDescription" json:"TagDescription"`                        //Описание тэга для виртуальных машин
 	MonitoringSZ         string    `form:"MonitoringSZ" json:"MonitoringSZ"`                            //основание постановки на мониторинг
-	SzHistory            string    `form:"SzHistory" json:"SzHistory"`                                  //номера сз через пробел в хронологическом порядке
+	SzHistory            string    `form:"SzHistory" json:"SzHistory"`                                  //номера сз через ; (точка с запятой) в хронологическом порядке
 	DPCOffice            int       `form:"DPCOffice" json:"DPCOffice"`                                  //размещение в ЦОД по справочнику комната с адресом
 	Id_User              int64     `form:"Id_User" json:"Id_User"`                                      //автор изменений
 	Time_Mfy             time.Time `form:"Time_Mfy" json:"Time_Mfy"`                                    //дата последних изменений

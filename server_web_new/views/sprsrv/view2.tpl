@@ -515,8 +515,8 @@ document.addEventListener('DOMContentLoaded', function () {
             </div>
             <div class="form-group col-sm-4">
                 <label for="SZHistory">Номера СЗ</label>
-                <input name="SZHistory" class="form-control" type="text" value="{{.record.SZHistory}}" placeholder="Номера через пробел"
-                    title="Номера СЗ через пробел, в хронологическом порядке" />
+                <input name="SZHistory" class="form-control" type="text" value="{{.record.SZHistory}}" placeholder="Номера СЗ через ;"
+                    title="Номера СЗ через ; (точка с запятой), в хронологическом порядке" />
             </div>
         </div>
 

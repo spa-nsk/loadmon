@@ -640,7 +640,7 @@
                 </div>
                 <div class="col-12">
                     <label for="SZHistory" class="form-label">Номера СЗ</label>
-                    <input name="SZHistory" id="SZHistory" class="form-control" type="text" value="{{.record.SZHistory}}" title="Через пробел, в хронологическом порядке" />
+                    <input name="SZHistory" id="SZHistory" class="form-control" type="text" value="{{.record.SZHistory}}" title="Через ; (точка с запятой), в хронологическом порядке" />
                 </div>
                 <div class="col-12">
                     <label class="form-label">Источник последнего обновления</label>
