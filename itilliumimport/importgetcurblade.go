@@ -301,12 +301,7 @@ func importOneCUBlade(o orm.Ormer, rs *locality.Resolver, row itilium.CURow, idx
 	}
 
 	spr.HWSprId = hw.Id
-	var sprsrv models.ServerSprRecords
-	sprFound := hw.ServerId != 0
-	if sprFound {
-		sprsrv = models.ServerSprRecords{Id: hw.ServerId}
-		sprFound = trn.Read(&sprsrv) == nil && !models.IsServerSprDestroyed(&sprsrv)
-	}
+	sprsrv, sprFound := findItiliumExistingServer(trn, &hw, &spr)
 	if !sprFound {
 		if strings.TrimSpace(spr.Name) == "" {
 			if err := trn.Commit(); err != nil {

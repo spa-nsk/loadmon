@@ -255,12 +255,13 @@ func runImportItiliumServer(name string, job *ImportProgress) {
 		// --- ServerSprRecords -----------------------------------------------
 		r.Spr.HWSprId = r.Hw.Id
 
-		var sprsrv models.ServerSprRecords
-		sprFound := hw.ServerId != 0
-		if sprFound {
-			sprsrv = models.ServerSprRecords{Id: hw.ServerId}
-			sprFound = trn.Read(&sprsrv) == nil && !models.IsServerSprDestroyed(&sprsrv) // запись Stat=666 считается отсутствующей
+		// Если оборудование найдено по SerialNum, hw содержит актуальную
+		// запись; если оно только что вставлено — это r.Hw.
+		hardwareRef := &hw
+		if !hwFound {
+			hardwareRef = &r.Hw
 		}
+		sprsrv, sprFound := findItiliumExistingServer(trn, hardwareRef, &r.Spr)
 		if !sprFound {
 			//новый сервер не обнаруженный системами сбора метрик и HP One View, значит его источник - ручной импорт (см. cmdb/updatehwsprhp.go)
 			r.Spr.TimeCreate = time.Now().Local()       //фиксируем времяя создания и автора
