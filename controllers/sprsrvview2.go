@@ -33,11 +33,6 @@ type view2Timer struct {
 	step  time.Time
 }
 
-// view2ITSystemEmptyValue — специальное значение фильтра «ИТ система» для
-// поиска серверов с незаполненной ИТ-системой. Отображается в обоих полях
-// фильтра (код и поиск по наименованию) и обрабатывается на сервере.
-const view2ITSystemEmptyValue = "Не заполнено"
-
 // applyView2ITSystemKeyFilter добавляет к условию фильтр по ИТ-системе.
 // Пустое значение — фильтр не применяется; специальное «Не заполнено» —
 // выбираются серверы с пустым ITSystemKey; иначе — точное совпадение кода.
@@ -46,7 +41,7 @@ func applyView2ITSystemKeyFilter(cond *orm.Condition, key string) *orm.Condition
 	if key == "" {
 		return cond
 	}
-	if strings.EqualFold(key, view2ITSystemEmptyValue) {
+	if view2IsEmptyFilterValue(key) {
 		return cond.And("ITSystemKey__eq", "")
 	}
 	return cond.And("ITSystemKey", key)
@@ -224,6 +219,7 @@ func (this *MainController) SprSrvViewV2() {
 
 	this.Data["ITSystemSpr"] = itSystemSpr //
 	this.Data["ITSystemEmptyValue"] = view2ITSystemEmptyValue
+	this.Data["EmptyFilterValue"] = view2EmptyFilterValue
 
 	o := orm.NewOrm()
 	//o.Using("default")
@@ -345,6 +341,8 @@ func (this *MainController) SprSrvViewV2() {
 		record.Network = this.GetString("Network")
 		record.IPAddress = this.GetString("IPAddress")
 		record.Owner = this.GetString("Owner")
+		record.ITOwner = this.GetString("ITOwner")
+		record.Support = this.GetString("Support")
 
 		expBtn := this.GetString("ExportBTN")
 		if expBtn == "Экспорт в CSV" {
@@ -667,26 +665,11 @@ func (this *MainController) SprSrvViewV2() {
 		//		if strings.TrimSpace(record.Service) != "" {
 		//			cond = cond.And("service__icontains", record.Service)
 		//		}
-		if strings.TrimSpace(record.Anotation) != "" {
-			cond = cond.And("Anotation__icontains", record.Anotation)
-		}
-		if strings.TrimSpace(record.Role) != "" {
-			cond = cond.And("Role__icontains", record.Role)
-		}
-
-		record.Owner = strings.TrimSpace(record.Owner)
-
-		if record.Owner != "" {
-			condOwner := orm.NewCondition()
-			owners := strings.Split(record.Owner, ";")
-			for m := range owners {
-				s := strings.TrimSpace(owners[m])
-				if s != "" {
-					condOwner = condOwner.Or("Owner__icontains", s)
-				}
-			}
-			cond = cond.AndCond(condOwner)
-		}
+		cond = applyView2EmptyableTextFilter(cond, "Anotation", record.Anotation)
+		cond = applyView2EmptyableTextFilter(cond, "Role", record.Role)
+		cond = applyView2EmptyableMultiTextFilter(cond, "Owner", record.Owner)
+		cond = applyView2EmptyableMultiTextFilter(cond, "ITOwner", record.ITOwner)
+		cond = applyView2EmptyableMultiTextFilter(cond, "Support", record.Support)
 		/*
 			if strings.TrimSpace(record.Allocation) != "" {
 				condAllocation := orm.NewCondition()
@@ -703,36 +686,17 @@ func (this *MainController) SprSrvViewV2() {
 		//	if strings.TrimSpace(record.Component) != "" {
 		//		cond = cond.And("component__icontains", record.Component)
 		//	}
-		record.OS = strings.TrimSpace(record.OS)
-		if record.OS == "не указано" || record.OS == "-" { //поиск незаполненных
-			cond = cond.And("OS__eq", "")
-		} else if record.OS != "" {
-			condName := orm.NewCondition()
-			os := strings.Split(record.OS, ";")
-			for m := range os {
-				s := strings.TrimSpace(os[m])
-				if s != "" {
-					condName = condName.And("OS__icontains", s)
-				}
-			}
-			cond = cond.AndCond(condName)
-		}
+		cond = applyView2EmptyableOSFilter(cond, record.OS)
 
 		if record.PowerState != 0 {
 			cond = cond.And("PowerState", record.PowerState)
 		}
 
-		if strings.TrimSpace(record.Network) != "" {
-			cond = cond.And("Network__icontains", record.Network)
-		}
-
+		cond = applyView2EmptyableTextFilter(cond, "Network", record.Network)
 		if strings.TrimSpace(record.NetworkName) != "" {
 			cond = cond.And("NetworkName__icontains", record.NetworkName)
 		}
-
-		if strings.TrimSpace(record.IPAddress) != "" {
-			cond = cond.And("IPAddress__icontains", record.IPAddress)
-		}
+		cond = applyView2EmptyableTextFilter(cond, "IPAddress", record.IPAddress)
 
 		//		if strings.TrimSpace(record.IPSharedVIP) != "" {
 		//			cond = cond.And("i_p_shared_v_i_p__icontains", record.IPSharedVIP)
