@@ -178,7 +178,7 @@
             <div class="row g-3">
                 <div class="col-sm-4 col-md-6">
                     <label for="SZHistory" class="form-label">Номера СЗ</label>
-                    <input name="SZHistory" id="SZHistory" class="form-control" type="text" placeholder="оставить без изменений" title="Через пробел, в хронологическом порядке" />
+                    <input name="SZHistory" id="SZHistory" class="form-control" type="text" placeholder="оставить без изменений" title="Через ; (точка с запятой), в хронологическом порядке" />
                 </div>
                 <div class="col-sm-6 col-md-3">
                     <label for="Monitoring" class="form-label">Мониторинг</label>
