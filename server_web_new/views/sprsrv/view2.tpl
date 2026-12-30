@@ -16,6 +16,44 @@
         display: block;
         color: var(--bs-secondary-color);
     }
+
+    .server-type-trigger {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: .5rem;
+        text-align: left;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .server-type-trigger span {
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .server-type-trigger::after {
+        flex: 0 0 auto;
+        margin-left: auto;
+    }
+
+    .server-type-menu {
+        min-width: 100%;
+        width: max-content;
+        max-width: 320px;
+        max-height: 300px;
+        overflow-y: auto;
+        z-index: 1055;
+    }
+
+    .server-type-menu .form-check {
+        margin-bottom: .15rem;
+    }
+
+    .server-type-menu .form-check:last-child {
+        margin-bottom: 0;
+    }
 </style>
 
 <script>
@@ -316,15 +354,32 @@ document.addEventListener('DOMContentLoaded', function () {
 
         <div class="row">
             <div class="form-group col-sm-2">
-                <label for="Type">Тип сервера</label>
-                <select name="Type" size="1" class="form-control" value="{{.record.Type}}">
-                    <option value="0" {{if eq .record.Type 0}}selected{{end}}>Аппаратный сервер</option>
-                    <option value="1" {{if eq .record.Type 1}}selected{{end}}>Виртуальная машина</option>
-                    <option value="2" {{if eq .record.Type 2}}selected{{end}}>Гипервизор VMWARE</option>
-                    <option value="3" {{if eq .record.Type 3}}selected{{end}}>Сервер во внешнем облаке</option>
-                    <option value="4" {{if eq .record.Type 4}}selected{{end}}>Аппаратный сервер в Zabbix</option>
-                    <option value="999" {{if eq .record.Type 999}}selected{{end}}>Все</option>
-                </select>
+                <label id="TypeLabel">Тип сервера</label>
+                <div class="dropdown">
+                    <button type="button" class="form-control dropdown-toggle server-type-trigger"
+                            id="ServerTypeTrigger" data-bs-toggle="dropdown" data-bs-auto-close="outside"
+                            aria-expanded="false" aria-labelledby="TypeLabel ServerTypeText"
+                            title="{{.ServerTypeTitle}}">
+                        <span id="ServerTypeText">{{.ServerTypeText}}</span>
+                    </button>
+                    <div class="dropdown-menu server-type-menu p-2" aria-labelledby="TypeLabel">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="ServerTypeAll"
+                                   {{if .ServerTypeAllChecked}}checked{{end}} autocomplete="off">
+                            <label class="form-check-label fw-semibold" for="ServerTypeAll">Все</label>
+                        </div>
+                        <hr class="dropdown-divider">
+                        {{range .ServerTypeOptions}}
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="ServerTypes"
+                                   value="{{.Value}}" id="ServerType{{.Value}}"
+                                   {{if .Checked}}checked{{end}} autocomplete="off">
+                            <label class="form-check-label" for="ServerType{{.Value}}">{{.Label}}</label>
+                        </div>
+                        {{end}}
+                    </div>
+                </div>
+                <input type="hidden" name="ServerTypesSet" value="1">
             </div>
             <div class="form-group col-sm-2">
                 <label for="TypeMicroservice">Роль в микросервисах</label>
@@ -896,3 +951,40 @@ document.addEventListener('DOMContentLoaded', function () {
     {{end}}
     {{end}}
 </form>
+
+<script>
+    (function () {
+        var allBox = document.getElementById('ServerTypeAll');
+        var boxes = Array.prototype.slice.call(document.querySelectorAll('input[name="ServerTypes"]'));
+        var trigger = document.getElementById('ServerTypeTrigger');
+        var text = document.getElementById('ServerTypeText');
+        if (!allBox || !boxes.length || !trigger || !text) return;
+
+        function updateServerTypeField() {
+            var selected = boxes.filter(function (cb) { return cb.checked; });
+            allBox.checked = selected.length === boxes.length;
+            if (selected.length === boxes.length) {
+                text.textContent = 'Все';
+                trigger.title = 'Все типы серверов';
+            } else if (selected.length === 0) {
+                text.textContent = 'Не выбрано';
+                trigger.title = 'Типы не выбраны';
+            } else {
+                text.textContent = 'Выбрано: ' + selected.length;
+                trigger.title = selected.map(function (cb) {
+                    var label = document.querySelector('label[for="' + cb.id + '"]');
+                    return label ? label.textContent.trim() : cb.value;
+                }).join(', ');
+            }
+        }
+
+        allBox.addEventListener('change', function () {
+            boxes.forEach(function (cb) { cb.checked = allBox.checked; });
+            updateServerTypeField();
+        });
+        boxes.forEach(function (cb) {
+            cb.addEventListener('change', updateServerTypeField);
+        });
+        updateServerTypeField();
+    })();
+</script>
