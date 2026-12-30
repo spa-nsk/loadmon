@@ -513,6 +513,11 @@ document.addEventListener('DOMContentLoaded', function () {
                     data-empty-suggestion="1"
                     title="Список ответственных через разделитель ; (точка с запятой) или значение «{{.EmptyFilterValue}}»" />
             </div>
+            <div class="form-group col-sm-4">
+                <label for="SZHistory">Номера СЗ</label>
+                <input name="SZHistory" class="form-control" type="text" value="{{.record.SZHistory}}" placeholder="Номера через пробел"
+                    title="Номера СЗ через пробел, в хронологическом порядке" />
+            </div>
         </div>
 
         <!-- ИЗМЕНЕНО (2026-09-08, по запросу пользователя "замени в форме

@@ -343,6 +343,7 @@ func (this *MainController) SprSrvViewV2() {
 		record.Owner = this.GetString("Owner")
 		record.ITOwner = this.GetString("ITOwner")
 		record.Support = this.GetString("Support")
+		record.SZHistory = this.GetString("SZHistory")
 
 		expBtn := this.GetString("ExportBTN")
 		if expBtn == "Экспорт в CSV" {
@@ -670,6 +671,7 @@ func (this *MainController) SprSrvViewV2() {
 		cond = applyView2EmptyableMultiTextFilter(cond, "Owner", record.Owner)
 		cond = applyView2EmptyableMultiTextFilter(cond, "ITOwner", record.ITOwner)
 		cond = applyView2EmptyableMultiTextFilter(cond, "Support", record.Support)
+		cond = applyView2EmptyableTextFilter(cond, "SZHistory", record.SZHistory)
 		/*
 			if strings.TrimSpace(record.Allocation) != "" {
 				condAllocation := orm.NewCondition()
