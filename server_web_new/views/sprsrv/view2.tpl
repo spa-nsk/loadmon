@@ -1023,7 +1023,10 @@ document.addEventListener('DOMContentLoaded', function () {
                 var typed = input.value;
                 if (typed.length < 2 || typed.length >= target.length) return;
                 if (targetLower.indexOf(typed.toLowerCase()) !== 0) return;
-                var completed = typed + target.slice(typed.length);
+                // Каноническое значение всегда с заглавной «Не», даже если
+                // пользователь начал ввод со строчной «не»: остаток строки
+                // выделяется и заменяется при продолжении ввода.
+                var completed = target;
                 input.value = completed;
                 input.setSelectionRange(typed.length, completed.length, 'forward');
             });
