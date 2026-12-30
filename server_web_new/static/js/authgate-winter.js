@@ -6,12 +6,50 @@
   var flakes = [], dust = [], gusts = [], stars = [];
   var t0 = performance.now(), last = t0;
   var w = 0, h = 0, dpr = 1, focal = 420;
+  var vignette = null, moonGlow = null;
+  var moonX = 0, moonY = 0, moonR = 0;
   // При prefers-reduced-motion не отключаем анимацию целиком (она нужна
   // для зимней заставки), но заметно снижаем плотность и скорость.
   var speed = reduce ? 0.55 : 1.65;
 
   function rand(a, b) { return a + Math.random() * (b - a); }
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+
+  // Спрайт луны: мягкий градиент + пара затенённых кратеров. Рисуется
+  // один раз, а не пересоздаётся на каждом кадре.
+  var moonSprite = (function () {
+    var size = 160, c = document.createElement('canvas');
+    c.width = c.height = size;
+    var m = c.getContext('2d'), r = size / 2, i, cx, cy, rr, cg;
+    var g = m.createRadialGradient(r * 0.68, r * 0.62, r * 0.08, r, r, r);
+    g.addColorStop(0, '#f7fbff');
+    g.addColorStop(0.55, '#d6e8f7');
+    g.addColorStop(1, '#a6c3db');
+    m.fillStyle = g;
+    m.beginPath();
+    m.arc(r, r, r, 0, Math.PI * 2);
+    m.fill();
+    m.save();
+    m.beginPath();
+    m.arc(r, r, r, 0, Math.PI * 2);
+    m.clip();
+    var craters = [[0.38, 0.35, 0.16], [0.62, 0.28, 0.1], [0.57, 0.62, 0.19], [0.28, 0.63, 0.11], [0.72, 0.52, 0.08], [0.5, 0.78, 0.12]];
+    for (i = 0; i < craters.length; i++) {
+      cx = craters[i][0] * size;
+      cy = craters[i][1] * size;
+      rr = craters[i][2] * size;
+      cg = m.createRadialGradient(cx - rr * 0.25, cy - rr * 0.25, rr * 0.1, cx, cy, rr);
+      cg.addColorStop(0, 'rgba(110,145,175,0.12)');
+      cg.addColorStop(0.7, 'rgba(110,145,175,0.2)');
+      cg.addColorStop(1, 'rgba(110,145,175,0)');
+      m.fillStyle = cg;
+      m.beginPath();
+      m.arc(cx, cy, rr, 0, Math.PI * 2);
+      m.fill();
+    }
+    m.restore();
+    return c;
+  })();
 
   function addSeg(segs, x1, y1, x2, y2, thick) {
     segs.push([x1, y1, x2, y2, thick || 1]);
@@ -86,6 +124,16 @@
   }
 
   var kinds = [makeCrystal('dendrite'), makeCrystal('fern'), makeCrystal('stellar'), makeCrystal('plate')];
+  // Делим линии на основные и тонкие: так сохраняется иерархия толщины
+  // кристалла, но вместо сотен stroke() на снежинку остаётся два.
+  for (var ki = 0; ki < kinds.length; ki++) {
+    var allSegs = kinds[ki], mainSegs = [], fineSegs = [], si;
+    for (si = 0; si < allSegs.length; si++) {
+      if (allSegs[si][4] >= 0.8) mainSegs.push(allSegs[si]);
+      else fineSegs.push(allSegs[si]);
+    }
+    kinds[ki] = [mainSegs, fineSegs];
+  }
   var starTemps = [
     [255, 168, 92],
     [255, 196, 120],
@@ -156,6 +204,18 @@
         rgb: temp
       });
     }
+    moonX = w * 0.78;
+    moonY = h * 0.19;
+    moonR = Math.min(w, h) * 0.036;
+    moonGlow = ctx.createRadialGradient(moonX, moonY, 0, moonX, moonY, moonR * 6);
+    moonGlow.addColorStop(0, 'rgba(232,244,255,0.32)');
+    moonGlow.addColorStop(0.16, 'rgba(190,222,250,0.16)');
+    moonGlow.addColorStop(0.55, 'rgba(110,160,210,0.045)');
+    moonGlow.addColorStop(1, 'rgba(80,120,170,0)');
+    vignette = ctx.createRadialGradient(w * 0.5, h * 0.45, Math.min(w, h) * 0.25, w * 0.5, h * 0.45, Math.max(w, h) * 0.72);
+    vignette.addColorStop(0, 'rgba(0,0,0,0)');
+    vignette.addColorStop(0.6, 'rgba(0,0,0,0)');
+    vignette.addColorStop(1, 'rgba(0,0,0,0.42)');
   }
 
   function project(x, y, z) {
@@ -187,6 +247,22 @@
     ctx.fillStyle = haze;
     ctx.fillRect(0, 0, w, h);
 
+    if (moonGlow) {
+      ctx.fillStyle = moonGlow;
+      ctx.beginPath();
+      ctx.arc(moonX, moonY, moonR * 6, 0, Math.PI * 2);
+      ctx.fill();
+      if (moonSprite) {
+        ctx.drawImage(moonSprite, moonX - moonR, moonY - moonR, moonR * 2, moonR * 2);
+      }
+    }
+
+    var horizonGlow = ctx.createLinearGradient(0, h * 0.64, 0, h);
+    horizonGlow.addColorStop(0, 'rgba(70,120,175,0)');
+    horizonGlow.addColorStop(1, 'rgba(92,142,190,0.11)');
+    ctx.fillStyle = horizonGlow;
+    ctx.fillRect(0, h * 0.64, w, h * 0.36);
+
     var i, s, tw, c;
     for (i = 0; i < stars.length; i++) {
       s = stars[i];
@@ -216,7 +292,7 @@
     }
     ctx.restore();
 
-    ctx.fillStyle = 'rgba(160, 190, 214, 0.06)';
+    ctx.fillStyle = 'rgba(175, 205, 230, 0.09)';
     ctx.beginPath();
     ctx.moveTo(0, h);
     ctx.lineTo(0, h - 26);
@@ -232,7 +308,7 @@
     var scale = f.size * p[2];
     if (scale < 1.3) return;
     var thick = Math.max(0.4, 1.05 * p[2]);
-    var segs = f.kind, i, pa, pb, fade, alpha;
+    var groups = f.kind, g, segs, i, pa, pb, fade, alpha;
     var cx = Math.cos(f.rx), sx = Math.sin(f.rx);
     var cy = Math.cos(f.ry), sy = Math.sin(f.ry);
     var cz = Math.cos(f.rz), sz = Math.sin(f.rz);
@@ -249,28 +325,34 @@
     ctx.save();
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
-    ctx.strokeStyle = 'rgba(232, 244, 255,' + alpha + ')';
     ctx.shadowColor = 'rgba(170, 214, 240, 0.38)';
     ctx.shadowBlur = reduce ? 0 : (scale > 14 ? 7 : 2);
-    ctx.lineWidth = thick * 0.9;
-    ctx.beginPath();
-    for (i = 0; i < segs.length; i++) {
-      var x1 = segs[i][0] * scale, y1 = segs[i][1] * scale;
-      var x2 = segs[i][2] * scale, y2 = segs[i][3] * scale;
-      var a1x = x1 * m00 - y1 * m01;
-      var a1y = x1 * m10 + y1 * m11;
-      var a1z = x1 * m20 + y1 * m21;
-      var b1x = x2 * m00 - y2 * m01;
-      var b1y = x2 * m10 + y2 * m11;
-      var b1z = x2 * m20 + y2 * m21;
-      pa = project(left + a1x, top + a1y, f.z + a1z / 70);
-      pb = project(left + b1x, top + b1y, f.z + b1z / 70);
-      ctx.moveTo(pa[0], pa[1]);
-      ctx.lineTo(pb[0], pb[1]);
+    for (g = 0; g < groups.length; g++) {
+      segs = groups[g];
+      if (!segs.length) continue;
+      ctx.strokeStyle = g === 0
+        ? 'rgba(238,248,255,' + alpha + ')'
+        : 'rgba(198,226,250,' + (alpha * 0.82) + ')';
+      ctx.lineWidth = thick * (g === 0 ? 0.98 : 0.58);
+      ctx.beginPath();
+      for (i = 0; i < segs.length; i++) {
+        var x1 = segs[i][0] * scale, y1 = segs[i][1] * scale;
+        var x2 = segs[i][2] * scale, y2 = segs[i][3] * scale;
+        var a1x = x1 * m00 - y1 * m01;
+        var a1y = x1 * m10 + y1 * m11;
+        var a1z = x1 * m20 + y1 * m21;
+        var b1x = x2 * m00 - y2 * m01;
+        var b1y = x2 * m10 + y2 * m11;
+        var b1z = x2 * m20 + y2 * m21;
+        pa = project(left + a1x, top + a1y, f.z + a1z / 70);
+        pb = project(left + b1x, top + b1y, f.z + b1z / 70);
+        ctx.moveTo(pa[0], pa[1]);
+        ctx.lineTo(pb[0], pb[1]);
+      }
+      // Все сегменты одной группы рисуются одним путём: вместо десятков
+      // тысяч отдельных stroke() с shadowBlur за кадр получается ~440.
+      ctx.stroke();
     }
-    // Все сегменты одной снежинки рисуются одним путём: вместо десятков
-    // тысяч отдельных stroke() с shadowBlur за кадр получается ~220.
-    ctx.stroke();
     if (Math.abs(cx * cy) > 0.32 && scale > 9) {
       ctx.fillStyle = 'rgba(255,255,255,' + (0.2 * alpha) + ')';
       ctx.beginPath();
@@ -327,6 +409,10 @@
 
     flakes.sort(function (a, b) { return b.z - a.z; });
     for (i = 0; i < flakes.length; i++) drawFlake(flakes[i]);
+    if (vignette) {
+      ctx.fillStyle = vignette;
+      ctx.fillRect(0, 0, w, h);
+    }
     requestAnimationFrame(step);
   }
 
