@@ -302,7 +302,12 @@ func UpdateHWHostInfo() {
 				}
 
 				qs = models.ServerSprQS(o).OrderBy("name")
-				cond = orm.NewCondition().And("Id__eq", srvHW.ServerId)
+				// Ищем и по прямой ссылке HWSprId: у гипервизоров,
+				// импортированных из VMware, ServerHardware.ServerId
+				// мог остаться нулевым (односторонняя связь).
+				cond = orm.NewCondition().
+					Or("Id__eq", srvHW.ServerId).
+					Or("HWSprId__eq", srvHW.Id)
 				qs = qs.SetCond(models.ExcludeDestroyedCond(cond))
 				num, err = qs.All(&records)
 				if err != nil {
@@ -375,6 +380,7 @@ func UpdateHWHostInfo() {
 		}
 		if errHW == nil {
 			srvspr.HWSprId = srvHW.Id
+			srvHW.ServerId = srvspr.Id
 
 			if hs.PowerState {
 				srvHW.PowerState = 1
@@ -545,7 +551,12 @@ func UpdateHWHostInfoInfra(infra *vsphere.VMInfrastructure) {
 				}
 
 				qs = models.ServerSprQS(o).OrderBy("name")
-				cond = orm.NewCondition().And("Id__eq", srvHW.ServerId)
+				// Ищем и по прямой ссылке HWSprId: у гипервизоров,
+				// импортированных из VMware, ServerHardware.ServerId
+				// мог остаться нулевым (односторонняя связь).
+				cond = orm.NewCondition().
+					Or("Id__eq", srvHW.ServerId).
+					Or("HWSprId__eq", srvHW.Id)
 				qs = qs.SetCond(models.ExcludeDestroyedCond(cond))
 				num, err = qs.All(&records)
 				if err != nil {
@@ -630,6 +641,7 @@ func UpdateHWHostInfoInfra(infra *vsphere.VMInfrastructure) {
 			}
 		} else {
 			srvspr.HWSprId = srvHW.Id
+			srvHW.ServerId = srvspr.Id
 
 			if hs.PowerState {
 				srvHW.PowerState = 1
