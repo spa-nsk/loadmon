@@ -142,3 +142,66 @@ func oneViewServerHints(srv *oneview.Server) models.ServerSprRecords {
 	hints.Name, _ = SplitNameFQDN(oneview.GetHWserverName(srv))
 	return hints
 }
+
+// findServerSprForVM ищет существующую карточку сервера (Type=1) для
+// vm_spr_record, если обратная связь VMSprRecord.ServerId не заполнена:
+// ServerId → ServerSprRecords.VMSprId → имя/FQDN в том же vCenter/ЦОД/кластере.
+// Нужна ночному сохранению: иначе при ServerId=0 карточка сервера не находится
+// и VM пропускается/создаётся дубль.
+func findServerSprForVM(o orm.QueryExecutor, vmSpr *models.VMSprRecord, hints models.ServerSprRecords) (models.ServerSprRecords, bool) {
+	var rec models.ServerSprRecords
+	if vmSpr == nil {
+		return rec, false
+	}
+
+	if vmSpr.ServerId > 0 {
+		rec = models.ServerSprRecords{Id: vmSpr.ServerId}
+		if err := o.Read(&rec); err == nil && !models.IsServerSprDestroyed(&rec) && rec.Type == 1 {
+			return rec, true
+		}
+	}
+
+	if vmSpr.Id > 0 {
+		var list []models.ServerSprRecords
+		if _, err := models.ServerSprQS(o).
+			Filter("VMSprId", vmSpr.Id).
+			Filter("Type", 1).
+			OrderBy("Id").All(&list); err == nil {
+			if got, ok := firstActiveServerSpr(list); ok {
+				return got, true
+			}
+		}
+	}
+
+	for _, name := range serverSprNameCandidates(hints.Name, hints.NameFQDN) {
+		var list []models.ServerSprRecords
+		cond := orm.NewCondition().
+			And("Type", 1).
+			AndCond(orm.NewCondition().
+				Or("Name__iexact", name).
+				Or("NameFQDN__iexact", name))
+		// Не привязываем карточку, уже занятую другой ВМ: имя может
+		// совпадать у разных ВМ в разных кластерах/после переименования.
+		cond = cond.AndCond(orm.NewCondition().
+			Or("VMSprId__eq", 0).
+			Or("VMSprId__eq", vmSpr.Id))
+		if strings.TrimSpace(hints.Vcenter) != "" {
+			cond = cond.And("Vcenter", hints.Vcenter)
+		}
+		if strings.TrimSpace(hints.Datacenter) != "" {
+			cond = cond.And("Datacenter", hints.Datacenter)
+		}
+		if strings.TrimSpace(hints.Cluster) != "" {
+			cond = cond.And("Cluster", hints.Cluster)
+		}
+		if _, err := models.ServerSprQS(o).
+			SetCond(models.ExcludeDestroyedCond(cond)).
+			OrderBy("Id").All(&list); err == nil {
+			if got, ok := firstActiveServerSpr(list); ok {
+				return got, true
+			}
+		}
+	}
+
+	return models.ServerSprRecords{}, false
+}
