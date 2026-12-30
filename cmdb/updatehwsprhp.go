@@ -448,23 +448,14 @@ func UpdateHwSprHPServers(ov *oneview.Infrastructure) {
 		// окажется false и ниже сработает Insert, а не Update).
 		hw.TimeCreate = time.Now().Local()
 		hw.CreatorUser = 10003
-		if foundHwBySN {
-			//                 srvspr.Id = hw.ServerId
-			//
-			//                 err := trn.Read(&srvspr, "Id")
-			//                 if err == nil {
-			//                     foundSrvSpr = true
-			//                     hw.ServerId = srvspr.Id
-			//                     serverId = srvspr.Id
-			//                 }
-			srvspr.HWSprId = hw.Id
-
-			err := models.ServerSprQS(trn).Filter("HWSprId", srvspr.HWSprId).Limit(1).One(&srvspr) // без записей Stat=666 ("к уничтожению")
-			if err == nil {
-				foundSrvSpr = true
-				hw.ServerId = srvspr.Id
-				serverId = srvspr.Id
-			}
+		// Ищем существующую карточку по ServerId → HWSprId → серийнику →
+		// имени: одна из связей могла остаться незаполненной после импорта
+		// из VMware — иначе OneView создаст дубль.
+		if got, ok := findServerSprForHardwareLink(trn, &hw, oneViewServerHints(srv)); ok {
+			srvspr = got
+			foundSrvSpr = true
+			hw.ServerId = srvspr.Id
+			serverId = srvspr.Id
 		}
 
 		ImportServerSprFromHW(&srvspr, srv) //заполняем данные в models.ServerSprRecords
@@ -691,15 +682,14 @@ func UpdateHwSprHPServersInfra(ov *oneview.Infrastructure, infra *vsphere.VMInfr
 		// окажется false и ниже сработает Insert, а не Update).
 		hw.TimeCreate = time.Now().Local()
 		hw.CreatorUser = 10003
-		if foundHwBySN {
-			srvspr.HWSprId = hw.Id
-
-			err := models.ServerSprQS(trn).Filter("HWSprId", srvspr.HWSprId).Limit(1).One(&srvspr) // без записей Stat=666 ("к уничтожению")
-			if err == nil {
-				foundSrvSpr = true
-				hw.ServerId = srvspr.Id
-				serverId = srvspr.Id
-			}
+		// Ищем существующую карточку по ServerId → HWSprId → серийнику →
+		// имени: одна из связей могла остаться незаполненной после импорта
+		// из VMware — иначе OneView создаст дубль.
+		if got, ok := findServerSprForHardwareLink(trn, &hw, oneViewServerHints(srv)); ok {
+			srvspr = got
+			foundSrvSpr = true
+			hw.ServerId = srvspr.Id
+			serverId = srvspr.Id
 		}
 
 		ImportServerSprFromHWInfra(&srvspr, srv, infra) //заполняем данные в models.ServerSprRecords, снапшот vSphere передан явным параметром

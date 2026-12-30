@@ -75,13 +75,19 @@ func UpdateHostSprRecord(hs vsphere.HostInfo, cl *vsphere.Cluster) (int64, error
 	}
 
 	foundSrvSpr := false
-	if foundHWSpr { // если есть запись в ServerHardware и нет данных по ServerSprRecords
-		srvspr.HWSprId = hwspr.Id
-		err := models.ServerSprQS(trn).Filter("HWSprId", srvspr.HWSprId).Limit(1).One(&srvspr) // без записей Stat=666
-		if err == nil {
-			foundSrvSpr = true
-			hwspr.ServerId = srvspr.Id
-		}
+	// Ищем существующую карточку не только по ServerHardware.ServerId, но и по
+	// HWSprId/серийному номеру/имени: односторонняя связь от VMware-импорта
+	// иначе приводила к созданию дубля сервера при ночном сохранении.
+	hints := models.ServerSprRecords{NameFQDN: hs.Name}
+	hints.Name, _ = SplitNameFQDN(hs.Name)
+	hints.SerialNumber = sn
+	if strings.TrimSpace(hints.SerialNumber) == "" {
+		hints.SerialNumber = hs.SerialNumber
+	}
+	if got, ok := findServerSprForHardwareLink(trn, &hwspr, hints); ok {
+		srvspr = got
+		foundSrvSpr = true
+		hwspr.ServerId = srvspr.Id
 	}
 
 	hwId := hwspr.Id
