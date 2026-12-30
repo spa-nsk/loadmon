@@ -6,7 +6,9 @@
   var flakes = [], dust = [], gusts = [], stars = [];
   var t0 = performance.now(), last = t0;
   var w = 0, h = 0, dpr = 1, focal = 420;
-  var speed = 1.65;
+  // При prefers-reduced-motion не отключаем анимацию целиком (она нужна
+  // для зимней заставки), но заметно снижаем плотность и скорость.
+  var speed = reduce ? 0.55 : 1.65;
 
   function rand(a, b) { return a + Math.random() * (b - a); }
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
@@ -133,6 +135,10 @@
     focal = Math.max(280, h * 0.78);
     var n = Math.round(clamp(w * h / 4600, 80, 220));
     var d = Math.round(clamp(w * h / 1900, 130, 420));
+    if (reduce) {
+      n = Math.max(24, Math.round(n * 0.35));
+      d = Math.max(20, Math.round(d * 0.25));
+    }
     var i, temp;
     flakes = []; dust = []; gusts = []; stars = [];
     for (i = 0; i < n; i++) flakes.push(spawnFlake(false));
@@ -150,15 +156,6 @@
         rgb: temp
       });
     }
-  }
-
-  function rot3(x, y, z, rx, ry, rz) {
-    var cx = Math.cos(rx), sx = Math.sin(rx);
-    var cy = Math.cos(ry), sy = Math.sin(ry);
-    var cz = Math.cos(rz), sz = Math.sin(rz);
-    var y1 = y * cx - z * sx, z1 = y * sx + z * cx;
-    var x2 = x * cy + z1 * sy, z2 = -x * sy + z1 * cy;
-    return [x2 * cz - y1 * sz, x2 * sz + y1 * cz, z2];
   }
 
   function project(x, y, z) {
@@ -235,28 +232,46 @@
     var scale = f.size * p[2];
     if (scale < 1.3) return;
     var thick = Math.max(0.4, 1.05 * p[2]);
-    var segs = f.kind, i, a, b, pa, pb, fade, alpha;
-    var nrm = rot3(0, 0, 1, f.rx, f.ry, f.rz);
+    var segs = f.kind, i, pa, pb, fade, alpha;
+    var cx = Math.cos(f.rx), sx = Math.sin(f.rx);
+    var cy = Math.cos(f.ry), sy = Math.sin(f.ry);
+    var cz = Math.cos(f.rz), sz = Math.sin(f.rz);
+    // Матрица поворота для точек с z=0 (все точки снежинки лежат в её
+    // локальной плоскости). Одна матрица на снежинку вместо пересчёта
+    // тригонометрии для каждого из сотен сегментов каждого кадра.
+    var m00 = cy * cz, m10 = cy * sz;
+    var m01 = cx * sz - sx * sy * cz;
+    var m11 = sx * sy * sz + cx * cz;
+    var m20 = -sy, m21 = sx * cy;
+    var left = f.x - w * 0.5, top = f.y - h * 0.42;
     fade = clamp(1.18 - f.z / 8.3, 0.2, 1);
-    alpha = fade * (0.52 + 0.48 * Math.abs(nrm[2]));
+    alpha = fade * (0.52 + 0.48 * Math.abs(cx * cy));
     ctx.save();
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     ctx.strokeStyle = 'rgba(232, 244, 255,' + alpha + ')';
     ctx.shadowColor = 'rgba(170, 214, 240, 0.38)';
-    ctx.shadowBlur = scale > 14 ? 7 : 2;
+    ctx.shadowBlur = reduce ? 0 : (scale > 14 ? 7 : 2);
+    ctx.lineWidth = thick * 0.9;
+    ctx.beginPath();
     for (i = 0; i < segs.length; i++) {
-      a = rot3(segs[i][0] * scale, segs[i][1] * scale, 0, f.rx, f.ry, f.rz);
-      b = rot3(segs[i][2] * scale, segs[i][3] * scale, 0, f.rx, f.ry, f.rz);
-      pa = project(f.x - w * 0.5 + a[0], f.y - h * 0.42 + a[1], f.z + a[2] / 70);
-      pb = project(f.x - w * 0.5 + b[0], f.y - h * 0.42 + b[1], f.z + b[2] / 70);
-      ctx.lineWidth = thick * segs[i][4];
-      ctx.beginPath();
+      var x1 = segs[i][0] * scale, y1 = segs[i][1] * scale;
+      var x2 = segs[i][2] * scale, y2 = segs[i][3] * scale;
+      var a1x = x1 * m00 - y1 * m01;
+      var a1y = x1 * m10 + y1 * m11;
+      var a1z = x1 * m20 + y1 * m21;
+      var b1x = x2 * m00 - y2 * m01;
+      var b1y = x2 * m10 + y2 * m11;
+      var b1z = x2 * m20 + y2 * m21;
+      pa = project(left + a1x, top + a1y, f.z + a1z / 70);
+      pb = project(left + b1x, top + b1y, f.z + b1z / 70);
       ctx.moveTo(pa[0], pa[1]);
       ctx.lineTo(pb[0], pb[1]);
-      ctx.stroke();
     }
-    if (Math.abs(nrm[2]) > 0.32 && scale > 9) {
+    // Все сегменты одной снежинки рисуются одним путём: вместо десятков
+    // тысяч отдельных stroke() с shadowBlur за кадр получается ~220.
+    ctx.stroke();
+    if (Math.abs(cx * cy) > 0.32 && scale > 9) {
       ctx.fillStyle = 'rgba(255,255,255,' + (0.2 * alpha) + ')';
       ctx.beginPath();
       ctx.arc(p[0], p[1], scale * 0.1, 0, Math.PI * 2);
@@ -272,32 +287,30 @@
     var i, f, d, wind, drag, dp;
     drawSky(time);
 
-    if (!reduce) {
-      for (i = 0; i < dust.length; i++) {
-        d = dust[i];
-        wind = windAt(time, d.y);
-        d.x += (d.vx + wind) * dt * (1.1 - d.z * 0.08);
-        d.y += d.vy * dt * (1.05 - d.z * 0.06);
-        if (d.x > w + 8 || d.y > h + 8) {
-          d.x = rand(-20, w * 0.3);
-          d.y = rand(-30, h * 0.4);
-        }
+    for (i = 0; i < dust.length; i++) {
+      d = dust[i];
+      wind = windAt(time, d.y);
+      d.x += (d.vx + wind) * dt * (1.1 - d.z * 0.08);
+      d.y += d.vy * dt * (1.05 - d.z * 0.06);
+      if (d.x > w + 8 || d.y > h + 8) {
+        d.x = rand(-20, w * 0.3);
+        d.y = rand(-30, h * 0.4);
       }
-      for (i = 0; i < flakes.length; i++) {
-        f = flakes[i];
-        wind = windAt(time, f.y);
-        drag = 1.6 / f.mass;
-        f.vx += ((wind / f.mass) - f.vx) * drag * dt;
-        f.vy += ((42 + f.size * 0.95) / f.mass - f.vy) * 1.1 * dt;
-        f.vx += Math.sin(time * f.flutter + f.phase) * 26 * dt;
-        f.x += f.vx * dt;
-        f.y += f.vy * dt;
-        f.z += f.vz * dt;
-        f.rx += f.wx * dt;
-        f.ry += f.wy * dt;
-        f.rz += f.wz * dt;
-        if (f.y > h + 50 || f.x > w + 80 || f.x < -80 || f.z < 0.35 || f.z > 8.2) flakes[i] = spawnFlake(true);
-      }
+    }
+    for (i = 0; i < flakes.length; i++) {
+      f = flakes[i];
+      wind = windAt(time, f.y);
+      drag = 1.6 / f.mass;
+      f.vx += ((wind / f.mass) - f.vx) * drag * dt;
+      f.vy += ((42 + f.size * 0.95) / f.mass - f.vy) * 1.1 * dt;
+      f.vx += Math.sin(time * f.flutter + f.phase) * 26 * dt;
+      f.x += f.vx * dt;
+      f.y += f.vy * dt;
+      f.z += f.vz * dt;
+      f.rx += f.wx * dt;
+      f.ry += f.wy * dt;
+      f.rz += f.wz * dt;
+      if (f.y > h + 50 || f.x > w + 80 || f.x < -80 || f.z < 0.35 || f.z > 8.2) flakes[i] = spawnFlake(true);
     }
 
     ctx.save();
@@ -314,12 +327,11 @@
 
     flakes.sort(function (a, b) { return b.z - a.z; });
     for (i = 0; i < flakes.length; i++) drawFlake(flakes[i]);
-    if (!reduce) requestAnimationFrame(step);
+    requestAnimationFrame(step);
   }
 
   window.addEventListener('resize', function () {
     resize();
-    if (reduce) step(performance.now());
   });
   resize();
   requestAnimationFrame(step);
