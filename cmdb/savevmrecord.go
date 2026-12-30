@@ -679,6 +679,25 @@ func saveVMSprTx(o orm.Ormer, vm vsphere.VMPoint, cl *vsphere.Cluster, vmSpr *mo
 			err = fmt.Errorf("запись помечена к уничтожению (Stat=%d)", models.ServerSprStatDestroy)
 		}
 		if err != nil {
+			// Связь VMSprRecord.ServerId могла не заполниться, хотя
+			// ServerSprRecords.VMSprId уже указывает на эту ВМ. Ищем карточку
+			// по VMSprId (и в крайнем случае по имени в том же кластере),
+			// вместо того чтобы пропускать ВМ или создавать дубль.
+			hints := models.ServerSprRecords{
+				Name:       vm.Name,
+				NameFQDN:   vm.HostName,
+				Vcenter:    vm.Vcenter,
+				Datacenter: vm.Datacenter,
+				Cluster:    vm.Cluster,
+			}
+			if got, ok := findServerSprForVM(trn, vmSpr, hints); ok {
+				*srvSpr = got
+				serverId = got.Id
+				vmSpr.ServerId = serverId
+				err = nil
+			}
+		}
+		if err != nil {
 			saveLog.Println("\t\t\t\tОшибка чтения в справочнике серверов: ", vmLogContext(vm), err, "по Id: ", serverId)
 			return 0, 0, false
 		}
