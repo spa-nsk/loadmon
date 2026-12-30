@@ -31,6 +31,7 @@
 	"WorkMode": "savedata",
 	"AuthMode": "local",
 	"PowerLight": "AnimatedFire",
+	"AuthGateTheme": "matrix",
 	"HttpKey": "http_proxy",
 	"HttpsKey": "https_proxy",
 	"GRPCSrvDBAddr": "127.0.0.1",

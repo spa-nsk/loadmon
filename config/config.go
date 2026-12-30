@@ -226,6 +226,12 @@ type JsonConfig struct {
 	//   "StaticLight"   - исходный статический световой столб.
 	// Пусто / неизвестное значение → AnimatedFire (см. PowerLightMode).
 	PowerLight string
+	// AuthGateTheme - заставка на экране доменной авторизации (`/`,
+	// user/authgate.tpl): "matrix" - цифровой дождь (по умолчанию),
+	// "winter" - ночное небо и метель. Пусто / неизвестное значение → matrix.
+	// Выбор только этим полем app2.json: query, cookie и UI тему не меняют.
+	// Новый вариант: константа, ветка в AuthGateThemeMode и отрисовка в шаблоне.
+	AuthGateTheme string
 	// Auth - соответствие групп MS Active Directory уровням привилегий
 	// loadmon, используется при доменной (Kerberos/SPNEGO) аутентификации
 	// (см. AuthenticationGroup и ResolveDomainPrivilege ниже). Если ни одна
@@ -869,6 +875,26 @@ func (s *JsonConfig) EffectiveStorageMetricStagger() time.Duration {
 		return 60 * time.Second
 	}
 	return time.Duration(s.StorageMetricStaggerSec) * time.Second
+}
+
+// Значения AuthGateTheme в app2.json (регистр не важен при разборе).
+const (
+	AuthGateThemeMatrix = "matrix"
+	AuthGateThemeWinter = "winter"
+)
+
+// AuthGateThemeMode возвращает тему заставки авторизации из app2.json.
+// Пустое или неизвестное значение → matrix. Других источников выбора нет.
+func (s *JsonConfig) AuthGateThemeMode() string {
+	if s == nil {
+		return AuthGateThemeMatrix
+	}
+	switch strings.ToLower(strings.TrimSpace(s.AuthGateTheme)) {
+	case AuthGateThemeWinter:
+		return AuthGateThemeWinter
+	default:
+		return AuthGateThemeMatrix
+	}
 }
 
 func (s *JsonConfig) PowerLightMode() string {

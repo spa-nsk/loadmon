@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru" data-bs-theme="light">
+<html lang="ru" data-bs-theme="light" data-auth-theme="{{.AuthGateTheme}}">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -16,7 +16,11 @@
     html:not([data-bs-theme="dark"]) body {
       background: #f4f4f2;
     }
-    #matrixRain {
+    html[data-auth-theme="winter"],
+    html[data-auth-theme="winter"] body {
+      background: #000104;
+    }
+    #matrixRain, #winterSky {
       display: block;
       width: 100vw;
       height: 100vh;
@@ -26,7 +30,7 @@
       left: 50%;
       bottom: 8%;
       transform: translateX(-50%);
-      font-family: "Consolas", "Courier New", monospace;
+      font-family: Consolas, "DejaVu Sans Mono", "Liberation Mono", "Courier New", monospace;
       font-size: 0.95rem;
       letter-spacing: 0.12em;
       text-transform: uppercase;
@@ -40,14 +44,25 @@
       text-shadow: 0 0 8px rgba(255, 176, 0, 0.85), 0 0 24px rgba(255, 140, 0, 0.45);
       opacity: 0.9;
     }
+    html[data-auth-theme="winter"] .auth-caption,
+    html[data-auth-theme="winter"][data-bs-theme="dark"] .auth-caption {
+      color: #d7ebf8;
+      text-shadow: 0 0 14px rgba(150, 200, 235, 0.4);
+      opacity: 0.86;
+    }
   </style>
 </head>
 <body
   data-auth-target="{{.AuthGateTarget}}"
   data-auth-min-ms="{{.AuthGateMinMs}}"
   data-auth-sso="{{if .AuthGateSSO}}1{{else}}0{{end}}"
+  data-auth-theme="{{.AuthGateTheme}}"
 >
+  {{if eq .AuthGateTheme "winter"}}
+  <canvas id="winterSky" aria-hidden="true"></canvas>
+  {{else}}
   <canvas id="matrixRain" aria-hidden="true"></canvas>
+  {{end}}
   <div class="auth-caption" id="authCaption">Авторизация…</div>
   <script>
 (function () {
@@ -120,7 +135,12 @@
     tryGo();
   }
 
+  if (body.getAttribute('data-auth-theme') === 'winter') {
+    return;
+  }
+
   var canvas = document.getElementById('matrixRain');
+  if (!canvas) return;
   var ctx = canvas.getContext('2d');
   var cols = [];
   var fontSize = 16;
@@ -189,5 +209,8 @@
   requestAnimationFrame(frame);
 })();
   </script>
+  {{if eq .AuthGateTheme "winter"}}
+  <script src="/static/js/authgate-winter.js?v={{.StaticVer}}"></script>
+  {{end}}
 </body>
 </html>
