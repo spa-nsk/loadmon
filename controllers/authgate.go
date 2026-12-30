@@ -47,8 +47,10 @@ func requestReturnURL(path, rawQuery string) string {
 	return path
 }
 
-// showAuthGate показывает полноэкранную визуализацию входа (Matrix rain).
-// При доменной авторизации страница сразу стартует fetch(/sso): дождь идёт
+// showAuthGate показывает полноэкранную заставку входа.
+// Тема берётся только из app2.json (`AuthGateTheme` → AuthGateThemeMode):
+// query, cookie и интерфейс её не переключают.
+// При доменной авторизации страница сразу стартует fetch(/sso): заставка идёт
 // параллельно Negotiate, переход на target — когда SSO готов и прошло ≥authGateMinMs
 // с момента открытия (не дополнительная пауза после входа).
 // При локальном входе сессия уже создана — сразу уходим на target (minMs=0).
@@ -60,6 +62,7 @@ func (this *MainController) showAuthGate(target string) {
 	this.Data["StaticVer"] = currentStaticVersion()
 	domain := config.ConfigData.IsDomainAuth()
 	this.Data["AuthGateSSO"] = domain
+	this.Data["AuthGateTheme"] = config.ConfigData.AuthGateThemeMode()
 	if domain {
 		this.Data["AuthGateMinMs"] = authGateMinMs
 	} else {

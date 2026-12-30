@@ -34,6 +34,7 @@
 	"OneViewCommitBatch": 20,
 	"WorkMode": "api",
 	"AuthMode": "local",
+	"AuthGateTheme": "matrix",
 	"Auth": [
 		{
 			"Privilege": 3,
