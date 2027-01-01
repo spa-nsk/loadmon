@@ -1,6 +1,6 @@
 <!-- Контроллер: controllers/admindeactivatedservers.go (AdminDeactivatedServersRestore).
-     Стиль формы - по образцу /sprsrv/updateselectedbase
-     (views/sprsrv/updateselectedbase.tpl) - список выбранных записей сверху,
+     Стиль формы - по образцу /sprsrv/updateselectedbase-tab
+     (views/sprsrv/updateselectedbase_tab.tpl) - список выбранных записей сверху,
      форма применяемых значений снизу. -->
 
 <div class="hero-text mb-3">

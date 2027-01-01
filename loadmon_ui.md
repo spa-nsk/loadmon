@@ -218,7 +218,7 @@
 
 **Связанные переходы:**
 - по имени ВМ — `/sprsrv/vmeditbyname/:Name`
-- групповое редактирование выбранных — `/sprsrv/updateselectedbase/:selected`
+- групповое редактирование выбранных — `/sprsrv/updateselectedbase-tab/:selected`
 
 ---
 

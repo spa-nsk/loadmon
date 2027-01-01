@@ -25,7 +25,7 @@ import (
 // новых значений и связанных записей (VM/аппаратный сервер) выполняется в
 // AdminDeactivatedServersRestore ниже, эта функция только показывает
 // список и собирает выбор чекбоксами (тот же приём, что и в
-// /sprsrv/view2 → /sprsrv/updateselectedbase, см.
+// /sprsrv/view2 → /sprsrv/updateselectedbase-tab, см.
 // controllers/sprsrvview2.go и sprsrvupdateselectedbase.go).
 //
 // Доступ - только models.AuthUser.Priv == 3, как /admin/userlog и
@@ -151,7 +151,7 @@ func (this *MainController) AdminDeactivatedServersList() {
 // возврат в работу выбранных записей models.ServerSprRecords, ранее
 // выведенных из эксплуатации (Active == 2) - как по одной, так и группой
 // (:selected - разделённые "-" id, тот же формат, что и в
-// /sprsrv/updateselectedbase/:selected).
+// /sprsrv/updateselectedbase-tab/:selected).
 //
 // Возврат в эксплуатацию (2026-10-02) - смена Active с 2 на 1 через форму.
 // Stat=1 у таких записей уже стоит (единое правило ставит "не найденным"
