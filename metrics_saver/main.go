@@ -222,10 +222,11 @@ func runFixLinks(logPath string, apply bool) error {
 	if apply {
 		mode = "apply"
 	}
-	log.Printf("metrics_saver: нормализация связей (%s) завершена: запланировано=%d, применено=%d, ошибок=%d, ручных=%d; отключено исторических ВМ=%d, перепривязано оборудования=%d, очищено ссылок оборудования=%d, заполнено обратных ссылок=%d, отвязано лишнего оборудования=%d, групп дублей ВМ=%d, помечено дублей ВМ=%d; лог: %s (run_id=%s)",
+	log.Printf("metrics_saver: нормализация связей (%s) завершена: запланировано=%d, применено=%d, ошибок=%d, ручных=%d; отключено исторических ВМ=%d, перепривязано оборудования=%d, очищено ссылок оборудования=%d, заполнено обратных ссылок=%d, отвязано лишнего оборудования=%d, групп дублей серверов=%d, помечено дублей серверов=%d, групп дублей ВМ=%d, помечено дублей ВМ=%d; лог: %s (run_id=%s)",
 		mode, report.Planned, report.Applied, report.Failed, report.Manual,
 		report.DeactivatedHistoricalVM, report.HardwareRelinked, report.HardwareTargetCleared,
-		report.HardwareBacklinkFilled, report.ExtraHardwareUnlinked, report.VMCardGroups, report.VMCardDemoted,
+		report.HardwareBacklinkFilled, report.ExtraHardwareUnlinked,
+		report.ServerCardGroups, report.ServerCardsDemoted, report.VMCardGroups, report.VMCardDemoted,
 		absPath, report.RunID)
 	return nil
 }

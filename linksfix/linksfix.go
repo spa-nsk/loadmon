@@ -47,6 +47,8 @@ type Report struct {
 	HardwareTargetCleared   int
 	HardwareBacklinkFilled  int
 	ExtraHardwareUnlinked   int
+	ServerCardGroups        int
+	ServerCardsDemoted      int
 	VMCardGroups            int
 	VMCardDemoted           int
 }
@@ -107,12 +109,17 @@ func Run(ctx context.Context, o orm.Ormer, opts Options) (Report, error) {
 	if err := ctx.Err(); err != nil {
 		return f.report, err
 	}
+	f.deduplicateServerCards(ctx)
+	if err := ctx.Err(); err != nil {
+		return f.report, err
+	}
 	f.mergeVMCards(ctx)
 
-	f.logger.Printf("op=fix_run_end planned=%d applied=%d failed=%d manual=%d deactivated_historical_vm=%d hardware_relinked=%d hardware_target_cleared=%d hardware_backlink_filled=%d extra_hardware_unlinked=%d vm_card_groups=%d vm_card_demoted=%d",
+	f.logger.Printf("op=fix_run_end planned=%d applied=%d failed=%d manual=%d deactivated_historical_vm=%d hardware_relinked=%d hardware_target_cleared=%d hardware_backlink_filled=%d extra_hardware_unlinked=%d server_card_groups=%d server_cards_demoted=%d vm_card_groups=%d vm_card_demoted=%d",
 		f.report.Planned, f.report.Applied, f.report.Failed, f.report.Manual,
 		f.report.DeactivatedHistoricalVM, f.report.HardwareRelinked, f.report.HardwareTargetCleared,
-		f.report.HardwareBacklinkFilled, f.report.ExtraHardwareUnlinked, f.report.VMCardGroups, f.report.VMCardDemoted)
+		f.report.HardwareBacklinkFilled, f.report.ExtraHardwareUnlinked,
+		f.report.ServerCardGroups, f.report.ServerCardsDemoted, f.report.VMCardGroups, f.report.VMCardDemoted)
 	return f.report, nil
 }
 
@@ -432,6 +439,84 @@ func (f *fixer) unlinkExtraHardware(ctx context.Context) {
 				field("hardware_id", h.Id), field("serial", h.SerialNum),
 				field("server_id_before", oldID), field("server_id_after", int64(0)),
 				field("keeper_hardware_id", keeper.Id),
+				field("active_before", oldActive), field("active_after", oldActive),
+				field("power_state_before", oldPower), field("power_state_after", oldPower))
+		}
+	}
+}
+
+func (f *fixer) deduplicateServerCards(ctx context.Context) {
+	groups := make(map[int64][]*models.ServerSprRecords)
+	for i := range f.servers {
+		s := &f.servers[i]
+		if !serverIsCurrent(s) || (s.Type != 0 && s.Type != 2) || s.HWSprId <= 0 {
+			continue
+		}
+		groups[s.HWSprId] = append(groups[s.HWSprId], s)
+	}
+	ids := make([]int64, 0, len(groups))
+	for id, list := range groups {
+		if len(list) >= 2 {
+			ids = append(ids, id)
+		}
+	}
+	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
+	for _, hwID := range ids {
+		if ctx.Err() != nil {
+			return
+		}
+		h := f.hardwareByID[hwID]
+		if h == nil {
+			f.action("deduplicate_server_cards", "manual",
+				field("reason", "hardware_not_found"), field("hardware_id", hwID), field("member_count", len(groups[hwID])))
+			continue
+		}
+		if h.ServerId <= 0 {
+			// Если ServerId=0, fillHardwareBacklinks уже обработал/пометил
+			// такую группу как ручную; здесь не дублируем сообщение.
+			continue
+		}
+		list := groups[hwID]
+		var keeper *models.ServerSprRecords
+		for _, s := range list {
+			if s.Id == h.ServerId {
+				keeper = s
+				break
+			}
+		}
+		if keeper == nil {
+			f.action("deduplicate_server_cards", "manual",
+				field("reason", "hardware_server_id_not_in_current_group"),
+				field("hardware_id", hwID), field("hardware_server_id", h.ServerId), field("member_count", len(list)))
+			continue
+		}
+		f.report.ServerCardGroups++
+		for _, s := range list {
+			if s.Id == keeper.Id {
+				continue
+			}
+			oldStat, oldMfy := s.Stat, s.Time_Mfy
+			oldActive, oldPower := s.Active, s.PowerState
+			s.Stat = models.ServerSprStatDestroy
+			s.Time_Mfy = time.Now().Local()
+			if f.apply {
+				if _, err := f.o.Update(s, "Stat", "Time_Mfy"); err != nil {
+					s.Stat, s.Time_Mfy = oldStat, oldMfy
+					f.action("deduplicate_server_cards", "error", field("error", err.Error()),
+						field("hardware_id", hwID), field("keeper_id", keeper.Id), field("demoted_id", s.Id))
+					continue
+				}
+			}
+			f.report.ServerCardsDemoted++
+			state := "planned"
+			if f.apply {
+				state = "applied"
+			}
+			f.action("deduplicate_server_cards", state,
+				field("hardware_id", hwID), field("serial", s.SerialNumber),
+				field("keeper_id", keeper.Id), field("keeper_name", keeper.Name),
+				field("demoted_id", s.Id), field("demoted_name", s.Name),
+				field("stat_before", oldStat), field("stat_after", s.Stat),
 				field("active_before", oldActive), field("active_after", oldActive),
 				field("power_state_before", oldPower), field("power_state_after", oldPower))
 		}
