@@ -85,9 +85,11 @@ func TestRunDryRunThenApply(t *testing.T) {
 
 	srvDestroyed := &models.ServerSprRecords{Name: "destroyed", NameFQDN: "destroyed", Type: 0, Stat: 666, Active: 2, Time_Mfy: now}
 	srvHyper := &models.ServerSprRecords{Name: "hyper", NameFQDN: "hyper", Type: 2, Stat: 1, Active: 1,
-		Vcenter: "vc1", Datacenter: "DC1", Cluster: "CL1", Time_Mfy: now}
-	srvPhys := &models.ServerSprRecords{Name: "phys", NameFQDN: "phys", Type: 0, Stat: 1, Active: 1, Time_Mfy: now}
-	srvOther := &models.ServerSprRecords{Name: "other", NameFQDN: "other", Type: 0, Stat: 1, Active: 1, Time_Mfy: now}
+		SerialNumber: "sn-relink", Vcenter: "vc1", Datacenter: "DC1", Cluster: "CL1", Time_Mfy: now}
+	srvPhys := &models.ServerSprRecords{Name: "phys", NameFQDN: "phys", Type: 0, Stat: 1, Active: 1,
+		SerialNumber: "sn-extra-2", Time_Mfy: now}
+	srvOther := &models.ServerSprRecords{Name: "other", NameFQDN: "other", Type: 0, Stat: 1, Active: 1,
+		SerialNumber: "sn-backlink", Time_Mfy: now}
 	srvHistVM := &models.ServerSprRecords{Name: "vm-old", NameFQDN: "vm-old", Type: 1, Stat: 1, Active: 1,
 		VMSprId: vmOld.Id, PowerState: 1, SourceUpdateType: models.SourceUpdateVMware, Time_Mfy: now}
 
@@ -362,7 +364,7 @@ func TestRunFillsMissingTypeLinksAndClearsVMHardwareLink(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Run: %v", err)
 	}
-	if report.ServerVMLinksFilled != 1 || report.ServerHWLlinksFilled != 1 || report.HardwareBacklinkFilled != 1 || report.VmHWLinksCleared != 1 {
+	if report.ServerVMLinksFilled != 1 || report.ServerHWLlinksFilled != 1 || report.HardwareBacklinkFilled != 1 || report.VmHWLinksCleared != 1 || report.VMPlacementFilled != 2 {
 		t.Fatalf("report=%+v; log:\n%s", report, buf.String())
 	}
 	if s := getServer(t, o, srvVM.Id); s.VMSprId != vmFill.Id {
@@ -376,5 +378,32 @@ func TestRunFillsMissingTypeLinksAndClearsVMHardwareLink(t *testing.T) {
 	}
 	if s := getServer(t, o, srvVMHW.Id); s.HWSprId != 0 {
 		t.Fatalf("srvVMHW HWSprId=%d, ожидалось 0: у Type=1 не должно быть HWSprId", s.HWSprId)
+	}
+}
+
+func TestRunFillsServerSerialFromHardware(t *testing.T) {
+	setupFixDB(t)
+	o := orm.NewOrm()
+	now := time.Now().Local()
+
+	hw := &models.ServerHardware{SerialNum: "sn-serial", Active: 1, PowerState: 1, Time_Mfy: now}
+	insertFixHW(t, o, hw)
+	srv := &models.ServerSprRecords{Name: "srv-serial", NameFQDN: "srv-serial", Type: 0, Stat: 1, Active: 1,
+		HWSprId: hw.Id, Time_Mfy: now}
+	insertFixServer(t, o, srv)
+	if _, err := o.Raw("UPDATE server_hardware SET server_id = ? WHERE id = ?", srv.Id, hw.Id).Exec(); err != nil {
+		t.Fatalf("привязка hardware.ServerId: %v", err)
+	}
+
+	var buf bytes.Buffer
+	report, err := Run(context.Background(), o, Options{Apply: true, Logger: log.New(&buf, "", 0), RunID: "apply-serial"})
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if report.ServerSerialsFilled != 1 {
+		t.Fatalf("ServerSerialsFilled=%d, ожидалось 1; report=%+v; log:\n%s", report.ServerSerialsFilled, report, buf.String())
+	}
+	if s := getServer(t, o, srv.Id); s.SerialNumber != "sn-serial" {
+		t.Fatalf("SerialNumber=%q, ожидалось sn-serial", s.SerialNumber)
 	}
 }

@@ -429,6 +429,10 @@ func (a *auditor) checkServerHardwareLinks(ctx context.Context) {
 			}
 			continue
 		}
+		if serverIsCurrent(s) && strings.TrimSpace(s.SerialNumber) == "" {
+			a.finding(SeverityWarn, "check_server_hw_links", "serial_number_missing",
+				append(a.serverFields(s), kvInt("source_id", s.Id), kvInt("type", int64(s.Type)), kvString("name", s.Name))...)
+		}
 		if s.HWSprId > 0 {
 			hw, ok := a.hardwareByID[s.HWSprId]
 			if !ok {
