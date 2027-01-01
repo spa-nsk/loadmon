@@ -7,6 +7,10 @@
 //
 // Режим --prune выполняет только обрезку исторических таблиц: удаляет записи
 // старше 1 года порциями по 1000 строк и завершается, не обращаясь к gRPC.
+//
+// Режим --check-links выполняет read-only проверку связей и дублей
+// ServerSprRecords/ServerHardware/VMSprRecord. Подробный лог пишется в
+// отдельный файл (--check-links-log), gRPC для проверки не требуется.
 package main
 
 import (
@@ -22,6 +26,9 @@ import (
 	"loadmon/cmdb"
 	"loadmon/config"
 	"loadmon/grpcclient"
+	"loadmon/linksaudit"
+
+	"github.com/beego/beego/v2/client/orm"
 )
 
 const dailySaveAt = 23*time.Hour + 59*time.Minute + 59*time.Second
@@ -29,9 +36,15 @@ const dailySaveAt = 23*time.Hour + 59*time.Minute + 59*time.Second
 func main() {
 	once := flag.Bool("once", false, "выполнить одну запись метрик и выйти")
 	prune := flag.Bool("prune", false, "удалить исторические данные старше 1 года (порциями по 1000) и выйти")
+	checkLinks := flag.Bool("check-links", false, "проверить связи и дубли ServerSprRecords/ServerHardware/VMSprRecord и выйти")
+	checkLinksLog := flag.String("check-links-log", filepath.Join("logs", "metrics_saver_links.log"), "файл расширенного лога проверки связей")
+	checkLinksVerbose := flag.Bool("check-links-verbose", false, "писать в лог проверки каждую проверенную запись")
 	flag.Parse()
 	if *prune && *once {
 		log.Fatalf("metrics_saver: режимы --prune и --once несовместимы")
+	}
+	if *checkLinks && (*prune || *once) {
+		log.Fatalf("metrics_saver: режим --check-links несовместим с --prune и --once")
 	}
 
 	ensureConfigPath()
@@ -55,6 +68,12 @@ func main() {
 
 	if *prune {
 		runPrune()
+		return
+	}
+	if *checkLinks {
+		if err := runCheckLinks(*checkLinksLog, *checkLinksVerbose); err != nil {
+			log.Fatalf("metrics_saver: проверка связей: %v", err)
+		}
 		return
 	}
 
@@ -152,6 +171,38 @@ func runPrune() {
 	}
 	log.Printf("metrics_saver: обрезка завершена за %s, всего удалено строк: %d",
 		time.Since(start).Round(time.Millisecond), total)
+}
+
+// runCheckLinks — read-only аудит связей и дублей. Подробности пишутся в
+// отдельный файл, в stdout выводится только краткая сводка.
+func runCheckLinks(logPath string, verbose bool) error {
+	absPath, err := filepath.Abs(logPath)
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(absPath), 0o755); err != nil {
+		return err
+	}
+	f, err := os.OpenFile(absPath, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+
+	logger := log.New(f, "", log.LstdFlags)
+	report, err := linksaudit.Run(context.Background(), orm.NewOrm(), linksaudit.Options{
+		Logger:  logger,
+		Verbose: verbose,
+	})
+	if err != nil {
+		logger.Printf("op=run_error error=%q", err.Error())
+		return err
+	}
+	log.Printf("metrics_saver: проверка связей завершена: серверов=%d (активных=%d, исторических=%d, помеченных=%d), оборудование=%d, ВМ=%d (актуальных=%d, исторических=%d), находок=%d, ошибок=%d, предупреждений=%d, дублей-групп=%d; лог: %s (run_id=%s)",
+		report.ServersTotal, report.ServersActive, report.ServersHistorical, report.ServersMarked,
+		report.HardwareTotal, report.VMsTotal, report.VMsActive, report.VMsHistorical,
+		report.Findings, report.Errors, report.Warnings, report.DuplicateGroups, absPath, report.RunID)
+	return nil
 }
 
 func runSave() {
