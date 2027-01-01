@@ -49,6 +49,7 @@ type Report struct {
 	ExtraHardwareUnlinked   int
 	ServerCardGroups        int
 	ServerCardsDemoted      int
+	NonVMVMSprCleared       int
 	VMCardGroups            int
 	VMCardDemoted           int
 }
@@ -113,13 +114,18 @@ func Run(ctx context.Context, o orm.Ormer, opts Options) (Report, error) {
 	if err := ctx.Err(); err != nil {
 		return f.report, err
 	}
+	f.clearNonVMVMSpr(ctx)
+	if err := ctx.Err(); err != nil {
+		return f.report, err
+	}
 	f.mergeVMCards(ctx)
 
-	f.logger.Printf("op=fix_run_end planned=%d applied=%d failed=%d manual=%d deactivated_historical_vm=%d hardware_relinked=%d hardware_target_cleared=%d hardware_backlink_filled=%d extra_hardware_unlinked=%d server_card_groups=%d server_cards_demoted=%d vm_card_groups=%d vm_card_demoted=%d",
+	f.logger.Printf("op=fix_run_end planned=%d applied=%d failed=%d manual=%d deactivated_historical_vm=%d hardware_relinked=%d hardware_target_cleared=%d hardware_backlink_filled=%d extra_hardware_unlinked=%d server_card_groups=%d server_cards_demoted=%d non_vm_vmspr_cleared=%d vm_card_groups=%d vm_card_demoted=%d",
 		f.report.Planned, f.report.Applied, f.report.Failed, f.report.Manual,
 		f.report.DeactivatedHistoricalVM, f.report.HardwareRelinked, f.report.HardwareTargetCleared,
 		f.report.HardwareBacklinkFilled, f.report.ExtraHardwareUnlinked,
-		f.report.ServerCardGroups, f.report.ServerCardsDemoted, f.report.VMCardGroups, f.report.VMCardDemoted)
+		f.report.ServerCardGroups, f.report.ServerCardsDemoted, f.report.NonVMVMSprCleared,
+		f.report.VMCardGroups, f.report.VMCardDemoted)
 	return f.report, nil
 }
 
@@ -520,6 +526,46 @@ func (f *fixer) deduplicateServerCards(ctx context.Context) {
 				field("active_before", oldActive), field("active_after", oldActive),
 				field("power_state_before", oldPower), field("power_state_after", oldPower))
 		}
+	}
+}
+
+func (f *fixer) clearNonVMVMSpr(ctx context.Context) {
+	for i := range f.servers {
+		if ctx.Err() != nil {
+			return
+		}
+		s := &f.servers[i]
+		if s.Type != 0 && s.Type != 2 {
+			continue
+		}
+		if s.Stat == models.ServerSprStatDestroy || s.VMSprId <= 0 {
+			continue
+		}
+		vm := f.vmsByID[s.VMSprId]
+		if !isVMHistorical(vm) {
+			continue
+		}
+		oldID := s.VMSprId
+		oldMfy := s.Time_Mfy
+		s.VMSprId = 0
+		s.Time_Mfy = time.Now().Local()
+		if f.apply {
+			if _, err := f.o.Update(s, "VMSprId", "Time_Mfy"); err != nil {
+				s.VMSprId, s.Time_Mfy = oldID, oldMfy
+				f.action("clear_non_vm_vmspr", "error", field("error", err.Error()),
+					field("source_id", s.Id), field("v_m_spr_id_before", oldID), field("v_m_spr_id_after", int64(0)))
+				continue
+			}
+		}
+		f.report.NonVMVMSprCleared++
+		state := "planned"
+		if f.apply {
+			state = "applied"
+		}
+		f.action("clear_non_vm_vmspr", state,
+			field("source_id", s.Id), field("name", s.Name), field("type", s.Type),
+			field("v_m_spr_id_before", oldID), field("v_m_spr_id_after", int64(0)),
+			field("vm_name", vm.Vm_Name), field("vm_instance_uuid", vm.Vm_InstanceUuid), field("vm_historical", true))
 	}
 }
 

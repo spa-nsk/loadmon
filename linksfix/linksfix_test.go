@@ -272,3 +272,56 @@ func TestRunDuplicateServerCardsWithoutHardwareServerIDIsManual(t *testing.T) {
 		t.Fatalf("s2 Stat=%d", s.Stat)
 	}
 }
+
+func TestRunClearsVMSprIDOnNonVMWithHistoricalVM(t *testing.T) {
+	setupFixDB(t)
+	o := orm.NewOrm()
+	now := time.Now().Local()
+
+	vmOld := &models.VMSprRecord{Vcenter: "vc1", Datacenter: "DC1", Cluster: "CL1", Vm_Name: "vm-old", Vm_Uuid: "bios-old"}
+	vmActive := &models.VMSprRecord{Vcenter: "vc1", Datacenter: "DC1", Cluster: "CL1", Vm_Name: "vm-active", Vm_InstanceUuid: "inst-active", Vm_Uuid: "bios-active"}
+	if _, err := o.Insert(vmOld); err != nil {
+		t.Fatalf("вставка vmOld: %v", err)
+	}
+	if _, err := o.Insert(vmActive); err != nil {
+		t.Fatalf("вставка vmActive: %v", err)
+	}
+
+	srvType0 := &models.ServerSprRecords{Name: "physical-old-vm", NameFQDN: "physical-old-vm", Type: 0, Stat: 1, Active: 1, VMSprId: vmOld.Id, Time_Mfy: now}
+	srvType2 := &models.ServerSprRecords{Name: "hyper-old-vm", NameFQDN: "hyper-old-vm", Type: 2, Stat: 1, Active: 1,
+		Vcenter: "vc1", Datacenter: "DC1", Cluster: "CL1", VMSprId: vmOld.Id, Time_Mfy: now}
+	srvKeep := &models.ServerSprRecords{Name: "physical-active-vm", NameFQDN: "physical-active-vm", Type: 0, Stat: 1, Active: 1, VMSprId: vmActive.Id, Time_Mfy: now}
+	for _, s := range []*models.ServerSprRecords{srvType0, srvType2, srvKeep} {
+		insertFixServer(t, o, s)
+	}
+
+	var dryBuf bytes.Buffer
+	dryReport, err := Run(context.Background(), o, Options{Apply: false, Logger: log.New(&dryBuf, "", 0), RunID: "dry-nonvm"})
+	if err != nil {
+		t.Fatalf("dry-run: %v", err)
+	}
+	if dryReport.NonVMVMSprCleared != 2 || dryReport.Applied != 0 {
+		t.Fatalf("dry-run report=%+v; log:\n%s", dryReport, dryBuf.String())
+	}
+	if s := getServer(t, o, srvType0.Id); s.VMSprId != vmOld.Id {
+		t.Fatalf("dry-run изменил VMSprId=%d", s.VMSprId)
+	}
+
+	var applyBuf bytes.Buffer
+	applyReport, err := Run(context.Background(), o, Options{Apply: true, Logger: log.New(&applyBuf, "", 0), RunID: "apply-nonvm"})
+	if err != nil {
+		t.Fatalf("apply: %v", err)
+	}
+	if applyReport.NonVMVMSprCleared != 2 || applyReport.Applied != 2 {
+		t.Fatalf("apply report=%+v; log:\n%s", applyReport, applyBuf.String())
+	}
+	if s := getServer(t, o, srvType0.Id); s.VMSprId != 0 {
+		t.Fatalf("srvType0 VMSprId=%d, ожидалось 0", s.VMSprId)
+	}
+	if s := getServer(t, o, srvType2.Id); s.VMSprId != 0 {
+		t.Fatalf("srvType2 VMSprId=%d, ожидалось 0", s.VMSprId)
+	}
+	if s := getServer(t, o, srvKeep.Id); s.VMSprId != vmActive.Id {
+		t.Fatalf("srvKeep VMSprId=%d, ожидалось %d", s.VMSprId, vmActive.Id)
+	}
+}
