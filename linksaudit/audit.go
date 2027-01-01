@@ -450,7 +450,7 @@ func (a *auditor) checkServerHardwareLinks(ctx context.Context) {
 		}
 		serial := normalized(s.SerialNumber)
 		if serial == "" {
-			a.serverFinding(s, SeverityInfo, "check_server_hw_links", "hardware_link_missing_no_serial",
+			a.serverFinding(s, SeverityWarn, "check_server_hw_links", "hardware_link_missing_no_serial",
 				kvInt("source_id", s.Id), kvInt("stat", int64(s.Stat)), kvString("name", s.Name))
 			continue
 		}
@@ -461,7 +461,7 @@ func (a *auditor) checkServerHardwareLinks(ctx context.Context) {
 				kvInt("source_id", s.Id), kvInt("stat", int64(s.Stat)), kvString("serial", s.SerialNumber),
 				kvInt("candidate_hw_id", candidates[0].Id), kvInt("candidate_hw_server_id", candidates[0].ServerId))
 		case 0:
-			a.serverFinding(s, SeverityInfo, "check_server_hw_links", "hardware_link_missing_no_candidate",
+			a.serverFinding(s, SeverityWarn, "check_server_hw_links", "hardware_link_missing_no_candidate",
 				kvInt("source_id", s.Id), kvInt("stat", int64(s.Stat)), kvString("name", s.Name), kvString("serial", s.SerialNumber))
 		default:
 			ids := make([]string, 0, len(candidates))
@@ -523,7 +523,7 @@ func (a *auditor) checkServerVMLinks(ctx context.Context) {
 				kvInt("source_id", s.Id), kvInt("stat", int64(s.Stat)), kvString("name", s.Name),
 				kvInt("candidate_vm_id", candidates[0].Id), kvString("candidate_vm_name", candidates[0].Vm_Name))
 		case 0:
-			a.serverFinding(s, SeverityInfo, "check_server_vm_links", "vm_link_missing_no_candidate",
+			a.serverFinding(s, SeverityWarn, "check_server_vm_links", "vm_link_missing_no_candidate",
 				kvInt("source_id", s.Id), kvInt("stat", int64(s.Stat)), kvString("name", s.Name))
 		default:
 			ids := make([]string, 0, len(candidates))
