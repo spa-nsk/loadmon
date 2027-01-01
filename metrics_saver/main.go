@@ -222,12 +222,13 @@ func runFixLinks(logPath string, apply bool) error {
 	if apply {
 		mode = "apply"
 	}
-	log.Printf("metrics_saver: нормализация связей (%s) завершена: запланировано=%d, применено=%d, ошибок=%d, ручных=%d; отключено исторических ВМ=%d, перепривязано оборудования=%d, очищено ссылок оборудования=%d, заполнено обратных ссылок=%d, отвязано лишнего оборудования=%d, групп дублей серверов=%d, помечено дублей серверов=%d, заполнено VMSprId=%d, заполнено HWSprId=%d, очищено VMSprId у Type 0/2=%d, очищено HWSprId у Type 1=%d, групп дублей ВМ=%d, помечено дублей ВМ=%d; лог: %s (run_id=%s)",
+	log.Printf("metrics_saver: нормализация связей (%s) завершена: запланировано=%d, применено=%d, ошибок=%d, ручных=%d; отключено исторических ВМ=%d, перепривязано оборудования=%d, очищено ссылок оборудования=%d, заполнено обратных ссылок=%d, отвязано лишнего оборудования=%d, групп дублей серверов=%d, помечено дублей серверов=%d, заполнено VMSprId=%d, заполнено HWSprId=%d, заполнено SerialNumber=%d, заполнено placement ВМ=%d, очищено VMSprId у Type 0/2=%d, очищено HWSprId у Type 1=%d, групп дублей ВМ=%d, помечено дублей ВМ=%d; лог: %s (run_id=%s)",
 		mode, report.Planned, report.Applied, report.Failed, report.Manual,
 		report.DeactivatedHistoricalVM, report.HardwareRelinked, report.HardwareTargetCleared,
 		report.HardwareBacklinkFilled, report.ExtraHardwareUnlinked,
 		report.ServerCardGroups, report.ServerCardsDemoted,
 		report.ServerVMLinksFilled, report.ServerHWLlinksFilled,
+		report.ServerSerialsFilled, report.VMPlacementFilled,
 		report.NonVMVMSprCleared, report.VmHWLinksCleared,
 		report.VMCardGroups, report.VMCardDemoted,
 		absPath, report.RunID)

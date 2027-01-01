@@ -52,6 +52,8 @@ type Report struct {
 	ServerCardsDemoted      int
 	ServerVMLinksFilled     int
 	ServerHWLlinksFilled    int
+	ServerSerialsFilled     int
+	VMPlacementFilled       int
 	NonVMVMSprCleared       int
 	VmHWLinksCleared        int
 	VMCardGroups            int
@@ -108,6 +110,14 @@ func Run(ctx context.Context, o orm.Ormer, opts Options) (Report, error) {
 	if err := ctx.Err(); err != nil {
 		return f.report, err
 	}
+	f.fillServerSerials(ctx)
+	if err := ctx.Err(); err != nil {
+		return f.report, err
+	}
+	f.fillVMPlacement(ctx)
+	if err := ctx.Err(); err != nil {
+		return f.report, err
+	}
 	f.clearNonVMVMSpr(ctx)
 	if err := ctx.Err(); err != nil {
 		return f.report, err
@@ -138,12 +148,13 @@ func Run(ctx context.Context, o orm.Ormer, opts Options) (Report, error) {
 	}
 	f.mergeVMCards(ctx)
 
-	f.logger.Printf("op=fix_run_end planned=%d applied=%d failed=%d manual=%d deactivated_historical_vm=%d hardware_relinked=%d hardware_target_cleared=%d hardware_backlink_filled=%d extra_hardware_unlinked=%d server_card_groups=%d server_cards_demoted=%d server_vm_links_filled=%d server_hw_links_filled=%d non_vm_vmspr_cleared=%d vm_hw_links_cleared=%d vm_card_groups=%d vm_card_demoted=%d",
+	f.logger.Printf("op=fix_run_end planned=%d applied=%d failed=%d manual=%d deactivated_historical_vm=%d hardware_relinked=%d hardware_target_cleared=%d hardware_backlink_filled=%d extra_hardware_unlinked=%d server_card_groups=%d server_cards_demoted=%d server_vm_links_filled=%d server_hw_links_filled=%d server_serials_filled=%d vm_placement_filled=%d non_vm_vmspr_cleared=%d vm_hw_links_cleared=%d vm_card_groups=%d vm_card_demoted=%d",
 		f.report.Planned, f.report.Applied, f.report.Failed, f.report.Manual,
 		f.report.DeactivatedHistoricalVM, f.report.HardwareRelinked, f.report.HardwareTargetCleared,
 		f.report.HardwareBacklinkFilled, f.report.ExtraHardwareUnlinked,
 		f.report.ServerCardGroups, f.report.ServerCardsDemoted,
 		f.report.ServerVMLinksFilled, f.report.ServerHWLlinksFilled,
+		f.report.ServerSerialsFilled, f.report.VMPlacementFilled,
 		f.report.NonVMVMSprCleared, f.report.VmHWLinksCleared,
 		f.report.VMCardGroups, f.report.VMCardDemoted)
 	return f.report, nil
@@ -713,6 +724,94 @@ func (f *fixer) deduplicateServerCards(ctx context.Context) {
 				field("active_before", oldActive), field("active_after", oldActive),
 				field("power_state_before", oldPower), field("power_state_after", oldPower))
 		}
+	}
+}
+
+func (f *fixer) fillServerSerials(ctx context.Context) {
+	for i := range f.servers {
+		if ctx.Err() != nil {
+			return
+		}
+		s := &f.servers[i]
+		if (s.Type != 0 && s.Type != 2) || s.Stat == models.ServerSprStatDestroy || s.HWSprId <= 0 {
+			continue
+		}
+		if strings.TrimSpace(s.SerialNumber) != "" {
+			continue
+		}
+		h := f.hardwareByID[s.HWSprId]
+		if h == nil || strings.TrimSpace(h.SerialNum) == "" {
+			continue
+		}
+		oldSerial, oldMfy := s.SerialNumber, s.Time_Mfy
+		s.SerialNumber = h.SerialNum
+		s.Time_Mfy = time.Now().Local()
+		if f.apply {
+			if _, err := f.o.Update(s, "SerialNumber", "Time_Mfy"); err != nil {
+				s.SerialNumber, s.Time_Mfy = oldSerial, oldMfy
+				f.action("fill_server_serial", "error", field("error", err.Error()),
+					field("source_id", s.Id), field("serial_before", oldSerial), field("serial_after", h.SerialNum))
+				continue
+			}
+		}
+		f.report.ServerSerialsFilled++
+		state := "planned"
+		if f.apply {
+			state = "applied"
+		}
+		f.action("fill_server_serial", state,
+			field("source_id", s.Id), field("name", s.Name), field("type", s.Type),
+			field("hardware_id", h.Id), field("serial_before", oldSerial), field("serial_after", h.SerialNum))
+	}
+}
+
+func (f *fixer) fillVMPlacement(ctx context.Context) {
+	for i := range f.servers {
+		if ctx.Err() != nil {
+			return
+		}
+		s := &f.servers[i]
+		if s.Type != 1 || s.Stat == models.ServerSprStatDestroy || s.VMSprId <= 0 {
+			continue
+		}
+		vm := f.vmsByID[s.VMSprId]
+		if vm == nil || isVMHistorical(vm) {
+			continue
+		}
+		oldV, oldD, oldC := s.Vcenter, s.Datacenter, s.Cluster
+		changed := false
+		if strings.TrimSpace(s.Vcenter) == "" && strings.TrimSpace(vm.Vcenter) != "" {
+			s.Vcenter, changed = vm.Vcenter, true
+		}
+		if strings.TrimSpace(s.Datacenter) == "" && strings.TrimSpace(vm.Datacenter) != "" {
+			s.Datacenter, changed = vm.Datacenter, true
+		}
+		if strings.TrimSpace(s.Cluster) == "" && strings.TrimSpace(vm.Cluster) != "" {
+			s.Cluster, changed = vm.Cluster, true
+		}
+		if !changed {
+			continue
+		}
+		oldMfy := s.Time_Mfy
+		s.Time_Mfy = time.Now().Local()
+		if f.apply {
+			if _, err := f.o.Update(s, "Vcenter", "Datacenter", "Cluster", "Time_Mfy"); err != nil {
+				s.Vcenter, s.Datacenter, s.Cluster, s.Time_Mfy = oldV, oldD, oldC, oldMfy
+				f.action("fill_vm_placement", "error", field("error", err.Error()),
+					field("source_id", s.Id), field("v_m_spr_id", vm.Id))
+				continue
+			}
+		}
+		f.report.VMPlacementFilled++
+		state := "planned"
+		if f.apply {
+			state = "applied"
+		}
+		f.action("fill_vm_placement", state,
+			field("source_id", s.Id), field("name", s.Name), field("v_m_spr_id", vm.Id),
+			field("vcenter_before", oldV), field("vcenter_after", s.Vcenter),
+			field("datacenter_before", oldD), field("datacenter_after", s.Datacenter),
+			field("cluster_before", oldC), field("cluster_after", s.Cluster))
 	}
 }
 
