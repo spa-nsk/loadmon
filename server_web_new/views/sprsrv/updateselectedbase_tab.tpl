@@ -9,6 +9,8 @@
     <p class="text-muted">
         Заполните только те поля, которые нужно изменить. Пустые поля и значения "не указано" / "не менять"
         не будут применены - у остальных серверов эти данные останутся прежними.
+        Тип сервера, имена, серийный номер, vCenter/датацентр/кластер, IP/MAC-адреса и идентификатор сети
+        в групповом редактировании не изменяются.
     </p>
 </div>
 
@@ -32,23 +34,20 @@
 
     <ul class="nav nav-tabs" id="UpdateSelectedBaseTabs" role="tablist">
         <li class="nav-item" role="presentation">
-            <button class="nav-link active" id="bulk-tab-classification-btn" data-bs-toggle="tab" data-bs-target="#bulk-tab-classification" type="button" role="tab" aria-controls="bulk-tab-classification" aria-selected="true">Классификация</button>
+            <button class="nav-link active" id="tab-general-btn" data-bs-toggle="tab" data-bs-target="#tab-general" type="button" role="tab" aria-controls="tab-general" aria-selected="true">Общие данные</button>
         </li>
         <li class="nav-item" role="presentation">
-            <button class="nav-link" id="bulk-tab-responsible-btn" data-bs-toggle="tab" data-bs-target="#bulk-tab-responsible" type="button" role="tab" aria-controls="bulk-tab-responsible" aria-selected="false">Ответственные</button>
+            <button class="nav-link" id="tab-itsystem-btn" data-bs-toggle="tab" data-bs-target="#tab-itsystem" type="button" role="tab" aria-controls="tab-itsystem" aria-selected="false">ИТ система и ответственные</button>
         </li>
         <li class="nav-item" role="presentation">
-            <button class="nav-link" id="bulk-tab-system-btn" data-bs-toggle="tab" data-bs-target="#bulk-tab-system" type="button" role="tab" aria-controls="bulk-tab-system" aria-selected="false">Система и назначение</button>
-        </li>
-        <li class="nav-item" role="presentation">
-            <button class="nav-link" id="bulk-tab-service-btn" data-bs-toggle="tab" data-bs-target="#bulk-tab-service" type="button" role="tab" aria-controls="bulk-tab-service" aria-selected="false">Расположение и обслуживание</button>
+            <button class="nav-link" id="tab-placement-btn" data-bs-toggle="tab" data-bs-target="#tab-placement" type="button" role="tab" aria-controls="tab-placement" aria-selected="false">Описание и размещение</button>
         </li>
     </ul>
 
     <div class="tab-content border border-top-0 rounded-bottom p-3 mb-3" id="UpdateSelectedBaseTabContent">
-        <div class="tab-pane fade show active" id="bulk-tab-classification" role="tabpanel" aria-labelledby="bulk-tab-classification-btn" tabindex="0">
+        <div class="tab-pane fade show active" id="tab-general" role="tabpanel" aria-labelledby="tab-general-btn" tabindex="0">
             <div class="row g-3">
-                <div class="col-sm-6 col-md-3">
+                <div class="col-sm-4 col-md-4">
                     <label for="TypeMicroservice" class="form-label">Роль в микросервисах</label>
                     <select name="TypeMicroservice" id="TypeMicroservice" class="form-select">
                         <option value="0">Не менять</option>
@@ -56,7 +55,7 @@
                         <option value="2">Kubernetes</option>
                     </select>
                 </div>
-                <div class="col-sm-6 col-md-3">
+                <div class="col-sm-4 col-md-4">
                     <label for="RoleType" class="form-label">APP/DB сервер</label>
                     <select name="RoleType" id="RoleType" class="form-select">
                         <option value="0">Не менять</option>
@@ -65,7 +64,9 @@
                         <option value="3">DB+APP сервер</option>
                     </select>
                 </div>
-                <div class="col-sm-6 col-md-3">
+            </div>
+            <div class="row g-3 mt-0">
+                <div class="col-sm-4 col-md-4">
                     <label for="TypeWork" class="form-label">Тип среды</label>
                     <select name="TypeWork" id="TypeWork" class="form-select">
                         <option value="0">Не менять</option>
@@ -74,7 +75,7 @@
                         <option value="3">Внешний тест</option>
                     </select>
                 </div>
-                <div class="col-sm-6 col-md-3">
+                <div class="col-sm-4 col-md-4">
                     <label for="CriticalLevel" class="form-label">Уровень критичности</label>
                     <select name="CriticalLevel" id="CriticalLevel" class="form-select">
                         <option value="0">Не менять</option>
@@ -84,7 +85,7 @@
                         <option value="4">Non Priority</option>
                     </select>
                 </div>
-                <div class="col-sm-6 col-md-3">
+                <div class="col-sm-4 col-md-4">
                     <label for="Active" class="form-label">Состояние</label>
                     <select name="Active" id="Active" class="form-select">
                         <option value="0">Не менять</option>
@@ -93,9 +94,68 @@
                     </select>
                 </div>
             </div>
+            <div class="row g-3 mt-0">
+                <div class="col-sm-4 col-md-4">
+                    <label for="Monitoring" class="form-label">Мониторинг</label>
+                    <select name="Monitoring" id="Monitoring" class="form-select">
+                        <option value="0">Не менять</option>
+                        <option value="1">включен</option>
+                        <option value="2">отключен</option>
+                    </select>
+                </div>
+                <div class="col-sm-4 col-md-4">
+                    <label for="MonitoringSZ" class="form-label">Основание постановки на мониторинг</label>
+                    <input name="MonitoringSZ" id="MonitoringSZ" class="form-control" type="text" placeholder="оставить без изменений" />
+                </div>
+                <div class="col-sm-4 col-md-4">
+                    <label for="Backuped" class="form-label">Резервное копирование</label>
+                    <select name="Backuped" id="Backuped" class="form-select">
+                        <option value="0">Не менять</option>
+                        <option value="1">включено</option>
+                        <option value="2">отключено</option>
+                    </select>
+                </div>
+            </div>
+            <div class="row g-3 mt-0">
+                <div class="col-sm-6 col-md-3">
+                    <label for="NetworkName" class="form-label">Наименование сети</label>
+                    <input name="NetworkName" id="NetworkName" class="form-control" type="text" placeholder="оставить без изменений" title="Например: DMZ, Prom" />
+                </div>
+            </div>
+            <div class="row g-3 mt-0">
+                <div class="col-sm-6 col-md-3">
+                    <label for="OS" class="form-label">Операционная система</label>
+                    <input name="OS" id="OS" class="form-control" type="text" placeholder="оставить без изменений" />
+                </div>
+                <div class="col-sm-6 col-md-3">
+                    <label for="SystemType" class="form-label">Тип системы</label>
+                    <input name="SystemType" id="SystemType" class="form-control" type="text" placeholder="оставить без изменений" />
+                </div>
+                <div class="col-sm-6 col-md-3">
+                    <label for="LicensingType" class="form-label">Тип лицензирования</label>
+                    <input name="LicensingType" id="LicensingType" class="form-control" type="text" placeholder="оставить без изменений" />
+                </div>
+                <div class="col-sm-6 col-md-3">
+                    <label for="SolutionType" class="form-label">Вариант решения</label>
+                    <input name="SolutionType" id="SolutionType" class="form-control" type="text" placeholder="оставить без изменений" />
+                </div>
+            </div>
         </div>
-        <div class="tab-pane fade" id="bulk-tab-responsible" role="tabpanel" aria-labelledby="bulk-tab-responsible-btn" tabindex="0">
+        <div class="tab-pane fade" id="tab-itsystem" role="tabpanel" aria-labelledby="tab-itsystem-btn" tabindex="0">
             <div class="row g-3">
+                <div class="col-12">
+                    <label for="ITSystemKey" class="form-label">ИТ система</label>
+                    <select name="ITSystemKey" id="ITSystemKey" class="form-select">
+                        <option value="">Не менять</option>
+                        {{range $its := .ITSystemSpr}}
+                        <option value="{{$its.ObjectKey}}">
+                            {{$its.ObjectKey}} {{$its.Label}}: {{$its.FullName}} {{$its.Status}} {{$its.SystemType}} {{$its.BusinessColumn}} {{$its.CFO}}
+                        </option>
+                        {{end}}
+                    </select>
+                </div>
+            </div>
+            <div class="row g-3 mt-0">
                 <div class="col-sm-6 col-md-4">
                     <label for="Owner" class="form-label">Ответственный</label>
                     <input name="Owner" id="Owner" class="form-control" type="text" placeholder="оставить без изменений" />
@@ -121,36 +181,7 @@
                     <input name="SupportTeam" id="SupportTeam" class="form-control" type="text" placeholder="оставить без изменений" />
                 </div>
             </div>
-        </div>
-        <div class="tab-pane fade" id="bulk-tab-system" role="tabpanel" aria-labelledby="bulk-tab-system-btn" tabindex="0">
-            <div class="row g-3">
-                <div class="col-12">
-                    <label for="ITSystemKey" class="form-label">ИТ система</label>
-                    <select name="ITSystemKey" id="ITSystemKey" class="form-select">
-                        <option value="">Не менять</option>
-                        {{range $its := .ITSystemSpr}}
-                        <option value="{{$its.ObjectKey}}">
-                            {{$its.ObjectKey}} {{$its.Label}}: {{$its.FullName}} {{$its.Status}} {{$its.SystemType}} {{$its.BusinessColumn}} {{$its.CFO}}
-                        </option>
-                        {{end}}
-                    </select>
-                </div>
-                <div class="col-sm-6 col-md-3">
-                    <label for="OS" class="form-label">Операционная система</label>
-                    <input name="OS" id="OS" class="form-control" type="text" placeholder="оставить без изменений" />
-                </div>
-                <div class="col-sm-6 col-md-3">
-                    <label for="SystemType" class="form-label">Тип системы</label>
-                    <input name="SystemType" id="SystemType" class="form-control" type="text" placeholder="оставить без изменений" />
-                </div>
-                <div class="col-sm-6 col-md-3">
-                    <label for="LicensingType" class="form-label">Тип лицензирования</label>
-                    <input name="LicensingType" id="LicensingType" class="form-control" type="text" placeholder="оставить без изменений" />
-                </div>
-                <div class="col-sm-6 col-md-3">
-                    <label for="SolutionType" class="form-label">Вариант решения</label>
-                    <input name="SolutionType" id="SolutionType" class="form-control" type="text" placeholder="оставить без изменений" />
-                </div>
+            <div class="row g-3 mt-0">
                 <div class="col-sm-6 col-md-4">
                     <label for="Users" class="form-label">Пользователи системы</label>
                     <input name="Users" id="Users" class="form-control" type="text" placeholder="оставить без изменений" />
@@ -163,10 +194,10 @@
                     <label for="Role" class="form-label">Роль сервера</label>
                     <input name="Role" id="Role" class="form-control" type="text" placeholder="оставить без изменений" />
                 </div>
-                <div class="col-sm-6 col-md-6">
-                    <label for="NetworkName" class="form-label">Наименование сети</label>
-                    <input name="NetworkName" id="NetworkName" class="form-control" type="text" placeholder="оставить без изменений" title="Например: DMZ, Prom" />
-                </div>
+            </div>
+        </div>
+        <div class="tab-pane fade" id="tab-placement" role="tabpanel" aria-labelledby="tab-placement-btn" tabindex="0">
+            <div class="row g-3">
                 <div class="col-12">
                     <label for="Anotation" class="form-label">Описание сервера</label>
                     <textarea name="Anotation" id="Anotation" class="form-control" rows="2" placeholder="оставить без изменений"></textarea>
@@ -175,33 +206,9 @@
                     <label for="Details" class="form-label">Примечание</label>
                     <textarea name="Details" id="Details" class="form-control" rows="2" placeholder="оставить без изменений"></textarea>
                 </div>
-            </div>
-        </div>
-        <div class="tab-pane fade" id="bulk-tab-service" role="tabpanel" aria-labelledby="bulk-tab-service-btn" tabindex="0">
-            <div class="row g-3">
-                <div class="col-sm-4 col-md-6">
+                <div class="col-12">
                     <label for="SZHistory" class="form-label">Номера СЗ</label>
                     <input name="SZHistory" id="SZHistory" class="form-control" type="text" placeholder="оставить без изменений" title="Через ; (точка с запятой), в хронологическом порядке" />
-                </div>
-                <div class="col-sm-6 col-md-3">
-                    <label for="Monitoring" class="form-label">Мониторинг</label>
-                    <select name="Monitoring" id="Monitoring" class="form-select">
-                        <option value="0">Не менять</option>
-                        <option value="1">включен</option>
-                        <option value="2">отключен</option>
-                    </select>
-                </div>
-                <div class="col-sm-6 col-md-3">
-                    <label for="Backuped" class="form-label">Резервное копирование</label>
-                    <select name="Backuped" id="Backuped" class="form-select">
-                        <option value="0">Не менять</option>
-                        <option value="1">включено</option>
-                        <option value="2">отключено</option>
-                    </select>
-                </div>
-                <div class="col-sm-12 col-md-6">
-                    <label for="MonitoringSZ" class="form-label">Основание постановки на мониторинг</label>
-                    <input name="MonitoringSZ" id="MonitoringSZ" class="form-control" type="text" placeholder="оставить без изменений" />
                 </div>
             </div>
         </div>
