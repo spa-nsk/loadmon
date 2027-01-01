@@ -392,7 +392,10 @@ func (f *fixer) clearVmHWLink(ctx context.Context) {
 			return
 		}
 		s := &f.servers[i]
-		if s.Type != 1 || s.Stat == models.ServerSprStatDestroy || s.HWSprId <= 0 {
+		if s.Type == 0 || s.Type == 2 { // только Type=0/2 могут иметь HWSprId
+			continue
+		}
+		if s.Stat == models.ServerSprStatDestroy || s.HWSprId <= 0 {
 			continue
 		}
 		oldID := s.HWSprId
@@ -413,7 +416,7 @@ func (f *fixer) clearVmHWLink(ctx context.Context) {
 			state = "applied"
 		}
 		f.action("clear_vm_hw_link", state,
-			field("source_id", s.Id), field("name", s.Name),
+			field("source_id", s.Id), field("name", s.Name), field("type", s.Type),
 			field("h_w_spr_id_before", oldID), field("h_w_spr_id_after", int64(0)))
 	}
 }
@@ -821,7 +824,7 @@ func (f *fixer) clearNonVMVMSpr(ctx context.Context) {
 			return
 		}
 		s := &f.servers[i]
-		if s.Type != 0 && s.Type != 2 {
+		if s.Type == 1 { // только Type=1 может иметь VMSprId
 			continue
 		}
 		if s.Stat == models.ServerSprStatDestroy || s.VMSprId <= 0 {
