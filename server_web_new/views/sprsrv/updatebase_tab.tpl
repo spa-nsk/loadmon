@@ -338,9 +338,11 @@
         <li class="nav-item" role="presentation">
             <button class="nav-link" id="tab-itsystem-btn" data-bs-toggle="tab" data-bs-target="#tab-itsystem" type="button" role="tab" aria-controls="tab-itsystem" aria-selected="false">ИТ система и ответственные</button>
         </li>
+        {{if not .IsNew}}
         <li class="nav-item" role="presentation">
             <button class="nav-link" id="tab-relateditsystems-btn" data-bs-toggle="tab" data-bs-target="#tab-relateditsystems" type="button" role="tab" aria-controls="tab-relateditsystems" aria-selected="false">Связанные ИТ системы</button>
         </li>
+        {{end}}
         <li class="nav-item" role="presentation">
             <button class="nav-link" id="tab-placement-btn" data-bs-toggle="tab" data-bs-target="#tab-placement" type="button" role="tab" aria-controls="tab-placement" aria-selected="false">Описание и размещение</button>
         </li>
@@ -356,6 +358,7 @@
                         <option value="0" {{if eq .record.Type 0}}selected{{end}}>Физический сервер</option>
                         <option value="1" {{if eq .record.Type 1}}selected{{end}}>Виртуальная машина</option>
                         <option value="2" {{if eq .record.Type 2}}selected{{end}}>Гипервизор VMware</option>
+                        <option value="3" {{if eq .record.Type 3}}selected{{end}}>Во внешнем облаке</option>
                     </select>
                 </div>
                 <div class="col-sm-4 col-md-4">
@@ -568,6 +571,7 @@
             </div>
         </div>
 
+        {{if not .IsNew}}
         <div class="tab-pane fade" id="tab-relateditsystems" role="tabpanel" aria-labelledby="tab-relateditsystems-btn" tabindex="0">
             <div id="relatedITSystemsBlock">
                 <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
@@ -627,6 +631,7 @@
                 <div id="relatedITSystemsContextMenu" class="ctx-menu d-none"></div>
             </div>
         </div>
+        {{end}}
 
         <div class="tab-pane fade" id="tab-placement" role="tabpanel" aria-labelledby="tab-placement-btn" tabindex="0">
             <div class="row g-3">
@@ -681,6 +686,7 @@
     </div>
 </form>
 
+{{if not .IsNew}}
 <div class="modal fade" id="relatedITSystemsModal" tabindex="-1" aria-labelledby="relatedITSystemsModalTitle" aria-hidden="true">
     <div class="modal-dialog">
         <div class="modal-content">
@@ -723,6 +729,7 @@
         </div>
     </div>
 </div>
+{{end}}
 
 <script>
 (function () {

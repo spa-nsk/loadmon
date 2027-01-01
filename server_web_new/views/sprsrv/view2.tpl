@@ -773,7 +773,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 <input type="submit" name="SetBaseBTN" title="Внести общие данные для группы серверов, выделенных в списке"
                     value="Редактировать выделенные" class="btn btn-outline-warning rounded-pill px-3" />
                 {{end}}
-                <a href="/sprsrv/addserver/{{.backmode}}/new" title="Добавить новый сервер"
+                <a href="/sprsrv/addserver-tab/{{.backmode}}/new" title="Добавить новый сервер"
                     class="btn btn-success rounded-pill px-3 ms-auto">Добавить</a>
             </div>
         </div>

@@ -18,9 +18,10 @@ import (
 // (o.Insert) вместо обновления существующей, плюс служебные поля создания
 // (Stat, TimeCreate, CreatorUser).
 //
-// Маршрут: /sprsrv/addserver/:backmode/:name
-// :backmode - зарезервирован, текущее значение всегда "all"
-// :name - зарезервирован, текущее значение всегда "new"
+// Маршруты: /sprsrv/addserver/:backmode/:name (старый алиас) и
+// /sprsrv/addserver-tab/:backmode/:name (форма с закладками, по типу
+// /sprsrv/updatebase-tab/). :backmode - зарезервирован, текущее значение
+// всегда "all"; :name - зарезервирован, текущее значение всегда "new".
 func (this *MainController) SprAddServer() {
 
 	backmode := this.Ctx.Input.Param(":backmode")
@@ -28,11 +29,16 @@ func (this *MainController) SprAddServer() {
 	// Проверка сессии централизована в AuthFilter (см. controllers/auth_filter.go).
 	RegisterRequest(this, LogTypeViewReference) // просмотр формы добавления записи - отдельная запись типа "изменение" пишется ниже при сохранении
 
-	// используем тот же шаблон, что и форма редактирования - набор полей
-	// идентичен, отличается только heading (см. .IsNew) и действие при отправке
-	this.activeContent("sprsrv/updatebase")
+	// Форма создания использует тот же шаблон с закладками, что и
+	// /sprsrv/updatebase-tab/:id; набор полей идентичен, отличается только
+	// заголовок (.IsNew) и действие при отправке.
+	this.activeContent("sprsrv/updatebase_tab")
 	this.Data["backmode"] = backmode
 	this.Data["IsNew"] = true
+	this.Data["CanEdit"] = false
+	this.Data["PlacementAsync"] = false
+	this.Data["PlacementText"] = ""
+	this.Data["PlacementHWSprId"] = int64(0)
 
 	flash := beego.NewFlash()
 
