@@ -34,21 +34,24 @@ type Options struct {
 
 // Report содержит итоговые счётчики одного прогона аудита.
 type Report struct {
-	RunID             string
-	ServersTotal      int
-	ServersActive     int
-	ServersMarked     int
-	ServersHistorical int
-	ServersDestroyed  int
-	HardwareTotal     int
-	VMsTotal          int
-	VMsActive         int
-	VMsHistorical     int
-	Findings          int
-	Errors            int
-	Warnings          int
-	Infos             int
-	DuplicateGroups   int
+	RunID                  string
+	ServersTotal           int
+	ServersActive          int
+	ServersDecommissioned  int
+	ServersMarked          int
+	ServersHistorical      int
+	ServersDestroyed       int
+	HardwareTotal          int
+	HardwareActive         int
+	HardwareDecommissioned int
+	VMsTotal               int
+	VMsActive              int
+	VMsHistorical          int
+	Findings               int
+	Errors                 int
+	Warnings               int
+	Infos                  int
+	DuplicateGroups        int
 }
 
 type auditor struct {
@@ -163,6 +166,107 @@ func isVMHistorical(vm *models.VMSprRecord) bool {
 	return strings.TrimSpace(vm.Vm_InstanceUuid) == ""
 }
 
+// serverIsCurrent: запись используется и не выведена из эксплуатации.
+// Stat=0/2 и Stat=666 не считаются текущими; Active=2 — деактивированная
+// запись, по ней допустимы исторические связи и placement-расхождения.
+func serverIsCurrent(s *models.ServerSprRecords) bool {
+	return s.Stat == models.ServerSprStatUsed && s.Active != 2
+}
+
+func serverStateName(s *models.ServerSprRecords) string {
+	switch {
+	case s.Stat == models.ServerSprStatDestroy:
+		return "destroyed"
+	case s.Stat == models.ServerSprStatHistory:
+		return "historical"
+	case s.Stat == models.ServerSprStatMarkedForDelete:
+		return "marked_for_delete"
+	case s.Active == 2:
+		return "decommissioned"
+	case s.Active == 1:
+		return "active"
+	default:
+		return "active_unknown"
+	}
+}
+
+func hardwareIsCurrent(h *models.ServerHardware) bool {
+	return h.Active != 2
+}
+
+func hardwareStateName(h *models.ServerHardware) string {
+	switch {
+	case h.Active == 2:
+		return "decommissioned"
+	case h.Active == 1:
+		return "active"
+	default:
+		return "active_unknown"
+	}
+}
+
+func (a *auditor) serverIsManual(s *models.ServerSprRecords) bool {
+	if s.SourceUpdateType == models.SourceUpdateManual {
+		return true
+	}
+	if h := a.hardwareByID[s.HWSprId]; h != nil {
+		return h.SourceUpdateType == models.SourceUpdateManual
+	}
+	return false
+}
+
+func (a *auditor) hardwareIsManual(h *models.ServerHardware) bool {
+	return h.SourceUpdateType == models.SourceUpdateManual
+}
+
+func (a *auditor) serverFields(s *models.ServerSprRecords) []string {
+	return []string{
+		kvString("state", serverStateName(s)),
+		fmt.Sprintf("active=%d", s.Active),
+		fmt.Sprintf("power_state=%d", s.PowerState),
+		fmt.Sprintf("source_update_type=%d", s.SourceUpdateType),
+		fmt.Sprintf("manual=%t", a.serverIsManual(s)),
+	}
+}
+
+func (a *auditor) hardwareFields(h *models.ServerHardware) []string {
+	return []string{
+		kvString("state", hardwareStateName(h)),
+		fmt.Sprintf("active=%d", h.Active),
+		fmt.Sprintf("power_state=%d", h.PowerState),
+		fmt.Sprintf("source_update_type=%d", h.SourceUpdateType),
+		fmt.Sprintf("manual=%t", a.hardwareIsManual(h)),
+	}
+}
+
+func vmFields(vm *models.VMSprRecord) []string {
+	return []string{
+		fmt.Sprintf("historical=%t", isVMHistorical(vm)),
+		kvString("instance_uuid", vm.Vm_InstanceUuid),
+	}
+}
+
+func (a *auditor) serverFinding(s *models.ServerSprRecords, severity, op, reason string, fields ...string) {
+	if severity != SeverityInfo && !serverIsCurrent(s) {
+		severity = SeverityInfo
+	}
+	a.finding(severity, op, reason, append(a.serverFields(s), fields...)...)
+}
+
+func (a *auditor) hardwareFinding(h *models.ServerHardware, severity, op, reason string, fields ...string) {
+	if severity != SeverityInfo && !hardwareIsCurrent(h) {
+		severity = SeverityInfo
+	}
+	a.finding(severity, op, reason, append(a.hardwareFields(h), fields...)...)
+}
+
+func (a *auditor) vmFinding(vm *models.VMSprRecord, severity, op, reason string, fields ...string) {
+	if severity != SeverityInfo && isVMHistorical(vm) {
+		severity = SeverityInfo
+	}
+	a.finding(severity, op, reason, append(vmFields(vm), fields...)...)
+}
+
 func serverVMNameKey(s *models.ServerSprRecords) string {
 	parts := []string{
 		normalized(s.Vcenter),
@@ -200,9 +304,9 @@ func (a *auditor) load(ctx context.Context) error {
 	a.buildIndexes()
 	a.logStage("load_done", "servers=%d hardware=%d vms=%d duration=%s",
 		len(a.servers), len(a.hardware), len(a.vms), time.Since(start).Round(time.Millisecond))
-	a.logStage("load_summary", "server_active=%d server_marked=%d server_historical=%d server_destroyed=%d vm_active=%d vm_historical=%d",
-		a.report.ServersActive, a.report.ServersMarked, a.report.ServersHistorical, a.report.ServersDestroyed,
-		a.report.VMsActive, a.report.VMsHistorical)
+	a.logStage("load_summary", "server_current=%d server_decommissioned=%d server_marked=%d server_historical=%d server_destroyed=%d hardware_active=%d hardware_decommissioned=%d vm_active=%d vm_historical=%d",
+		a.report.ServersActive, a.report.ServersDecommissioned, a.report.ServersMarked, a.report.ServersHistorical, a.report.ServersDestroyed,
+		a.report.HardwareActive, a.report.HardwareDecommissioned, a.report.VMsActive, a.report.VMsHistorical)
 	return nil
 }
 
@@ -222,7 +326,11 @@ func (a *auditor) buildIndexes() {
 		a.serversByID[s.Id] = s
 		switch s.Stat {
 		case models.ServerSprStatUsed:
-			a.report.ServersActive++
+			if s.Active == 2 {
+				a.report.ServersDecommissioned++
+			} else {
+				a.report.ServersActive++
+			}
 		case models.ServerSprStatMarkedForDelete:
 			a.report.ServersMarked++
 		case models.ServerSprStatHistory:
@@ -254,6 +362,12 @@ func (a *auditor) buildIndexes() {
 	for i := range a.hardware {
 		h := &a.hardware[i]
 		a.hardwareByID[h.Id] = h
+		switch h.Active {
+		case 1:
+			a.report.HardwareActive++
+		case 2:
+			a.report.HardwareDecommissioned++
+		}
 		if serial := normalized(h.SerialNum); serial != "" {
 			a.hardwareBySerial[serial] = append(a.hardwareBySerial[serial], h)
 		}
@@ -307,7 +421,7 @@ func (a *auditor) checkServerHardwareLinks(ctx context.Context) {
 		}
 		if s.Type != 0 && s.Type != 2 {
 			if s.HWSprId > 0 {
-				a.finding(SeverityWarn, "check_server_hw_links", "hardware_link_on_non_hardware_type",
+				a.serverFinding(s, SeverityWarn, "check_server_hw_links", "hardware_link_on_non_hardware_type",
 					kvInt("source_id", s.Id), kvInt("type", int64(s.Type)), kvInt("h_w_spr_id", s.HWSprId), kvString("name", s.Name))
 			}
 			continue
@@ -315,7 +429,7 @@ func (a *auditor) checkServerHardwareLinks(ctx context.Context) {
 		if s.HWSprId > 0 {
 			hw, ok := a.hardwareByID[s.HWSprId]
 			if !ok {
-				a.finding(SeverityError, "check_server_hw_links", "hardware_target_missing",
+				a.serverFinding(s, SeverityError, "check_server_hw_links", "hardware_target_missing",
 					kvInt("source_id", s.Id), kvInt("type", int64(s.Type)), kvInt("stat", int64(s.Stat)),
 					kvInt("h_w_spr_id", s.HWSprId), kvString("name", s.Name), kvString("serial", s.SerialNumber))
 				continue
@@ -326,32 +440,32 @@ func (a *auditor) checkServerHardwareLinks(ctx context.Context) {
 			}
 			continue
 		}
-		// HWSprId не заполнен. Для активных/помеченных карточек ищем
-		// однозначный кандидат по серийному номеру.
-		if s.Stat != models.ServerSprStatUsed && s.Stat != models.ServerSprStatMarkedForDelete {
+		// HWSprId не заполнен. Ищем кандидата только для действующих
+		// карточек; выведенные/исторические не шумят в активном отчёте.
+		if !serverIsCurrent(s) {
 			continue
 		}
 		serial := normalized(s.SerialNumber)
 		if serial == "" {
-			a.finding(SeverityInfo, "check_server_hw_links", "hardware_link_missing_no_serial",
+			a.serverFinding(s, SeverityInfo, "check_server_hw_links", "hardware_link_missing_no_serial",
 				kvInt("source_id", s.Id), kvInt("stat", int64(s.Stat)), kvString("name", s.Name))
 			continue
 		}
 		candidates := a.hardwareBySerial[serial]
 		switch len(candidates) {
 		case 1:
-			a.finding(SeverityWarn, "check_server_hw_links", "hardware_link_missing_candidate",
+			a.serverFinding(s, SeverityWarn, "check_server_hw_links", "hardware_link_missing_candidate",
 				kvInt("source_id", s.Id), kvInt("stat", int64(s.Stat)), kvString("serial", s.SerialNumber),
 				kvInt("candidate_hw_id", candidates[0].Id), kvInt("candidate_hw_server_id", candidates[0].ServerId))
 		case 0:
-			a.finding(SeverityInfo, "check_server_hw_links", "hardware_link_missing_no_candidate",
+			a.serverFinding(s, SeverityInfo, "check_server_hw_links", "hardware_link_missing_no_candidate",
 				kvInt("source_id", s.Id), kvInt("stat", int64(s.Stat)), kvString("name", s.Name), kvString("serial", s.SerialNumber))
 		default:
 			ids := make([]string, 0, len(candidates))
 			for _, h := range candidates {
 				ids = append(ids, fmt.Sprintf("%d", h.Id))
 			}
-			a.finding(SeverityWarn, "check_server_hw_links", "hardware_link_missing_ambiguous",
+			a.serverFinding(s, SeverityWarn, "check_server_hw_links", "hardware_link_missing_ambiguous",
 				kvInt("source_id", s.Id), kvString("serial", s.SerialNumber), kvString("candidates", strings.Join(ids, ",")))
 		}
 	}
@@ -368,7 +482,7 @@ func (a *auditor) checkServerVMLinks(ctx context.Context) {
 		}
 		if s.Type != 1 {
 			if s.VMSprId > 0 {
-				a.finding(SeverityWarn, "check_server_vm_links", "vm_link_on_non_vm_type",
+				a.serverFinding(s, SeverityWarn, "check_server_vm_links", "vm_link_on_non_vm_type",
 					kvInt("source_id", s.Id), kvInt("type", int64(s.Type)), kvInt("v_m_spr_id", s.VMSprId), kvString("name", s.Name))
 			}
 			continue
@@ -376,7 +490,7 @@ func (a *auditor) checkServerVMLinks(ctx context.Context) {
 		if s.VMSprId > 0 {
 			vm, ok := a.vmsByID[s.VMSprId]
 			if !ok {
-				a.finding(SeverityError, "check_server_vm_links", "vm_target_missing",
+				a.serverFinding(s, SeverityError, "check_server_vm_links", "vm_target_missing",
 					kvInt("source_id", s.Id), kvInt("stat", int64(s.Stat)), kvInt("v_m_spr_id", s.VMSprId), kvString("name", s.Name))
 				continue
 			}
@@ -385,7 +499,7 @@ func (a *auditor) checkServerVMLinks(ctx context.Context) {
 				if s.Stat == models.ServerSprStatUsed {
 					sev = SeverityWarn
 				}
-				a.finding(sev, "check_server_vm_links", "vm_link_to_historical_record",
+				a.serverFinding(s, sev, "check_server_vm_links", "vm_link_to_historical_record",
 					kvInt("source_id", s.Id), kvInt("stat", int64(s.Stat)), kvInt("v_m_spr_id", vm.Id),
 					kvString("vm_name", vm.Vm_Name), "historical=true")
 			}
@@ -396,33 +510,34 @@ func (a *auditor) checkServerVMLinks(ctx context.Context) {
 			}
 			continue
 		}
-		if s.Stat != models.ServerSprStatUsed && s.Stat != models.ServerSprStatMarkedForDelete {
+		if !serverIsCurrent(s) {
 			continue
 		}
 		candidates := a.vmsByServerID[s.Id]
 		switch len(candidates) {
 		case 1:
-			a.finding(SeverityWarn, "check_server_vm_links", "vm_link_missing_candidate",
+			a.serverFinding(s, SeverityWarn, "check_server_vm_links", "vm_link_missing_candidate",
 				kvInt("source_id", s.Id), kvInt("stat", int64(s.Stat)), kvString("name", s.Name),
 				kvInt("candidate_vm_id", candidates[0].Id), kvString("candidate_vm_name", candidates[0].Vm_Name))
 		case 0:
-			a.finding(SeverityInfo, "check_server_vm_links", "vm_link_missing_no_candidate",
+			a.serverFinding(s, SeverityInfo, "check_server_vm_links", "vm_link_missing_no_candidate",
 				kvInt("source_id", s.Id), kvInt("stat", int64(s.Stat)), kvString("name", s.Name))
 		default:
 			ids := make([]string, 0, len(candidates))
 			for _, vm := range candidates {
 				ids = append(ids, fmt.Sprintf("%d", vm.Id))
 			}
-			a.finding(SeverityWarn, "check_server_vm_links", "vm_link_missing_ambiguous",
+			a.serverFinding(s, SeverityWarn, "check_server_vm_links", "vm_link_missing_ambiguous",
 				kvInt("source_id", s.Id), kvString("candidates", strings.Join(ids, ",")))
 		}
 	}
 }
 
 func (a *auditor) compareVMPlacement(s *models.ServerSprRecords, vm *models.VMSprRecord) {
-	severity := SeverityWarn
-	if isVMHistorical(vm) && s.Stat != models.ServerSprStatUsed {
-		severity = SeverityInfo
+	// Историческая ВМ уже не существует, а выведенная карточка не является
+	// текущей — placement для них не является действующей ошибкой.
+	if isVMHistorical(vm) || !serverIsCurrent(s) {
+		return
 	}
 	fields := []struct {
 		name string
@@ -436,19 +551,19 @@ func (a *auditor) compareVMPlacement(s *models.ServerSprRecords, vm *models.VMSp
 		av := strings.TrimSpace(f.a)
 		bv := strings.TrimSpace(f.b)
 		if av == "" || bv == "" {
-			a.finding(severity, "check_vm_placement", "placement_field_missing",
+			a.serverFinding(s, SeverityWarn, "check_vm_placement", "placement_field_missing",
 				kvInt("source_id", s.Id), kvInt("vm_id", vm.Id), kvString("field", f.name),
 				kvString("server_value", f.a), kvString("vm_value", f.b))
 			continue
 		}
 		if !sameText(av, bv) {
-			a.finding(severity, "check_vm_placement", "placement_field_mismatch",
+			a.serverFinding(s, SeverityWarn, "check_vm_placement", "placement_field_mismatch",
 				kvInt("source_id", s.Id), kvInt("vm_id", vm.Id), kvString("field", f.name),
 				kvString("server_value", f.a), kvString("vm_value", f.b))
 		}
 	}
 	if strings.TrimSpace(s.ClusterId) != "" && strings.TrimSpace(vm.ClusterId) != "" && !sameText(s.ClusterId, vm.ClusterId) {
-		a.finding(severity, "check_vm_placement", "placement_cluster_id_mismatch",
+		a.serverFinding(s, SeverityWarn, "check_vm_placement", "placement_cluster_id_mismatch",
 			kvInt("source_id", s.Id), kvInt("vm_id", vm.Id),
 			kvString("server_cluster_id", s.ClusterId), kvString("vm_cluster_id", vm.ClusterId))
 	}
@@ -466,9 +581,13 @@ func (a *auditor) checkServerPlacement(ctx context.Context) {
 		if s.Type != 1 && s.Type != 2 {
 			continue
 		}
-		severity := SeverityWarn
-		if s.Stat == models.ServerSprStatHistory {
-			severity = SeverityInfo
+		if !serverIsCurrent(s) {
+			continue
+		}
+		// Для ВМ с заполненным VMSprId размещение уже сравнивается в
+		// compareVMPlacement() — здесь не дублируем пустые поля.
+		if s.Type == 1 && s.VMSprId > 0 {
+			continue
 		}
 		fields := []struct {
 			name  string
@@ -480,7 +599,7 @@ func (a *auditor) checkServerPlacement(ctx context.Context) {
 		}
 		for _, f := range fields {
 			if strings.TrimSpace(f.value) == "" {
-				a.finding(severity, "check_server_placement", "placement_field_missing",
+				a.serverFinding(s, SeverityWarn, "check_server_placement", "placement_field_missing",
 					kvInt("source_id", s.Id), kvInt("type", int64(s.Type)), kvInt("stat", int64(s.Stat)),
 					kvString("name", s.Name), kvString("field", f.name))
 			}
@@ -495,30 +614,30 @@ func (a *auditor) checkHardwareBacklinks(ctx context.Context) {
 		}
 		h := &a.hardware[i]
 		if strings.TrimSpace(h.SerialNum) == "" {
-			a.finding(SeverityWarn, "check_hardware_backlinks", "hardware_serial_missing",
+			a.hardwareFinding(h, SeverityWarn, "check_hardware_backlinks", "hardware_serial_missing",
 				kvInt("hardware_id", h.Id), kvInt("server_id", h.ServerId))
 		}
 		if h.ServerId > 0 {
 			s, ok := a.serversByID[h.ServerId]
 			if !ok {
-				a.finding(SeverityError, "check_hardware_backlinks", "server_target_missing",
+				a.hardwareFinding(h, SeverityError, "check_hardware_backlinks", "server_target_missing",
 					kvInt("hardware_id", h.Id), kvInt("server_id", h.ServerId), kvString("serial", h.SerialNum))
 				continue
 			}
 			if isServerDestroyed(s) {
-				a.finding(SeverityError, "check_hardware_backlinks", "server_target_destroyed",
+				a.hardwareFinding(h, SeverityError, "check_hardware_backlinks", "server_target_destroyed",
 					kvInt("hardware_id", h.Id), kvInt("server_id", h.ServerId), kvInt("server_stat", int64(s.Stat)), kvString("serial", h.SerialNum))
 				continue
 			}
 			if s.Type != 0 && s.Type != 2 {
-				a.finding(SeverityWarn, "check_hardware_backlinks", "server_type_mismatch",
+				a.hardwareFinding(h, SeverityWarn, "check_hardware_backlinks", "server_type_mismatch",
 					kvInt("hardware_id", h.Id), kvInt("server_id", s.Id), kvInt("server_type", int64(s.Type)), kvString("serial", h.SerialNum))
 			}
 			if s.HWSprId == 0 {
-				a.finding(SeverityWarn, "check_hardware_backlinks", "hardware_forward_link_missing",
+				a.hardwareFinding(h, SeverityWarn, "check_hardware_backlinks", "hardware_forward_link_missing",
 					kvInt("hardware_id", h.Id), kvInt("server_id", s.Id), kvInt("server_h_w_spr_id", s.HWSprId), kvString("serial", h.SerialNum))
 			} else if s.HWSprId != h.Id {
-				a.finding(SeverityError, "check_hardware_backlinks", "hardware_link_conflict",
+				a.hardwareFinding(h, SeverityError, "check_hardware_backlinks", "hardware_link_conflict",
 					kvInt("hardware_id", h.Id), kvInt("server_id", s.Id),
 					kvInt("server_h_w_spr_id", s.HWSprId), kvString("serial", h.SerialNum))
 			}
@@ -529,7 +648,7 @@ func (a *auditor) checkHardwareBacklinks(ctx context.Context) {
 			for _, s := range list {
 				ids = append(ids, fmt.Sprintf("%d", s.Id))
 			}
-			a.finding(SeverityWarn, "check_hardware_backlinks", "hardware_backlink_missing",
+			a.hardwareFinding(h, SeverityWarn, "check_hardware_backlinks", "hardware_backlink_missing",
 				kvInt("hardware_id", h.Id), kvInt("server_id", h.ServerId), kvString("server_ids", strings.Join(ids, ",")), kvString("serial", h.SerialNum))
 		}
 	}
@@ -545,24 +664,24 @@ func (a *auditor) checkVMBacklinks(ctx context.Context) {
 		if vm.ServerId > 0 {
 			s, ok := a.serversByID[vm.ServerId]
 			if !ok {
-				a.finding(SeverityError, "check_vm_backlinks", "server_target_missing",
+				a.vmFinding(vm, SeverityError, "check_vm_backlinks", "server_target_missing",
 					kvInt("vm_id", vm.Id), kvInt("server_id", vm.ServerId), kvString("vm_name", vm.Vm_Name))
 				continue
 			}
 			if isServerDestroyed(s) {
-				a.finding(SeverityError, "check_vm_backlinks", "server_target_destroyed",
+				a.vmFinding(vm, SeverityError, "check_vm_backlinks", "server_target_destroyed",
 					kvInt("vm_id", vm.Id), kvInt("server_id", vm.ServerId), kvInt("server_stat", int64(s.Stat)), kvString("vm_name", vm.Vm_Name))
 				continue
 			}
 			if s.Type != 1 {
-				a.finding(SeverityWarn, "check_vm_backlinks", "server_type_mismatch",
+				a.vmFinding(vm, SeverityWarn, "check_vm_backlinks", "server_type_mismatch",
 					kvInt("vm_id", vm.Id), kvInt("server_id", s.Id), kvInt("server_type", int64(s.Type)), kvString("vm_name", vm.Vm_Name))
 			}
 			if s.VMSprId == 0 {
-				a.finding(SeverityWarn, "check_vm_backlinks", "vm_forward_link_missing",
+				a.vmFinding(vm, SeverityWarn, "check_vm_backlinks", "vm_forward_link_missing",
 					kvInt("vm_id", vm.Id), kvInt("server_id", s.Id), kvInt("server_v_m_spr_id", s.VMSprId), kvString("vm_name", vm.Vm_Name))
 			} else if s.VMSprId != vm.Id {
-				a.finding(SeverityError, "check_vm_backlinks", "vm_link_conflict",
+				a.vmFinding(vm, SeverityError, "check_vm_backlinks", "vm_link_conflict",
 					kvInt("vm_id", vm.Id), kvInt("server_id", s.Id),
 					kvInt("server_v_m_spr_id", s.VMSprId), kvString("vm_name", vm.Vm_Name))
 			}
@@ -573,7 +692,7 @@ func (a *auditor) checkVMBacklinks(ctx context.Context) {
 			for _, s := range list {
 				ids = append(ids, fmt.Sprintf("%d", s.Id))
 			}
-			a.finding(SeverityWarn, "check_vm_backlinks", "vm_backlink_missing",
+			a.vmFinding(vm, SeverityWarn, "check_vm_backlinks", "vm_backlink_missing",
 				kvInt("vm_id", vm.Id), kvInt("server_id", vm.ServerId), kvString("server_ids", strings.Join(ids, ",")),
 				kvString("vm_name", vm.Vm_Name), fmt.Sprintf("historical=%t", historical))
 		}
@@ -582,7 +701,7 @@ func (a *auditor) checkVMBacklinks(ctx context.Context) {
 				{"vcenter", vm.Vcenter}, {"datacenter", vm.Datacenter}, {"cluster", vm.Cluster},
 			} {
 				if strings.TrimSpace(f.value) == "" {
-					a.finding(SeverityWarn, "check_vm_placement", "vm_placement_field_missing",
+					a.vmFinding(vm, SeverityWarn, "check_vm_placement", "vm_placement_field_missing",
 						kvInt("vm_id", vm.Id), kvString("vm_name", vm.Vm_Name), kvString("field", f.name))
 				}
 			}
@@ -647,20 +766,40 @@ func sortedKeys[V any](m map[string]V) []string {
 }
 
 func serverGroupSeverity(list []*models.ServerSprRecords) string {
-	active, marked := 0, 0
+	current := 0
 	for _, s := range list {
-		if s.Stat == models.ServerSprStatUsed {
-			active++
+		if serverIsCurrent(s) {
+			current++
 		}
-		if s.Stat == models.ServerSprStatMarkedForDelete {
-			marked++
+	}
+	if current > 1 {
+		return SeverityError
+	}
+	return SeverityInfo
+}
+
+func hardwareGroupSeverity(list []*models.ServerHardware) string {
+	current := 0
+	for _, h := range list {
+		if hardwareIsCurrent(h) {
+			current++
+		}
+	}
+	if current > 1 {
+		return SeverityError
+	}
+	return SeverityInfo
+}
+
+func vmGroupSeverity(list []*models.VMSprRecord) string {
+	active := 0
+	for _, vm := range list {
+		if !isVMHistorical(vm) {
+			active++
 		}
 	}
 	if active > 1 {
 		return SeverityError
-	}
-	if active == 1 || marked > 1 {
-		return SeverityWarn
 	}
 	return SeverityInfo
 }
@@ -679,8 +818,12 @@ func (a *auditor) logServerDupGroup(op, key string, list []*models.ServerSprReco
 		kvString("group_key", key), kvString("ids", strings.Join(ids, ",")),
 		fmt.Sprintf("members=%d", len(list)))
 	for _, s := range list {
-		a.logger.Printf("op=%s_member severity=%s group_key=%q id=%d name=%q type=%d stat=%d serial=%q h_w_spr_id=%d v_m_spr_id=%d",
-			op, sev, key, s.Id, s.Name, s.Type, s.Stat, s.SerialNumber, s.HWSprId, s.VMSprId)
+		vmInfo := ""
+		if vm := a.vmsByID[s.VMSprId]; vm != nil {
+			vmInfo = fmt.Sprintf(" vm_instance_uuid=%q vm_historical=%t", vm.Vm_InstanceUuid, isVMHistorical(vm))
+		}
+		a.logger.Printf("op=%s_member severity=%s group_key=%q id=%d name=%q type=%d stat=%d active=%d state=%q power_state=%d source_update_type=%d manual=%t serial=%q h_w_spr_id=%d v_m_spr_id=%d%s",
+			op, sev, key, s.Id, s.Name, s.Type, s.Stat, s.Active, serverStateName(s), s.PowerState, s.SourceUpdateType, a.serverIsManual(s), s.SerialNumber, s.HWSprId, s.VMSprId, vmInfo)
 	}
 }
 
@@ -789,15 +932,16 @@ func (a *auditor) duplicateHardwareBySerial(ctx context.Context) {
 			continue
 		}
 		a.report.DuplicateGroups++
+		sev := hardwareGroupSeverity(list)
 		ids := make([]string, 0, len(list))
 		for _, h := range list {
 			ids = append(ids, fmt.Sprintf("%d", h.Id))
 		}
-		a.finding(SeverityError, "duplicate_hardware_serial", "duplicate_group",
+		a.finding(sev, "duplicate_hardware_serial", "duplicate_group",
 			kvString("group_key", key), kvString("ids", strings.Join(ids, ",")), fmt.Sprintf("members=%d", len(list)))
 		for _, h := range list {
-			a.logger.Printf("op=duplicate_hardware_serial_member severity=%s group_key=%q id=%d serial_num=%q server_id=%d",
-				SeverityError, key, h.Id, h.SerialNum, h.ServerId)
+			a.logger.Printf("op=duplicate_hardware_serial_member severity=%s group_key=%q id=%d serial_num=%q server_id=%d active=%d state=%q power_state=%d source_update_type=%d manual=%t",
+				sev, key, h.Id, h.SerialNum, h.ServerId, h.Active, hardwareStateName(h), h.PowerState, h.SourceUpdateType, a.hardwareIsManual(h))
 		}
 	}
 }
@@ -825,15 +969,19 @@ func (a *auditor) duplicateHardwareByServer(ctx context.Context) {
 			continue
 		}
 		a.report.DuplicateGroups++
+		sev := hardwareGroupSeverity(list)
+		if srv := a.serversByID[id]; srv != nil && !serverIsCurrent(srv) {
+			sev = SeverityInfo
+		}
 		memberIDs := make([]string, 0, len(list))
 		for _, h := range list {
 			memberIDs = append(memberIDs, fmt.Sprintf("%d", h.Id))
 		}
-		a.finding(SeverityError, "duplicate_hardware_server_link", "duplicate_group",
+		a.finding(sev, "duplicate_hardware_server_link", "duplicate_group",
 			fmt.Sprintf("server_id=%d", id), kvString("ids", strings.Join(memberIDs, ",")), fmt.Sprintf("members=%d", len(list)))
 		for _, h := range list {
-			a.logger.Printf("op=duplicate_hardware_server_link_member severity=%s server_id=%d id=%d serial_num=%q",
-				SeverityError, id, h.Id, h.SerialNum)
+			a.logger.Printf("op=duplicate_hardware_server_link_member severity=%s server_id=%d id=%d serial_num=%q active=%d state=%q power_state=%d source_update_type=%d manual=%t",
+				sev, id, h.Id, h.SerialNum, h.Active, hardwareStateName(h), h.PowerState, h.SourceUpdateType, a.hardwareIsManual(h))
 		}
 	}
 }
@@ -844,11 +992,18 @@ func (a *auditor) logVMGroup(op, key string, list []*models.VMSprRecord, severit
 	}
 	a.report.DuplicateGroups++
 	ids := make([]string, 0, len(list))
+	active, historical := 0, 0
 	for _, vm := range list {
 		ids = append(ids, fmt.Sprintf("%d", vm.Id))
+		if isVMHistorical(vm) {
+			historical++
+		} else {
+			active++
+		}
 	}
 	a.finding(severity, op, "duplicate_group",
-		kvString("group_key", key), kvString("ids", strings.Join(ids, ",")), fmt.Sprintf("members=%d", len(list)))
+		kvString("group_key", key), kvString("ids", strings.Join(ids, ",")), fmt.Sprintf("members=%d", len(list)),
+		fmt.Sprintf("active=%d", active), fmt.Sprintf("historical=%d", historical))
 	for _, vm := range list {
 		a.logger.Printf("op=%s_member severity=%s group_key=%q id=%d vcenter=%q vm_name=%q instance_uuid=%q bios_uuid=%q server_id=%d historical=%t",
 			op, severity, key, vm.Id, vm.Vcenter, vm.Vm_Name, vm.Vm_InstanceUuid, vm.Vm_Uuid, vm.ServerId, isVMHistorical(vm))
@@ -942,6 +1097,6 @@ func (a *auditor) duplicateVMByServer(ctx context.Context) {
 		if len(list) < 2 {
 			continue
 		}
-		a.logVMGroup("duplicate_vm_server_link", fmt.Sprintf("server_id:%d", id), list, SeverityError)
+		a.logVMGroup("duplicate_vm_server_link", fmt.Sprintf("server_id:%d", id), list, vmGroupSeverity(list))
 	}
 }

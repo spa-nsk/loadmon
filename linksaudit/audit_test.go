@@ -3,6 +3,7 @@ package linksaudit
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"log"
 	"strings"
 	"sync"
@@ -151,5 +152,97 @@ func TestRunAuditFindsPlacementHistoryAndDuplicates(t *testing.T) {
 	}
 	if report.Errors < 3 {
 		t.Fatalf("Errors=%d, ожидалось не меньше 3", report.Errors)
+	}
+}
+
+// TestRunAuditCurrentDecommissionedAndPlacementDedup проверяет разделение
+// действующих и выведенных карточек, а также отсутствие двойного логирования
+// placement для ВМ.
+func TestRunAuditCurrentDecommissionedAndPlacementDedup(t *testing.T) {
+	setupAuditDB(t)
+	o := orm.NewOrm()
+	now := time.Now()
+
+	vmCurrent := &models.VMSprRecord{Vcenter: "vc1", Datacenter: "DC1", Cluster: "CL1", Vm_Name: "vm-current", Vm_InstanceUuid: "inst-current", Vm_Uuid: "bios-current"}
+	vmOld := &models.VMSprRecord{Vcenter: "vc1", Datacenter: "DC1", Cluster: "CL1", Vm_Name: "vm-old", Vm_Uuid: "bios-old"}
+	insertAuditVM(t, o, vmCurrent)
+	insertAuditVM(t, o, vmOld)
+
+	srvCurrent := &models.ServerSprRecords{Name: "vm-current", NameFQDN: "vm-current", Type: 1, Stat: 1, Active: 1,
+		VMSprId: vmCurrent.Id, Time_Mfy: now}
+	srvActiveHist := &models.ServerSprRecords{Name: "vm-old-active", NameFQDN: "vm-old-active", Type: 1, Stat: 1, Active: 1,
+		VMSprId: vmOld.Id, Time_Mfy: now}
+	srvDecomm := &models.ServerSprRecords{Name: "vm-old-decomm", NameFQDN: "vm-old-decomm", Type: 1, Stat: 1, Active: 2,
+		VMSprId: vmOld.Id, Time_Mfy: now}
+	for _, srv := range []*models.ServerSprRecords{srvCurrent, srvActiveHist, srvDecomm} {
+		insertAuditServer(t, o, srv)
+	}
+	if _, err := o.Raw("UPDATE vm_spr_record SET server_id = ? WHERE id = ?", srvCurrent.Id, vmCurrent.Id).Exec(); err != nil {
+		t.Fatalf("связывание vmCurrent: %v", err)
+	}
+	if _, err := o.Raw("UPDATE vm_spr_record SET server_id = ? WHERE id = ?", srvActiveHist.Id, vmOld.Id).Exec(); err != nil {
+		t.Fatalf("связывание vmOld: %v", err)
+	}
+
+	var buf bytes.Buffer
+	logger := log.New(&buf, "", 0)
+	report, err := Run(context.Background(), o, Options{Logger: logger, RunID: "test-v2"})
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	out := buf.String()
+	t.Logf("audit log:\n%s", out)
+
+	if report.ServersActive != 2 || report.ServersDecommissioned != 1 {
+		t.Fatalf("ServersActive=%d ServersDecommissioned=%d, ожидалось 2/1", report.ServersActive, report.ServersDecommissioned)
+	}
+	if !strings.Contains(out, "server_current=2 server_decommissioned=1") {
+		t.Errorf("в load_summary нет server_current=2 server_decommissioned=1")
+	}
+
+	// Активная карточка с активной ВМ: placement проверяется только через
+	// check_vm_placement, без дублирования в check_server_placement.
+	vmPlacement := 0
+	serverPlacement := 0
+	activeHistWarn := false
+	decommInfo := false
+	dupInfo := false
+	for _, line := range strings.Split(out, "\n") {
+		if strings.Contains(line, fmt.Sprintf("source_id=%d", srvCurrent.Id)) {
+			if strings.Contains(line, "op=check_vm_placement") && strings.Contains(line, `reason="placement_field_missing"`) {
+				vmPlacement++
+			}
+			if strings.Contains(line, "op=check_server_placement") {
+				serverPlacement++
+			}
+		}
+		if strings.Contains(line, fmt.Sprintf("source_id=%d", srvActiveHist.Id)) && strings.Contains(line, `reason="vm_link_to_historical_record"`) {
+			if strings.Contains(line, "severity=WARN") {
+				activeHistWarn = true
+			}
+			if strings.Contains(line, "op=check_vm_placement") || strings.Contains(line, "op=check_server_placement") {
+				t.Errorf("для исторической ВМ не должно быть placement-строк: %s", line)
+			}
+		}
+		if strings.Contains(line, fmt.Sprintf("source_id=%d", srvDecomm.Id)) && strings.Contains(line, `reason="vm_link_to_historical_record"`) {
+			if strings.Contains(line, "severity=INFO") && strings.Contains(line, `state="decommissioned"`) && strings.Contains(line, "active=2") {
+				decommInfo = true
+			}
+		}
+		if strings.Contains(line, "op=duplicate_server_vm_link severity=INFO") {
+			dupInfo = true
+		}
+	}
+	if vmPlacement != 3 || serverPlacement != 0 {
+		t.Errorf("placement: check_vm_placement=%d (ожидалось 3), check_server_placement=%d (ожидалось 0)", vmPlacement, serverPlacement)
+	}
+	if !activeHistWarn {
+		t.Errorf("активная карточка с исторической ВМ должна получить WARN с state=active")
+	}
+	if !decommInfo {
+		t.Errorf("выведенная карточка не получила INFO с state=decommissioned/active=2")
+	}
+	if !dupInfo {
+		t.Errorf("группа дубля с одной действующей и одной выведенной карточкой должна быть INFO")
 	}
 }
