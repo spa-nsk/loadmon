@@ -300,7 +300,7 @@ func TestRunClearsVMSprIDOnNonVMWithHistoricalVM(t *testing.T) {
 	if err != nil {
 		t.Fatalf("dry-run: %v", err)
 	}
-	if dryReport.NonVMVMSprCleared != 2 || dryReport.Applied != 0 {
+	if dryReport.NonVMVMSprCleared != 3 || dryReport.Applied != 0 {
 		t.Fatalf("dry-run report=%+v; log:\n%s", dryReport, dryBuf.String())
 	}
 	if s := getServer(t, o, srvType0.Id); s.VMSprId != vmOld.Id {
@@ -312,7 +312,7 @@ func TestRunClearsVMSprIDOnNonVMWithHistoricalVM(t *testing.T) {
 	if err != nil {
 		t.Fatalf("apply: %v", err)
 	}
-	if applyReport.NonVMVMSprCleared != 2 || applyReport.Applied != 2 {
+	if applyReport.NonVMVMSprCleared != 3 || applyReport.Applied != 3 {
 		t.Fatalf("apply report=%+v; log:\n%s", applyReport, applyBuf.String())
 	}
 	if s := getServer(t, o, srvType0.Id); s.VMSprId != 0 {
@@ -321,7 +321,60 @@ func TestRunClearsVMSprIDOnNonVMWithHistoricalVM(t *testing.T) {
 	if s := getServer(t, o, srvType2.Id); s.VMSprId != 0 {
 		t.Fatalf("srvType2 VMSprId=%d, ожидалось 0", s.VMSprId)
 	}
-	if s := getServer(t, o, srvKeep.Id); s.VMSprId != vmActive.Id {
-		t.Fatalf("srvKeep VMSprId=%d, ожидалось %d", s.VMSprId, vmActive.Id)
+	if s := getServer(t, o, srvKeep.Id); s.VMSprId != 0 {
+		t.Fatalf("srvKeep VMSprId=%d, ожидалось 0: у Type 0/2 ссылки на ВМ не должно быть", s.VMSprId)
+	}
+}
+
+func TestRunFillsMissingTypeLinksAndClearsVMHardwareLink(t *testing.T) {
+	setupFixDB(t)
+	o := orm.NewOrm()
+	now := time.Now().Local()
+
+	vmFill := &models.VMSprRecord{Vcenter: "vc1", Datacenter: "DC1", Cluster: "CL1", Vm_Name: "vm-fill", Vm_InstanceUuid: "inst-fill", Vm_Uuid: "bios-fill"}
+	vmWithHW := &models.VMSprRecord{Vcenter: "vc1", Datacenter: "DC1", Cluster: "CL1", Vm_Name: "vm-with-hw", Vm_InstanceUuid: "inst-with-hw", Vm_Uuid: "bios-with-hw"}
+	if _, err := o.Insert(vmFill); err != nil {
+		t.Fatalf("вставка vmFill: %v", err)
+	}
+	if _, err := o.Insert(vmWithHW); err != nil {
+		t.Fatalf("вставка vmWithHW: %v", err)
+	}
+
+	hwFill := &models.ServerHardware{SerialNum: "sn-fill-link", Active: 1, PowerState: 1, Time_Mfy: now}
+	hwUnexpected := &models.ServerHardware{SerialNum: "sn-unexpected", Active: 1, PowerState: 1, Time_Mfy: now}
+	insertFixHW(t, o, hwFill)
+	insertFixHW(t, o, hwUnexpected)
+
+	srvVM := &models.ServerSprRecords{Name: "vm-fill", NameFQDN: "vm-fill", Type: 1, Stat: 1, Active: 1, Time_Mfy: now}
+	srvHW := &models.ServerSprRecords{Name: "physical-fill", NameFQDN: "physical-fill", Type: 0, Stat: 1, Active: 1,
+		SerialNumber: "sn-fill-link", Time_Mfy: now}
+	srvVMHW := &models.ServerSprRecords{Name: "vm-with-hw", NameFQDN: "vm-with-hw", Type: 1, Stat: 1, Active: 1,
+		VMSprId: vmWithHW.Id, HWSprId: hwUnexpected.Id, Time_Mfy: now}
+	for _, s := range []*models.ServerSprRecords{srvVM, srvHW, srvVMHW} {
+		insertFixServer(t, o, s)
+	}
+	if _, err := o.Raw("UPDATE vm_spr_record SET server_id = ? WHERE id = ?", srvVM.Id, vmFill.Id).Exec(); err != nil {
+		t.Fatalf("связывание vmFill: %v", err)
+	}
+
+	var buf bytes.Buffer
+	report, err := Run(context.Background(), o, Options{Apply: true, Logger: log.New(&buf, "", 0), RunID: "apply-fill"})
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if report.ServerVMLinksFilled != 1 || report.ServerHWLlinksFilled != 1 || report.HardwareBacklinkFilled != 1 || report.VmHWLinksCleared != 1 {
+		t.Fatalf("report=%+v; log:\n%s", report, buf.String())
+	}
+	if s := getServer(t, o, srvVM.Id); s.VMSprId != vmFill.Id {
+		t.Fatalf("srvVM VMSprId=%d, ожидалось %d", s.VMSprId, vmFill.Id)
+	}
+	if s := getServer(t, o, srvHW.Id); s.HWSprId != hwFill.Id {
+		t.Fatalf("srvHW HWSprId=%d, ожидалось %d", s.HWSprId, hwFill.Id)
+	}
+	if h := getHW(t, o, hwFill.Id); h.ServerId != srvHW.Id {
+		t.Fatalf("hwFill ServerId=%d, ожидалось %d", h.ServerId, srvHW.Id)
+	}
+	if s := getServer(t, o, srvVMHW.Id); s.HWSprId != 0 {
+		t.Fatalf("srvVMHW HWSprId=%d, ожидалось 0: у Type=1 не должно быть HWSprId", s.HWSprId)
 	}
 }

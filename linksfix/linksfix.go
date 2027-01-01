@@ -19,6 +19,7 @@ import (
 	"io"
 	"log"
 	"sort"
+	"strings"
 	"time"
 
 	"loadmon/cmdb"
@@ -49,7 +50,10 @@ type Report struct {
 	ExtraHardwareUnlinked   int
 	ServerCardGroups        int
 	ServerCardsDemoted      int
+	ServerVMLinksFilled     int
+	ServerHWLlinksFilled    int
 	NonVMVMSprCleared       int
+	VmHWLinksCleared        int
 	VMCardGroups            int
 	VMCardDemoted           int
 }
@@ -64,10 +68,12 @@ type fixer struct {
 	hardware []models.ServerHardware
 	vms      []models.VMSprRecord
 
-	serversByID  map[int64]*models.ServerSprRecords
-	hardwareByID map[int64]*models.ServerHardware
-	vmsByID      map[int64]*models.VMSprRecord
-	currentByHW  map[int64][]*models.ServerSprRecords
+	serversByID      map[int64]*models.ServerSprRecords
+	hardwareByID     map[int64]*models.ServerHardware
+	vmsByID          map[int64]*models.VMSprRecord
+	currentByHW      map[int64][]*models.ServerSprRecords
+	hardwareBySerial map[string][]*models.ServerHardware
+	vmsByServerID    map[int64][]*models.VMSprRecord
 }
 
 // Run выполняет предпросмотр или применение безопасных исправлений.
@@ -94,6 +100,22 @@ func Run(ctx context.Context, o orm.Ormer, opts Options) (Report, error) {
 	if err := ctx.Err(); err != nil {
 		return f.report, err
 	}
+	f.fillServerVMLinks(ctx)
+	if err := ctx.Err(); err != nil {
+		return f.report, err
+	}
+	f.fillServerHWLlinks(ctx)
+	if err := ctx.Err(); err != nil {
+		return f.report, err
+	}
+	f.clearNonVMVMSpr(ctx)
+	if err := ctx.Err(); err != nil {
+		return f.report, err
+	}
+	f.clearVmHWLink(ctx)
+	if err := ctx.Err(); err != nil {
+		return f.report, err
+	}
 	f.deactivateHistoricalVMCards(ctx)
 	if err := ctx.Err(); err != nil {
 		return f.report, err
@@ -114,17 +136,15 @@ func Run(ctx context.Context, o orm.Ormer, opts Options) (Report, error) {
 	if err := ctx.Err(); err != nil {
 		return f.report, err
 	}
-	f.clearNonVMVMSpr(ctx)
-	if err := ctx.Err(); err != nil {
-		return f.report, err
-	}
 	f.mergeVMCards(ctx)
 
-	f.logger.Printf("op=fix_run_end planned=%d applied=%d failed=%d manual=%d deactivated_historical_vm=%d hardware_relinked=%d hardware_target_cleared=%d hardware_backlink_filled=%d extra_hardware_unlinked=%d server_card_groups=%d server_cards_demoted=%d non_vm_vmspr_cleared=%d vm_card_groups=%d vm_card_demoted=%d",
+	f.logger.Printf("op=fix_run_end planned=%d applied=%d failed=%d manual=%d deactivated_historical_vm=%d hardware_relinked=%d hardware_target_cleared=%d hardware_backlink_filled=%d extra_hardware_unlinked=%d server_card_groups=%d server_cards_demoted=%d server_vm_links_filled=%d server_hw_links_filled=%d non_vm_vmspr_cleared=%d vm_hw_links_cleared=%d vm_card_groups=%d vm_card_demoted=%d",
 		f.report.Planned, f.report.Applied, f.report.Failed, f.report.Manual,
 		f.report.DeactivatedHistoricalVM, f.report.HardwareRelinked, f.report.HardwareTargetCleared,
 		f.report.HardwareBacklinkFilled, f.report.ExtraHardwareUnlinked,
-		f.report.ServerCardGroups, f.report.ServerCardsDemoted, f.report.NonVMVMSprCleared,
+		f.report.ServerCardGroups, f.report.ServerCardsDemoted,
+		f.report.ServerVMLinksFilled, f.report.ServerHWLlinksFilled,
+		f.report.NonVMVMSprCleared, f.report.VmHWLinksCleared,
 		f.report.VMCardGroups, f.report.VMCardDemoted)
 	return f.report, nil
 }
@@ -147,6 +167,8 @@ func (f *fixer) load(ctx context.Context) error {
 	f.hardwareByID = make(map[int64]*models.ServerHardware, len(f.hardware))
 	f.vmsByID = make(map[int64]*models.VMSprRecord, len(f.vms))
 	f.currentByHW = make(map[int64][]*models.ServerSprRecords)
+	f.hardwareBySerial = make(map[string][]*models.ServerHardware)
+	f.vmsByServerID = make(map[int64][]*models.VMSprRecord)
 	for i := range f.servers {
 		s := &f.servers[i]
 		f.serversByID[s.Id] = s
@@ -157,10 +179,16 @@ func (f *fixer) load(ctx context.Context) error {
 	for i := range f.hardware {
 		h := &f.hardware[i]
 		f.hardwareByID[h.Id] = h
+		if serial := normalized(h.SerialNum); serial != "" {
+			f.hardwareBySerial[serial] = append(f.hardwareBySerial[serial], h)
+		}
 	}
 	for i := range f.vms {
 		vm := &f.vms[i]
 		f.vmsByID[vm.Id] = vm
+		if vm.ServerId > 0 {
+			f.vmsByServerID[vm.ServerId] = append(f.vmsByServerID[vm.ServerId], vm)
+		}
 	}
 	f.logger.Printf("op=fix_load_done servers=%d hardware=%d vms=%d duration=%s",
 		len(f.servers), len(f.hardware), len(f.vms), time.Since(start).Round(time.Millisecond))
@@ -173,6 +201,10 @@ func serverIsCurrent(s *models.ServerSprRecords) bool {
 
 func isVMHistorical(vm *models.VMSprRecord) bool {
 	return vm != nil && vm.Vm_InstanceUuid == ""
+}
+
+func normalized(s string) string {
+	return strings.ToUpper(strings.TrimSpace(s))
 }
 
 func (f *fixer) serverIsManual(s *models.ServerSprRecords) bool {
@@ -217,6 +249,161 @@ func field(k string, v interface{}) string {
 		return fmt.Sprintf("%s=%t", k, x)
 	default:
 		return fmt.Sprintf("%s=%v", k, v)
+	}
+}
+
+func (f *fixer) fillServerVMLinks(ctx context.Context) {
+	for i := range f.servers {
+		if ctx.Err() != nil {
+			return
+		}
+		s := &f.servers[i]
+		if s.Type != 1 || s.Stat == models.ServerSprStatDestroy || s.VMSprId > 0 {
+			continue
+		}
+		candidates := f.vmsByServerID[s.Id]
+		switch len(candidates) {
+		case 1:
+			candidate := candidates[0]
+			oldID := s.VMSprId
+			s.VMSprId = candidate.Id
+			s.Time_Mfy = time.Now().Local()
+			if f.apply {
+				if _, err := f.o.Update(s, "VMSprId", "Time_Mfy"); err != nil {
+					s.VMSprId = oldID
+					f.action("fill_vm_link", "error", field("error", err.Error()),
+						field("source_id", s.Id), field("v_m_spr_id_after", candidate.Id))
+					continue
+				}
+			}
+			f.report.ServerVMLinksFilled++
+			state := "planned"
+			if f.apply {
+				state = "applied"
+			}
+			f.action("fill_vm_link", state,
+				field("source_id", s.Id), field("name", s.Name),
+				field("v_m_spr_id_before", oldID), field("v_m_spr_id_after", candidate.Id),
+				field("vm_name", candidate.Vm_Name), field("vm_instance_uuid", candidate.Vm_InstanceUuid),
+				field("vm_historical", isVMHistorical(candidate)))
+		case 0:
+			if serverIsCurrent(s) {
+				f.action("fill_vm_link", "manual",
+					field("reason", "no_vm_candidate"), field("source_id", s.Id), field("name", s.Name))
+			}
+		default:
+			if serverIsCurrent(s) {
+				f.action("fill_vm_link", "manual",
+					field("reason", "ambiguous_vm_candidates"), field("source_id", s.Id),
+					field("name", s.Name), field("candidate_count", len(candidates)))
+			}
+		}
+	}
+}
+
+func (f *fixer) fillServerHWLlinks(ctx context.Context) {
+	for i := range f.servers {
+		if ctx.Err() != nil {
+			return
+		}
+		s := &f.servers[i]
+		if (s.Type != 0 && s.Type != 2) || s.Stat == models.ServerSprStatDestroy || s.HWSprId > 0 {
+			continue
+		}
+		serial := normalized(s.SerialNumber)
+		candidates := f.hardwareBySerial[serial]
+		switch len(candidates) {
+		case 1:
+			candidate := candidates[0]
+			if candidate.ServerId != 0 && candidate.ServerId != s.Id {
+				if serverIsCurrent(s) {
+					f.action("fill_hardware_link", "manual",
+						field("reason", "hardware_linked_to_other_server"),
+						field("source_id", s.Id), field("hardware_id", candidate.Id),
+						field("hardware_server_id", candidate.ServerId))
+				}
+				continue
+			}
+			oldID := s.HWSprId
+			s.HWSprId = candidate.Id
+			s.Time_Mfy = time.Now().Local()
+			if f.apply {
+				if _, err := f.o.Update(s, "HWSprId", "Time_Mfy"); err != nil {
+					s.HWSprId = oldID
+					f.action("fill_hardware_link", "error", field("error", err.Error()),
+						field("source_id", s.Id), field("hardware_id", candidate.Id))
+					continue
+				}
+			}
+			if serverIsCurrent(s) {
+				already := false
+				for _, cur := range f.currentByHW[candidate.Id] {
+					if cur.Id == s.Id {
+						already = true
+						break
+					}
+				}
+				if !already {
+					f.currentByHW[candidate.Id] = append(f.currentByHW[candidate.Id], s)
+				}
+			}
+			f.report.ServerHWLlinksFilled++
+			state := "planned"
+			if f.apply {
+				state = "applied"
+			}
+			f.action("fill_hardware_link", state,
+				field("source_id", s.Id), field("name", s.Name),
+				field("h_w_spr_id_before", oldID), field("h_w_spr_id_after", candidate.Id),
+				field("serial", candidate.SerialNum))
+		case 0:
+			if serverIsCurrent(s) {
+				f.action("fill_hardware_link", "manual",
+					field("reason", "no_hardware_candidate"), field("source_id", s.Id), field("name", s.Name))
+			}
+		default:
+			if serverIsCurrent(s) {
+				ids := make([]string, 0, len(candidates))
+				for _, h := range candidates {
+					ids = append(ids, fmt.Sprintf("%d", h.Id))
+				}
+				f.action("fill_hardware_link", "manual",
+					field("reason", "ambiguous_hardware_candidates"), field("source_id", s.Id),
+					field("name", s.Name), field("candidates", strings.Join(ids, ",")))
+			}
+		}
+	}
+}
+
+func (f *fixer) clearVmHWLink(ctx context.Context) {
+	for i := range f.servers {
+		if ctx.Err() != nil {
+			return
+		}
+		s := &f.servers[i]
+		if s.Type != 1 || s.Stat == models.ServerSprStatDestroy || s.HWSprId <= 0 {
+			continue
+		}
+		oldID := s.HWSprId
+		oldMfy := s.Time_Mfy
+		s.HWSprId = 0
+		s.Time_Mfy = time.Now().Local()
+		if f.apply {
+			if _, err := f.o.Update(s, "HWSprId", "Time_Mfy"); err != nil {
+				s.HWSprId, s.Time_Mfy = oldID, oldMfy
+				f.action("clear_vm_hw_link", "error", field("error", err.Error()),
+					field("source_id", s.Id), field("h_w_spr_id_before", oldID), field("h_w_spr_id_after", int64(0)))
+				continue
+			}
+		}
+		f.report.VmHWLinksCleared++
+		state := "planned"
+		if f.apply {
+			state = "applied"
+		}
+		f.action("clear_vm_hw_link", state,
+			field("source_id", s.Id), field("name", s.Name),
+			field("h_w_spr_id_before", oldID), field("h_w_spr_id_after", int64(0)))
 	}
 }
 
@@ -542,9 +729,6 @@ func (f *fixer) clearNonVMVMSpr(ctx context.Context) {
 			continue
 		}
 		vm := f.vmsByID[s.VMSprId]
-		if !isVMHistorical(vm) {
-			continue
-		}
 		oldID := s.VMSprId
 		oldMfy := s.Time_Mfy
 		s.VMSprId = 0
@@ -562,10 +746,14 @@ func (f *fixer) clearNonVMVMSpr(ctx context.Context) {
 		if f.apply {
 			state = "applied"
 		}
+		vmName, vmInst, vmHistorical := "", "", false
+		if vm != nil {
+			vmName, vmInst, vmHistorical = vm.Vm_Name, vm.Vm_InstanceUuid, isVMHistorical(vm)
+		}
 		f.action("clear_non_vm_vmspr", state,
 			field("source_id", s.Id), field("name", s.Name), field("type", s.Type),
 			field("v_m_spr_id_before", oldID), field("v_m_spr_id_after", int64(0)),
-			field("vm_name", vm.Vm_Name), field("vm_instance_uuid", vm.Vm_InstanceUuid), field("vm_historical", true))
+			field("vm_name", vmName), field("vm_instance_uuid", vmInst), field("vm_historical", vmHistorical))
 	}
 }
 
