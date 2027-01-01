@@ -246,3 +246,36 @@ func TestRunAuditCurrentDecommissionedAndPlacementDedup(t *testing.T) {
 		t.Errorf("группа дубля с одной действующей и одной выведенной карточкой должна быть INFO")
 	}
 }
+
+// TestRunAuditVMNameUsesVMNameNotGuestFQDN проверяет, что дубли карточек ВМ
+// не определяются по гостевому NameFQDN: у разных ВМ он может совпадать.
+func TestRunAuditVMNameUsesVMNameNotGuestFQDN(t *testing.T) {
+	setupAuditDB(t)
+	o := orm.NewOrm()
+	now := time.Now()
+
+	vm1 := &models.VMSprRecord{Vcenter: "vc1", Datacenter: "DC1", Cluster: "CL1", Vm_Name: "vm-a", Vm_InstanceUuid: "inst-a", Vm_Uuid: "bios-a"}
+	vm2 := &models.VMSprRecord{Vcenter: "vc1", Datacenter: "DC1", Cluster: "CL1", Vm_Name: "vm-b", Vm_InstanceUuid: "inst-b", Vm_Uuid: "bios-b"}
+	insertAuditVM(t, o, vm1)
+	insertAuditVM(t, o, vm2)
+
+	srvA := &models.ServerSprRecords{Name: "vm-a", NameFQDN: "shared-guest-name", Type: 1, Stat: 1, Active: 1,
+		Vcenter: "vc1", Datacenter: "DC1", Cluster: "CL1", VMSprId: vm1.Id, Time_Mfy: now}
+	srvB := &models.ServerSprRecords{Name: "vm-b", NameFQDN: "shared-guest-name", Type: 1, Stat: 1, Active: 1,
+		Vcenter: "vc1", Datacenter: "DC1", Cluster: "CL1", VMSprId: vm2.Id, Time_Mfy: now}
+	insertAuditServer(t, o, srvA)
+	insertAuditServer(t, o, srvB)
+
+	var buf bytes.Buffer
+	report, err := Run(context.Background(), o, Options{Logger: log.New(&buf, "", 0), RunID: "test-v3"})
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	out := buf.String()
+	if report.Errors != 0 {
+		t.Fatalf("Errors=%d, ожидалось 0; лог:\n%s", report.Errors, out)
+	}
+	if strings.Contains(out, "op=duplicate_server_vm_name severity=") {
+		t.Fatalf("разные ВМ с одинаковым гостевым FQDN ошибочно попали в дубли:\n%s", out)
+	}
+}

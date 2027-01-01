@@ -268,19 +268,22 @@ func (a *auditor) vmFinding(vm *models.VMSprRecord, severity, op, reason string,
 }
 
 func serverVMNameKey(s *models.ServerSprRecords) string {
-	parts := []string{
+	// Для ВМ ServerSprRecords.Name — имя ВМ в vSphere, а NameFQDN —
+	// гостевое имя хоста (может совпадать у разных ВМ). Группировать
+	// дубли серверных карточек нужно по имени ВМ, а не по гостевому FQDN.
+	name := normalized(s.Name)
+	if name == "" {
+		name = normalized(s.NameFQDN)
+	}
+	if name == "" {
+		return ""
+	}
+	return strings.Join([]string{
 		normalized(s.Vcenter),
 		normalized(s.Datacenter),
 		normalized(s.Cluster),
-		normalized(s.NameFQDN),
-	}
-	if strings.TrimSpace(s.NameFQDN) == "" {
-		parts[3] = normalized(s.Name)
-	}
-	if parts[3] == "" {
-		return ""
-	}
-	return strings.Join(parts, "|")
+		name,
+	}, "|")
 }
 
 func (a *auditor) load(ctx context.Context) error {
@@ -804,12 +807,37 @@ func vmGroupSeverity(list []*models.VMSprRecord) string {
 	return SeverityInfo
 }
 
+func (a *auditor) serverVMNameSeverity(list []*models.ServerSprRecords) string {
+	current, withVMSprID := 0, 0
+	ids := make(map[int64]struct{})
+	for _, s := range list {
+		if !serverIsCurrent(s) {
+			continue
+		}
+		current++
+		if s.VMSprId > 0 {
+			withVMSprID++
+			ids[s.VMSprId] = struct{}{}
+		}
+	}
+	// ERROR только если все действующие карточки ссылаются на одну и ту же
+	// VMSprRecord. Разные VMSprId — это, как правило, разные/пересозданные
+	// ВМ с совпавшим именем, а не дубли одной карточки.
+	if current > 1 && withVMSprID == current && len(ids) == 1 {
+		return SeverityError
+	}
+	return SeverityInfo
+}
+
 func (a *auditor) logServerDupGroup(op, key string, list []*models.ServerSprRecords) {
 	if len(list) < 2 {
 		return
 	}
 	a.report.DuplicateGroups++
 	sev := serverGroupSeverity(list)
+	if op == "duplicate_server_vm_name" {
+		sev = a.serverVMNameSeverity(list)
+	}
 	ids := make([]string, 0, len(list))
 	for _, s := range list {
 		ids = append(ids, fmt.Sprintf("%d", s.Id))
@@ -822,8 +850,8 @@ func (a *auditor) logServerDupGroup(op, key string, list []*models.ServerSprReco
 		if vm := a.vmsByID[s.VMSprId]; vm != nil {
 			vmInfo = fmt.Sprintf(" vm_instance_uuid=%q vm_historical=%t", vm.Vm_InstanceUuid, isVMHistorical(vm))
 		}
-		a.logger.Printf("op=%s_member severity=%s group_key=%q id=%d name=%q type=%d stat=%d active=%d state=%q power_state=%d source_update_type=%d manual=%t serial=%q h_w_spr_id=%d v_m_spr_id=%d%s",
-			op, sev, key, s.Id, s.Name, s.Type, s.Stat, s.Active, serverStateName(s), s.PowerState, s.SourceUpdateType, a.serverIsManual(s), s.SerialNumber, s.HWSprId, s.VMSprId, vmInfo)
+		a.logger.Printf("op=%s_member severity=%s group_key=%q id=%d name=%q name_fqdn=%q type=%d stat=%d active=%d state=%q power_state=%d source_update_type=%d manual=%t serial=%q h_w_spr_id=%d v_m_spr_id=%d%s",
+			op, sev, key, s.Id, s.Name, s.NameFQDN, s.Type, s.Stat, s.Active, serverStateName(s), s.PowerState, s.SourceUpdateType, a.serverIsManual(s), s.SerialNumber, s.HWSprId, s.VMSprId, vmInfo)
 	}
 }
 
