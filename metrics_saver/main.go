@@ -198,9 +198,9 @@ func runCheckLinks(logPath string, verbose bool) error {
 		logger.Printf("op=run_error error=%q", err.Error())
 		return err
 	}
-	log.Printf("metrics_saver: проверка связей завершена: серверов=%d (активных=%d, исторических=%d, помеченных=%d), оборудование=%d, ВМ=%d (актуальных=%d, исторических=%d), находок=%d, ошибок=%d, предупреждений=%d, дублей-групп=%d; лог: %s (run_id=%s)",
-		report.ServersTotal, report.ServersActive, report.ServersHistorical, report.ServersMarked,
-		report.HardwareTotal, report.VMsTotal, report.VMsActive, report.VMsHistorical,
+	log.Printf("metrics_saver: проверка связей завершена: серверов=%d (действующих=%d, выведенных=%d, исторических=%d, помеченных=%d), оборудование=%d (активных=%d, выведенных=%d), ВМ=%d (актуальных=%d, исторических=%d), находок=%d, ошибок=%d, предупреждений=%d, дублей-групп=%d; лог: %s (run_id=%s)",
+		report.ServersTotal, report.ServersActive, report.ServersDecommissioned, report.ServersHistorical, report.ServersMarked,
+		report.HardwareTotal, report.HardwareActive, report.HardwareDecommissioned, report.VMsTotal, report.VMsActive, report.VMsHistorical,
 		report.Findings, report.Errors, report.Warnings, report.DuplicateGroups, absPath, report.RunID)
 	return nil
 }
