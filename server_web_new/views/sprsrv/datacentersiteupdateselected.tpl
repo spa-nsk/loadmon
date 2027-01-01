@@ -1,4 +1,4 @@
-<!-- Групповое редактирование площадок/ЦОД - по образцу /sprsrv/updateselectedbase
+<!-- Групповое редактирование площадок/ЦОД - по образцу /sprsrv/updateselectedbase-tab
      (см. controllers/sprdatacenterbulk.go). -->
 <div class="hero-text mb-3">
     <h2>Групповое редактирование площадок/ЦОД</h2>

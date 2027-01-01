@@ -12,7 +12,7 @@ import (
 
 // SprDatacenterSiteUpdateSelected - групповое редактирование записей
 // справочника Площадок/ЦОД (models.DatacenterSite), по образцу
-// /sprsrv/updateselectedbase (справочник серверов, 2026-10-02). Площадки,
+// /sprsrv/updateselectedbase-tab (справочник серверов, 2026-10-02). Площадки,
 // отмеченные чекбоксами в /sprsrv/datacentersitelist (кнопка
 // "Редактировать выделенные"), передаются в URL как разделённые "-" id.
 // Применяются только заполненные поля: пустая строка и "Не менять" в select

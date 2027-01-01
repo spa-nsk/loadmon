@@ -23,7 +23,8 @@ import (
 // это уникальные для каждого сервера данные, которые не имеет смысла
 // затирать одним и тем же значением у всех выбранных записей разом.
 //
-// Маршрут: /sprsrv/updateselectedbase/:selected
+// Маршруты: /sprsrv/updateselectedbase-tab/:selected (форма с вкладками) и
+// /sprsrv/updateselectedbase/:selected (старый алиас).
 func (this *MainController) SprSrvUpdateSelectedBase() {
 
 	selected := this.Ctx.Input.Param(":selected")
@@ -31,7 +32,7 @@ func (this *MainController) SprSrvUpdateSelectedBase() {
 	// Проверка сессии централизована в AuthFilter (см. controllers/auth_filter.go).
 	RegisterRequest(this, LogTypeViewReference) // просмотр формы группового редактирования - отдельная запись типа "изменение" пишется ниже при сохранении
 
-	this.activeContent("sprsrv/updateselectedbase")
+	this.activeContent("sprsrv/updateselectedbase_tab")
 	this.Data["selected"] = selected
 
 	flash := beego.NewFlash()

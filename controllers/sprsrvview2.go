@@ -479,7 +479,7 @@ func (this *MainController) SprSrvViewV2() {
 	}
 
 	// обычный GET-переход (ссылка "Отмена", редирект после сохранения на
-	// /sprsrv/updatebase, /sprsrv/updateselectedbase и т.п.) - если фильтр уже
+	// /sprsrv/updatebase, /sprsrv/updateselectedbase-tab и т.п.) - если фильтр уже
 	// применялся раньше в этой сессии, восстанавливаем список автоматически
 	if !isPost && this.Data["ViewOn"] == 0 {
 		if v, ok := m["ViewOnFlag"].(bool); ok && v {
@@ -1030,7 +1030,7 @@ func (this *MainController) SprSrvViewV2() {
 			}
 		}
 		if strList != "" {
-			this.Redirect("/sprsrv/updateselectedbase/"+strList, 302)
+			this.Redirect("/sprsrv/updateselectedbase-tab/"+strList, 302)
 		} else {
 			//beego.Error("Выберите хоть один сервер")
 			flash.Error("Выберите хоть один сервер")
