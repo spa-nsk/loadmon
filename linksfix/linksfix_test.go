@@ -191,3 +191,84 @@ func TestRunDryRunThenApply(t *testing.T) {
 		t.Fatalf("hwExtra2=%+v", h)
 	}
 }
+
+func TestRunDeduplicateServerCardsByHardwareBacklink(t *testing.T) {
+	setupFixDB(t)
+	o := orm.NewOrm()
+	now := time.Now().Local()
+
+	hw := &models.ServerHardware{SerialNum: "sn-dup-server", Active: 1, PowerState: 1, Time_Mfy: now}
+	insertFixHW(t, o, hw)
+	keeper := &models.ServerSprRecords{Name: "srv-keeper", NameFQDN: "srv-keeper", Type: 2, Stat: 1, Active: 1,
+		SerialNumber: "sn-dup-server", HWSprId: hw.Id, Time_Mfy: now}
+	dup := &models.ServerSprRecords{Name: "srv-dup", NameFQDN: "srv-dup", Type: 2, Stat: 1, Active: 1,
+		SerialNumber: "sn-dup-server", HWSprId: hw.Id, Time_Mfy: now}
+	insertFixServer(t, o, keeper)
+	insertFixServer(t, o, dup)
+	if _, err := o.Raw("UPDATE server_hardware SET server_id = ? WHERE id = ?", keeper.Id, hw.Id).Exec(); err != nil {
+		t.Fatalf("привязка hardware.ServerId: %v", err)
+	}
+
+	var dryBuf bytes.Buffer
+	dryReport, err := Run(context.Background(), o, Options{Apply: false, Logger: log.New(&dryBuf, "", 0), RunID: "dry-server-dup"})
+	if err != nil {
+		t.Fatalf("dry-run: %v", err)
+	}
+	if dryReport.ServerCardGroups != 1 || dryReport.ServerCardsDemoted != 1 || dryReport.Applied != 0 {
+		t.Fatalf("dry-run report=%+v; log:\n%s", dryReport, dryBuf.String())
+	}
+	if s := getServer(t, o, dup.Id); s.Stat != 1 {
+		t.Fatalf("dry-run изменил Stat=%d", s.Stat)
+	}
+
+	var applyBuf bytes.Buffer
+	applyReport, err := Run(context.Background(), o, Options{Apply: true, Logger: log.New(&applyBuf, "", 0), RunID: "apply-server-dup"})
+	if err != nil {
+		t.Fatalf("apply: %v", err)
+	}
+	if applyReport.ServerCardGroups != 1 || applyReport.ServerCardsDemoted != 1 || applyReport.Applied != 1 {
+		t.Fatalf("apply report=%+v; log:\n%s", applyReport, applyBuf.String())
+	}
+	if s := getServer(t, o, keeper.Id); s.Stat != 1 {
+		t.Fatalf("keeper Stat=%d, ожидалось 1", s.Stat)
+	}
+	if s := getServer(t, o, dup.Id); s.Stat != models.ServerSprStatDestroy {
+		t.Fatalf("dup Stat=%d, ожидалось 666", s.Stat)
+	}
+	if h := getHW(t, o, hw.Id); h.ServerId != keeper.Id {
+		t.Fatalf("hardware.ServerId=%d, ожидалось %d", h.ServerId, keeper.Id)
+	}
+}
+
+func TestRunDuplicateServerCardsWithoutHardwareServerIDIsManual(t *testing.T) {
+	setupFixDB(t)
+	o := orm.NewOrm()
+	now := time.Now().Local()
+
+	hw := &models.ServerHardware{SerialNum: "sn-ambiguous", Active: 1, PowerState: 1, Time_Mfy: now}
+	insertFixHW(t, o, hw)
+	s1 := &models.ServerSprRecords{Name: "srv-a", NameFQDN: "srv-a", Type: 0, Stat: 1, Active: 1,
+		SerialNumber: "sn-ambiguous", HWSprId: hw.Id, Time_Mfy: now}
+	s2 := &models.ServerSprRecords{Name: "srv-b", NameFQDN: "srv-b", Type: 0, Stat: 1, Active: 1,
+		SerialNumber: "sn-ambiguous", HWSprId: hw.Id, Time_Mfy: now}
+	insertFixServer(t, o, s1)
+	insertFixServer(t, o, s2)
+
+	var buf bytes.Buffer
+	report, err := Run(context.Background(), o, Options{Apply: true, Logger: log.New(&buf, "", 0), RunID: "manual-server-dup"})
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if report.ServerCardsDemoted != 0 {
+		t.Fatalf("ServerCardsDemoted=%d, ожидалось 0: без ServerId дубли серверов трогать нельзя; log:\n%s", report.ServerCardsDemoted, buf.String())
+	}
+	if report.Manual == 0 {
+		t.Fatalf("Manual=0, ожидалась ручная находка по неоднозначной обратной ссылке")
+	}
+	if s := getServer(t, o, s1.Id); s.Stat != 1 {
+		t.Fatalf("s1 Stat=%d", s.Stat)
+	}
+	if s := getServer(t, o, s2.Id); s.Stat != 1 {
+		t.Fatalf("s2 Stat=%d", s.Stat)
+	}
+}
