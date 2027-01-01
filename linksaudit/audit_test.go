@@ -279,3 +279,21 @@ func TestRunAuditVMNameUsesVMNameNotGuestFQDN(t *testing.T) {
 		t.Fatalf("разные ВМ с одинаковым гостевым FQDN ошибочно попали в дубли:\n%s", out)
 	}
 }
+
+func TestRunAuditExternalCloudType3HasNoRequiredLinks(t *testing.T) {
+	setupAuditDB(t)
+	o := orm.NewOrm()
+	srv := &models.ServerSprRecords{Name: "external-cloud-01", Type: 3, Stat: 1, Active: 1, Time_Mfy: time.Now().Local()}
+	if _, err := o.Insert(srv); err != nil {
+		t.Fatalf("вставка Type=3: %v", err)
+	}
+
+	var buf bytes.Buffer
+	report, err := Run(context.Background(), o, Options{Logger: log.New(&buf, "", 0), RunID: "type3"})
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if report.Errors != 0 || report.Warnings != 0 {
+		t.Fatalf("Type=3 не должен требовать HWSprId/VMSprId/Serial/placement: report=%+v; log:\n%s", report, buf.String())
+	}
+}

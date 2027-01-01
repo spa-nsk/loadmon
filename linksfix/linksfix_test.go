@@ -407,3 +407,35 @@ func TestRunFillsServerSerialFromHardware(t *testing.T) {
 		t.Fatalf("SerialNumber=%q, ожидалось sn-serial", s.SerialNumber)
 	}
 }
+
+func TestRunExternalCloudType3HasNoVMOrHardwareLinks(t *testing.T) {
+	setupFixDB(t)
+	o := orm.NewOrm()
+	now := time.Now().Local()
+
+	vm := &models.VMSprRecord{Vcenter: "vc1", Datacenter: "DC1", Cluster: "CL1", Vm_Name: "vm-cloud", Vm_InstanceUuid: "inst-cloud", Vm_Uuid: "bios-cloud"}
+	if _, err := o.Insert(vm); err != nil {
+		t.Fatalf("вставка vm: %v", err)
+	}
+	hw := &models.ServerHardware{SerialNum: "sn-cloud", Active: 1, PowerState: 1, Time_Mfy: now}
+	insertFixHW(t, o, hw)
+	srv := &models.ServerSprRecords{Name: "external-cloud-01", NameFQDN: "external-cloud-01", Type: 3, Stat: 1, Active: 1,
+		VMSprId: vm.Id, HWSprId: hw.Id, Time_Mfy: now}
+	insertFixServer(t, o, srv)
+
+	var buf bytes.Buffer
+	report, err := Run(context.Background(), o, Options{Apply: true, Logger: log.New(&buf, "", 0), RunID: "apply-type3"})
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if report.NonVMVMSprCleared != 1 || report.VmHWLinksCleared != 1 || report.DeactivatedHistoricalVM != 0 {
+		t.Fatalf("report=%+v; log:\n%s", report, buf.String())
+	}
+	s := getServer(t, o, srv.Id)
+	if s.VMSprId != 0 || s.HWSprId != 0 {
+		t.Fatalf("Type=3 links: VMSprId=%d HWSprId=%d, ожидалось 0/0", s.VMSprId, s.HWSprId)
+	}
+	if s.Stat != 1 || s.Active != 1 {
+		t.Fatalf("Type=3 state изменилось: Stat=%d Active=%d", s.Stat, s.Active)
+	}
+}
