@@ -22,7 +22,7 @@ import (
 //
 // SprSrvUpdateBaseByVMName находит запись справочника серверов
 // (models.ServerSprRecords) по имени виртуальной машины (Name, Type=1) и
-// переходит на её форму общих данных /sprsrv/updatebase/all/:id - аналог
+// переходит на её форму общих данных /sprsrv/updatebase-tab/:id - аналог
 // SprHwConfigEditByName для гипервизоров/физических серверов, но для ВМ,
 // у которых нет собственной записи в models.ServerHardware, поэтому
 // переход идёт сразу на её собственную ServerSprRecords.Id, а не на

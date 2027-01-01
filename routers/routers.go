@@ -62,19 +62,20 @@ func init() {
 	beego.Router("/admin/help/attachment/:id([0-9]+)/delete", &controllers.MainController{}, "post:AdminHelpAttachmentDelete")
 	beego.Router("/sprsrv/view2clusters", &controllers.MainController{}, "get:SprSrvView2ClusterList") // JSON: ленивая параллельная загрузка кластеров для чекбоксов фильтра view2
 	beego.Router("/sprsrv/addserver/:backmode/:name", &controllers.MainController{}, "get,post:SprAddServer")
+	beego.Router("/sprsrv/addserver-tab/:backmode/:name", &controllers.MainController{}, "get,post:SprAddServer") // форма создания сервера с закладками (updatebase_tab.tpl)
 	beego.Router("/sprsrv/updatebase/:backmode/:id([0-9]+)", &controllers.MainController{}, "get,post:SprSrvUpdateBase")
-	beego.Router("/sprsrv/updatebase-tab/:id([0-9]+)", &controllers.MainController{}, "get,post:SprSrvUpdateBaseTab")    // форма карточки сервера с закладками (updatebase_tab.tpl)
-	beego.Router("/sprsrv/serveritsystemssave", &controllers.MainController{}, "post:SprServerITSystemsSave")            // JSON: добавление/изменение связанной ИТ системы или группы (модальная форма карточки сервера)
-	beego.Router("/sprsrv/serveritsystemsdelete", &controllers.MainController{}, "post:SprServerITSystemsDelete")        // JSON: удаление связанной ИТ системы или группы (модальная форма карточки сервера)
+	beego.Router("/sprsrv/updatebase-tab/:id([0-9]+)", &controllers.MainController{}, "get,post:SprSrvUpdateBaseTab")         // форма карточки сервера с закладками (updatebase_tab.tpl)
+	beego.Router("/sprsrv/serveritsystemssave", &controllers.MainController{}, "post:SprServerITSystemsSave")                 // JSON: добавление/изменение связанной ИТ системы или группы (модальная форма карточки сервера)
+	beego.Router("/sprsrv/serveritsystemsdelete", &controllers.MainController{}, "post:SprServerITSystemsDelete")             // JSON: удаление связанной ИТ системы или группы (модальная форма карточки сервера)
 	beego.Router("/sprsrv/serveritsystemsbyhypervisor", &controllers.MainController{}, "post:SprServerITSystemsByHypervisor") // JSON: кнопка «Связь по гипервизору» — добавить ИТ системы гипервизора ВМ
-	beego.Router("/sprsrv/itsystemgroupslist", &controllers.MainController{}, "get,post:SprITSystemGroupsList")          // справочник «Группы ИТ систем» (фильтр, пагинация)
-	beego.Router("/sprsrv/itsystemgroupedit/:id([0-9]+)", &controllers.MainController{}, "get,post:SprITSystemGroupEdit") // добавление/редактирование группы ИТ систем по Id
-	beego.Router("/sprsrv/itsystemgroupdelete/:id([0-9]+)", &controllers.MainController{}, "post:SprITSystemGroupDelete") // удаление группы ИТ систем (если не используется)
-	beego.Router("/sprsrv/itsystemgroupmembersave", &controllers.MainController{}, "post:SprITSystemGroupMemberSave")      // JSON: добавление/изменение ИТ системы в составе группы
-	beego.Router("/sprsrv/itsystemgroupmemberdelete", &controllers.MainController{}, "post:SprITSystemGroupMemberDelete")  // JSON: удаление ИТ системы из состава группы
-	beego.Router("/sprsrv/vmeditbyname/:Name", &controllers.MainController{}, "get:SprSrvUpdateBaseByVMName")            // находит запись models.ServerSprRecords по имени виртуальной машины (Type=1) и переходит на её /sprsrv/updatebase-tab/:id
-	beego.Router("/sprsrv/itsystemcorrectpreview/:key", &controllers.MainController{}, "get:SprITSystemCorrectPreview")  // JSON-предпросмотр полей, которые пересчитает correctServerSprRecord для выбранной ИТ-системы - используется формой /sprsrv/updatebase для интерактивного обновления полей при выборе ИТ-системы, до сохранения
-	beego.Router("/sprsrv/vmplacementtext/:id([0-9]+)", &controllers.MainController{}, "get:SprSrvVMPlacementTextAsync") // JSON с текстом физического размещения VM (унаследованного от хоста) - асинхронный вызов из updatebase.tpl ПОСЛЕ отрисовки страницы /sprsrv/updatebase, чтобы медленный "живой" gRPC-запрос к vCenter не блокировал её открытие, см. controllers/sprsrvupdatebase.go:SprSrvVMPlacementTextAsync
+	beego.Router("/sprsrv/itsystemgroupslist", &controllers.MainController{}, "get,post:SprITSystemGroupsList")               // справочник «Группы ИТ систем» (фильтр, пагинация)
+	beego.Router("/sprsrv/itsystemgroupedit/:id([0-9]+)", &controllers.MainController{}, "get,post:SprITSystemGroupEdit")     // добавление/редактирование группы ИТ систем по Id
+	beego.Router("/sprsrv/itsystemgroupdelete/:id([0-9]+)", &controllers.MainController{}, "post:SprITSystemGroupDelete")     // удаление группы ИТ систем (если не используется)
+	beego.Router("/sprsrv/itsystemgroupmembersave", &controllers.MainController{}, "post:SprITSystemGroupMemberSave")         // JSON: добавление/изменение ИТ системы в составе группы
+	beego.Router("/sprsrv/itsystemgroupmemberdelete", &controllers.MainController{}, "post:SprITSystemGroupMemberDelete")     // JSON: удаление ИТ системы из состава группы
+	beego.Router("/sprsrv/vmeditbyname/:Name", &controllers.MainController{}, "get:SprSrvUpdateBaseByVMName")                 // находит запись models.ServerSprRecords по имени виртуальной машины (Type=1) и переходит на её /sprsrv/updatebase-tab/:id
+	beego.Router("/sprsrv/itsystemcorrectpreview/:key", &controllers.MainController{}, "get:SprITSystemCorrectPreview")       // JSON-предпросмотр полей, которые пересчитает correctServerSprRecord для выбранной ИТ-системы - используется формой /sprsrv/updatebase для интерактивного обновления полей при выборе ИТ-системы, до сохранения
+	beego.Router("/sprsrv/vmplacementtext/:id([0-9]+)", &controllers.MainController{}, "get:SprSrvVMPlacementTextAsync")      // JSON с текстом физического размещения VM (унаследованного от хоста) - асинхронный вызов из updatebase.tpl ПОСЛЕ отрисовки страницы /sprsrv/updatebase, чтобы медленный "живой" gRPC-запрос к vCenter не блокировал её открытие, см. controllers/sprsrvupdatebase.go:SprSrvVMPlacementTextAsync
 	beego.Router("/sprsrv/updateselectedbase/:selected", &controllers.MainController{}, "get,post:SprSrvUpdateSelectedBase")
 	//beego.Router("/sprsrv/updatecfo/:backmode/:mode/:id([0-9]+)", &controllers.MainController{}, "get,post:SprSrvUpdateCFO") // метод SprSrvUpdateCFO не реализован в controllers
 	//beego.Router("/sprsrv/viewserverhw/:server", &controllers.MainController{}, "get,post:ViewServerHW") // метод ViewServerHW не реализован в controllers
@@ -217,7 +218,7 @@ func init() {
 	beego.Router("/sprsrv/utilization3d/data", &controllers.MainController{}, "get:SprUtilization3DData")                                 // JSON для 3D-сцены: гибрид шкафов и логических кластеров/хостов/VM
 	beego.Router("/sprsrv/utilization3d", &controllers.MainController{}, "get:SprUtilization3D")                                          // 3D-визуализация утилизации: физические шкафы + логический уровень
 	beego.Router("/sprsrv/itsystemtags", &controllers.MainController{}, "get:SprITSystemTags")                                            // отчёт «Связь ИТ систем и тэгов»: теги из памяти metrics_grpc + активные ServerSprRecords
-	beego.Router("/sprsrv/itsystemtagsrelated", &controllers.MainController{}, "get:SprITSystemTagsRelated")                               // детальная расшифровка с учётом связанных ИТ систем и групп
+	beego.Router("/sprsrv/itsystemtagsrelated", &controllers.MainController{}, "get:SprITSystemTagsRelated")                              // детальная расшифровка с учётом связанных ИТ систем и групп
 	beego.Router("/sprsrv/utilizationitsystems", &controllers.MainController{}, "get:SprUtilizationItSystems")                            // карточки утилизации по ИТ-системам (ServerSprRecords.ITSystemKey)
 	beego.Router("/sprsrv/utilizationitsystems/data", &controllers.MainController{}, "get:SprUtilizationItSystemsData")                   // JSON карточек ИТ-систем за 3 суток/суточный/сейчас
 	beego.Router("/sprsrv/utilizationitsystems/serversearch", &controllers.MainController{}, "get:SprUtilizationItSystemsServerSearch")   // JSON-подсказки имён серверов для поля «Серверы»

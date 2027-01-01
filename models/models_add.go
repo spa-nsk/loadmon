@@ -970,7 +970,7 @@ func (u *VMPerfRecord) TableIndex() [][]string {
 type ServerSprRecords struct {
 	Id                   int64     `form:"Id" json:"Id"`
 	OldId                int64     `form:"OldId" json:"OldId"`                                          //ссылка на историческую запись после переименования. 0 если такой нет. Может быть цепочка записей.
-	Type                 int       `form:"Type" json:"Type"`                                            //0 - физический сервер 1 - виртуальный 2-host vmware
+	Type                 int       `form:"Type" json:"Type"`                                            //0 - физический сервер 1 - виртуальный 2-host vmware 3 - сервер во внешнем облаке
 	SerialNumber         string    `form:"SerialNumber" json:"SerialNumber"`                            //серийный номер для type 0 и 2
 	Vcenter              string    `form:"Vcenter" json:"Vcenter"`                                      //для type 1 и 2
 	Datacenter           string    `form:"Datacenter" json:"Datacenter"`                                //для type 1 и 2

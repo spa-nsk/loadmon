@@ -341,6 +341,7 @@
                         <option value="0" {{if eq .record.Type 0}}selected{{end}}>Физический сервер</option>
                         <option value="1" {{if eq .record.Type 1}}selected{{end}}>Виртуальная машина</option>
                         <option value="2" {{if eq .record.Type 2}}selected{{end}}>Гипервизор VMware</option>
+                        <option value="3" {{if eq .record.Type 3}}selected{{end}}>Во внешнем облаке</option>
                     </select>
                 </div>
                 <div class="col-sm-4 col-md-4">
