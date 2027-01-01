@@ -1,0 +1,193 @@
+package linksfix
+
+import (
+	"bytes"
+	"context"
+	"log"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/beego/beego/v2/client/orm"
+	_ "github.com/mattn/go-sqlite3"
+
+	"loadmon/models"
+)
+
+var (
+	fixDBOnce sync.Once
+	fixDBErr  error
+)
+
+func setupFixDB(t *testing.T) {
+	t.Helper()
+	fixDBOnce.Do(func() {
+		fixDBErr = orm.RegisterDataBase("default", "sqlite3", "file:linksfixtest?mode=memory&cache=shared")
+		if fixDBErr != nil {
+			return
+		}
+		orm.RegisterModel(new(models.ServerSprRecords), new(models.ServerHardware), new(models.VMSprRecord))
+		fixDBErr = orm.RunSyncdb("default", true, false)
+	})
+	if fixDBErr != nil {
+		t.Fatalf("подготовка test DB: %v", fixDBErr)
+	}
+	o := orm.NewOrm()
+	for _, table := range []string{"server_spr_records", "server_hardware", "vm_spr_record"} {
+		if _, err := o.Raw("DELETE FROM " + table).Exec(); err != nil {
+			t.Fatalf("очистка %s: %v", table, err)
+		}
+	}
+}
+
+func insertFixServer(t *testing.T, o orm.Ormer, s *models.ServerSprRecords) {
+	t.Helper()
+	if _, err := o.Insert(s); err != nil {
+		t.Fatalf("вставка server_spr_records: %v", err)
+	}
+}
+
+func insertFixHW(t *testing.T, o orm.Ormer, h *models.ServerHardware) {
+	t.Helper()
+	if _, err := o.Insert(h); err != nil {
+		t.Fatalf("вставка server_hardware: %v", err)
+	}
+}
+
+func getServer(t *testing.T, o orm.Ormer, id int64) *models.ServerSprRecords {
+	t.Helper()
+	s := &models.ServerSprRecords{Id: id}
+	if err := o.Read(s, "Id"); err != nil {
+		t.Fatalf("чтение server_spr_records id=%d: %v", id, err)
+	}
+	return s
+}
+
+func getHW(t *testing.T, o orm.Ormer, id int64) *models.ServerHardware {
+	t.Helper()
+	h := &models.ServerHardware{Id: id}
+	if err := o.Read(h, "Id"); err != nil {
+		t.Fatalf("чтение server_hardware id=%d: %v", id, err)
+	}
+	return h
+}
+
+func TestRunDryRunThenApply(t *testing.T) {
+	setupFixDB(t)
+	o := orm.NewOrm()
+	now := time.Now().Local()
+
+	vmOld := &models.VMSprRecord{Vcenter: "vc1", Datacenter: "DC1", Cluster: "CL1", Vm_Name: "vm-old", Vm_Uuid: "bios-old"}
+	if _, err := o.Insert(vmOld); err != nil {
+		t.Fatalf("вставка vm_spr_record: %v", err)
+	}
+
+	srvDestroyed := &models.ServerSprRecords{Name: "destroyed", NameFQDN: "destroyed", Type: 0, Stat: 666, Active: 2, Time_Mfy: now}
+	srvHyper := &models.ServerSprRecords{Name: "hyper", NameFQDN: "hyper", Type: 2, Stat: 1, Active: 1,
+		Vcenter: "vc1", Datacenter: "DC1", Cluster: "CL1", Time_Mfy: now}
+	srvPhys := &models.ServerSprRecords{Name: "phys", NameFQDN: "phys", Type: 0, Stat: 1, Active: 1, Time_Mfy: now}
+	srvOther := &models.ServerSprRecords{Name: "other", NameFQDN: "other", Type: 0, Stat: 1, Active: 1, Time_Mfy: now}
+	srvHistVM := &models.ServerSprRecords{Name: "vm-old", NameFQDN: "vm-old", Type: 1, Stat: 1, Active: 1,
+		VMSprId: vmOld.Id, PowerState: 1, SourceUpdateType: models.SourceUpdateVMware, Time_Mfy: now}
+
+	hwDestroyed := &models.ServerHardware{SerialNum: "sn-destroyed", Active: 1, PowerState: 1, SourceUpdateType: models.SourceUpdateVMware, Time_Mfy: now}
+	hwRelink := &models.ServerHardware{SerialNum: "sn-relink", Active: 1, PowerState: 1, SourceUpdateType: models.SourceUpdateVMware, Time_Mfy: now}
+	hwBacklink := &models.ServerHardware{SerialNum: "sn-backlink", Active: 1, PowerState: 1, SourceUpdateType: models.SourceUpdateVMware, Time_Mfy: now}
+	hwExtra1 := &models.ServerHardware{SerialNum: "sn-extra-1", Active: 1, PowerState: 1, SourceUpdateType: 0, Time_Mfy: now}
+	hwExtra2 := &models.ServerHardware{SerialNum: "sn-extra-2", Active: 1, PowerState: 1, SourceUpdateType: models.SourceUpdateVMware, Time_Mfy: now}
+
+	for _, s := range []*models.ServerSprRecords{srvDestroyed, srvHyper, srvPhys, srvOther, srvHistVM} {
+		insertFixServer(t, o, s)
+	}
+	for _, h := range []*models.ServerHardware{hwDestroyed, hwRelink, hwBacklink, hwExtra1, hwExtra2} {
+		insertFixHW(t, o, h)
+	}
+
+	// Связи: destroyed target без действующего кандидата -> очистка;
+	// missing target с действующим сервером -> перепривязка; ServerId=0 с
+	// действующим сервером -> заполнение; два hardware у одного сервера ->
+	// отвязка лишнего.
+	if _, err := o.Raw("UPDATE server_hardware SET server_id = ? WHERE id = ?", srvDestroyed.Id, hwDestroyed.Id).Exec(); err != nil {
+		t.Fatalf("hwDestroyed: %v", err)
+	}
+	if _, err := o.Raw("UPDATE server_hardware SET server_id = 999999 WHERE id = ?", hwRelink.Id).Exec(); err != nil {
+		t.Fatalf("hwRelink: %v", err)
+	}
+	if _, err := o.Raw("UPDATE server_hardware SET server_id = ? WHERE id = ?", srvPhys.Id, hwExtra1.Id).Exec(); err != nil {
+		t.Fatalf("hwExtra1: %v", err)
+	}
+	if _, err := o.Raw("UPDATE server_hardware SET server_id = ? WHERE id = ?", srvPhys.Id, hwExtra2.Id).Exec(); err != nil {
+		t.Fatalf("hwExtra2: %v", err)
+	}
+	for _, pair := range []struct {
+		hwID     int64
+		serverID int64
+	}{
+		{hwRelink.Id, srvHyper.Id},
+		{hwBacklink.Id, srvOther.Id},
+		{hwExtra2.Id, srvPhys.Id},
+	} {
+		if _, err := o.Raw("UPDATE server_spr_records SET h_w_spr_id = ? WHERE id = ?", pair.hwID, pair.serverID).Exec(); err != nil {
+			t.Fatalf("server %d -> hw %d: %v", pair.serverID, pair.hwID, err)
+		}
+	}
+
+	// ----- dry-run: ничего не меняется -----
+	var dryBuf bytes.Buffer
+	dryReport, err := Run(context.Background(), o, Options{Apply: false, Logger: log.New(&dryBuf, "", 0), RunID: "dry"})
+	if err != nil {
+		t.Fatalf("dry-run: %v", err)
+	}
+	dryOut := dryBuf.String()
+	if dryReport.Applied != 0 {
+		t.Fatalf("dry-run Applied=%d, ожидалось 0", dryReport.Applied)
+	}
+	if dryReport.DeactivatedHistoricalVM != 1 || dryReport.HardwareRelinked != 1 ||
+		dryReport.HardwareTargetCleared != 1 || dryReport.HardwareBacklinkFilled != 1 ||
+		dryReport.ExtraHardwareUnlinked != 1 || dryReport.Planned != 5 {
+		t.Fatalf("dry-run report=%+v", dryReport)
+	}
+	if !strings.Contains(dryOut, "action=deactivate_historical_vm_card state=planned") ||
+		!strings.Contains(dryOut, "server_id_before=999999") ||
+		!strings.Contains(dryOut, "server_id_after=0") {
+		t.Fatalf("dry-run лог не содержит ожидаемых before/after:\n%s", dryOut)
+	}
+	if s := getServer(t, o, srvHistVM.Id); s.Active != 1 || s.PowerState != 1 || s.Stat != 1 {
+		t.Fatalf("dry-run изменил ServerSprRecords: %+v", s)
+	}
+	if h := getHW(t, o, hwRelink.Id); h.ServerId != 999999 {
+		t.Fatalf("dry-run изменил hardware server_id: %d", h.ServerId)
+	}
+
+	// ----- apply: изменения применяются -----
+	var applyBuf bytes.Buffer
+	applyReport, err := Run(context.Background(), o, Options{Apply: true, Logger: log.New(&applyBuf, "", 0), RunID: "apply"})
+	if err != nil {
+		t.Fatalf("apply: %v", err)
+	}
+	if applyReport.Applied != 5 {
+		t.Fatalf("apply Applied=%d, ожидалось 5; report=%+v; log:\n%s", applyReport.Applied, applyReport, applyBuf.String())
+	}
+	if s := getServer(t, o, srvHistVM.Id); s.Active != 2 || s.PowerState != 2 || s.Stat != 1 {
+		t.Fatalf("apply ServerSprRecords=%+v, ожидалось Active=2 PowerState=2 Stat=1", s)
+	}
+	if s := getServer(t, o, srvHistVM.Id); s.TimeDeActiveState.IsZero() || s.DeActivatorUser != models.UserSourceManual {
+		t.Fatalf("apply не заполнил аудит деактивации: time=%v user=%d", s.TimeDeActiveState, s.DeActivatorUser)
+	}
+	if h := getHW(t, o, hwDestroyed.Id); h.ServerId != 0 || h.Active != 1 || h.PowerState != 1 {
+		t.Fatalf("hwDestroyed=%+v", h)
+	}
+	if h := getHW(t, o, hwRelink.Id); h.ServerId != srvHyper.Id || h.Active != 1 {
+		t.Fatalf("hwRelink=%+v", h)
+	}
+	if h := getHW(t, o, hwBacklink.Id); h.ServerId != srvOther.Id {
+		t.Fatalf("hwBacklink=%+v", h)
+	}
+	if h := getHW(t, o, hwExtra1.Id); h.ServerId != 0 {
+		t.Fatalf("hwExtra1=%+v", h)
+	}
+	if h := getHW(t, o, hwExtra2.Id); h.ServerId != srvPhys.Id {
+		t.Fatalf("hwExtra2=%+v", h)
+	}
+}

@@ -11,6 +11,10 @@
 // Режим --check-links выполняет read-only проверку связей и дублей
 // ServerSprRecords/ServerHardware/VMSprRecord. Подробный лог пишется в
 // отдельный файл (--check-links-log), gRPC для проверки не требуется.
+//
+// Режим --fix-links выполняет безопасную нормализацию связей: по умолчанию
+// dry-run, изменения в БД вносятся только с --fix-links-apply. Лог операций
+// before -> after пишется в отдельный файл (--fix-links-log).
 package main
 
 import (
@@ -27,6 +31,7 @@ import (
 	"loadmon/config"
 	"loadmon/grpcclient"
 	"loadmon/linksaudit"
+	"loadmon/linksfix"
 
 	"github.com/beego/beego/v2/client/orm"
 )
@@ -39,12 +44,21 @@ func main() {
 	checkLinks := flag.Bool("check-links", false, "проверить связи и дубли ServerSprRecords/ServerHardware/VMSprRecord и выйти")
 	checkLinksLog := flag.String("check-links-log", filepath.Join("logs", "metrics_saver_links.log"), "файл расширенного лога проверки связей")
 	checkLinksVerbose := flag.Bool("check-links-verbose", false, "писать в лог проверки каждую проверенную запись")
+	fixLinks := flag.Bool("fix-links", false, "выполнить безопасную нормализацию связей (по умолчанию предпросмотр)")
+	fixLinksApply := flag.Bool("fix-links-apply", false, "применить исправления --fix-links в БД (без флага — только предпросмотр)")
+	fixLinksLog := flag.String("fix-links-log", filepath.Join("logs", "metrics_saver_links_fix.log"), "файл лога нормализации связей before -> after")
 	flag.Parse()
 	if *prune && *once {
 		log.Fatalf("metrics_saver: режимы --prune и --once несовместимы")
 	}
 	if *checkLinks && (*prune || *once) {
 		log.Fatalf("metrics_saver: режим --check-links несовместим с --prune и --once")
+	}
+	if *fixLinks && (*prune || *once || *checkLinks) {
+		log.Fatalf("metrics_saver: режим --fix-links несовместим с --prune, --once и --check-links")
+	}
+	if *fixLinksApply && !*fixLinks {
+		log.Fatalf("metrics_saver: --fix-links-apply требует --fix-links")
 	}
 
 	ensureConfigPath()
@@ -73,6 +87,12 @@ func main() {
 	if *checkLinks {
 		if err := runCheckLinks(*checkLinksLog, *checkLinksVerbose); err != nil {
 			log.Fatalf("metrics_saver: проверка связей: %v", err)
+		}
+		return
+	}
+	if *fixLinks {
+		if err := runFixLinks(*fixLinksLog, *fixLinksApply); err != nil {
+			log.Fatalf("metrics_saver: нормализация связей: %v", err)
 		}
 		return
 	}
@@ -171,6 +191,43 @@ func runPrune() {
 	}
 	log.Printf("metrics_saver: обрезка завершена за %s, всего удалено строк: %d",
 		time.Since(start).Round(time.Millisecond), total)
+}
+
+// runFixLinks — безопасная нормализация связей. По умолчанию dry-run,
+// запись в БД выполняется только при apply=true.
+func runFixLinks(logPath string, apply bool) error {
+	absPath, err := filepath.Abs(logPath)
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(absPath), 0o755); err != nil {
+		return err
+	}
+	f, err := os.OpenFile(absPath, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+
+	logger := log.New(f, "", log.LstdFlags)
+	report, err := linksfix.Run(context.Background(), orm.NewOrm(), linksfix.Options{
+		Apply:  apply,
+		Logger: logger,
+	})
+	if err != nil {
+		logger.Printf("op=fix_run_error error=%q", err.Error())
+		return err
+	}
+	mode := "dry-run"
+	if apply {
+		mode = "apply"
+	}
+	log.Printf("metrics_saver: нормализация связей (%s) завершена: запланировано=%d, применено=%d, ошибок=%d, ручных=%d; отключено исторических ВМ=%d, перепривязано оборудования=%d, очищено ссылок оборудования=%d, заполнено обратных ссылок=%d, отвязано лишнего оборудования=%d, групп дублей ВМ=%d, помечено дублей ВМ=%d; лог: %s (run_id=%s)",
+		mode, report.Planned, report.Applied, report.Failed, report.Manual,
+		report.DeactivatedHistoricalVM, report.HardwareRelinked, report.HardwareTargetCleared,
+		report.HardwareBacklinkFilled, report.ExtraHardwareUnlinked, report.VMCardGroups, report.VMCardDemoted,
+		absPath, report.RunID)
+	return nil
 }
 
 // runCheckLinks — read-only аудит связей и дублей. Подробности пишутся в
