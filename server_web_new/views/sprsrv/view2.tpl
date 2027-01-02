@@ -838,11 +838,15 @@ document.addEventListener('DOMContentLoaded', function () {
                          models/models_add.go); раньше vcenter/dc/cluster брались из $record.VM
                          (догружается отдельным запросом только для ВМ), из-за чего у
                          гипервизоров эта информация не показывалась вовсе. Для остальных типов
-                         (физический сервер, внешнее облако) вторая строка не нужна и не выводится. -->
+                         (физический сервер, внешнее облако) вторая строка не нужна и не выводится.
+                         Для ВМ в ссылке показывается Name (имя ВМ в vSphere), а отличающийся
+                         NameFQDN (гостевое имя хоста, может совпадать у разных ВМ) - рядом
+                         в скобках, чтобы разные ВМ с одинаковым FQDN не выглядели дублями. -->
                     <div style="width:300px;" class="srv-name-cell {{if eq $record.S.Type 2}}text-success{{else if eq $record.S.Type 1}}text-danger{{end}}">
                         <div class="d-inline-flex align-items-center">
                             <svg class="bi power-led {{if eq $record.S.PowerState 1}}is-on{{else}}is-off{{end}}" aria-hidden="true" title="{{if eq $record.S.PowerState 1}}Включен{{else}}Выключен{{end}}"><use href="#power"></use></svg>
-                            <a href="/sprsrv/updatebase-tab/{{$record.S.Id}}" target="_blank" class="{{if eq $record.S.Type 2}}text-success{{else if eq $record.S.Type 1}}text-danger{{else if eq $record.S.Type 0}}link-body-emphasis{{end}}" title="Общие данные по серверу">{{$record.S.NameFQDN}}</a>
+                            <a href="/sprsrv/updatebase-tab/{{$record.S.Id}}" target="_blank" class="{{if eq $record.S.Type 2}}text-success{{else if eq $record.S.Type 1}}text-danger{{else if eq $record.S.Type 0}}link-body-emphasis{{end}}" title="Общие данные по серверу">{{if eq $record.S.Type 1}}{{if $record.S.Name}}{{$record.S.Name}}{{else}}{{$record.S.NameFQDN}}{{end}}{{else}}{{$record.S.NameFQDN}}{{end}}</a>
+                            {{if and (eq $record.S.Type 1) $record.S.Name $record.S.NameFQDN (ne $record.S.Name $record.S.NameFQDN)}}<span class="small text-muted ms-1" title="Гостевое имя хоста (NameFQDN)">({{$record.S.NameFQDN}})</span>{{end}}
                             {{if gt $record.Hardware.H.Id 0 }} ( sn:<a href="/sprsrv/hwconfedit-tab/{{$record.Hardware.H.Id}}" target="_blank" title="Конфигурация сервера">{{$record.Hardware.H.SerialNum}}</a> ){{end}}
                         </div>
                         {{if or (eq $record.S.Type 1) (eq $record.S.Type 2)}}{{if ne $record.S.Vcenter "" }}
