@@ -308,6 +308,7 @@
 <div class="hero-text mb-3">
     <h2>
         {{if .IsNew}}Новый сервер{{else}}Общие данные сервера{{if .ServerTitleName}} : {{.ServerTitleName}} {{if .ServerResourcesText}} ({{.ServerResourcesText}}){{end}}{{end}}{{end}}
+        {{if and (not .IsNew) .record.IsHostOutsideCluster}}<span class="badge text-bg-secondary align-middle ms-2" title="Гипервизор ESXi вне кластера vSphere">вне кластера</span>{{end}}
     </h2>
     {{if .flash.error}}
     <blockquote class="blockquote text-danger">{{.flash.error}}</blockquote>

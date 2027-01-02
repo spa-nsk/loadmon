@@ -1440,8 +1440,9 @@ func ImportServerSprFromHW(srvspr *models.ServerSprRecords, srv *oneview.Server)
 	}
 
 	isHypervisorNow := false
+	osIsESXi := serverRecordIsESXi(srvspr, srv)
 	if infra := vsphere.GetGlobalVMInfrastructure(); infra != nil {
-		if hs, ok := infra.HostBySNMapList.Get(srv.Identity.SerialNumber); ok && hs != nil {
+		if hs := findHostForOneViewServer(infra, srv, srvspr, osIsESXi || srvspr.Type == 2); hs != nil {
 			isHypervisorNow = true
 			srvspr.Type = 2
 			srvspr.Vcenter = hs.Vcenter
@@ -1450,7 +1451,7 @@ func ImportServerSprFromHW(srvspr *models.ServerSprRecords, srv *oneview.Server)
 			srvspr.ClusterId = hs.ClusterID
 		}
 	}
-	if !isHypervisorNow && srvspr.Type == 2 {
+	if !isHypervisorNow && srvspr.Type == 2 && !osIsESXi {
 		// передача владения - см. комментарий к функции выше
 		srvspr.Type = 0
 		srvspr.Vcenter = ""
@@ -1458,6 +1459,11 @@ func ImportServerSprFromHW(srvspr *models.ServerSprRecords, srv *oneview.Server)
 		srvspr.Cluster = ""
 		srvspr.ClusterId = ""
 		srvspr.OS = ""
+	}
+	if !isHypervisorNow && srvspr.Type == 0 && osIsESXi {
+		// ESXi вне vCenter/кластера: OneView подтверждает установленную ОС
+		// ESXi, поэтому это гипервизор, даже если хост не найден в vSphere.
+		srvspr.Type = 2
 	}
 
 	srvspr.CPUCount = float64(len(srv.Processors))
@@ -1531,8 +1537,9 @@ func ImportServerSprFromHWInfra(srvspr *models.ServerSprRecords, srv *oneview.Se
 	}
 
 	isHypervisorNow := false
+	osIsESXi := serverRecordIsESXi(srvspr, srv)
 	if infra != nil {
-		if hs, ok := infra.HostBySNMapList.Get(srv.Identity.SerialNumber); ok && hs != nil {
+		if hs := findHostForOneViewServer(infra, srv, srvspr, osIsESXi || srvspr.Type == 2); hs != nil {
 			isHypervisorNow = true
 			srvspr.Type = 2
 			srvspr.Vcenter = hs.Vcenter
@@ -1541,7 +1548,7 @@ func ImportServerSprFromHWInfra(srvspr *models.ServerSprRecords, srv *oneview.Se
 			srvspr.ClusterId = hs.ClusterID
 		}
 	}
-	if !isHypervisorNow && srvspr.Type == 2 {
+	if !isHypervisorNow && srvspr.Type == 2 && !osIsESXi {
 		// передача владения - см. комментарий к функции выше
 		srvspr.Type = 0
 		srvspr.Vcenter = ""
@@ -1549,6 +1556,11 @@ func ImportServerSprFromHWInfra(srvspr *models.ServerSprRecords, srv *oneview.Se
 		srvspr.Cluster = ""
 		srvspr.ClusterId = ""
 		srvspr.OS = ""
+	}
+	if !isHypervisorNow && srvspr.Type == 0 && osIsESXi {
+		// ESXi вне vCenter/кластера: OneView подтверждает установленную ОС
+		// ESXi, поэтому это гипервизор, даже если хост не найден в vSphere.
+		srvspr.Type = 2
 	}
 
 	srvspr.CPUCount = float64(len(srv.Processors))
