@@ -21,8 +21,8 @@ func TestServerRecordIsESXi(t *testing.T) {
 	if !serverRecordIsESXi(&models.ServerSprRecords{}, &oneview.Server{Identity: oneview.ServerIdentity{HostOsType: "VMware ESXi"}}) {
 		t.Fatal("ESXi в HostOsType OneView должен определяться как гипервизор")
 	}
-	if serverRecordIsESXi(&models.ServerSprRecords{OS: "VMware ESXi 7.0.3"}, &oneview.Server{Identity: oneview.ServerIdentity{OperatingSystem: "Windows Server 2022"}}) {
-		t.Fatal("актуальная ОС OneView не ESXi должна иметь приоритет над старой ОС записи")
+	if !serverRecordIsESXi(&models.ServerSprRecords{OS: "VMware ESXi 7.0.3"}, &oneview.Server{Identity: oneview.ServerIdentity{OperatingSystem: "Windows Server 2022"}}) {
+		t.Fatal("сохранённая ОС VMware должна иметь приоритет над OneView")
 	}
 	if !serverRecordIsESXi(&models.ServerSprRecords{OS: "VMware ESXi 7.0.3"}, &oneview.Server{Identity: oneview.ServerIdentity{HostOsType: "12"}}) {
 		t.Fatal("числовой код типа ОС OneView не должен перекрывать сохранённую ESXi")
@@ -80,11 +80,15 @@ func TestImportServerSprFromHWInfraFindsStandaloneHostByName(t *testing.T) {
 
 	rec := models.ServerSprRecords{Type: 0, Name: "esxi-perftest-04", NameFQDN: "esxi-perftest-04.global.bcs"}
 	srv := &oneview.Server{Identity: oneview.ServerIdentity{
-		SerialNumber: "other-sn", OperatingSystem: "VMware ESXi 7.0.3",
+		SerialNumber: "other-sn", OperatingSystem: "Not specified",
 	}}
+	host.ProductFullName = "VMware ESXi 8.0.3 build-test"
 	ImportServerSprFromHWInfra(&rec, srv, infra)
 	if rec.Type != 2 || rec.Vcenter != "vc-perf" || rec.Datacenter != "dc-perf" {
 		t.Fatalf("хост не найден/не заполнен по имени: type=%d vc=%q dc=%q cluster=%q", rec.Type, rec.Vcenter, rec.Datacenter, rec.Cluster)
+	}
+	if rec.OS != host.ProductFullName {
+		t.Fatalf("ОС VMware должна иметь приоритет над OneView: got %q", rec.OS)
 	}
 }
 
@@ -127,15 +131,15 @@ func TestReconcileServerSprRecordSetsHypervisorFromOneViewOS(t *testing.T) {
 
 func TestImportServerSprFromHWInfraKeepsType2WhenOneViewOSUnknown(t *testing.T) {
 	rec := models.ServerSprRecords{Type: 2, OS: "VMware ESXi 8.0.3", Vcenter: "vc", Datacenter: "dc", Cluster: "cl"}
-	srv := &oneview.Server{Identity: oneview.ServerIdentity{OperatingSystem: "Unknown"}}
+	srv := &oneview.Server{Identity: oneview.ServerIdentity{OperatingSystem: "Not specified"}}
 	ImportServerSprFromHWInfra(&rec, srv, nil)
-	if rec.Type != 2 || rec.Vcenter != "vc" || rec.Datacenter != "dc" || rec.Cluster != "cl" {
-		t.Fatalf("ESXi не должен демотироваться без явной не-ESXi ОС: type=%d vc=%q dc=%q cl=%q", rec.Type, rec.Vcenter, rec.Datacenter, rec.Cluster)
+	if rec.Type != 2 || rec.Vcenter != "vc" || rec.Datacenter != "dc" || rec.Cluster != "cl" || rec.OS != "VMware ESXi 8.0.3" {
+		t.Fatalf("ESXi/его ОС не должны затираться неизвестной ОС OneView: type=%d vc=%q dc=%q cl=%q os=%q", rec.Type, rec.Vcenter, rec.Datacenter, rec.Cluster, rec.OS)
 	}
 }
 
-func TestImportServerSprFromHWInfraDemotesWhenOneViewOSExplicitlyNonESXi(t *testing.T) {
-	rec := models.ServerSprRecords{Type: 2, OS: "VMware ESXi 8.0.3", Vcenter: "vc", Datacenter: "dc", Cluster: "cl"}
+func TestImportServerSprFromHWInfraDemotesWhenOSExplicitlyNonESXi(t *testing.T) {
+	rec := models.ServerSprRecords{Type: 2, OS: "Windows Server 2022", Vcenter: "vc", Datacenter: "dc", Cluster: "cl"}
 	srv := &oneview.Server{Identity: oneview.ServerIdentity{OperatingSystem: "Windows Server 2022"}}
 	ImportServerSprFromHWInfra(&rec, srv, nil)
 	if rec.Type != 0 {
