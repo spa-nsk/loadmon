@@ -218,7 +218,7 @@ func loadServerStateSources(o orm.Ormer) *serverStateSources {
 		}
 	}
 	var hws []*models.ServerHardware
-	if _, err := o.QueryTable(new(models.ServerHardware)).All(&hws, "Id", "PowerState", "Active", "TimeActiveState", "ActivatorUser", "TimeDeActiveState", "DeActivatorUser", "SourceUpdateType"); err != nil {
+	if _, err := o.QueryTable(new(models.ServerHardware)).All(&hws, "Id", "PowerState", "Active", "TimeActiveState", "ActivatorUser", "TimeDeActiveState", "DeActivatorUser", "SourceUpdateType", "SourceUpdate"); err != nil {
 		log.Println("serverstate: чтение server_hardware:", err)
 	}
 	for _, h := range hws {

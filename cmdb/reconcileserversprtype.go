@@ -165,6 +165,9 @@ func reconcileServerSprRecord(o orm.Ormer, src *serverStateSources, srv *models.
 		switch expectedType {
 		case 2:
 			fields = appendHypervisorFields(srv, ev.host, fields)
+			if ev.host == nil {
+				fields = appendPlacementFromHardwareSource(srv, src.hw[srv.HWSprId], fields)
+			}
 		case 1:
 			fields = appendVMFields(srv, vmPlacementFrom(ev), fields)
 		case 0:
@@ -335,6 +338,41 @@ func appendHypervisorFields(srv *models.ServerSprRecords, host *vsphere.HostInfo
 	if host.ProductFullName != "" && srv.OS != host.ProductFullName {
 		srv.OS = host.ProductFullName
 		fields = append(fields, "OS")
+	}
+	return fields
+}
+
+// appendPlacementFromHardwareSource восстанавливает последнее известное
+// размещение гипервизора из ServerHardware.SourceUpdate формата
+// "Vmware <vcenter> <datacenter> <cluster>", если живой хост в локальном пуле
+// vSphere сейчас не найден, а поля ServerSprRecords пусты. Используется
+// только как fallback сохранения данных после сбоя/несовпадения lookup;
+// заполняет только пустые поля. Если строка не соответствует формату
+// (например, содержит пробелы в именах или заглушки NoDatacenter/NoCluster) —
+// ничего не меняет.
+func appendPlacementFromHardwareSource(srv *models.ServerSprRecords, hw *models.ServerHardware, fields []string) []string {
+	if srv == nil || hw == nil {
+		return fields
+	}
+	src := strings.TrimSpace(hw.SourceUpdate)
+	if !strings.HasPrefix(src, "Vmware ") {
+		return fields
+	}
+	parts := strings.Fields(strings.TrimSpace(strings.TrimPrefix(src, "Vmware ")))
+	if len(parts) != 3 {
+		return fields
+	}
+	if strings.TrimSpace(srv.Vcenter) == "" && parts[0] != "" {
+		srv.Vcenter = parts[0]
+		fields = append(fields, "Vcenter")
+	}
+	if strings.TrimSpace(srv.Datacenter) == "" && parts[1] != "" {
+		srv.Datacenter = parts[1]
+		fields = append(fields, "Datacenter")
+	}
+	if strings.TrimSpace(srv.Cluster) == "" && parts[2] != "" {
+		srv.Cluster = parts[2]
+		fields = append(fields, "Cluster")
 	}
 	return fields
 }

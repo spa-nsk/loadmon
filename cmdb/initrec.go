@@ -1451,8 +1451,13 @@ func ImportServerSprFromHW(srvspr *models.ServerSprRecords, srv *oneview.Server)
 			srvspr.ClusterId = hs.ClusterID
 		}
 	}
-	if !isHypervisorNow && srvspr.Type == 2 && !osIsESXi {
-		// передача владения - см. комментарий к функции выше
+	if !isHypervisorNow && srvspr.Type == 2 && oneviewServerExplicitlyNonESXi(srv) {
+		// передача владения - см. комментарий к функции выше. Демотируем
+		// только при явной не-ESXi ОС в OneView: отсутствие хоста в
+		// локальном пуле vCenter/несовпадение серийника само по себе не
+		// доказывает смену роли и раньше массово затирало корректные
+		// карточки ESXi-хостов (Type=0, пустые Vcenter/Datacenter/Cluster,
+		// в т.ч. обычных хостов в кластерах).
 		srvspr.Type = 0
 		srvspr.Vcenter = ""
 		srvspr.Datacenter = ""
@@ -1461,8 +1466,9 @@ func ImportServerSprFromHW(srvspr *models.ServerSprRecords, srv *oneview.Server)
 		srvspr.OS = ""
 	}
 	if !isHypervisorNow && srvspr.Type == 0 && osIsESXi {
-		// ESXi вне vCenter/кластера: OneView подтверждает установленную ОС
-		// ESXi, поэтому это гипервизор, даже если хост не найден в vSphere.
+		// ESXi, не найденный в локальном пуле vSphere (одиночный хост,
+		// несовпадение серийника/имени или временная недоступность vCenter):
+		// OneView/сохранённая ОС подтверждает ESXi, поэтому это гипервизор.
 		srvspr.Type = 2
 	}
 
@@ -1548,8 +1554,13 @@ func ImportServerSprFromHWInfra(srvspr *models.ServerSprRecords, srv *oneview.Se
 			srvspr.ClusterId = hs.ClusterID
 		}
 	}
-	if !isHypervisorNow && srvspr.Type == 2 && !osIsESXi {
-		// передача владения - см. комментарий к функции выше
+	if !isHypervisorNow && srvspr.Type == 2 && oneviewServerExplicitlyNonESXi(srv) {
+		// передача владения - см. комментарий к функции выше. Демотируем
+		// только при явной не-ESXi ОС в OneView: отсутствие хоста в
+		// локальном пуле vCenter/несовпадение серийника само по себе не
+		// доказывает смену роли и раньше массово затирало корректные
+		// карточки ESXi-хостов (Type=0, пустые Vcenter/Datacenter/Cluster,
+		// в т.ч. обычных хостов в кластерах).
 		srvspr.Type = 0
 		srvspr.Vcenter = ""
 		srvspr.Datacenter = ""
@@ -1558,8 +1569,9 @@ func ImportServerSprFromHWInfra(srvspr *models.ServerSprRecords, srv *oneview.Se
 		srvspr.OS = ""
 	}
 	if !isHypervisorNow && srvspr.Type == 0 && osIsESXi {
-		// ESXi вне vCenter/кластера: OneView подтверждает установленную ОС
-		// ESXi, поэтому это гипервизор, даже если хост не найден в vSphere.
+		// ESXi, не найденный в локальном пуле vSphere (одиночный хост,
+		// несовпадение серийника/имени или временная недоступность vCenter):
+		// OneView/сохранённая ОС подтверждает ESXi, поэтому это гипервизор.
 		srvspr.Type = 2
 	}
 
