@@ -153,6 +153,10 @@ func reconcileServerSprRecord(o orm.Ormer, src *serverStateSources, srv *models.
 			expectedType = 2
 		case ev.vm != nil:
 			expectedType = 1
+		case srv.Type == 2 && ev.ovSrv != nil && !serverRecordExplicitlyNonESXi(srv, ev.ovSrv):
+			// Type=2 без подтверждённой не-ESXi ОС не демотируем по одному
+			// отсутствию хоста в локальном пуле vCenter.
+			expectedType = 2
 		case srv.Type != 1 && serverRecordIsESXi(srv, ev.ovSrv):
 			expectedType = 2
 		case ev.ovSrv != nil:

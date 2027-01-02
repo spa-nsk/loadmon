@@ -1447,6 +1447,7 @@ func ImportServerSprFromHW(srvspr *models.ServerSprRecords, srv *oneview.Server)
 
 	isHypervisorNow := false
 	osIsESXi := serverRecordIsESXi(srvspr, srv)
+	osExplicitNonESXi := serverRecordExplicitlyNonESXi(srvspr, srv)
 	if infra := vsphere.GetGlobalVMInfrastructure(); infra != nil {
 		if hs := findHostForOneViewServer(infra, srv, srvspr, srvspr.Type != 1); hs != nil {
 			isHypervisorNow = true
@@ -1462,7 +1463,7 @@ func ImportServerSprFromHW(srvspr *models.ServerSprRecords, srv *oneview.Server)
 			}
 		}
 	}
-	if !isHypervisorNow && srvspr.Type == 2 && !osIsESXi {
+	if !isHypervisorNow && srvspr.Type == 2 && osExplicitNonESXi {
 		// передача владения - см. комментарий к функции выше. Роль
 		// определяется по сохранённой ОС VMware (OneView - только fallback),
 		// а OneView-импорт не должен пустой/неизвестной ОС затирать
@@ -1558,6 +1559,7 @@ func ImportServerSprFromHWInfra(srvspr *models.ServerSprRecords, srv *oneview.Se
 
 	isHypervisorNow := false
 	osIsESXi := serverRecordIsESXi(srvspr, srv)
+	osExplicitNonESXi := serverRecordExplicitlyNonESXi(srvspr, srv)
 	if infra != nil {
 		if hs := findHostForOneViewServer(infra, srv, srvspr, srvspr.Type != 1); hs != nil {
 			isHypervisorNow = true
@@ -1573,7 +1575,7 @@ func ImportServerSprFromHWInfra(srvspr *models.ServerSprRecords, srv *oneview.Se
 			}
 		}
 	}
-	if !isHypervisorNow && srvspr.Type == 2 && !osIsESXi {
+	if !isHypervisorNow && srvspr.Type == 2 && osExplicitNonESXi {
 		// передача владения - см. комментарий к функции выше. Роль
 		// определяется по сохранённой ОС VMware (OneView - только fallback),
 		// а OneView-импорт не должен пустой/неизвестной ОС затирать
