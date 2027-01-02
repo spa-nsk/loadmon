@@ -1367,6 +1367,36 @@ func (u *ServerSprRecords) TableIndex() [][]string {
 	}
 }
 
+// IsHostOutsideCluster сообщает, что это гипервизор ESXi вне кластера vSphere.
+// В vSphere у отдельного хоста нет кластера: в пуле у него Cluster либо пуст
+// (родитель не определён), либо равен имени хоста (ComputeResource одиночного
+// хоста). Такие записи должны иметь Type=2 и пометку «вне кластера», даже если
+// поля Vcenter/Datacenter/Cluster заполнены не полностью.
+func (a ServerSprRecords) IsHostOutsideCluster() bool {
+	if a.Type != 2 {
+		return false
+	}
+	cluster := strings.TrimSpace(a.Cluster)
+	if cluster == "" {
+		return true
+	}
+	name := strings.TrimSpace(a.Name)
+	if name != "" && strings.EqualFold(cluster, name) {
+		return true
+	}
+	fqdn := strings.TrimSpace(a.NameFQDN)
+	if fqdn == "" {
+		return false
+	}
+	if strings.EqualFold(cluster, fqdn) {
+		return true
+	}
+	if i := strings.Index(fqdn, "."); i > 0 && strings.EqualFold(cluster, fqdn[:i]) {
+		return true
+	}
+	return false
+}
+
 // TableName возвращает имя таблицы БД для модели ServerSprRecordsArch (используется beego ORM).
 func (a *ServerSprRecordsArch) TableName() string {
 	return "server_spr_records_arch"

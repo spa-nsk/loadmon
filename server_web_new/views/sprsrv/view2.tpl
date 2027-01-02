@@ -857,13 +857,14 @@ document.addEventListener('DOMContentLoaded', function () {
                              (controllers/sprsrvclusterperfperiod.go, ClusterRecord/ClusterPerf),
                              реализованный по тому же принципу, что и /sprsrv/vmperfperiod для ВМ. -->
                         <a href="/sprsrv/clusterperfperiod/{{$record.S.Vcenter}}/{{$record.S.Datacenter}}/{{$record.S.Cluster}}" target="_blank" title="Загрузка кластера за период" class="text-success">{{$record.S.Vcenter}} / {{$record.S.Datacenter}} / {{$record.S.Cluster}}</a>
-                        {{end}}{{end}}
+                        {{end}}{{if and (eq $record.S.Type 2) $record.S.IsHostOutsideCluster}}<span class="badge text-bg-secondary ms-1" title="Гипервизор ESXi вне кластера vSphere">вне кластера</span>{{end}}{{end}}
                     </div>
                     {{else}}
                     <div style="width:300px;" class="srv-name-cell text-body-secondary">
                         <div class="d-inline-flex align-items-center">
                             <svg class="bi power-led {{if eq $record.S.PowerState 1}}is-on{{else}}is-off{{end}}" aria-hidden="true" title="{{if eq $record.S.PowerState 1}}Включен{{else}}Выключен{{end}}"><use href="#power"></use></svg>
                             <a href="/sprsrv/updatebase-tab/{{$record.S.Id}}" target="_blank" title="Общие данные по серверу">{{$record.S.Name}}</a>
+                            {{if and (eq $record.S.Type 2) $record.S.IsHostOutsideCluster}}<span class="badge text-bg-secondary ms-1" title="Гипервизор ESXi вне кластера vSphere">вне кластера</span>{{end}}
                             {{if gt $record.Hardware.H.Id 0 }} ( sn:<a href="/sprsrv/hwconfedit-tab/{{$record.Hardware.H.Id}}" target="_blank" title="Конфигурация сервера">{{$record.Hardware.H.SerialNum}}</a> ){{end}}
                         </div>
                         {{if or (eq $record.S.Type 1) (eq $record.S.Type 2)}}{{if ne $record.S.Vcenter "" }}

@@ -153,6 +153,8 @@ func reconcileServerSprRecord(o orm.Ormer, src *serverStateSources, srv *models.
 			expectedType = 2
 		case ev.vm != nil:
 			expectedType = 1
+		case srv.Type != 1 && serverRecordIsESXi(srv, ev.ovSrv):
+			expectedType = 2
 		case ev.ovSrv != nil:
 			expectedType = 0
 		}
