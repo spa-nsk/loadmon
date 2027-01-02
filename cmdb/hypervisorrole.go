@@ -10,37 +10,24 @@ import (
 )
 
 // serverRecordIsESXi сообщает, что запись сервера описывает гипервизор ESXi.
-// Основной источник - актуальные данные HP OneView (OperatingSystem /
-// HostOsType): если OneView уже сообщает другую ОС, устаревшее значение
-// ServerSprRecords.OS не должно удерживать роль гипервизора. Если OneView не
-// заполнил ОС, используется сохранённая ОС записи - это важно для
-// standalone-хостов, которых нет в опрашиваемом vCenter.
+// Приоритет у данных VMware: сохранённая ServerSprRecords.OS обновляется из
+// vSphere (ProductFullName), а OneView часто отдаёт пустую/Unknown/кодовую ОС.
+// Поэтому OneView OperatingSystem/HostOsType используется только как fallback,
+// если сохранённая ОС записи пустая или неизвестная. Это не даёт устаревшей/
+// пустой ОС OneView перевести гипервизор в физический сервер и стереть его
+// размещение.
 func serverRecordIsESXi(srv *models.ServerSprRecords, ov *oneview.Server) bool {
+	if srv != nil {
+		if osName := meaningfulServerOS(srv.OS); osName != "" {
+			return strings.Contains(strings.ToUpper(osName), "ESXI")
+		}
+	}
 	if ov != nil {
 		for _, osName := range []string{ov.Identity.OperatingSystem, ov.Identity.HostOsType} {
 			osName = meaningfulServerOS(osName)
 			if osName != "" {
 				return strings.Contains(strings.ToUpper(osName), "ESXI")
 			}
-		}
-	}
-	return srv != nil && CheckHypervisorOS(srv)
-}
-
-// oneviewServerExplicitlyNonESXi сообщает, что OneView прямо сообщает
-// не-ESXi ОС. Только в этом случае допустима демоция гипервизора в
-// физический сервер: пустая/Unknown/числовая ОС OneView не является
-// доказательством смены роли и не должна приводить к очистке Type и
-// размещения (иначе OneView-импорт затирает корректные карточки хостов,
-// которые не нашлись в локальном пуле vCenter по серийнику).
-func oneviewServerExplicitlyNonESXi(srv *oneview.Server) bool {
-	if srv == nil {
-		return false
-	}
-	for _, osName := range []string{srv.Identity.OperatingSystem, srv.Identity.HostOsType} {
-		osName = meaningfulServerOS(osName)
-		if osName != "" {
-			return !strings.Contains(strings.ToUpper(osName), "ESXI")
 		}
 	}
 	return false
@@ -55,7 +42,8 @@ func meaningfulServerOS(value string) string {
 		return ""
 	}
 	switch strings.ToLower(value) {
-	case "unknown", "other", "unspecified", "not specified", "n/a", "none":
+	case "unknown", "other", "unspecified", "not specified", "not available", "n/a", "none", "no os",
+		"не указано", "неизвестно", "не определено", "не определен", "нет данных", "не применимо":
 		return ""
 	}
 	numeric := true

@@ -1424,16 +1424,22 @@ func ImportHWSprRecordWithBlade(o orm.QueryExecutor, h *models.ServerHardware, s
 // (vsphere.GetGlobalVMInfrastructure().HostBySNMapList - cmdb выполняется в
 // процессе metrics_grpc и имеет прямой доступ к пулу, поэтому используется
 // он напрямую, а не grpcclient, см. kontext/01-architecture.md).
-//   - Хост НАЙДЕН по серийному номеру - сервер сейчас является гипервизором:
-//     Type=2, Vcenter/Datacenter/Cluster/ClusterId обновляются данными из
-//     vSphere, OS не трогаем (её актуализирует сторона vSphere, см.
-//     cmdb.UpdateHWHostInfo).
+//   - Хост НАЙДЕН по серийному номеру/виртуальному серийнику/имени - сервер
+//     сейчас является гипервизором: Type=2, Vcenter/Datacenter/Cluster/
+//     ClusterId и OS обновляются данными из vSphere (приоритет VMware над
+//     OneView; OneView-ОС не перетирает ОС гипервизора).
 //   - Хост НЕ найден, но в записи ранее было Type==2 - "передача владения":
 //     оборудование больше не гипервизор (либо переустановлено под другую
 //     роль, либо снято с учёта вместе с vCenter/кластером) - демотируем
 //     запись обратно в Type=0 (физический сервер) и очищаем
 //     Vcenter/Datacenter/Cluster/ClusterId/OS, чтобы дальше по функции OS
 //     заполнилась уже из данных OneView, а не осталась зависшей на "esxi".
+//
+// ОС/тип/размещение гипервизора: приоритет у VMware. Сохранённая
+// ServerSprRecords.OS (её обновляет сторона vSphere) важнее ОС OneView;
+// OneView OperatingSystem/HostOsType используется только как fallback при
+// пустой/неизвестной сохранённой ОС. Пустая/Unknown/«не указано» ОС OneView
+// не должна затирать ОС и переводить Type=2 в Type=0.
 func ImportServerSprFromHW(srvspr *models.ServerSprRecords, srv *oneview.Server) {
 	if srvspr == nil || srv == nil {
 		return
@@ -1442,22 +1448,25 @@ func ImportServerSprFromHW(srvspr *models.ServerSprRecords, srv *oneview.Server)
 	isHypervisorNow := false
 	osIsESXi := serverRecordIsESXi(srvspr, srv)
 	if infra := vsphere.GetGlobalVMInfrastructure(); infra != nil {
-		if hs := findHostForOneViewServer(infra, srv, srvspr, osIsESXi || srvspr.Type == 2); hs != nil {
+		if hs := findHostForOneViewServer(infra, srv, srvspr, srvspr.Type != 1); hs != nil {
 			isHypervisorNow = true
 			srvspr.Type = 2
 			srvspr.Vcenter = hs.Vcenter
 			srvspr.Datacenter = hs.Datacenter
 			srvspr.Cluster = hs.Cluster
 			srvspr.ClusterId = hs.ClusterID
+			if strings.TrimSpace(hs.ProductFullName) != "" {
+				// ОС/тип/размещение гипервизора приоритетно берутся из VMware;
+				// OneView не должен перетирать их пустой/неизвестной ОС.
+				srvspr.OS = hs.ProductFullName
+			}
 		}
 	}
-	if !isHypervisorNow && srvspr.Type == 2 && oneviewServerExplicitlyNonESXi(srv) {
-		// передача владения - см. комментарий к функции выше. Демотируем
-		// только при явной не-ESXi ОС в OneView: отсутствие хоста в
-		// локальном пуле vCenter/несовпадение серийника само по себе не
-		// доказывает смену роли и раньше массово затирало корректные
-		// карточки ESXi-хостов (Type=0, пустые Vcenter/Datacenter/Cluster,
-		// в т.ч. обычных хостов в кластерах).
+	if !isHypervisorNow && srvspr.Type == 2 && !osIsESXi {
+		// передача владения - см. комментарий к функции выше. Роль
+		// определяется по сохранённой ОС VMware (OneView - только fallback),
+		// а OneView-импорт не должен пустой/неизвестной ОС затирать
+		// корректные карточки ESXi-хостов (Type=0, пустые placement-поля).
 		srvspr.Type = 0
 		srvspr.Vcenter = ""
 		srvspr.Datacenter = ""
@@ -1468,7 +1477,8 @@ func ImportServerSprFromHW(srvspr *models.ServerSprRecords, srv *oneview.Server)
 	if !isHypervisorNow && srvspr.Type == 0 && osIsESXi {
 		// ESXi, не найденный в локальном пуле vSphere (одиночный хост,
 		// несовпадение серийника/имени или временная недоступность vCenter):
-		// OneView/сохранённая ОС подтверждает ESXi, поэтому это гипервизор.
+		// сохранённая ОС VMware (OneView — только fallback при пустой ОС)
+		// подтверждает ESXi, поэтому это гипервизор.
 		srvspr.Type = 2
 	}
 
@@ -1497,10 +1507,12 @@ func ImportServerSprFromHW(srvspr *models.ServerSprRecords, srv *oneview.Server)
 	}
 
 	if !isHypervisorNow {
-		if srv.Identity.OperatingSystem == "" || srv.Identity.OperatingSystem == "Unknown" {
-			//srvspr.OS = "" не трогаем данные введенные руками
-		} else {
-			srvspr.OS = srv.Identity.OperatingSystem
+		// OneView часто отдаёт пустую/Unknown/«не указано» ОС; такие значения
+		// не должны перетирать ОС, сохранённую из VMware. Значимое значение
+		// OneView используем как fallback (для физических серверов и когда
+		// ОС записи ещё не заполнена).
+		if osName := meaningfulServerOS(srv.Identity.OperatingSystem); osName != "" {
+			srvspr.OS = osName
 		}
 	}
 	//else: гипервизор - OS обновляется по данным vSphere в другом месте (cmdb.UpdateHWHostInfo), OneView здесь её не трогает.
@@ -1537,6 +1549,8 @@ func ImportServerSprFromHW(srvspr *models.ServerSprRecords, srv *oneview.Server)
 // функции и намеренно ДО блока "if srvspr.Type == 0 { ... }" и блока
 // заполнения OS - оба этих блока читают уже актуализированное здесь же
 // значение srvspr.Type. Перестановка блоков между собой изменит поведение.
+// Приоритет ОС/типа/размещения тот же: VMware выше OneView; пустая/
+// Unknown/«не указано» ОС OneView не затирает сохранённую ОС VMware.
 func ImportServerSprFromHWInfra(srvspr *models.ServerSprRecords, srv *oneview.Server, infra *vsphere.VMInfrastructure) {
 	if srvspr == nil || srv == nil {
 		return
@@ -1545,22 +1559,25 @@ func ImportServerSprFromHWInfra(srvspr *models.ServerSprRecords, srv *oneview.Se
 	isHypervisorNow := false
 	osIsESXi := serverRecordIsESXi(srvspr, srv)
 	if infra != nil {
-		if hs := findHostForOneViewServer(infra, srv, srvspr, osIsESXi || srvspr.Type == 2); hs != nil {
+		if hs := findHostForOneViewServer(infra, srv, srvspr, srvspr.Type != 1); hs != nil {
 			isHypervisorNow = true
 			srvspr.Type = 2
 			srvspr.Vcenter = hs.Vcenter
 			srvspr.Datacenter = hs.Datacenter
 			srvspr.Cluster = hs.Cluster
 			srvspr.ClusterId = hs.ClusterID
+			if strings.TrimSpace(hs.ProductFullName) != "" {
+				// ОС/тип/размещение гипервизора приоритетно берутся из VMware;
+				// OneView не должен перетирать их пустой/неизвестной ОС.
+				srvspr.OS = hs.ProductFullName
+			}
 		}
 	}
-	if !isHypervisorNow && srvspr.Type == 2 && oneviewServerExplicitlyNonESXi(srv) {
-		// передача владения - см. комментарий к функции выше. Демотируем
-		// только при явной не-ESXi ОС в OneView: отсутствие хоста в
-		// локальном пуле vCenter/несовпадение серийника само по себе не
-		// доказывает смену роли и раньше массово затирало корректные
-		// карточки ESXi-хостов (Type=0, пустые Vcenter/Datacenter/Cluster,
-		// в т.ч. обычных хостов в кластерах).
+	if !isHypervisorNow && srvspr.Type == 2 && !osIsESXi {
+		// передача владения - см. комментарий к функции выше. Роль
+		// определяется по сохранённой ОС VMware (OneView - только fallback),
+		// а OneView-импорт не должен пустой/неизвестной ОС затирать
+		// корректные карточки ESXi-хостов (Type=0, пустые placement-поля).
 		srvspr.Type = 0
 		srvspr.Vcenter = ""
 		srvspr.Datacenter = ""
@@ -1571,7 +1588,8 @@ func ImportServerSprFromHWInfra(srvspr *models.ServerSprRecords, srv *oneview.Se
 	if !isHypervisorNow && srvspr.Type == 0 && osIsESXi {
 		// ESXi, не найденный в локальном пуле vSphere (одиночный хост,
 		// несовпадение серийника/имени или временная недоступность vCenter):
-		// OneView/сохранённая ОС подтверждает ESXi, поэтому это гипервизор.
+		// сохранённая ОС VMware (OneView — только fallback при пустой ОС)
+		// подтверждает ESXi, поэтому это гипервизор.
 		srvspr.Type = 2
 	}
 
@@ -1600,10 +1618,12 @@ func ImportServerSprFromHWInfra(srvspr *models.ServerSprRecords, srv *oneview.Se
 	}
 
 	if !isHypervisorNow {
-		if srv.Identity.OperatingSystem == "" || srv.Identity.OperatingSystem == "Unknown" {
-			//srvspr.OS = "" не трогаем данные введенные руками
-		} else {
-			srvspr.OS = srv.Identity.OperatingSystem
+		// OneView часто отдаёт пустую/Unknown/«не указано» ОС; такие значения
+		// не должны перетирать ОС, сохранённую из VMware. Значимое значение
+		// OneView используем как fallback (для физических серверов и когда
+		// ОС записи ещё не заполнена).
+		if osName := meaningfulServerOS(srv.Identity.OperatingSystem); osName != "" {
+			srvspr.OS = osName
 		}
 	}
 	//else: гипервизор - OS обновляется по данным vSphere в другом месте (cmdb.UpdateHWHostInfo), OneView здесь её не трогает.
