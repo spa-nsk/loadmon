@@ -24,6 +24,9 @@ func TestServerRecordIsESXi(t *testing.T) {
 	if serverRecordIsESXi(&models.ServerSprRecords{OS: "VMware ESXi 7.0.3"}, &oneview.Server{Identity: oneview.ServerIdentity{OperatingSystem: "Windows Server 2022"}}) {
 		t.Fatal("актуальная ОС OneView не ESXi должна иметь приоритет над старой ОС записи")
 	}
+	if !serverRecordIsESXi(&models.ServerSprRecords{OS: "VMware ESXi 7.0.3"}, &oneview.Server{Identity: oneview.ServerIdentity{HostOsType: "12"}}) {
+		t.Fatal("числовой код типа ОС OneView не должен перекрывать сохранённую ESXi")
+	}
 	if serverRecordIsESXi(&models.ServerSprRecords{OS: "Windows Server 2022"}, nil) {
 		t.Fatal("обычная ОС не должна определяться как ESXi")
 	}
@@ -119,5 +122,83 @@ func TestReconcileServerSprRecordSetsHypervisorFromOneViewOS(t *testing.T) {
 	}
 	if got.Type != 2 {
 		t.Fatalf("Type=%d, ожидалось 2 после reconcile ESXi из OneView", got.Type)
+	}
+}
+
+func TestImportServerSprFromHWInfraKeepsType2WhenOneViewOSUnknown(t *testing.T) {
+	rec := models.ServerSprRecords{Type: 2, OS: "VMware ESXi 8.0.3", Vcenter: "vc", Datacenter: "dc", Cluster: "cl"}
+	srv := &oneview.Server{Identity: oneview.ServerIdentity{OperatingSystem: "Unknown"}}
+	ImportServerSprFromHWInfra(&rec, srv, nil)
+	if rec.Type != 2 || rec.Vcenter != "vc" || rec.Datacenter != "dc" || rec.Cluster != "cl" {
+		t.Fatalf("ESXi не должен демотироваться без явной не-ESXi ОС: type=%d vc=%q dc=%q cl=%q", rec.Type, rec.Vcenter, rec.Datacenter, rec.Cluster)
+	}
+}
+
+func TestImportServerSprFromHWInfraDemotesWhenOneViewOSExplicitlyNonESXi(t *testing.T) {
+	rec := models.ServerSprRecords{Type: 2, OS: "VMware ESXi 8.0.3", Vcenter: "vc", Datacenter: "dc", Cluster: "cl"}
+	srv := &oneview.Server{Identity: oneview.ServerIdentity{OperatingSystem: "Windows Server 2022"}}
+	ImportServerSprFromHWInfra(&rec, srv, nil)
+	if rec.Type != 0 {
+		t.Fatalf("Type=%d, ожидалось 0 при явной не-ESXi ОС OneView", rec.Type)
+	}
+	if rec.Vcenter != "" || rec.Datacenter != "" || rec.Cluster != "" {
+		t.Fatalf("размещение должно очищаться при смене роли: %q %q %q", rec.Vcenter, rec.Datacenter, rec.Cluster)
+	}
+}
+
+func TestAppendPlacementFromHardwareSource(t *testing.T) {
+	rec := models.ServerSprRecords{}
+	fields := appendPlacementFromHardwareSource(&rec, &models.ServerHardware{
+		SourceUpdate: "Vmware s-msk01-msvc01.global.bcs MSKM1-MS CL-MSK1-MS-PROD-01",
+	}, nil)
+	if rec.Vcenter != "s-msk01-msvc01.global.bcs" || rec.Datacenter != "MSKM1-MS" || rec.Cluster != "CL-MSK1-MS-PROD-01" {
+		t.Fatalf("размещение не восстановлено: %q %q %q", rec.Vcenter, rec.Datacenter, rec.Cluster)
+	}
+	if len(fields) != 3 {
+		t.Fatalf("поля обновления=%v, ожидалось 3", fields)
+	}
+	// Поля с пробелами/заглушками не разбираем: лучше не заполнить, чем заполнить неверно.
+	rec = models.ServerSprRecords{}
+	appendPlacementFromHardwareSource(&rec, &models.ServerHardware{
+		SourceUpdate: "Vmware vc (датацентр не определён) (кластер не определён)",
+	}, nil)
+	if rec.Vcenter != "" || rec.Datacenter != "" || rec.Cluster != "" {
+		t.Fatalf("неоднозначный SourceUpdate не должен заполняться: %q %q %q", rec.Vcenter, rec.Datacenter, rec.Cluster)
+	}
+}
+
+func TestReconcileServerSprRecordRestoresESXiAndPlacementFromHardwareSource(t *testing.T) {
+	setupVMRenameDB(t)
+	o := orm.NewOrm()
+	rec := &models.ServerSprRecords{
+		Name: "esxi-m1ms-03", NameFQDN: "esxi-m1ms-03.global.bcs",
+		Type: 0, Stat: 1, Active: 1, OS: "VMware ESXi 8.0.3", HWSprId: 777,
+		Time_Mfy: time.Now(),
+	}
+	id, err := o.Insert(rec)
+	if err != nil {
+		t.Fatalf("вставка server_spr_records: %v", err)
+	}
+	rec.Id = id
+	src := &serverStateSources{
+		localVC: map[string]bool{}, syncedVC: map[string]bool{},
+		vmSpr:    map[int64]*models.VMSprRecord{},
+		hw:       map[int64]*models.ServerHardware{777: {Id: 777, PowerState: 2, Active: 1, SourceUpdate: "Vmware vc-msk dc-msk cl-msk"}},
+		hostBySN: map[string]*vsphere.HostInfo{}, hostByName: map[string]*vsphere.HostInfo{},
+		ovCertain: true,
+		ovBySN:    map[string]*oneview.Server{}, ovByVSN: map[string]*oneview.Server{}, ovByName: map[string]*oneview.Server{},
+		zabbixOn: map[int64]bool{}, scomOn: map[int64]bool{},
+	}
+	ovSrv := &oneview.Server{Identity: oneview.ServerIdentity{OperatingSystem: "VMware ESXi 8.0.3"}}
+	src.ovByName[shortLower(rec.Name)] = ovSrv
+	if res := reconcileServerSprRecord(o, src, rec); res != reconcileUpdated {
+		t.Fatalf("reconcile result=%v, ожидалось обновление", res)
+	}
+	got := models.ServerSprRecords{Id: rec.Id}
+	if err := o.Read(&got, "Id"); err != nil {
+		t.Fatalf("чтение server_spr_records: %v", err)
+	}
+	if got.Type != 2 || got.Vcenter != "vc-msk" || got.Datacenter != "dc-msk" || got.Cluster != "cl-msk" {
+		t.Fatalf("после reconcile ожидались Type=2 и размещение из SourceUpdate: type=%d %q %q %q", got.Type, got.Vcenter, got.Datacenter, got.Cluster)
 	}
 }

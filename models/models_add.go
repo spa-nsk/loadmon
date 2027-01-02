@@ -1368,17 +1368,18 @@ func (u *ServerSprRecords) TableIndex() [][]string {
 }
 
 // IsHostOutsideCluster сообщает, что это гипервизор ESXi вне кластера vSphere.
-// В vSphere у отдельного хоста нет кластера: в пуле у него Cluster либо пуст
-// (родитель не определён), либо равен имени хоста (ComputeResource одиночного
-// хоста). Такие записи должны иметь Type=2 и пометку «вне кластера», даже если
-// поля Vcenter/Datacenter/Cluster заполнены не полностью.
+// В vSphere у одиночного хоста нет кластера: в пуле у него Cluster равен имени
+// хоста (ComputeResource одиночного хоста). Пустой Cluster - это отсутствие
+// данных, а не доказательство одиночного хоста: после ошибки синхронизации
+// обычный кластерный хост тоже может временно иметь пустые поля, и помечать
+// его «вне кластера» нельзя.
 func (a ServerSprRecords) IsHostOutsideCluster() bool {
 	if a.Type != 2 {
 		return false
 	}
 	cluster := strings.TrimSpace(a.Cluster)
 	if cluster == "" {
-		return true
+		return false
 	}
 	name := strings.TrimSpace(a.Name)
 	if name != "" && strings.EqualFold(cluster, name) {

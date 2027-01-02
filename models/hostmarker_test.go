@@ -9,7 +9,7 @@ func TestIsHostOutsideCluster(t *testing.T) {
 		want bool
 	}{
 		{"hypervisor cluster", ServerSprRecords{Type: 2, Name: "esxi-1", Cluster: "CL-1"}, false},
-		{"hypervisor empty cluster", ServerSprRecords{Type: 2, Name: "esxi-1"}, true},
+		{"hypervisor empty cluster", ServerSprRecords{Type: 2, Name: "esxi-1"}, false},
 		{"hypervisor cluster equals host", ServerSprRecords{Type: 2, Name: "esxi-1", Cluster: "esxi-1"}, true},
 		{"hypervisor cluster equals fqdn short", ServerSprRecords{Type: 2, Name: "esxi-1", NameFQDN: "esxi-1.global.bcs", Cluster: "ESXI-1"}, true},
 		{"physical with empty cluster", ServerSprRecords{Type: 0, Name: "srv-1"}, false},

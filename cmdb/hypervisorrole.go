@@ -18,22 +18,64 @@ import (
 func serverRecordIsESXi(srv *models.ServerSprRecords, ov *oneview.Server) bool {
 	if ov != nil {
 		for _, osName := range []string{ov.Identity.OperatingSystem, ov.Identity.HostOsType} {
-			osName = strings.TrimSpace(osName)
-			if osName == "" || strings.EqualFold(osName, "unknown") {
-				continue
+			osName = meaningfulServerOS(osName)
+			if osName != "" {
+				return strings.Contains(strings.ToUpper(osName), "ESXI")
 			}
-			return strings.Contains(strings.ToUpper(osName), "ESXI")
 		}
 	}
 	return srv != nil && CheckHypervisorOS(srv)
 }
 
+// oneviewServerExplicitlyNonESXi сообщает, что OneView прямо сообщает
+// не-ESXi ОС. Только в этом случае допустима демоция гипервизора в
+// физический сервер: пустая/Unknown/числовая ОС OneView не является
+// доказательством смены роли и не должна приводить к очистке Type и
+// размещения (иначе OneView-импорт затирает корректные карточки хостов,
+// которые не нашлись в локальном пуле vCenter по серийнику).
+func oneviewServerExplicitlyNonESXi(srv *oneview.Server) bool {
+	if srv == nil {
+		return false
+	}
+	for _, osName := range []string{srv.Identity.OperatingSystem, srv.Identity.HostOsType} {
+		osName = meaningfulServerOS(osName)
+		if osName != "" {
+			return !strings.Contains(strings.ToUpper(osName), "ESXI")
+		}
+	}
+	return false
+}
+
+// meaningfulServerOS отбрасывает пустые/неизвестные/кодовые значения ОС
+// OneView. Числовые значения вроде "12" - это числовой код типа ОС, а не
+// название; по нему нельзя судить о роли сервера.
+func meaningfulServerOS(value string) string {
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return ""
+	}
+	switch strings.ToLower(value) {
+	case "unknown", "other", "unspecified", "not specified", "n/a", "none":
+		return ""
+	}
+	numeric := true
+	for _, r := range value {
+		if r < '0' || r > '9' {
+			numeric = false
+			break
+		}
+	}
+	if numeric {
+		return ""
+	}
+	return value
+}
+
 // findHostForOneViewServer ищет хост в пуле vSphere для сервера OneView.
 // Сначала проверяются оба серийных номера OneView (обычный и виртуальный -
 // у части blade-хостов vSphere отдаёт виртуальный SN), затем, при
-// необходимости, имя хоста. Поиск по имени нужен для standalone ESXi,
-// которых нет в кластере и у которых может не совпадать серийный номер в
-// OneView и vSphere.
+// необходимости, имя хоста. Поиск по имени нужен для ESXi, у которых
+// серийный номер OneView и vSphere не совпал (в том числе одиночных хостов).
 func findHostForOneViewServer(infra *vsphere.VMInfrastructure, srv *oneview.Server, srvRec *models.ServerSprRecords, allowNameLookup bool) *vsphere.HostInfo {
 	if infra == nil || srv == nil {
 		return nil
@@ -64,6 +106,10 @@ func findHostForOneViewServer(infra *vsphere.VMInfrastructure, srv *oneview.Serv
 	addName(srv.Identity.Name)
 	addName(srv.Identity.ServerName)
 	addName(srv.Identity.MpHostName)
+	// Те же имена, что использует импорт OneView (с очисткой префикса
+	// ILO-/серийного номера).
+	addName(oneview.GetHWserverName(srv))
+	addName(oneview.GetHWserverNameFQDN(srv))
 	if srvRec != nil {
 		addName(srvRec.Name)
 		addName(srvRec.NameFQDN)
