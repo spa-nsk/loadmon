@@ -206,3 +206,28 @@ func TestReconcileServerSprRecordRestoresESXiAndPlacementFromHardwareSource(t *t
 		t.Fatalf("после reconcile ожидались Type=2 и размещение из SourceUpdate: type=%d %q %q %q", got.Type, got.Vcenter, got.Datacenter, got.Cluster)
 	}
 }
+
+func TestImportServerSprFromHWInfraKeepsType2WhenBothOSUnknown(t *testing.T) {
+	rec := models.ServerSprRecords{Type: 2, Vcenter: "vc", Datacenter: "dc", Cluster: "cl"}
+	srv := &oneview.Server{Identity: oneview.ServerIdentity{OperatingSystem: "не указано", HostOsType: "Unknown"}}
+	ImportServerSprFromHWInfra(&rec, srv, nil)
+	if rec.Type != 2 || rec.Vcenter != "vc" || rec.Datacenter != "dc" || rec.Cluster != "cl" {
+		t.Fatalf("без явной не-ESXi ОС гипервизор нельзя демотировать: type=%d vc=%q dc=%q cl=%q", rec.Type, rec.Vcenter, rec.Datacenter, rec.Cluster)
+	}
+}
+
+func TestImportServerSprFromHWInfraOneViewNonESXiRoleChangeIsTwoStep(t *testing.T) {
+	rec := models.ServerSprRecords{Type: 2, OS: "VMware ESXi 8.0.3", Vcenter: "vc", Datacenter: "dc", Cluster: "cl"}
+	srv := &oneview.Server{Identity: oneview.ServerIdentity{OperatingSystem: "Windows Server 2022"}}
+	// Первый проход: сохранённая ОС VMware ещё ESXi — приоритет у неё, Type/placement сохраняются,
+	// но значимая ОС OneView обновляет сохранённую ОС.
+	ImportServerSprFromHWInfra(&rec, srv, nil)
+	if rec.Type != 2 || rec.OS != "Windows Server 2022" {
+		t.Fatalf("первый проход: ожидались Type=2 и обновлённая ОС OneView, получено type=%d os=%q", rec.Type, rec.OS)
+	}
+	// Второй проход: сохранённая ОС уже явно не-ESXi — теперь допустима демоция.
+	ImportServerSprFromHWInfra(&rec, srv, nil)
+	if rec.Type != 0 || rec.Vcenter != "" || rec.Datacenter != "" || rec.Cluster != "" {
+		t.Fatalf("второй проход: ожидалась демоция и очистка размещения, получено type=%d vc=%q dc=%q cl=%q", rec.Type, rec.Vcenter, rec.Datacenter, rec.Cluster)
+	}
+}

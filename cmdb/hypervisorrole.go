@@ -17,20 +17,36 @@ import (
 // пустой ОС OneView перевести гипервизор в физический сервер и стереть его
 // размещение.
 func serverRecordIsESXi(srv *models.ServerSprRecords, ov *oneview.Server) bool {
+	osName := serverRecordPriorityOS(srv, ov)
+	return osName != "" && strings.Contains(strings.ToUpper(osName), "ESXI")
+}
+
+// serverRecordExplicitlyNonESXi сообщает, что есть явное доказательство
+// не-ESXi роли (сохранённая ОС VMware или, при её отсутствии, ОС OneView).
+// Пустые/Unknown/«не указано»/числовые значения доказательством не являются
+// и не должны приводить к демоции Type=2→0.
+func serverRecordExplicitlyNonESXi(srv *models.ServerSprRecords, ov *oneview.Server) bool {
+	osName := serverRecordPriorityOS(srv, ov)
+	return osName != "" && !strings.Contains(strings.ToUpper(osName), "ESXI")
+}
+
+// serverRecordPriorityOS возвращает ОС по приоритету источников: сохранённая
+// ServerSprRecords.OS (её ведёт VMware) -> OperatingSystem OneView ->
+// HostOsType OneView. Пустые/неизвестные/кодовые значения пропускаются.
+func serverRecordPriorityOS(srv *models.ServerSprRecords, ov *oneview.Server) string {
 	if srv != nil {
 		if osName := meaningfulServerOS(srv.OS); osName != "" {
-			return strings.Contains(strings.ToUpper(osName), "ESXI")
+			return osName
 		}
 	}
 	if ov != nil {
 		for _, osName := range []string{ov.Identity.OperatingSystem, ov.Identity.HostOsType} {
-			osName = meaningfulServerOS(osName)
-			if osName != "" {
-				return strings.Contains(strings.ToUpper(osName), "ESXI")
+			if osName = meaningfulServerOS(osName); osName != "" {
+				return osName
 			}
 		}
 	}
-	return false
+	return ""
 }
 
 // meaningfulServerOS отбрасывает пустые/неизвестные/кодовые значения ОС
